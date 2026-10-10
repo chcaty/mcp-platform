@@ -11,6 +11,18 @@ request for an unadvertised capability remains tolerated.
 
 ## Tasks and retention
 
+Tasks V2 clients may subscribe with `subscriptions/listen` and
+`notifications.taskIds`. The Gateway checks every task using the same signed ID,
+owner, endpoint and ACL path as `tasks/get` before acknowledging the stream. It
+then polls the owning MCP replica and sends a complete `notifications/tasks`
+snapshot when the state changes. A stream has at most eight task IDs, a Gateway
+process has at most 64 task streams, and downstream polling respects a minimum
+two-second interval and longer `pollIntervalMs` hints. Idle streams receive SSE
+keepalives. They close after two minutes, on shutdown, or when a new policy
+generation replaces the pinned one. Clients use `tasks/get` after reconnecting
+to recover changes missed while disconnected. Mixed filters acknowledge only
+task IDs; other notification types need a separate listen stream.
+
 Admission task counts refresh independently of route revisions every two seconds
 with 20% jitter. Local task writes request a coalesced refresh with a 100 ms
 minimum debounce. Count failures preserve the previous values. Per-refresh work

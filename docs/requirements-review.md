@@ -33,7 +33,7 @@
 
 - Docker Compose 与 Kubernetes 都在生产支持范围内。
 - Git 仓库托管和外部 HTTP MCP 均在生产接入范围内；本地源码托管用于开发调试。
-- Tasks 状态推送仍在交付范围内，当前 Go Gateway 尚缺完整推送链路。
+- Tasks 状态推送仍在交付范围内；Go Gateway 已实现订阅与通知链路，Compose 和 Kubernetes 的现场验收尚未完成。
 - 可用性、延迟及恢复按 SLI/SLO、RTO/RPO 方法定义；[需求基线](requirements.md)列出初始数值、测量条件和验收方式。数值尚未经生产拓扑实测。
 
 正式发布前仍需指定负责人、告警接收人和验收证据存放位置，并完成两种生产拓扑的实测与恢复演练。

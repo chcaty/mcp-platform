@@ -330,8 +330,10 @@ Gateway 支持 MCP 2026-07-28 的官方 Tasks 扩展（`io.modelcontextprotocol/
 仍由 Gateway 转发，并在每次请求重新校验用户与 `call` 权限。平台返回的 task ID 是带签名的路由令牌，
 绑定调用用户、来源服务和发布集授权范围，因此可跨 Gateway 副本使用且不能被调用方改写。建议单独配置
 `GATEWAY_TASK_SECRET`；未配置时依次复用下载签名密钥和 Gateway 控制密钥。轮换时先设置
-`GATEWAY_TASK_SECRET_PREVIOUS`，待旧 task 的 TTL 结束后再移除。当前支持轮询生命周期，不转发可选的
-`notifications/tasks` 订阅通知；状态推送已列入[需求基线](docs/requirements.md)，尚未交付。
+`GATEWAY_TASK_SECRET_PREVIOUS`，待旧 task 的 TTL 结束后再移除。客户端还可以通过
+`subscriptions/listen` 订阅任务状态，Gateway 在同一 SSE 流发送 `notifications/tasks`；断线后继续用
+`tasks/get` 补齐状态。操作方式见 [Tasks V2 指南](docs/mcp-tasks-v2-guide.md)。两种生产拓扑的
+推送验收仍按[需求基线](docs/requirements.md)执行。
 
 入口请求头不会整体透传到下游。Platform 会终止并校验入口 `Authorization`，不会转发 Cookie 等用户凭据。下游固定请求头由服务配置提供；协议请求头会按协商后的 MCP 版本生成。工具参数 Schema 中合法的 `x-mcp-header` 声明会映射为对应的 MCP 参数请求头。
 

@@ -3,8 +3,8 @@
 本文面向**写 MCP 的人**。平台运维视角（多副本、HPA、任务表）见
 [MCP 横向扩展](mcp-horizontal-scaling.md)。
 
-当前 Gateway 支持 Tasks 轮询生命周期；`notifications/tasks` 状态推送已列入[需求基线](requirements.md)，
-但完整推送链路尚未交付。本指南以下步骤描述当前可用的轮询路径。
+当前 Gateway 支持 Tasks 轮询生命周期和 `notifications/tasks` 状态推送。推送是客户端可选的
+订阅方式，`tasks/get` 继续用于断线后的状态补齐；两种生产拓扑的验收状态见[需求基线](requirements.md)。
 
 结论先说：**你只需要实现 3 个方法，不需要知道平台跑几个副本。**
 不需要 Redis/PostgreSQL 客户端、不需要 Prometheus 指标、不需要多副本协调、不需要自己实现
@@ -72,7 +72,7 @@ server.setRequestHandler(CancelTaskRequestV2Schema, async (request) => {
   平台自己写入 `cancelled`；否则这条任务会一直算作「进行中」，直到 TTL 或孤儿清扫。
 - 历史兼容：平台自己早期发过的美式拼写 `canceled` 仍被**接受**（读取时归一化为 `cancelled`），
   但新实现请直接用 `cancelled`。
-- **`tasks/get` 必须返回当前状态**，不要阻塞等待任务结束：客户端会自己轮询。
+- **`tasks/get` 必须返回当前状态**，不要阻塞等待任务结束：Gateway 的订阅流也用它观察状态。
 - **声明 `ttlMs`**（可选）：告诉平台这个任务最多活多久。不声明时平台用
   `GATEWAY_TASK_TTL_MS`（默认 1 小时）。超时后平台会清理记录。
 - **能力协商**：在 server capabilities 里声明 Tasks 扩展，平台才会走任务路径。
@@ -133,7 +133,43 @@ runtime:
 前提是平台运维已打开任务表（`GATEWAY_TASK_STORE_ENABLED=true`）；否则任务无法跨 Gateway 副本续查，
 平台会在启动日志里警告。
 
-## 6. 排查
+## 6. 客户端订阅状态
+
+客户端可在 `MCP-Protocol-Version: 2026-07-28` 的 Streamable HTTP 请求中发送
+`subscriptions/listen`，并在该请求的 `_meta` 中声明 Tasks 扩展。例如：
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": "listen-1",
+  "method": "subscriptions/listen",
+  "params": {
+    "notifications": { "taskIds": ["从 tools/call 得到的外部 task ID"] },
+    "_meta": {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities": {
+        "extensions": { "io.modelcontextprotocol/tasks": {} }
+      }
+    }
+  }
+}
+```
+
+请求还需包含 `Mcp-Method: subscriptions/listen` 与 `Accept: text/event-stream`。Gateway 会先校验
+每个 task ID 的签名、用户、入口范围和调用权限；任一个无权访问时，整条订阅被拒绝，不会先确认
+其他任务。成功后第一帧是 `notifications/subscriptions/acknowledged`，其中的
+`params.notifications.taskIds` 是接受的 ID；随后发送当前完整状态，以及状态变化时的
+`notifications/tasks`。通知使用外部 task ID，状态内容与 `tasks/get` 相同，省略仅属于查询应答的
+`resultType`，并带有 `_meta["io.modelcontextprotocol/subscriptionId"]`。
+
+一条流最多订阅 8 个任务；每个 Gateway 副本最多同时持有 64 条任务流。Gateway 遵循下游返回的
+`pollIntervalMs`，最短每 2 秒检查一次。流最长保留 2 分钟；平台关闭或权限策略更新时也会结束，
+客户端可按需重新订阅。混合订阅只确认 task ID 维度；其他通知请另开一条订阅流。断线、流结束
+或未收到确认时，用 `tasks/get` 读取最新状态，避免依赖推送的可靠投递。
+
+下游 MCP 无需实现订阅端点；继续正确实现 `tasks/get` 即可。
+
+## 7. 排查
 
 | 现象 | 多半是 |
 |---|---|

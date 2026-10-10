@@ -15,11 +15,11 @@
 | ING-02 | 支持 **外部 Streamable HTTP MCP** | 注册、连接、授权、调用和断连恢复形成闭环；分别在 Compose 和 Kubernetes 验证 | 已有实现；跨拓扑验收待补 |
 | ING-03 | 支持 **本地源码托管**，用于 MCP 开发调试 | 在本地模式中发现源码、启动进程、热重载和调试调用；该路径不作为生产托管方式 | 已有实现；开发环境验收待补 |
 | TASK-01 | 支持 Tasks 扩展的任务创建、查询、更新、取消和跨 Gateway 副本路由 | 依据[Tasks 编写者指南](mcp-tasks-v2-guide.md)验证授权、状态及副本亲和 | 已有轮询路径；端到端验收待补 |
-| TASK-02 | **Tasks 状态推送在交付范围内** | 声明 Tasks 扩展能力的客户端通过 `subscriptions/listen` 按 task ID 订阅，收到与 `tasks/get` 一致的 `notifications/tasks` 状态；越权订阅不得泄露任务；断线后可用 `tasks/get` 补齐状态；两种生产拓扑及多 Gateway 副本均通过验证 | 尚未实现完整 Gateway 推送链路 |
+| TASK-02 | **Tasks 状态推送在交付范围内** | 声明 Tasks 扩展能力的客户端通过 `subscriptions/listen` 按 task ID 订阅，收到与 `tasks/get` 一致的 `notifications/tasks` 状态；越权订阅不得泄露任务；断线后可用 `tasks/get` 补齐状态；两种生产拓扑及多 Gateway 副本均通过验证 | Go Gateway 推送链路和跨 Gateway 测试已实现；两种生产拓扑实测待补 |
 
 两种生产部署共享核心功能要求。Kubernetes 的 HPA、Pod 级副本发现等能力只适用于 Kubernetes；Compose 不需要模拟这些集群机制。本地源码托管属于开发工具，不纳入生产 SLO。接入操作见[MCP 接入指南](mcp-integration-guide.md)。
 
-Tasks 推送暂以 [MCP Tasks 扩展 2026-07-28 Draft](https://tasks.extensions.modelcontextprotocol.io/specification/draft/tasks)为协议依据；正式实现前应核对发布时的规范版本。归档中的[旧推送方案](archive/mcp-tasks-push-design.md)基于已删除的 Node Gateway，只能用作设计参考；实现设计须重新落到当前 Go Gateway。
+Tasks 推送按 2026-10-11 核对的 [MCP Tasks 扩展 2026-07-28 规范](https://tasks.extensions.modelcontextprotocol.io/specification/draft/tasks)实现；发布前仍须核对规范版本。归档中的[旧推送方案](archive/mcp-tasks-push-design.md)基于已删除的 Node Gateway，只能用作历史设计参考。
 
 ## 3. 可用性、延迟和恢复目标
 

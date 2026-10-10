@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"time"
 
 	"github.com/mcp-platform/contracts"
@@ -69,10 +70,15 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 	}
 
 	started := time.Now()
+	audit := func(serverID string, allowed bool, message string) {
+		if !mcpmeta.IsTaskListenPoll(ctx) {
+			n.auditTask(requestID, user, action, serverID, allowed, time.Since(started), message)
+		}
+	}
 
 	route, err := taskTokens.Decode(externalTaskID, user)
 	if err != nil {
-		n.auditTask(requestID, user, action, "", false, time.Since(started), err.Error())
+		audit("", false, err.Error())
 		return marshalRPCError(rpc.ID, -32602, err.Error())
 	}
 	version := mcpmeta.ProtocolVersion(ctx)
@@ -101,14 +107,14 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 	grants := n.getGrants()
 	if !authz.Allowed(grants, user, route.AuthorizationID, "call") {
 		errMsg := fmt.Sprintf("Not authorized to call %s", route.AuthorizationID)
-		n.auditTask(requestID, user, action, route.AuditServerID, false, time.Since(started), errMsg)
+		audit(route.AuditServerID, false, errMsg)
 		return marshalRPCError(rpc.ID, -32602, errMsg)
 	}
 
 	snap := n.reg.Get(route.SourceServerID)
 	if snap == nil || snap.Status != registry.StatusConnected {
 		errMsg := fmt.Sprintf("MCP server %s is not connected", route.SourceServerID)
-		n.auditTask(requestID, user, action, route.AuditServerID, false, time.Since(started), errMsg)
+		audit(route.AuditServerID, false, errMsg)
 		return marshalRPCError(rpc.ID, -32602, errMsg)
 	}
 	if route.Generation == "v1" {
@@ -140,7 +146,7 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 	if record != nil {
 		expectedHash := routing.TaskOwnerHash(user)
 		if record.OwnerHash != expectedHash {
-			n.auditTask(requestID, user, action, route.AuditServerID, false, time.Since(started), "Task not found")
+			audit(route.AuditServerID, false, "Task not found")
 			return marshalRPCError(rpc.ID, -32602, "Task not found")
 		}
 	}
@@ -160,7 +166,7 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 			})
 		}
 		errMsg := fmt.Sprintf("MCP server %s replica %s is no longer available", route.SourceServerID, podID)
-		n.auditTask(requestID, user, action, route.AuditServerID, false, time.Since(started), errMsg)
+		audit(route.AuditServerID, false, errMsg)
 		return marshalRPCError(rpc.ID, -32000, errMsg)
 	}
 
@@ -181,7 +187,7 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 					resp[k] = v
 				}
 				resp["taskId"] = externalTaskID
-				n.auditTask(requestID, user, action, route.AuditServerID, true, time.Since(started), "")
+				audit(route.AuditServerID, true, "")
 				return marshalRPCResult(rpc.ID, resp)
 			}
 		}
@@ -205,7 +211,7 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 	})
 	if err != nil {
 		errMsg := err.Error()
-		n.auditTask(requestID, user, action, route.AuditServerID, false, time.Since(started), errMsg)
+		audit(route.AuditServerID, false, errMsg)
 		code := -32603
 		if rpcErr, ok := err.(*registry.RPCError); ok {
 			code = rpcErr.Code
@@ -247,7 +253,12 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 		// Keep observed active and terminal states so load accounting includes
 		// input_required. The store prevents stale polls from reviving a terminal task.
 		if status, _ := responseMap["status"].(string); rpc.Method != mcptasks.MethodResultV1 && contracts.IsTaskStatus(status) {
-			n.recordTaskStatus(ctx, ts, *route, contracts.NormalizeTaskStatus(status), responseMap)
+			unchangedListenPoll := mcpmeta.IsTaskListenPoll(ctx) && record != nil &&
+				contracts.NormalizeTaskStatus(record.Status) == contracts.NormalizeTaskStatus(status) &&
+				reflect.DeepEqual(record.Result, responseMap)
+			if !unchangedListenPoll {
+				n.recordTaskStatus(ctx, ts, *route, contracts.NormalizeTaskStatus(status), responseMap)
+			}
 		} else if rpc.Method == "tasks/cancel" && contracts.IsTaskCompletionAck(responseMap) && (record == nil || !contracts.IsTerminalTaskStatus(record.Status)) {
 			// An ACK ends active-load accounting but is not a get snapshot.
 			// Legacy callers retain their task-shaped cancellation cache. Current
@@ -259,14 +270,14 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 			}
 			n.recordTaskStatus(ctx, ts, *route, contracts.TaskStatusCancelled, cached)
 		}
-		n.auditTask(requestID, user, action, route.AuditServerID, true, time.Since(started), "")
+		audit(route.AuditServerID, true, "")
 		return marshalRPCResult(rpc.ID, responseMap)
 	}
 	if route.Generation == "v1" || version >= mcptasks.SpecVersion {
 		return marshalRPCError(rpc.ID, -32603, "Downstream Tasks result must be an object")
 	}
 
-	n.auditTask(requestID, user, action, route.AuditServerID, true, time.Since(started), "")
+	audit(route.AuditServerID, true, "")
 	return marshalRPCResult(rpc.ID, result)
 }
 

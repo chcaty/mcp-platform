@@ -62,6 +62,9 @@ func (h *Handler) ServeMCP(w http.ResponseWriter, r *http.Request, user *contrac
 			return
 		}
 	}
+	if h.serveTaskListen(w, r, user, requestID, serverID, request) {
+		return
+	}
 	r = r.Clone(r.Context())
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	// Legacy callers omitted transport headers before the SDK migration.

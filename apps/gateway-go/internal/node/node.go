@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mcp-platform/contracts"
@@ -55,6 +56,9 @@ type Node struct {
 	loadMu               sync.Mutex
 	podLoadMu            sync.Mutex
 	taskChanges          chan struct{}
+	taskListenActive     atomic.Int64
+	taskListenStop       chan struct{}
+	taskListenPolicyStop chan struct{}
 	maintenanceCancel    context.CancelFunc
 	maintenanceDone      <-chan struct{}
 	taskLoadUpdatedAt    time.Time
@@ -111,14 +115,15 @@ func New(cfg *config.Config) (*Node, error) {
 			registry.WithConnectTimeout(cfg.ConnectTimeout),
 			registry.WithRequestTimeout(cfg.RequestTimeout),
 		),
-		auditWriter:   auditWriter,
-		limiter:       limiter,
-		admissionCtrl: admission.New(admissionCfg),
-		downloadProxy: routing.NewDownloadProxy(cfg.DownloadKeys()),
-		taskTokens:    routing.NewTokenCodec(cfg.TaskKeys()),
-		taskOrphans:   make(map[string]time.Time),
-		serverLoads:   make(map[string]int),
-		taskChanges:   make(chan struct{}, 1),
+		auditWriter:    auditWriter,
+		limiter:        limiter,
+		admissionCtrl:  admission.New(admissionCfg),
+		downloadProxy:  routing.NewDownloadProxy(cfg.DownloadKeys()),
+		taskTokens:     routing.NewTokenCodec(cfg.TaskKeys()),
+		taskOrphans:    make(map[string]time.Time),
+		serverLoads:    make(map[string]int),
+		taskChanges:    make(chan struct{}, 1),
+		taskListenStop: make(chan struct{}),
 	}
 
 	// Initialize task store.
@@ -222,7 +227,12 @@ func (n *Node) ServeErrors() <-chan error { return n.serveErr }
 // Close gracefully shuts down the node.
 func (n *Node) Close(ctx context.Context) error {
 	n.mu.Lock()
-	n.closing = true
+	if !n.closing {
+		n.closing = true
+		if n.taskListenStop != nil {
+			close(n.taskListenStop)
+		}
+	}
 	n.mu.Unlock()
 	if n.controlCancel != nil {
 		n.controlCancel()

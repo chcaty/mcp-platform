@@ -49,7 +49,7 @@ func (n *Node) newGeneration(reg *registry.Registry, doc *contracts.RoutesDocume
 	view := &Node{owner: n, cfg: n.cfg, reg: reg, document: doc, authenticator: authenticator,
 		controlClient: n.controlClient, jwks: n.jwks, auditWriter: n.auditWriter, limiter: n.limiter,
 		admissionCtrl: n.admissionCtrl, downloadProxy: n.downloadProxy, tasks: n.tasks, taskTokens: n.taskTokens,
-		learned: n.learned, taskChanges: n.taskChanges}
+		learned: n.learned, taskChanges: n.taskChanges, taskListenPolicyStop: make(chan struct{})}
 	if doc != nil {
 		view.policyIdentity = n.controlClient.IdentityForDocument(contracts.RoutesChecksum(doc))
 	}
@@ -122,6 +122,7 @@ func (n *Node) publishGeneration(g *routingGeneration) error {
 	n.gatewayHandler = g.view.gatewayHandler
 	n.generations[g] = struct{}{}
 	if old != nil {
+		close(old.view.taskListenPolicyStop)
 		old.retired = true
 		old.refs--
 		if old.refs == 0 {
