@@ -111,6 +111,16 @@ type UpdateInput struct {
 }
 
 func (s *Service) Setup(ctx context.Context, input CreateInput) (*Account, error) {
+	// Cheap rejection before bcrypt; the transaction below still rechecks to
+	// serialize competing first-admin requests.
+	initialized, err := s.Initialized(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if initialized {
+		return nil, ErrInitialized
+	}
+
 	username, err := validUsername(input.Username)
 	if err != nil {
 		return nil, err
