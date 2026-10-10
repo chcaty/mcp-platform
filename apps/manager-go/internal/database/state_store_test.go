@@ -437,6 +437,17 @@ func TestPgDocStoreSeedsFromFileOnlyWhenEmpty(t *testing.T) {
 	}
 }
 
+func TestPgDocStoreDoesNotIgnoreUnreadableSeed(t *testing.T) {
+	seedPath := t.TempDir() // Reading a directory as a JSON file must fail.
+	store := newFakePgDocStore(t, newFakePG(), seedPath, nil)
+	if _, err := store.Load(context.Background()); err == nil || !strings.Contains(err.Error(), "seed") {
+		t.Fatalf("Load() error = %v, want seed read error", err)
+	}
+	if store.Loaded() {
+		t.Fatal("failed seed load marked the store as loaded")
+	}
+}
+
 // TestPgDocStoreMutatePersistsOnlyChangedEntities covers the entity-level delta
 // contract: only added/changed entities are upserted, only removed entities are
 // deleted, and an untouched entity is not rewritten at all.

@@ -195,6 +195,8 @@ func (s *DocStore[T]) loadFromPg(ctx context.Context) (T, error) {
 				return document, err
 			}
 			return normalized, nil
+		} else if !os.IsNotExist(err) {
+			return document, fmt.Errorf("read legacy state seed %s: %w", s.seedFile, err)
 		}
 	}
 	return document, nil
