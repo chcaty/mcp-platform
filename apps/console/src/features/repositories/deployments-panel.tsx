@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, RefreshCw, ScrollText } from "lucide-react";
+import { Check, Copy, RefreshCw, Rocket, ScrollText } from "lucide-react";
 import { apiErrorMessage, useApi } from "../../api";
 import type { BuildJob, CatalogMcp, Deployment } from "../../model";
 import { cx } from "../../components/common";
 import { LogDialog } from "../../components/log-dialog";
+import { EmptyState } from "../../components/empty-state";
+import { SectionHeading } from "../../components/section-heading";
 import { createSelectionRequests } from "../../selection-requests";
 import { appendLogWindow, LOG_WINDOW_NOTICE } from "./log-tailing";
 import { STATE_LABELS, statusPillClass } from "./repository-status";
@@ -157,23 +159,17 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
   };
 
   if (deployments.length === 0) {
-    return <div className="flex min-h-72 flex-col items-center justify-center p-8 text-center text-copy [&>strong]:text-sm [&>strong]:font-medium [&>strong]:text-ink [&>p]:mt-2 [&>p]:max-w-[520px] [&>p]:text-[13px]"><strong>还没有部署记录</strong><p>先在“服务”页选择 MCP 完成构建，或者在“构建”页部署已有镜像。</p></div>;
+    return <EmptyState icon={Rocket} title="还没有部署记录" text="先在“服务”页选择 MCP 完成构建，或者在“构建”页部署已有镜像。" />;
   }
 
   return <div className="flex flex-col gap-4">
     <section className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3 [&_h2]:text-base [&_h2]:font-semibold [&_p]:mt-1 [&_p]:text-[13px] [&_p]:leading-5 [&_p]:text-copy">
-        <div><span className="section-kicker">运行实例</span><h2>运行中的部署</h2></div>
-        <span className="rounded-full bg-surface-muted px-2 text-xs text-copy">{running.length}</span>
-      </div>
+      <SectionHeading eyebrow="运行实例" title="运行中的部署" aside={<span className="rounded-full bg-surface-muted px-2 text-xs text-copy">{running.length}</span>} />
       {running.length === 0 ? <p className="text-xs text-muted">暂无运行中的部署。</p> : running.map((item) => <DeploymentRecordCard key={item.id} item={item} sourceBuild={buildByImage.get(item.image)} currentMcp={mcpById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} />)}
     </section>
 
     <section className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3 [&_h2]:text-base [&_h2]:font-semibold [&_p]:mt-1 [&_p]:text-[13px] [&_p]:leading-5 [&_p]:text-copy">
-        <div><span className="section-kicker">部署历史</span><h2>失败与已停止</h2></div>
-        <span className="rounded-full bg-surface-muted px-2 text-xs text-copy">{history.length}</span>
-      </div>
+      <SectionHeading eyebrow="部署历史" title="失败与已停止" aside={<span className="rounded-full bg-surface-muted px-2 text-xs text-copy">{history.length}</span>} />
       {history.length === 0 ? <p className="text-xs text-muted">暂无失败或已停止的部署记录。</p> : history.map((item) => <DeploymentRecordCard key={item.id} item={item} sourceBuild={buildByImage.get(item.image)} currentMcp={mcpById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} />)}
     </section>
 

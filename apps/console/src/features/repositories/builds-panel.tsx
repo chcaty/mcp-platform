@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { RefreshCw, Rocket, ScrollText } from "lucide-react";
+import { Hammer, RefreshCw, Rocket, ScrollText } from "lucide-react";
 import type { BuildJob } from "../../model";
 import { cx } from "../../components/common";
 import { LogDialog } from "../../components/log-dialog";
+import { EmptyState } from "../../components/empty-state";
 import { appendLogWindow, LOG_WINDOW_NOTICE, readLogPages, type ByteLogCursor, type LogSlice } from "./log-tailing";
 import { PHASE_LABELS, statusPillClass } from "./repository-status";
 
@@ -92,7 +93,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog }: {
   }, [logJob, running]);
 
   if (jobs.length === 0) {
-    return <div className="flex min-h-72 flex-col items-center justify-center p-8 text-center text-copy [&>strong]:text-sm [&>strong]:font-medium [&>strong]:text-ink [&>p]:mt-2 [&>p]:max-w-[520px] [&>p]:text-[13px]"><strong>还没有构建任务</strong><p>前往“服务”页选择要发布的 MCP。构建成功后，本页会保留构建记录并提供部署入口。</p></div>;
+    return <EmptyState icon={Hammer} title="还没有构建任务" text="前往“服务”页选择要发布的 MCP。构建成功后，本页会保留构建记录并提供部署入口。" />;
   }
 
   return <div className="flex flex-col gap-4">

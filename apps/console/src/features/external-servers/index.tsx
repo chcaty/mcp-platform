@@ -3,14 +3,16 @@ import { Globe, KeyRound, Plus, Trash2 } from "lucide-react";
 import { cx, SelectControl, ToggleField } from "../../components/common";
 import { FormDialog } from "../../components/form-dialog";
 import { ConfirmDialog } from "../../components/confirm-dialog";
+import { EntityCard } from "../../components/entity-card";
+import { EmptyState } from "../../components/empty-state";
+import { TextField } from "../../components/form-fields";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
 import type { ApiClient, DownstreamAuthentication, ExternalServerEntry, HttpServerConfig, ServerSnapshot } from "../../model";
 
 const ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const SECRET_PREFIX = "secret:";
-const fieldClass = "flex min-w-0 flex-col gap-1 text-xs font-medium text-copy";
-const inputClass = "h-10 w-full rounded-control border border-border bg-surface px-3 text-[13px] text-ink outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/30 disabled:opacity-60";
+const inputClass = "form-field__control";
 
 type HeaderRow = { name: string; value: string; secret: boolean };
 type AuthKind = "none" | "bearer" | "api-key";
@@ -107,32 +109,22 @@ export function ExternalServersDialog({ open, onClose, api, onChanged, inline = 
   // Inline mode owns the whole tab, so its empty state leans on the page-level
   // 注册外部服务 button rather than repeating one.
   const list = entries.length === 0 && !loading
-    ? <div className="flex min-h-72 flex-col items-center justify-center rounded-card border border-dashed border-border bg-surface p-8 text-center">
-        <strong className="text-sm font-medium text-ink">还没有外部服务</strong>
-        {!inline && <>
-          <p className="mt-2 max-w-[520px] text-[13px] leading-5 text-copy">接入已有的 Streamable HTTP MCP 服务。</p>
-          <button className="primary-button mt-4" onClick={beginNew} disabled={busy}><Plus size={15} />注册外部服务</button>
-        </>}
-      </div>
+    ? <EmptyState icon={Globe} title="还没有外部服务" text="接入已有的 Streamable HTTP MCP 服务。" action={!inline && <button className="primary-button" onClick={beginNew} disabled={busy}><Plus size={15} />注册外部服务</button>} />
     : <section className="flex flex-col gap-3">
       {entries.map(({ id, config }) => (
-        <div className={cx("panel repo-card", editingId === id && "border-accent")} key={id}>
-          <div className="panel-heading">
-            <div>
-              <span className="section-kicker">{config.authentication ? config.authentication.type === "bearer" ? "Bearer Token" : `API Key · ${config.authentication.header}` : "无下游认证"}</span>
-              <h2>{config.displayName}</h2>
-              <p className="mono">{config.url}</p>
-            </div>
-            <div className="repo-actions">
+        <EntityCard key={id} className={editingId === id ? "border-border-strong" : undefined}
+          eyebrow={config.authentication ? config.authentication.type === "bearer" ? "Bearer Token" : `API Key · ${config.authentication.header}` : "无下游认证"}
+          title={config.displayName}
+          description={<span className="mono">{config.url}</span>}
+          actions={<>
               <button className="secondary-button" onClick={() => beginEdit(id)} disabled={busy}>{editingId === id ? "编辑中" : "编辑"}</button>
               <button className="secondary-button danger" onClick={() => setPendingDeleteId(id)} disabled={busy}>删除</button>
-            </div>
-          </div>
-          <div className="repo-state">
+            </>}
+          meta={<>
             <span className="mono">{id}</span>
             <span>{config.enabled ? "已启用" : "已停用"} · {Object.keys(config.headers ?? {}).length} 个请求头</span>
-          </div>
-        </div>
+          </>}
+        />
       ))}
     </section>;
 
@@ -274,11 +266,10 @@ function ExternalServerForm({ api, id, onCancel, onSaved, onError, error, notify
         {error && <InlineNotice tone="danger">{error}</InlineNotice>}
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-            {creating ? <label className={fieldClass}>服务 ID<input className={inputClass} value={draftId} onChange={(event) => setDraftId(event.target.value)} placeholder="third-party-tools" disabled={busy} /></label>
-              : <label className={fieldClass}>服务 ID<input className={inputClass} value={draftId} disabled /></label>}
-            <label className={fieldClass}>显示名称<input className={inputClass} value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="第三方工具服务" disabled={busy} /></label>
+            <TextField label="服务 ID" value={draftId} onChange={creating ? (event) => setDraftId(event.target.value) : undefined} placeholder="third-party-tools" disabled={busy || !creating} />
+            <TextField label="显示名称" value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="第三方工具服务" disabled={busy} />
           </div>
-          <label className={`${fieldClass} flex-1`}>MCP URL<input className={inputClass} value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://mcp.example.com/mcp" disabled={busy} /></label>
+          <TextField label="MCP URL" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://mcp.example.com/mcp" disabled={busy} />
 
           <div className="grid grid-cols-2 gap-2 rounded-ui bg-surface-subtle p-2 max-sm:grid-cols-1">
             <ToggleField className="min-h-10 rounded-ui border border-border-subtle bg-surface px-3 py-2" checked={enabled} onChange={setEnabled} disabled={busy} label="启用连接" />
@@ -301,9 +292,9 @@ function ExternalServerForm({ api, id, onCancel, onSaved, onError, error, notify
           <section className="flex flex-col gap-2">
             <div><strong className="text-[13px] text-ink">认证</strong><p className="mt-1 text-xs leading-5 text-muted">凭据使用 Secret 引用。</p></div>
             <div className="grid grid-cols-3 items-end gap-3 max-sm:grid-cols-1">
-              <div className={fieldClass}><span>认证方式</span><SelectControl value={authKind} options={[{ value: "none", label: "无（如需凭据请放在请求头）" }, { value: "bearer", label: "Bearer Token" }, { value: "api-key", label: "API Key Header" }]} onChange={setAuthKind} disabled={busy} ariaLabel="外部服务认证方式" /></div>
-              {authKind !== "none" && <label className={fieldClass}>Secret 引用<input className={inputClass} value={authSecretRef} onChange={(event) => setAuthSecretRef(event.target.value)} placeholder="env:DOWNSTREAM_TOKEN 或 密钥名" disabled={busy} /></label>}
-              {authKind === "api-key" && <label className={fieldClass}>Header 名称<input className={inputClass} value={authHeader} onChange={(event) => setAuthHeader(event.target.value)} placeholder="X-API-Key" disabled={busy} /></label>}
+              <div className="form-field"><span className="form-field__label">认证方式</span><SelectControl value={authKind} options={[{ value: "none", label: "无（如需凭据请放在请求头）" }, { value: "bearer", label: "Bearer Token" }, { value: "api-key", label: "API Key Header" }]} onChange={setAuthKind} disabled={busy} ariaLabel="外部服务认证方式" /></div>
+              {authKind !== "none" && <TextField label="Secret 引用" value={authSecretRef} onChange={(event) => setAuthSecretRef(event.target.value)} placeholder="env:DOWNSTREAM_TOKEN 或 密钥名" disabled={busy} />}
+              {authKind === "api-key" && <TextField label="Header 名称" value={authHeader} onChange={(event) => setAuthHeader(event.target.value)} placeholder="X-API-Key" disabled={busy} />}
             </div>
           </section>
         </div>

@@ -1,6 +1,8 @@
 import { Gamepad2, Rocket } from "lucide-react";
 import type { BuildJob, CatalogMcp, Deployment } from "../../model";
 import { cx } from "../../components/common";
+import { EmptyState } from "../../components/empty-state";
+import { SectionHeading } from "../../components/section-heading";
 import { StatePill } from "./state-pill";
 import { sourceRevisionState } from "./source-revision";
 
@@ -31,13 +33,13 @@ export function McpWorkspace({ repoMcps, builds, deployments, selectedMcpId, onS
 }) {
   const selected = repoMcps.find((mcp) => mcp.id === selectedMcpId);
 
-  if (checkoutError) return <Empty title="同步失败" text={checkoutError} />;
-  if (!repoMcps.length) return <Empty title="还没有扫描到 MCP" text="点击顶部“检查更新”拉取仓库并扫描子目录。" />;
+  if (checkoutError) return <EmptyState title="同步失败" text={checkoutError} />;
+  if (!repoMcps.length) return <EmptyState title="还没有扫描到 MCP" text="点击顶部“检查更新”拉取仓库并扫描子目录。" />;
 
   return <div className="flex min-h-0 flex-col gap-4">
     <section className="rounded-card border border-border bg-surface shadow-card">
       <header className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-4 max-sm:px-4">
-        <div><span className="section-kicker">仓库服务</span><h2 className="mt-0.5 text-base font-semibold text-ink">仓库中的 MCP</h2></div>
+        <SectionHeading eyebrow="仓库服务" title="仓库中的 MCP" />
         <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">{repoMcps.length}</span>
       </header>
       <div className="grid grid-cols-2 gap-3 p-4 max-[860px]:grid-cols-1">
@@ -59,8 +61,4 @@ export function McpWorkspace({ repoMcps, builds, deployments, selectedMcpId, onS
 
     {issues.length > 0 && <section className="rounded-card border border-warning-border bg-warning-soft px-5 py-4"><strong className="text-[13px] font-semibold text-warning">发现 {issues.length} 个仓库配置问题</strong><div className="mt-2 space-y-1">{issues.slice(0, 6).map((issue, index) => <div key={index} className="font-mono text-xs text-warning">{issue.subdir}: {issue.message}</div>)}</div>{issues.length > 6 && <p className="mt-2 text-xs text-warning">另有 {issues.length - 6} 个问题未显示。</p>}</section>}
   </div>;
-}
-
-function Empty({ title, text }: { title: string; text: string }) {
-  return <div className="flex min-h-72 flex-col items-center justify-center p-8 text-center text-copy"><strong className="text-sm font-medium text-ink">{title}</strong><p className="mt-2 max-w-[520px] text-[13px]">{text}</p></div>;
 }

@@ -4,6 +4,9 @@ import { ArrowRight, Cloud, FolderCog, GitBranch, Plus, RefreshCw } from "lucide
 import { useApi } from "../../api";
 import { copyText, cx, primaryTabClass, primaryTabListClass, SelectControl, ToggleField } from "../../components/common";
 import { FormDialog } from "../../components/form-dialog";
+import { EntityCard } from "../../components/entity-card";
+import { EmptyState } from "../../components/empty-state";
+import { TextField } from "../../components/form-fields";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
 import { RepositoryDeployKeyPanel } from "../../components/repository-deploy-key";
@@ -307,14 +310,14 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
     {repositoriesManaged && <InlineNotice tone="info">仓库定义由配置文件管理。修改文件并重启 Manager 后生效；这里仍可手动同步。</InlineNotice>}
 
     <FormDialog open={repositoryEditorOpen} onClose={() => { if (!busy) reset(); }} icon={GitBranch} title={editingId ? `编辑仓库 ${editingId}` : "新增源码仓库"} description="配置代码来源、访问凭据和自动同步。" closeLabel="关闭仓库配置" panelClassName="max-w-[760px]" footer={<><button type="button" className="secondary-button" onClick={reset} disabled={busy}>取消</button><button type="button" className="primary-button" onClick={() => void save()} disabled={busy}>{busy ? "处理中…" : editingId ? "保存更新" : "注册仓库"}</button></>}>
-          <form className="grid grid-cols-2 items-start gap-4 max-sm:grid-cols-1 [&>label]:flex [&>label]:min-w-0 [&>label]:flex-col [&>label]:gap-1.5 [&>label]:text-xs [&>label]:font-medium [&>label]:text-copy [&>label>span:first-child]:flex [&>label>span:first-child]:items-center [&>label>span:first-child]:gap-2 [&_label_em]:text-xs [&_label_em]:font-normal [&_label_em]:not-italic [&_label_em]:text-muted [&_label_small]:text-xs [&_label_small]:font-normal [&_label_small]:leading-[18px] [&_label_small]:text-muted [&_input]:h-10 [&_input]:w-full [&_input]:rounded-control [&_input]:border [&_input]:border-border [&_input]:bg-surface [&_input]:px-3 [&_input]:text-[13px] [&_input]:text-ink [&_input]:outline-none [&_input:focus]:border-border-strong [&_input:focus]:ring-2 [&_input:focus]:ring-accent/30" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+          <form className="grid grid-cols-2 items-start gap-4 max-sm:grid-cols-1" onSubmit={(event) => { event.preventDefault(); void save(); }}>
             {error && <InlineNotice className="col-span-full max-sm:col-span-1" tone="danger">{error}</InlineNotice>}
-            <label><span>仓库 ID <em>必填</em></span><input value={draft.id} placeholder="my-mcps" onChange={(event) => setField({ id: event.target.value })} disabled={Boolean(editingId)} /></label>
-            <label><span>分支或标签</span><input value={draft.ref} placeholder="main" onChange={(event) => setField({ ref: event.target.value })} /></label>
-            <label className="col-span-full max-sm:col-span-1"><span>Git URL <em>必填</em></span><input value={draft.url} placeholder="git@gitee.com:org/mcps.git 或 https://…" onChange={(event) => setField({ url: event.target.value })} /></label>
+            <TextField label="仓库 ID" indicator="必填" value={draft.id} placeholder="my-mcps" onChange={(event) => setField({ id: event.target.value })} disabled={Boolean(editingId)} />
+            <TextField label="分支或标签" value={draft.ref} placeholder="main" onChange={(event) => setField({ ref: event.target.value })} />
+            <TextField className="col-span-full max-sm:col-span-1" label="Git URL" indicator="必填" value={draft.url} placeholder="git@gitee.com:org/mcps.git 或 https://…" onChange={(event) => setField({ url: event.target.value })} />
             <div className="col-span-full mt-1 flex items-center gap-3 text-xs text-muted after:h-px after:flex-1 after:bg-border-subtle"><span>访问凭据</span></div>
-            <div className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-copy"><span>认证方式</span><SelectControl value={draft.auth} options={[{ value: "ssh-key", label: "SSH Key" }, { value: "https-token", label: "HTTPS Token" }]} onChange={(auth) => setField({ auth })} ariaLabel="仓库认证方式" /></div>
-            {draft.auth === "https-token" && <label>用户名（可选）<input value={draft.username ?? ""} placeholder="Git 用户名" onChange={(event) => setField({ username: event.target.value || undefined })} /></label>}
+            <div className="form-field"><span className="form-field__label">认证方式</span><SelectControl value={draft.auth} options={[{ value: "ssh-key", label: "SSH Key" }, { value: "https-token", label: "HTTPS Token" }]} onChange={(auth) => setField({ auth })} ariaLabel="仓库认证方式" /></div>
+            {draft.auth === "https-token" && <TextField label="用户名" indicator="可选" value={draft.username ?? ""} placeholder="Git 用户名" onChange={(event) => setField({ username: event.target.value || undefined })} />}
 
             {/* The deploy key lives in this form, not on a settings page: a Git
                 host binds one deploy key to one repository. */}
@@ -338,10 +341,8 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
             {/* ssh-key stores no secret reference: it pulls with the repository's own
                 deploy key or the platform key, and the server ignores secretRef for
                 this mode. https-token still needs one for its token. */}
-            {draft.auth === "https-token" && <label className="col-span-full max-sm:col-span-1"><span>Secret 引用 <em className="field-optional">可选</em></span><input value={draft.secretRef ?? ""} placeholder="env:GIT_TOKEN 或 Docker Secret 名称" onChange={(event) => setField({ secretRef: event.target.value || undefined })} /><small>仅保存 Secret 引用，不在页面中保存 Token 明文。</small></label>}
-            <label className="col-span-full max-sm:col-span-1">
-              <span>仅检出的 MCP <em className="field-optional">可选</em></span>
-              <input
+            {draft.auth === "https-token" && <TextField className="col-span-full max-sm:col-span-1" label="Secret 引用" indicator="可选" value={draft.secretRef ?? ""} placeholder="env:GIT_TOKEN 或 Docker Secret 名称" onChange={(event) => setField({ secretRef: event.target.value || undefined })} hint="仅保存 Secret 引用，不在页面中保存 Token 明文。" />}
+            <TextField className="col-span-full max-sm:col-span-1" label="仅检出的 MCP" indicator="可选" hint="填写仓库顶层 MCP 目录名，以逗号或空格分隔。留空则检出并扫描整个仓库。"
                 value={draft.mcpSelection?.mcpIds.join(", ") ?? ""}
                 placeholder="例如：weather-mcp, order-mcp"
                 onChange={(event) => {
@@ -349,31 +350,29 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
                   setField({ mcpSelection: mcpIds.length > 0 ? { mcpIds } : undefined });
                 }}
               />
-              <small>填写仓库顶层 MCP 目录名，以逗号或空格分隔。保存后 Git sparse checkout 和目录扫描都只处理这些 MCP；留空则检出并扫描整个仓库。</small>
-            </label>
             <div className="col-span-full rounded-ui border border-border-subtle bg-surface-subtle p-3"><ToggleField checked={draft.enabled} onChange={(enabled) => setField({ enabled })} label="启用自动同步" /></div>
           </form>
     </FormDialog>
 
-    {entries.length === 0 ? <div className="flex min-h-72 flex-col items-center justify-center rounded-card border border-dashed border-border bg-surface p-8 text-center"><strong className="text-sm font-medium text-ink">{repositoriesManaged ? "配置文件中暂无仓库" : "还没有注册的仓库"}</strong></div> : <section className="flex flex-col gap-3">
+    {entries.length === 0 ? <EmptyState icon={GitBranch} title={repositoriesManaged ? "配置文件中暂无仓库" : "还没有注册的仓库"} text={repositoriesManaged ? "在仓库配置文件中添加仓库并重启 Manager。" : "注册 Git 仓库后，可在这里查看连接与同步状态。"} /> : <section className="flex flex-col gap-3">
       {entries.map(({ spec }) => (
-        <div className={cx("panel repo-card", editingId === spec.id && "border-accent")} key={spec.id}>
-          <div className="panel-heading">
-            <div><span className="section-kicker">{spec.auth === "ssh-key" ? "SSH Key" : "HTTPS Token"}</span><h2>{spec.displayName ?? spec.id}</h2><p className="mono">{spec.url} · 分支 {spec.ref}</p></div>
-            <div className="repo-actions">
+        <EntityCard key={spec.id} className={editingId === spec.id ? "border-border-strong" : undefined}
+          eyebrow={spec.auth === "ssh-key" ? "SSH Key" : "HTTPS Token"}
+          title={spec.displayName ?? spec.id}
+          description={<span className="mono">{spec.url} · 分支 {spec.ref}</span>}
+          actions={<>
               {!repositoriesManaged && <button className="secondary-button" onClick={() => startEdit(spec)} disabled={busy}>{editingId === spec.id ? "编辑中" : "编辑"}</button>}
               <button className="secondary-button" onClick={() => void sync(spec.id)} disabled={busy || !spec.enabled}>同步</button>
               {!repositoriesManaged && <button className="secondary-button danger" onClick={() => void remove(spec.id)} disabled={busy}>删除</button>}
-            </div>
-          </div>
-          <div className="repo-state">
+            </>}
+          meta={<>
             {/* ssh-key never reports a secretRef: the server ignores it for this mode,
                 so a value left over from before must not be shown as the credential. */}
             <span className="mono">{spec.auth === "ssh-key" ? "本仓库专属密钥（无则用平台密钥）" : spec.secretRef ?? "无 Secret"}</span>
             <span className="mono">{spec.mcpSelection?.mcpIds.length ? `仅检出：${spec.mcpSelection.mcpIds.join(", ")}` : "全量检出"}</span>
             <span>{spec.enabled ? "启用同步" : "已停用"}</span>
-          </div>
-        </div>
+          </>}
+        />
       ))}
     </section>}
     </TabPanel></>}

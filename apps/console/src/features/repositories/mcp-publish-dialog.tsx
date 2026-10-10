@@ -1,7 +1,8 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Container, Eye, EyeOff, Hammer, Plus, Rocket, RotateCcw, Settings2, Trash2, Zap } from "lucide-react";
 import type { CatalogMcp, DeploymentEnvOverrides } from "../../model";
 import { FormDialog } from "../../components/form-dialog";
+import { TextField } from "../../components/form-fields";
 import { LOG_DIALOG_PANEL_CLASS } from "../../components/log-dialog";
 import { StatePill } from "./state-pill";
 
@@ -95,16 +96,16 @@ export function McpPublishDialog({ mcp, mcpIdDraft, setMcpIdDraft, deployTag, se
           <section className="mt-5">
             <div className="flex items-center gap-2 text-[13px] font-medium text-ink"><Settings2 size={15} />高级发布设置</div>
             <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="MCP ID（部署 / 路由 ID）" hint={multiEndpoint ? `多端点 MCP 固定为 ${mcp.id}` : idChanged ? `将部署为 ${mcpIdDraft.trim()}` : `默认来自 mcp.yaml：${mcp.id}`}><input value={mcpIdDraft} onChange={(event) => setMcpIdDraft(event.target.value)} placeholder={mcp.id} disabled={multiEndpoint} spellCheck={false} /></Field>
-              <Field label="已有镜像 Tag" hint="仅“部署已有镜像”使用；构建会自动生成 Tag。"><input value={deployTag} onChange={(event) => setDeployTag(event.target.value)} placeholder="例如 20250907-193312" spellCheck={false} /></Field>
-              <Field label="CPU 核数" hint="留空使用 mcp.yaml 声明值或平台默认。"><input value={deployCpus} onChange={(event) => setDeployCpus(event.target.value)} placeholder={declaredResources?.cpus ? String(declaredResources.cpus) : "1"} inputMode="decimal" spellCheck={false} /></Field>
-              <Field label="内存上限" hint="留空使用默认；格式如 512m / 2g。"><input value={deployMemory} onChange={(event) => setDeployMemory(event.target.value)} placeholder={declaredResources?.memory ?? "512m"} spellCheck={false} /></Field>
+              <TextField label="MCP ID（部署 / 路由 ID）" hint={multiEndpoint ? `多端点 MCP 固定为 ${mcp.id}` : idChanged ? `将部署为 ${mcpIdDraft.trim()}` : `默认来自 mcp.yaml：${mcp.id}`} value={mcpIdDraft} onChange={(event) => setMcpIdDraft(event.target.value)} placeholder={mcp.id} disabled={multiEndpoint} spellCheck={false} />
+              <TextField label="已有镜像 Tag" hint="仅“部署已有镜像”使用；构建会自动生成 Tag。" value={deployTag} onChange={(event) => setDeployTag(event.target.value)} placeholder="例如 20250907-193312" spellCheck={false} />
+              <TextField label="CPU 核数" hint="留空使用 mcp.yaml 声明值或平台默认。" value={deployCpus} onChange={(event) => setDeployCpus(event.target.value)} placeholder={declaredResources?.cpus ? String(declaredResources.cpus) : "1"} inputMode="decimal" spellCheck={false} />
+              <TextField label="内存上限" hint="留空使用默认；格式如 512m / 2g。" value={deployMemory} onChange={(event) => setDeployMemory(event.target.value)} placeholder={declaredResources?.memory ?? "512m"} spellCheck={false} />
             </div>
             {declaredVolumes.length > 0 && <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {declaredVolumes.map((volume) => <Field key={volume.name} label={`卷 ${volume.name} 容量`} hint={volume.size ? `mcp.yaml 声明 ${volume.size}；留空则用它。` : "留空使用平台默认。格式如 5Gi / 500Mi。"}>
-                <input value={deployVolumeSizes[volume.name] ?? ""} onChange={(event) => setDeployVolumeSizes({ ...deployVolumeSizes, [volume.name]: event.target.value })} placeholder={volume.size ?? "1Gi"} spellCheck={false} />
-                {invalidVolumeSizeNames.includes(volume.name) && <small className="font-normal leading-[18px] text-danger">容量格式不合法：需要 Kubernetes 容量值，如 5Gi / 500Mi；留空则用声明的值或平台默认。</small>}
-              </Field>)}
+              {declaredVolumes.map((volume) => <TextField key={volume.name} label={`卷 ${volume.name} 容量`} hint={volume.size ? `mcp.yaml 声明 ${volume.size}；留空则用它。` : "留空使用平台默认。格式如 5Gi / 500Mi。"}
+                value={deployVolumeSizes[volume.name] ?? ""} onChange={(event) => setDeployVolumeSizes({ ...deployVolumeSizes, [volume.name]: event.target.value })} placeholder={volume.size ?? "1Gi"} spellCheck={false}
+                error={invalidVolumeSizeNames.includes(volume.name) ? "容量格式不合法：需要 Kubernetes 容量值，如 5Gi / 500Mi；留空则用声明的值或平台默认。" : undefined}
+              />)}
             </div>}
           </section>
 
@@ -144,8 +145,4 @@ export function McpPublishDialog({ mcp, mcpIdDraft, setMcpIdDraft, deployTag, se
             <p className="mt-2 text-xs leading-5 text-muted">普通值会保存到部署记录；Secret 只保存引用，真实值由平台在启动容器前解析。</p>
           </section>
   </FormDialog>;
-}
-
-function Field({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
-  return <label className="flex min-w-0 flex-col gap-2 text-xs font-medium text-copy [&>input]:h-10 [&>input]:w-full [&>input]:rounded-control [&>input]:border [&>input]:border-border [&>input]:bg-surface [&>input]:px-3 [&>input]:text-[13px] [&>input]:text-ink [&>input]:outline-none [&>input:focus]:border-border-strong [&>input:focus]:ring-2 [&>input:focus]:ring-accent/30"><span>{label}</span>{children}<small className="font-normal leading-[18px] text-muted">{hint}</small></label>;
 }

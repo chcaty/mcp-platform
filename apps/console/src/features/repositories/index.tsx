@@ -6,6 +6,8 @@ import { createSelectionRequests } from "../../selection-requests";
 import { primaryTabClass, primaryTabCountClass, primaryTabListClass } from "../../components/common";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
+import { EmptyState } from "../../components/empty-state";
+import { SectionHeading } from "../../components/section-heading";
 import type { BuildJob, CatalogMcp, Deployment, DeploymentEnvOverrides, Pipeline, RepositoryView } from "../../model";
 import { BuildsPanel } from "./builds-panel";
 import { createDeploymentWatch } from "./deployment-watch";
@@ -485,7 +487,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
 
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-[1024px]:overflow-visible">
     {(error || runtimeError) && <InlineNotice className="mb-4" tone="danger">{error || runtimeError}</InlineNotice>}
-    {!selected ? <div className="flex min-h-72 flex-col items-center justify-center p-8 text-center text-copy [&>strong]:text-sm [&>strong]:font-medium [&>strong]:text-ink [&>p]:mt-2 [&>p]:max-w-[520px] [&>p]:text-[13px]"><strong>还没有可访问的仓库</strong><p>{isAdmin ? "先在平台设置中注册 Git 仓库，之后这里会列出扫描到的 MCP。" : "请让平台管理员为当前账号分配仓库中的 MCP。"}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{isAdmin && <button className="primary-button" onClick={onOpenSettings}>前往平台设置</button>}<button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button></div></div> : <>
+    {!selected ? <EmptyState icon={BookOpen} title="还没有可访问的仓库" text={isAdmin ? "先在平台设置中注册 Git 仓库，之后这里会列出扫描到的 MCP。" : "请让平台管理员为当前账号分配仓库中的 MCP。"} action={<>{isAdmin && <button className="primary-button" onClick={onOpenSettings}>前往平台设置</button>}<button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button></>} /> : <>
       <PageIntro
         className="border-b border-border-subtle pb-4"
         eyebrow={<>{selected.spec.auth === "ssh-key" ? "SSH Key" : "HTTPS Token"} · {selected.spec.ref}</>}
@@ -517,7 +519,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
         <TabPanels className="min-h-0 flex-1">
           <TabPanel className="h-full overflow-auto outline-none"><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} selectedMcpId={selectedMcp?.id} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} /></TabPanel>
           <TabPanel className="h-full overflow-auto outline-none">
-            <section><div className="mb-3 flex items-end justify-between gap-3"><div><span className="section-kicker">镜像构建</span><h2 className="mt-1 text-base font-semibold text-ink">构建记录</h2></div><span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span></div><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} readLog={readBuildLog} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={(page) => setBuildPaging({ repoId, page })} /></section>
+            <section><SectionHeading className="mb-3" eyebrow="镜像构建" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} readLog={readBuildLog} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={(page) => setBuildPaging({ repoId, page })} /></section>
           </TabPanel>
           <TabPanel className="h-full overflow-auto outline-none"><DeploymentsPanel deployments={visibleDeployments} builds={repoBuilds} mcps={repoMcps} busy={busy} act={act} onRetry={retryDeployment} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={(page) => setDeploymentPaging({ repoId, page })} /></TabPanel>
           <TabPanel className="h-full overflow-auto outline-none">
