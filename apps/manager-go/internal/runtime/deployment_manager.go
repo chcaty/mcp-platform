@@ -97,6 +97,11 @@ type DeploymentManager struct {
 	// ops serialises state-changing operations per deployment id, so two
 	// concurrent deploys of one instance cannot interleave their persistence.
 	ops *platform.KeyedLock
+	// observationMu guards epochs across observations and state-changing work.
+	// Runtime calls run outside this mutex; only current observations may commit.
+	observationMu    sync.Mutex
+	observationEpoch map[string]uint64
+	activeOperations map[string]bool
 	// podsRefreshedAt is the last opportunistic replica read; podsMu guards it.
 	podsRefreshedAt time.Time
 	podsMu          sync.Mutex
@@ -256,10 +261,23 @@ func (m *DeploymentManager) getOrThrow(ctx context.Context, id string) (*contrac
 
 // runExclusive serialises an operation against one deployment id.
 func (m *DeploymentManager) runExclusive(key string, operation func() error) error {
-	if m.ops == nil {
+	guarded := func() error {
+		m.observationMu.Lock()
+		m.invalidateObservations(key)
+		m.activeOperations[key] = true
+		m.observationMu.Unlock()
+		defer func() {
+			m.observationMu.Lock()
+			m.invalidateObservations(key)
+			delete(m.activeOperations, key)
+			m.observationMu.Unlock()
+		}()
 		return operation()
 	}
-	return m.ops.Run(key, operation)
+	if m.ops == nil {
+		return guarded()
+	}
+	return m.ops.Run(key, guarded)
 }
 
 // sortedDeploymentIDs returns the document's deployment ids in a stable order.

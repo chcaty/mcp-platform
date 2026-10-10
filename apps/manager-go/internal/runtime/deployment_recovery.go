@@ -16,12 +16,18 @@ func (m *DeploymentManager) PrepareRecovery(ctx context.Context) error {
 	if _, err := m.store.Load(ctx); err != nil {
 		return err
 	}
+	m.observationMu.Lock()
+	defer m.observationMu.Unlock()
 	_, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
 		now := deploymentTimestamp()
 		for id, deployment := range document.Deployments {
 			if deployment.State == contracts.DeploymentStopped || deployment.Image == "" || deployment.Runtime == nil {
 				continue
 			}
+			if m.activeOperations[id] {
+				continue
+			}
+			m.invalidateObservations(id)
 			deployment.State = contracts.DeploymentStarting
 			deployment.InternalURL = ""
 			deployment.ContainerID = ""

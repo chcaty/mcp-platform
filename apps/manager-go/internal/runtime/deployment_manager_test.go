@@ -712,8 +712,8 @@ func TestDeploymentManagerRefreshPodsClearsStaleList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("refreshPods() error = %v", err)
 	}
-	if !changed {
-		t.Fatal("losing the instance address should clear the replica list")
+	if changed {
+		t.Fatal("reconcile already cleared the stale replica list")
 	}
 	stored, err = manager.Get(ctx, "weather")
 	if err != nil {

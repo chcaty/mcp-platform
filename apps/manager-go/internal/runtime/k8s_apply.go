@@ -31,16 +31,20 @@ func applyObjects(ctx context.Context, clientset kubernetes.Interface, objects *
 	deployment := objects.deployment
 	existingDeployment, err := clientset.AppsV1().Deployments(deployment.Namespace).Get(ctx, deployment.Name, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
-		if _, err := clientset.AppsV1().Deployments(deployment.Namespace).Create(ctx, deployment, metav1.CreateOptions{}); err != nil {
+		applied, err := clientset.AppsV1().Deployments(deployment.Namespace).Create(ctx, deployment, metav1.CreateOptions{})
+		if err != nil {
 			return fmt.Errorf("creating deployment %s: %w", deployment.Name, err)
 		}
+		objects.deployment = applied
 	} else if err != nil {
 		return fmt.Errorf("reading deployment %s: %w", deployment.Name, err)
 	} else {
 		deployment.ResourceVersion = existingDeployment.ResourceVersion
-		if _, err := clientset.AppsV1().Deployments(deployment.Namespace).Update(ctx, deployment, metav1.UpdateOptions{}); err != nil {
+		applied, err := clientset.AppsV1().Deployments(deployment.Namespace).Update(ctx, deployment, metav1.UpdateOptions{})
+		if err != nil {
 			return fmt.Errorf("updating deployment %s: %w", deployment.Name, err)
 		}
+		objects.deployment = applied
 	}
 
 	if objects.hpa != nil {

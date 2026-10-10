@@ -41,6 +41,21 @@ type DeployResult struct {
 	InternalURL string
 }
 
+// RuntimeObservation is a coherent read of an instance. A non-nil error means
+// unknown, never missing. Empty Pods on a successful read means no replicas.
+type RuntimeObservation struct {
+	Status      RuntimeStatus
+	ContainerID string
+	InternalURL string
+	Pods        []contracts.DeploymentPod
+}
+
+// RuntimeObserver is an optional extension for drivers that can restore runtime
+// identity as well as status. Driver remains compatible with existing providers.
+type RuntimeObserver interface {
+	Observe(context.Context, string, contracts.McpRuntimeSpec) (RuntimeObservation, error)
+}
+
 // LogsOptions selects which logs to read.
 type LogsOptions struct {
 	Lines int
@@ -79,7 +94,8 @@ type Driver interface {
 	Logs(ctx context.Context, id string, options LogsOptions) (LogsResult, error)
 	// ListPods enumerates the directly addressable replicas of an instance so
 	// the Manager can publish a name → URL mapping. A driver that cannot
-	// enumerate replicas returns an empty slice.
+	// enumerate replicas returns an empty slice. Errors mean unknown; a successful
+	// empty result authoritatively clears the previously observed replica set.
 	ListPods(ctx context.Context, id string, spec contracts.McpRuntimeSpec) ([]contracts.DeploymentPod, error)
 }
 

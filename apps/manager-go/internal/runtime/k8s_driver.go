@@ -184,13 +184,19 @@ func (d *KubernetesDriver) Deploy(ctx context.Context, input DeployInput) (Deplo
 	// Resume-from-failure: applying is already idempotent, so the only work
 	// worth skipping on a retry is the rollout wait when it already passed.
 	if input.Resume {
-		available, revision := d.deploymentAvailable(ctx, clientset, namespace, name)
-		if available && (input.ConfigRevision == "" || revision == input.ConfigRevision) {
+		existing, err := clientset.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil && !apierrors.IsNotFound(err) {
+			return DeployResult{}, fmt.Errorf("reading deployment %s for resume: %w", name, err)
+		}
+		if err == nil && len(existing.Spec.Template.Spec.Containers) > 0 &&
+			existing.Spec.Template.Spec.Containers[0].Image == input.Image &&
+			(input.ConfigRevision == "" || existing.Spec.Template.Annotations[configRevisionAnnotation] == input.ConfigRevision) &&
+			rolloutComplete(existing) && rolloutFailure(existing) == nil {
 			url := k8sInternalURL(name, namespace, input.Runtime)
-			log(fmt.Sprintf("[deploy] resume: deployment/%s already Available, skipping re-apply", name))
+			log(fmt.Sprintf("[deploy] resume: deployment/%s rollout complete, skipping re-apply", name))
 			return DeployResult{InternalURL: url}, nil
 		}
-		log("[deploy] resume: rollout not Available yet, re-applying (idempotent)…")
+		log("[deploy] resume: rollout incomplete or changed, re-applying (idempotent)…")
 	}
 
 	objects, err := d.buildObjects(input, namespace)
@@ -219,7 +225,7 @@ func (d *KubernetesDriver) Deploy(ctx context.Context, input DeployInput) (Deplo
 		}
 	}
 
-	if err := d.waitForRollout(ctx, clientset, namespace, name, log); err != nil {
+	if err := d.waitForRollout(ctx, clientset, objects.deployment, log); err != nil {
 		return DeployResult{}, err
 	}
 	log("[deploy] rollout complete, healthy at " + objects.internalURL)
