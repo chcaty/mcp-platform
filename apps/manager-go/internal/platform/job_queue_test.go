@@ -181,3 +181,27 @@ func TestJobQueueLosesNoIdEnqueuedAsDrainsExit(t *testing.T) {
 		}
 	}
 }
+
+// BenchmarkJobQueueBacklog measures enqueue overhead while the only worker is
+// occupied. A bounded worker pool should not launch a goroutine per waiting id.
+func BenchmarkJobQueueBacklog(b *testing.B) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	queue := NewJobQueue(1, func(_ context.Context, id string) {
+		if id == "first" {
+			close(started)
+			<-release
+		}
+	})
+	queue.Enqueue("first")
+	<-started
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		queue.Enqueue(strconv.Itoa(i))
+	}
+	b.StopTimer()
+	close(release)
+	for !queue.Idle() {
+		time.Sleep(time.Millisecond)
+	}
+}

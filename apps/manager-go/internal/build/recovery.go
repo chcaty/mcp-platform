@@ -92,10 +92,5 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 		m.appendLog(id, "[build] re-queued after Manager restart\n")
 		m.queue.Enqueue(id)
 	}
-	// Re-arm a drain while anything is still waiting. Enqueue already starts one
-	// per id, so this is a belt-and-braces guard rather than a requirement.
-	if !m.queue.Idle() {
-		go m.queue.Kick()
-	}
 	return nil
 }

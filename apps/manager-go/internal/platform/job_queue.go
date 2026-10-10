@@ -14,10 +14,9 @@ import (
 // each hold one and differ only in the handler they hand to NewJobQueue.
 //
 // The drain invariant: a job enqueued at the very moment a drain exits is picked
-// up by the next drain instead of being stranded. It holds because a drain
-// releases its slot under the same lock as the empty-queue check, and because
-// Enqueue always starts a drain, so an id appended after that check is seen by
-// the drain Enqueue spawns.
+// up by an existing drain or a new one. Enqueue claims an available slot under
+// the same lock as a drain's empty-queue check. A full queue does not spawn a
+// goroutine for every waiting id.
 //
 // A JobQueue must not be copied after first use.
 type JobQueue struct {
@@ -33,7 +32,7 @@ type JobQueue struct {
 
 // NewJobQueue creates a queue that runs at most concurrency jobs at once.
 // Values below 1 are clamped to 1. handle is called for every id the queue pops,
-// with a context that is deliberately not the enqueuing caller's (see Kick).
+// with a context that is deliberately not the enqueuing caller's.
 func NewJobQueue(concurrency int, handle func(ctx context.Context, id string)) *JobQueue {
 	if concurrency < 1 {
 		concurrency = 1
@@ -41,12 +40,18 @@ func NewJobQueue(concurrency int, handle func(ctx context.Context, id string)) *
 	return &JobQueue{concurrency: concurrency, handle: handle}
 }
 
-// Enqueue appends id and starts a drain.
+// Enqueue appends id and starts a drain only when a slot is available.
 func (q *JobQueue) Enqueue(id string) {
 	q.mu.Lock()
 	q.ids = append(q.ids, id)
+	start := q.active < q.concurrency
+	if start {
+		q.active++
+	}
 	q.mu.Unlock()
-	go q.Kick()
+	if start {
+		go q.drain()
+	}
 }
 
 // Queued reports whether id is already waiting in the queue.
@@ -80,22 +85,7 @@ func (q *JobQueue) Idle() bool {
 	return q.active == 0 && len(q.ids) == 0
 }
 
-// Kick drains the queue while holding one of the concurrency slots. The slot is
-// released under the same lock as the empty-queue check, so a job enqueued at
-// the very moment a drain exits is always picked up by the next drain instead
-// of being stranded.
-//
-// It returns immediately when every slot is taken; the drains that hold them
-// re-check the queue when they finish the job in hand.
-func (q *JobQueue) Kick() {
-	q.mu.Lock()
-	if q.active >= q.concurrency {
-		q.mu.Unlock()
-		return
-	}
-	q.active++
-	q.mu.Unlock()
-
+func (q *JobQueue) drain() {
 	// Background execution must not inherit the caller's request context: a
 	// build or a pipeline outlives the HTTP request that triggered it.
 	ctx := context.Background()
