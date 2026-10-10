@@ -98,7 +98,7 @@ var errUnterminatedQuote = errors.New("unterminated quoted environment value")
 // `n`, where decoding `\\` first would have produced `a\nb` (61 5c 6e 62).
 // strings.ReplaceAll performs exactly that non-overlapping left-to-right pass.
 //
-// Registered divergence (docs/go-rewrite-roadmap.md §7): when the quote is never
+// Registered divergence (docs/archive/go-rewrite-roadmap.md §7): when the quote is never
 // closed, Node never errors — it reads on until a matching quote or the end of
 // the file and keeps the whole text as the value (so one stray quote folds the
 // following lines into a variable), whereas this parser reports the malformed

@@ -3,6 +3,9 @@
 本文面向**写 MCP 的人**。平台运维视角（多副本、HPA、任务表）见
 [MCP 横向扩展](mcp-horizontal-scaling.md)。
 
+当前 Gateway 支持 Tasks 轮询生命周期；`notifications/tasks` 状态推送已列入[需求基线](requirements.md)，
+但完整推送链路尚未交付。本指南以下步骤描述当前可用的轮询路径。
+
 结论先说：**你只需要实现 3 个方法，不需要知道平台跑几个副本。**
 不需要 Redis/PostgreSQL 客户端、不需要 Prometheus 指标、不需要多副本协调、不需要自己实现
 graceful shutdown。任务状态由 Gateway 托管。

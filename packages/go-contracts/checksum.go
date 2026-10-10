@@ -33,7 +33,7 @@ import (
 // on the identifier shapes JSON keys actually take, which is why root collation
 // is the right pin for a platform whose images set no locale.
 //
-// Registered residual difference (docs/go-rewrite-roadmap.md §7): localeCompare
+// Registered residual difference (docs/archive/go-rewrite-roadmap.md §7): localeCompare
 // reads the *runtime* default locale, so a Node process started under a CJK
 // default locale orders Han characters differently from root collation. Measured
 // under LANG=zh_CN.UTF-8, `["中","日"]` sorts as 日 before 中 while root
@@ -414,7 +414,7 @@ func (s *GatewaySnapshot) validateChecksum() error {
 // Negative zero is normalised to `0` and NaN/±Inf to `null`, matching
 // `JSON.stringify`.
 //
-// Known residual difference (registered in docs/go-rewrite-roadmap.md §7): a
+// Known residual difference (registered in docs/archive/go-rewrite-roadmap.md §7): a
 // lone surrogate. `JSON.stringify` emits the escape (`"\ud800"`) because a
 // JavaScript string may hold an unpaired surrogate, while Go's decoder replaces
 // the escape with U+FFFD before this encoder sees it. The received-bytes path

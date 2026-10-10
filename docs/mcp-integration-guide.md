@@ -16,12 +16,13 @@
 
 | 你的 MCP 现在是什么 | 接入方式 | 走哪节 |
 | --- | --- | --- |
-| 代码在 Git 仓库，想让平台构建镜像并部署到 K8s | **Git 仓库托管** | §3.1 |
+| 代码在 Git 仓库，想让平台构建镜像并部署到 Compose 或 Kubernetes | **Git 仓库托管** | §3.1 |
 | 已经有可访问的 Streamable HTTP 地址（含第三方/自建，不在集群里） | **外部 HTTP MCP** | §3.2 |
 | 本机开发调试，想直接跑源码进程、不建镜像 | **本地源码托管** | §3.3 |
 
-三种方式共用同一套清单（`mcp.yaml`）、同一套入口（`/mcp/:serverId`）和同一套权限模型。
-「先本地源码调试、再切 Git 托管上线」是最省事的顺序，因为清单不用改。
+三种方式共用 Gateway 入口（`/mcp/:serverId`）和权限模型。Git 托管与本地源码调试可共用
+`mcp.yaml`；外部 HTTP MCP 通过 Console 或平台配置注册，不要求提供该清单。
+「先本地源码调试、再切 Git 托管上线」可以复用同一份清单。本地源码路径仅用于开发调试。
 
 ---
 
@@ -102,17 +103,7 @@ runtime:
 - 平台构建需要 BuildKit 可用（`buildkitd.enabled=true`，或指向外部健康的构建器——给个占位地址
   通不过 Manager 的启动校验）。
 
-```bash
-# 注册 → 同步扫描 → 构建 → 部署（Manager 管理 API；内网免认证，务必只对内网暴露）
-curl -X PUT  "$MANAGER/api/repositories/weather" -H 'content-type: application/json' \
-  -d '{"url":"ssh://git@git.example.com/team/mcps.git","ref":"main","auth":"ssh-key","enabled":true}'
-curl -X POST "$MANAGER/api/repositories/weather/sync"
-curl -X POST "$MANAGER/api/builds"      -H 'content-type: application/json' -d '{"repoId":"weather"}'
-curl -X POST "$MANAGER/api/deployments" -H 'content-type: application/json' \
-  -d '{"repoId":"weather","mcpId":"weather","tag":"latest"}'
-```
-
-Console 里点同样的流程（仓库 → 同步 → 构建 → 部署），字段一一对应。
+在 Console 中登录有权限的平台账号，依次进入“仓库”注册来源、同步扫描、构建，再从服务目录部署目标 MCP。Manager 管理 API 使用账号 Session；配置 `MANAGER_CONSOLE_TOKEN` 时还要求 Console 入口注入准入凭据。直接对 Manager 发匿名 `curl` 请求不能完成此流程。
 
 ### 3.2 外部 HTTP MCP（已有服务，不动代码）
 

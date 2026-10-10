@@ -20,8 +20,7 @@
 FROM golang:1.26.8 AS build
 
 # GOPROXY is a build arg because the default proxy is unreachable from some
-# intranets; the repository's own .goenv.sh assumes goproxy.cn for the same
-# reason.
+# intranets; Compose can override it for local builds.
 ARG GOPROXY=https://proxy.golang.org,direct
 ENV CGO_ENABLED=0 \
     GOOS=linux \

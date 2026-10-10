@@ -1,0 +1,7 @@
+services:
+  manager-go:
+    environment:
+      MCP_REPOSITORIES_FILE: /etc/mcp/repositories.json
+      MCP_GIT_TOKEN: ${MCP_GIT_TOKEN:-}
+    volumes:
+      - ./repositories.json:/etc/mcp/repositories.json:ro

@@ -50,6 +50,11 @@ helm install mcp deploy/helm/mcp-platform \
   取第一个有效数据库映射。
 - `git.existingSecret`：可选的 Git SSH 私钥 Secret，key 固定为 `private-key`。Manager 扫描仓库与
   构建镜像都读取它。它是**平台级兜底密钥**：只有自己没有部署密钥的仓库才会用到。
+- `git.repositoriesExistingConfigMap`：可选的声明式仓库配置 ConfigMap，需包含 `repositories.json`。
+  启用后仓库定义由文件管理，Console/API 不允许直接增删改；格式、挂载方式与同步边界见
+  [Git 仓库配置与同步](../../../docs/git-repositories.md)。
+- `git.httpsTokenExistingSecret`：可选的 HTTPS Git Token Secret，key 为 `token`，注入为
+  `MCP_GIT_TOKEN`，供仓库配置中的 `secretRef: env:MCP_GIT_TOKEN` 使用。
 - `git.sshSecretRef`：平台级兜底密钥的 secret-ref（`MCP_GIT_SSH_SECRET`），如 `env:GIT_DEPLOY_KEY`
   或 `file:/run/secrets/git/private-key`。留空时回退到 `git.existingSecret`。
 - `git.sshKeyDir` / `git.sshKeyExistingClaim`：部署密钥的存放目录（`MCP_SSH_KEY_DIR`）。留空沿用平台
@@ -305,7 +310,7 @@ gateway:
   127.0.0.1 改成所有接口。
 
 > **未在真实集群验证**：这套 Helm + Go 组合**尚未在真实 Kubernetes 集群上跑过**
-> （见 `docs/go-rewrite-roadmap.md` §3/§4）。上面的默认值来自镜像与 chart 的静态核对，
+> （见 `docs/archive/go-rewrite-roadmap.md` §3/§4）。上面的默认值来自镜像与 chart 的静态核对，
 > 第一次上集群请按「安装」逐步验证，不要当作已验证的生产配置。
 
 ## 注意事项

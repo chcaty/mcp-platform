@@ -46,6 +46,8 @@ type Config struct {
 	SchemaStrict bool
 	// McpSourcesDir is the local MCP source discovery directory.
 	McpSourcesDir string
+	// RepositoriesFile is an optional authoritative repository JSON document.
+	RepositoriesFile string
 	// DataDir is the runtime state directory.
 	DataDir string
 	// LocalProcessStartTimeout bounds how long a supervised local service may

@@ -123,6 +123,10 @@ func (api *ControlAPI) apiRepository(w http.ResponseWriter, r *http.Request) {
 		spec.ID = id
 		view, err := service.Put(ctx, spec)
 		if err != nil {
+			if errors.Is(err, catalog.ErrDeclaredRepositories) {
+				apiError(w, http.StatusConflict, err.Error())
+				return
+			}
 			apiError(w, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -135,6 +139,10 @@ func (api *ControlAPI) apiRepository(w http.ResponseWriter, r *http.Request) {
 
 	case http.MethodDelete:
 		if err := service.Remove(ctx, id); err != nil {
+			if errors.Is(err, catalog.ErrDeclaredRepositories) {
+				apiError(w, http.StatusConflict, err.Error())
+				return
+			}
 			var invalid *catalog.RepositorySpecError
 			if errors.As(err, &invalid) {
 				apiError(w, http.StatusBadRequest, err.Error())

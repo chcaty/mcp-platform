@@ -934,7 +934,7 @@ func TestDocumentChecksumJSONNormalisesNumberSpelling(t *testing.T) {
 }
 
 // TestCanonicalJSONKeyOrderIsLocaleIndependent documents the registered residual
-// difference around localeCompare (docs/go-rewrite-roadmap.md §7).
+// difference around localeCompare (docs/archive/go-rewrite-roadmap.md §7).
 //
 // Node's localeCompare reads the runtime default locale; Go pins ICU root
 // collation (language.Und), which is what the platform's images use. Measured

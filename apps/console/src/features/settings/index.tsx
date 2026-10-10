@@ -64,6 +64,7 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const repositoryEnabled = platformMode?.capabilities.repositories === true;
+  const repositoriesManaged = platformMode?.repositoriesManaged === true;
   const localSupervisorEnabled = platformMode?.capabilities.localSupervisor === true;
   const runtimeInfrastructureEnabled = platformMode?.capabilities.runtimeInfrastructure === true;
 
@@ -302,7 +303,8 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
     {repositoryEnabled && <>
     <TabPanel className="h-full overflow-auto pb-1 outline-none">
 
-    <PageIntro id="repository-settings" className="mb-4 px-1" eyebrow="源码部署 · Git 仓库" title="仓库列表" actions={<button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={15} />新增仓库</button>} />
+    <PageIntro id="repository-settings" className="mb-4 px-1" eyebrow="源码部署 · Git 仓库" title="仓库列表" actions={repositoriesManaged ? undefined : <button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={15} />新增仓库</button>} />
+    {repositoriesManaged && <InlineNotice tone="info">仓库定义由配置文件管理。修改文件并重启 Manager 后生效；这里仍可手动同步。</InlineNotice>}
 
     <FormDialog open={repositoryEditorOpen} onClose={() => { if (!busy) reset(); }} icon={GitBranch} title={editingId ? `编辑仓库 ${editingId}` : "新增源码仓库"} description="配置代码来源、访问凭据和自动同步。" closeLabel="关闭仓库配置" panelClassName="max-w-[760px]" footer={<><button type="button" className="secondary-button" onClick={reset} disabled={busy}>取消</button><button type="button" className="primary-button" onClick={() => void save()} disabled={busy}>{busy ? "处理中…" : editingId ? "保存更新" : "注册仓库"}</button></>}>
           <form className="grid grid-cols-2 items-start gap-4 max-sm:grid-cols-1 [&>label]:flex [&>label]:min-w-0 [&>label]:flex-col [&>label]:gap-1.5 [&>label]:text-xs [&>label]:font-medium [&>label]:text-copy [&>label>span:first-child]:flex [&>label>span:first-child]:items-center [&>label>span:first-child]:gap-2 [&_label_em]:text-xs [&_label_em]:font-normal [&_label_em]:not-italic [&_label_em]:text-muted [&_label_small]:text-xs [&_label_small]:font-normal [&_label_small]:leading-[18px] [&_label_small]:text-muted [&_input]:h-10 [&_input]:w-full [&_input]:rounded-control [&_input]:border [&_input]:border-border [&_input]:bg-surface [&_input]:px-3 [&_input]:text-[13px] [&_input]:text-ink [&_input]:outline-none [&_input:focus]:border-border-strong [&_input:focus]:ring-2 [&_input:focus]:ring-accent/30" onSubmit={(event) => { event.preventDefault(); void save(); }}>
@@ -353,15 +355,15 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
           </form>
     </FormDialog>
 
-    {entries.length === 0 ? <div className="flex min-h-72 flex-col items-center justify-center rounded-card border border-dashed border-border bg-surface p-8 text-center"><strong className="text-sm font-medium text-ink">还没有注册的仓库</strong></div> : <section className="flex flex-col gap-3">
+    {entries.length === 0 ? <div className="flex min-h-72 flex-col items-center justify-center rounded-card border border-dashed border-border bg-surface p-8 text-center"><strong className="text-sm font-medium text-ink">{repositoriesManaged ? "配置文件中暂无仓库" : "还没有注册的仓库"}</strong></div> : <section className="flex flex-col gap-3">
       {entries.map(({ spec }) => (
         <div className={cx("panel repo-card", editingId === spec.id && "border-accent")} key={spec.id}>
           <div className="panel-heading">
             <div><span className="section-kicker">{spec.auth === "ssh-key" ? "SSH Key" : "HTTPS Token"}</span><h2>{spec.displayName ?? spec.id}</h2><p className="mono">{spec.url} · 分支 {spec.ref}</p></div>
             <div className="repo-actions">
-              <button className="secondary-button" onClick={() => startEdit(spec)} disabled={busy}>{editingId === spec.id ? "编辑中" : "编辑"}</button>
+              {!repositoriesManaged && <button className="secondary-button" onClick={() => startEdit(spec)} disabled={busy}>{editingId === spec.id ? "编辑中" : "编辑"}</button>}
               <button className="secondary-button" onClick={() => void sync(spec.id)} disabled={busy || !spec.enabled}>同步</button>
-              <button className="secondary-button danger" onClick={() => void remove(spec.id)} disabled={busy}>删除</button>
+              {!repositoriesManaged && <button className="secondary-button danger" onClick={() => void remove(spec.id)} disabled={busy}>删除</button>}
             </div>
           </div>
           <div className="repo-state">
