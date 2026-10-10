@@ -57,7 +57,7 @@ func (r *Registry) newPodConn(podID, url string, status ConnectionStatus) *podCo
 	if status == "" {
 		status = ConnectionReady
 	}
-	return &podConn{
+	conn := &podConn{
 		podID:  podID,
 		url:    url,
 		status: status,
@@ -71,6 +71,8 @@ func (r *Registry) newPodConn(podID, url string, status ConnectionStatus) *podCo
 			Timeout: r.requestTimeoutOrDefault(),
 		},
 	}
+	conn.owners.Store(1)
+	return conn
 }
 
 func (r *Registry) initializeMCP(ctx context.Context, conn *podConn, config RouteConfig) error {

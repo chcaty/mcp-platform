@@ -3,12 +3,41 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
 
+	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/platform"
 )
+
+const snapshotRevisionHeader = "X-MCP-Snapshot-Revision"
+const snapshotChecksumHeader = "X-MCP-Snapshot-Checksum-SHA256"
+
+// Snapshot confirmation is evidence of the Manager's actual current policy,
+// not an echo of a Gateway's requested revision. Older clients ignore these
+// additive fields; newer clients can bind freshness to the exact applied pair.
+type snapshotConfirmation struct {
+	Revision       int64  `json:"revision,omitempty"`
+	ChecksumSHA256 string `json:"checksumSha256,omitempty"`
+}
+
+func confirmationForSnapshot(snapshot *contracts.GatewaySnapshot) snapshotConfirmation {
+	if snapshot == nil {
+		return snapshotConfirmation{}
+	}
+	return snapshotConfirmation{Revision: snapshot.Revision, ChecksumSHA256: snapshot.ChecksumSHA256}
+}
+
+func writeSnapshotPing(w io.Writer, snapshot *contracts.GatewaySnapshot) error {
+	data, err := json.Marshal(confirmationForSnapshot(snapshot))
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(w, "event: ping\ndata: %s\n\n", data)
+	return err
+}
 
 // handleSnapshotPoll serves the Gateway's snapshot poll: 304 when the caller
 // already holds the current revision, the snapshot otherwise.
@@ -22,6 +51,10 @@ func (s *Server) handleSnapshotPoll(w http.ResponseWriter, r *http.Request) {
 	}
 	since := parseInt64(r.URL.Query().Get("since"))
 	current := s.gateway.Current()
+	if current != nil {
+		w.Header().Set(snapshotRevisionHeader, strconv.FormatInt(current.Revision, 10))
+		w.Header().Set(snapshotChecksumHeader, current.ChecksumSHA256)
+	}
 	if current == nil || current.Revision <= since {
 		w.WriteHeader(http.StatusNotModified)
 		return
@@ -74,7 +107,9 @@ func (s *Server) handleSnapshotStream(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-changed:
 		case <-time.After(30 * time.Second):
-			if _, err := fmt.Fprint(w, "event: ping\ndata: {}\n\n"); err != nil {
+			// Read again at send time: the revision captured before the wait can
+			// be stale when the timer and a publication become ready together.
+			if err := writeSnapshotPing(w, s.gateway.Current()); err != nil {
 				return
 			}
 			flusher.Flush()

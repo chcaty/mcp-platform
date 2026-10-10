@@ -162,6 +162,38 @@ func (n *Node) reconnectRoutes(ctx context.Context) {
 	if doc == nil {
 		return
 	}
-	n.reconciler().reconcile(ctx, doc.Servers)
+	// Unchanged healthy generations require no publication or session churn.
+	needsReconnect := false
+	for _, snapshot := range n.reg.List() {
+		if snapshot.Status != "connected" {
+			needsReconnect = true
+			break
+		}
+		for _, pod := range snapshot.Pods {
+			if !pod.Status.Alive() {
+				needsReconnect = true
+				break
+			}
+		}
+	}
+	if !needsReconnect {
+		return
+	}
+	staged := n.reg.Fork()
+	n.reconcilerFor(staged).reconcile(ctx, doc.Servers)
+	if ctx.Err() != nil {
+		n.discardCandidate(staged)
+		return
+	}
+	n.mu.RLock()
+	authenticator := n.authenticator
+	policy := n.policyIdentity
+	n.mu.RUnlock()
+	next := n.newGeneration(staged, doc, authenticator)
+	next.view.policyIdentity = policy
+	if err := n.publishGeneration(next); err != nil {
+		n.discardCandidate(staged)
+		return
+	}
 	n.signalTaskChange()
 }

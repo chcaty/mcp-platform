@@ -2,14 +2,15 @@ package node
 
 import (
 	"context"
-	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/contracts/identity"
-	"github.com/mcp-platform/gateway/internal/registry"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/contracts/identity"
+	"github.com/mcp-platform/gateway/internal/registry"
 )
 
 func TestReconnectRunsWithUnchangedDocument(t *testing.T) {
@@ -31,12 +32,13 @@ func TestReconnectRunsWithUnchangedDocument(t *testing.T) {
 	if n.reg.Get("s").Status != registry.StatusError {
 		t.Fatal("initial failed connection was not recorded")
 	}
+	publishedDocument := n.document
 	healthy.Store(true)
 	n.startMaintenanceWith(context.Background(), time.Hour, time.Hour, 10*time.Millisecond)
 	defer n.stopMaintenance(context.Background())
 	awaitMaintenance(t, func() bool { return n.reg.Get("s").Status == registry.StatusConnected })
 	n.mu.RLock()
-	same := n.document == document
+	same := n.document == publishedDocument
 	n.mu.RUnlock()
 	if !same {
 		t.Fatal("reconnect replaced the document")
@@ -68,7 +70,10 @@ func TestSlowRouteDoesNotBlockHealthyRouteOrPrematureReadiness(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("slow route did not start")
 	}
-	awaitMaintenance(t, func() bool { return n.reg.Connected("fast") })
+	awaitMaintenance(t, func() bool { return len(fast.seenMethod("initialize")) > 0 })
+	if n.reg.Get("fast") != nil {
+		t.Fatal("prepared route leaked before generation publication")
+	}
 	if got := doServe(t, n, http.MethodGet, "/health/ready", "", nil).Code; got != 503 {
 		t.Fatalf("first snapshot is not applied yet, readiness=%d", got)
 	}

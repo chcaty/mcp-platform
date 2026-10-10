@@ -141,6 +141,7 @@ type podConn struct {
 
 	// In-flight counter for P2C load balancing. Updated atomically.
 	inFlight atomic.Int64
+	owners   atomic.Int64
 
 	// sharedLoad is the cluster-wide number of tasks this replica is working on,
 	// as last read from the shared task store. It is what makes P2C see work
@@ -245,21 +246,15 @@ func (r *Registry) Reload(ctx context.Context, id string, config RouteConfig) er
 		if old != nil {
 			retained = old.connections
 		}
-		r.retireConnections(ctx, &serverEntry{snapshot: ServerSnapshot{Config: config}, connections: newConns}, retained)
+		cleanup, cancel := context.WithTimeout(context.Background(), 2*sessionCleanupTimeout)
+		r.retireConnections(cleanup, &serverEntry{snapshot: ServerSnapshot{Config: config}, connections: newConns}, retained)
+		cancel()
 		return err
 	}
 	// Now take the write lock to swap in the new state.
 	r.mu.Lock()
 	entry := &serverEntry{}
 	r.servers[id] = entry
-	for _, pod := range config.Pods {
-		if conn := newConns[pod.PodID]; conn != nil && conn.status.Alive() {
-			conn.status = ConnectionStatus(pod.Status)
-			if conn.status == "" {
-				conn.status = ConnectionReady
-			}
-		}
-	}
 
 	entry.snapshot.ID = id
 	entry.snapshot.Config = config
@@ -311,7 +306,7 @@ func (r *Registry) Reload(ctx context.Context, id string, config RouteConfig) er
 		entry.snapshot.Pods = append(entry.snapshot.Pods, PodConnection{
 			PodID:  conn.podID,
 			URL:    conn.url,
-			Status: conn.status,
+			Status: entry.connectionStatus(conn),
 		})
 	}
 

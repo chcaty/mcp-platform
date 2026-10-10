@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/gateway/internal/admission"
+	"github.com/mcp-platform/gateway/internal/registry"
 )
 
 // Admit decides whether one call may proceed, and probes the server's capacity
@@ -25,7 +26,7 @@ import (
 //     adds the reservations it still holds itself.
 func (n *Node) Admit(ctx context.Context, serverID string, kind admission.Kind) (*admission.Verdict, error) {
 	capacity, inFlight := n.admissionProbe(serverID)
-	verdict := n.admissionCtrl.Admit(ctx, serverID, kind, capacity, inFlight)
+	verdict := n.admissionCtrl.AdmitWithProbe(ctx, serverID, kind, capacity, inFlight, func() (int, int) { return n.admissionProbe(serverID) })
 	if verdict.Release != nil {
 		// Releasing a slot is the only event that reliably frees one on a
 		// second-scale timescale — neither the shared task backlog nor the route
@@ -60,7 +61,7 @@ func (n *Node) admissionProbe(serverID string) (capacity, inFlight int) {
 
 	// Every replica counts, including one that is draining or terminating: its
 	// work is still in flight, so it still occupies the server.
-	inFlight = n.reg.InFlightForServer(serverID) + n.taskLoadFor(serverID)
+	inFlight = n.totalInFlight(serverID) + n.taskLoadFor(serverID)
 	return capacity, inFlight
 }
 
@@ -115,6 +116,7 @@ func (n *Node) refreshTaskLoads(ctx context.Context) {
 
 // taskLoadFor returns the cached task backlog of one server.
 func (n *Node) taskLoadFor(serverID string) int {
+	n = n.root()
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	return n.serverLoads[serverID]
@@ -148,5 +150,15 @@ func (n *Node) refreshPodLoads(ctx context.Context) {
 	for podID, count := range counts {
 		byPod[podID] = int64(count)
 	}
-	n.reg.SetSharedPodLoads(byPod)
+	// Requests queued under retired generations still need current task loads.
+	root := n.root()
+	root.mu.RLock()
+	registries := []*registry.Registry{root.reg}
+	for generation := range root.generations {
+		registries = append(registries, generation.view.reg)
+	}
+	root.mu.RUnlock()
+	for _, reg := range registries {
+		reg.SetSharedPodLoads(byPod)
+	}
 }

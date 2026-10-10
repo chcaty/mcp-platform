@@ -24,11 +24,15 @@ func (n *Node) serveReadiness(w http.ResponseWriter, _ *http.Request) {
 	n.mu.RLock()
 	hasDoc := n.document != nil
 	n.mu.RUnlock()
-	if hasDoc {
+	if hasDoc && !n.authorizationStale(time.Now()) {
 		writeJSON(w, 200, map[string]string{"status": "ready"})
 		return
 	}
-	writeJSON(w, 503, map[string]string{"status": "not-ready", "reason": "no route snapshot"})
+	reason := "no route snapshot"
+	if hasDoc {
+		reason = "applied authorization policy is stale"
+	}
+	writeJSON(w, 503, map[string]string{"status": "not-ready", "reason": reason})
 }
 
 // serveControlStatus exposes the applied snapshot revision to the Manager. It is
@@ -54,6 +58,11 @@ func (n *Node) serveControlStatus(w http.ResponseWriter, r *http.Request) {
 	state := map[string]any{"revision": n.controlClient.CurrentRevision(), "appliedRevision": n.controlClient.CurrentRevision(), "desiredRevision": n.controlClient.DesiredRevision(), "applying": applying, "routes": routes}
 	if contact := n.controlClient.LastSuccessfulContact(); !contact.IsZero() {
 		state["lastSuccessfulContact"] = contact.Format(time.RFC3339Nano)
+	}
+	state["authorizationMaxStaleMs"] = n.cfg.AuthorizationMaxStale.Milliseconds()
+	state["authorizationStale"] = n.authorizationStale(time.Now())
+	if confirmed := n.controlClient.AppliedPolicyConfirmedAt(); !confirmed.IsZero() {
+		state["appliedPolicyConfirmedAt"] = confirmed.Format(time.RFC3339Nano)
 	}
 	if n.tasks != nil {
 		load := map[string]any{"error": loadError, "available": !updated.IsZero()}

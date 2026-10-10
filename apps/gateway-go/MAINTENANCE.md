@@ -57,16 +57,67 @@ applied the revision. SSE waits at most 10 seconds for headers and 45 seconds
 between received lines; a stale stream is canceled and uses existing polling
 fallback/retry. Time spent applying a snapshot does not consume the idle budget.
 
-### Remaining consistency boundary
+### Coherent request generations
 
-Registry reconciliation remains in-place. Existing requests may observe routes
-from different reconciliation moments, and publication/ACL state is not an atomic
-transaction with all downstream connections. The new document and authenticator
-are published together after reconciliation, but this does not provide global
-snapshot atomicity or rollback of partially reconciled routes after cancellation.
-A full immutable routing generation design and the maximum permitted age of LKG
-authorization are separate policy/architecture work. This change does not alter
-anonymous access, simulated identity, authentication modes, or LKG serving policy.
+Snapshot preparation forks the routing topology and reuses unchanged downstream
+sessions through reference-counted ownership. It deep-copies the incoming policy
+and prepares its authenticator before atomically publishing one routing/policy
+generation. Every MCP and download request captures its generation before body
+parsing or authentication, including publications, grants, task routing, admission
+probes and pod-release callbacks. A blocked old request can finish against the
+old policy/routes while new requests immediately use the new generation. Global
+admission reservations and task-load observations remain shared across overlapping
+generations, and shared downstream connections are counted once.
+
+Fatal preparation errors, cancellation and shutdown rejection leave the active
+generation intact; candidate-only sessions receive bounded independent cleanup.
+An unreachable downstream is instead a valid *unavailable route* in a successfully
+published policy. It must not block an unrelated ACL revocation or fall back to
+an old destination or credentials. Independent reconnect publishes new connection
+health under exactly the existing policy identity. Departed-task/orphan side
+effects run only after publication. This is per-Gateway request coherence, not a
+distributed transaction across Gateways or downstream services.
+
+Retired generations release their sessions after their last request finishes;
+unchanged sessions survive while any generation still owns them. Cleanup has a
+10-second generation budget (session DELETE at most five seconds), and shutdown
+cancels cleanup at its deadline. Remote session deletion is best-effort when a
+peer is unavailable; local ownership and HTTP exchanges are still retired.
+
+### Optional authorization age bound
+
+`GATEWAY_AUTHORIZATION_MAX_STALE_MS=0` is the default and preserves indefinite
+last-known-good serving, including existing anonymous/debug/simulated identities.
+A positive duration explicitly opts into returning 503 for new MCP/download
+requests and readiness once the applied policy lacks recent Manager confirmation.
+Already admitted requests may finish against their captured generation. Negative,
+malformed and overflowing values fail startup rather than disabling the bound.
+
+Confirmation requires the exact applied revision and original validated wire
+checksum, distinct from the Gateway's normalized document checksum. The Manager
+supplies these in snapshot responses, SSE ping data, and the additive
+`X-MCP-Snapshot-Revision` / `X-MCP-Snapshot-Checksum-SHA256` response headers.
+An empty ping, unqualified 304, missing/lower Manager revision or same revision
+with different content cannot renew the policy. A newer desired revision whose
+application failed also prevents old-policy renewal. A fresh new generation does
+not authorize a stale request pinned to another policy identity.
+
+Restoring an LKG never resets authorization age: until a live matching confirmation
+arrives, an opted-in replica fails readiness and new requests. The file retains
+original source-checksum metadata. Older files without that metadata first fetch
+a complete snapshot with `since=0`; only a validated same-revision, same-document
+response can establish source proof. The default-zero mode remains available
+while offline. Legacy Managers with empty pings/unqualified 304s provide no periodic
+proof: full matching snapshots can establish freshness, but quiet streams cannot
+renew it. Upgrade both sides before enabling a continuous age bound.
+
+Manager SSE pings normally arrive every 30 seconds. Choose an age bound above the
+heartbeat interval plus delivery, scheduling and apply budget (for example at
+least 60 seconds for ordinary deployments). Shorter values intentionally risk
+503s on a healthy quiet stream; there is no hidden minimum override. Polling
+fallback uses its configured interval. Control status adds `authorizationStale`,
+`authorizationMaxStaleMs` and `appliedPolicyConfirmedAt` so proof age is separate
+from mere control contact.
 
 ## Verification
 

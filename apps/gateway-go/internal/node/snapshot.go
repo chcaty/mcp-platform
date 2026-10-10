@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/registry"
 	"github.com/mcp-platform/gateway/internal/routing"
 	"github.com/mcp-platform/gateway/internal/store"
 )
@@ -24,20 +25,32 @@ func (n *Node) applySnapshotContext(ctx context.Context, doc *contracts.RoutesDo
 	n.applyingSnapshot = true
 	n.mu.Unlock()
 	defer func() { n.mu.Lock(); n.applyingSnapshot = false; n.mu.Unlock() }()
-	// Validate a candidate without exposing new identity rules before the route
-	// reconciliation finishes. This uses exactly the existing identity builder.
+	detached, err := cloneDocument(doc)
+	if err != nil {
+		return fmt.Errorf("clone route document: %w", err)
+	}
 	candidate := &Node{cfg: n.cfg, jwks: n.jwks}
-	if err := candidate.buildAuthenticator(&doc.ClaimMapping); err != nil {
+	if err := candidate.buildAuthenticator(&detached.ClaimMapping); err != nil {
 		return fmt.Errorf("snapshot claim mapping is unusable: %w", err)
 	}
-	n.reconciler().reconcile(ctx, doc.Servers)
+	staged := n.reg.Fork()
+	published := false
+	defer func() {
+		if !published {
+			n.discardCandidate(staged)
+		}
+	}()
+	previous := n.reg.List()
+	n.reconcilerFor(staged).reconcile(ctx, detached.Servers)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	n.mu.Lock()
-	n.document = doc
-	n.authenticator = candidate.authenticator
-	n.mu.Unlock()
+	if err := n.publishGeneration(n.newGeneration(staged, detached, candidate.authenticator)); err != nil {
+		return err
+	}
+	published = true
+	n.applyTopologyEffects(ctx, previous, detached)
+	doc = detached
 
 	// A multi-replica MCP whose task ownership is not shared cannot route a poll
 	// back to the owning replica. Report it here, where the replica counts are
@@ -101,10 +114,21 @@ func (n *Node) markTaskOrphan(serverID string) {
 	}
 }
 
-func (n *Node) reconciler() routeReconciler {
+func (n *Node) reconcilerFor(reg *registry.Registry) routeReconciler {
 	timeout := n.cfg.ConnectTimeout
 	if timeout <= 0 {
 		timeout = 10 * time.Second
 	}
-	return routeReconciler{registry: n.reg, tasks: n.tasks, onMissing: n.markTaskOrphan, concurrency: 4, routeTimeout: timeout + 30*time.Second}
+	// Task/orphan writes occur only after publication, never during preparation.
+	return routeReconciler{registry: reg, concurrency: 4, routeTimeout: timeout + 30*time.Second}
+}
+func (n *Node) applyTopologyEffects(ctx context.Context, previous []registry.ServerSnapshot, doc *contracts.RoutesDocument) {
+	effects := routeReconciler{registry: n.reg, tasks: n.tasks, onMissing: n.markTaskOrphan}
+	for _, old := range previous {
+		if _, present := doc.Servers[old.ID]; !present {
+			n.markTaskOrphan(old.ID)
+			continue
+		}
+		effects.failTasksOnDepartedPods(ctx, old.ID, podIDs(&old), podIDs(n.reg.Get(old.ID)))
+	}
 }

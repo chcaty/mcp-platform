@@ -26,15 +26,23 @@ import (
 
 // Node is the top-level Gateway data-plane process.
 type Node struct {
-	cfg            *config.Config
-	controlClient  *control.Client
-	reg            *registry.Registry
-	authenticator  *identity.Authenticator
-	jwks           *identity.JWKSClient
-	gatewayHandler *gateway.Handler
-	auditWriter    *audit.Writer
-	limiter        *ratelimit.Limiter
-	admissionCtrl  *admission.Controller
+	policyIdentity    control.PolicyIdentity
+	owner             *Node
+	published         *routingGeneration
+	generations       map[*routingGeneration]struct{}
+	generationWG      sync.WaitGroup
+	retirementContext context.Context
+	retirementCancel  context.CancelFunc
+	closing           bool
+	cfg               *config.Config
+	controlClient     *control.Client
+	reg               *registry.Registry
+	authenticator     *identity.Authenticator
+	jwks              *identity.JWKSClient
+	gatewayHandler    *gateway.Handler
+	auditWriter       *audit.Writer
+	limiter           *ratelimit.Limiter
+	admissionCtrl     *admission.Controller
 	// serverLoads caches each server's task backlog for admission. A background
 	// worker refreshes it independently of snapshots, never per request.
 	serverLoads   map[string]int
@@ -95,7 +103,9 @@ func New(cfg *config.Config) (*Node, error) {
 			"retryAfterMs", cfg.AdmissionRetryAfterMs)
 	}
 
+	retirementContext, retirementCancel := context.WithCancel(context.Background())
 	n := &Node{
+		generations: make(map[*routingGeneration]struct{}), retirementContext: retirementContext, retirementCancel: retirementCancel,
 		cfg: cfg,
 		reg: registry.New(
 			registry.WithConnectTimeout(cfg.ConnectTimeout),
@@ -211,6 +221,9 @@ func (n *Node) ServeErrors() <-chan error { return n.serveErr }
 
 // Close gracefully shuts down the node.
 func (n *Node) Close(ctx context.Context) error {
+	n.mu.Lock()
+	n.closing = true
+	n.mu.Unlock()
 	if n.controlCancel != nil {
 		n.controlCancel()
 	}
@@ -228,6 +241,7 @@ func (n *Node) Close(ctx context.Context) error {
 	if n.server != nil {
 		shutdownErr = n.server.Shutdown(ctx)
 	}
+	generationErr := n.closeGenerations(ctx)
 	cleanupErr := n.reg.CloseAllContext(ctx)
 	if n.learned != nil {
 		_ = n.learned.Close()
@@ -237,5 +251,5 @@ func (n *Node) Close(ctx context.Context) error {
 	}
 	n.auditWriter.Close()
 
-	return errors.Join(shutdownErr, cleanupErr)
+	return errors.Join(shutdownErr, cleanupErr, generationErr)
 }

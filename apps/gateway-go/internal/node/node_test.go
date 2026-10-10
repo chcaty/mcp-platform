@@ -242,14 +242,10 @@ func newTestNode(t *testing.T, mutate func(*config.Config)) *Node {
 	n.mu.Unlock()
 
 	t.Cleanup(func() {
-		// Note: Node.Close() cannot be used here — it blocks forever unless
-		// Start() ran, because control.Client.Close waits on a `done` channel
-		// that only the subscription loop closes (control/client.go:77-82).
-		// See the report; pinned as a lifecycle gap.
-		_ = n.auditWriter.Close()
-		n.reg.CloseAll()
-		if n.tasks != nil {
-			_ = n.tasks.Close()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := n.Close(ctx); err != nil {
+			t.Error(err)
 		}
 	})
 	return n

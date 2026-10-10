@@ -104,10 +104,11 @@ type Config struct {
 	RequestTimeout time.Duration `env:"MCP_REQUEST_TIMEOUT_MS"`
 
 	// Behaviour
-	SpreadStatelessCalls bool
-	MetricsEnabled       bool
-	Production           bool
-	ReconnectInterval    time.Duration `env:"GATEWAY_RECONNECT_INTERVAL_MS"`
+	SpreadStatelessCalls  bool
+	MetricsEnabled        bool
+	Production            bool
+	ReconnectInterval     time.Duration `env:"GATEWAY_RECONNECT_INTERVAL_MS"`
+	AuthorizationMaxStale time.Duration `env:"GATEWAY_AUTHORIZATION_MAX_STALE_MS"`
 
 	// Host routing
 	HostRoutes map[string]string
@@ -172,6 +173,9 @@ func (c *Config) IntranetIdentity() *contracts.UserContext {
 }
 
 func (c *Config) validate() error {
+	if c.AuthorizationMaxStale < 0 {
+		return fmt.Errorf("GATEWAY_AUTHORIZATION_MAX_STALE_MS must not be negative")
+	}
 	if err := c.validateOAuth(); err != nil {
 		return err
 	}
