@@ -1,0 +1,150 @@
+{
+  "apiVersion": "mcp-platform.io/gateway-control/v1",
+  "kind": "GatewaySnapshot",
+  "revision": 42,
+  "document": {
+    "version": 1,
+    "generatedAt": "2026-01-15T08:30:00.000Z",
+    "grants": [
+      {
+        "subjectType": "authenticated",
+        "subjectId": "*",
+        "serverId": "*",
+        "actions": [
+          "discover",
+          "call"
+        ]
+      },
+      {
+        "subjectType": "group",
+        "subjectId": "platform-eng",
+        "serverId": "weather",
+        "actions": [
+          "call",
+          "manage"
+        ]
+      },
+      {
+        "subjectType": "role",
+        "subjectId": "mcp-admin",
+        "serverId": "github",
+        "actions": [
+          "discover"
+        ]
+      },
+      {
+        "subjectType": "user",
+        "subjectId": "user-123",
+        "serverId": "weather",
+        "actions": [
+          "discover",
+          "call"
+        ]
+      }
+    ],
+    "claimMapping": {
+      "username": "preferred_username",
+      "email": "email",
+      "tenantId": "tenant_id",
+      "groups": "groups",
+      "roles": "realm_access.roles",
+      "department": {
+        "source": "wecom_department_ids",
+        "strategy": "priority",
+        "priorityIds": [
+          7,
+          3
+        ],
+        "onNoMatch": "omit"
+      }
+    },
+    "servers": {
+      "weather": {
+        "displayName": "Weather",
+        "url": "http://weather.mcp.svc.cluster.local:8080",
+        "pods": [
+          {
+            "podId": "weather-7d9f-abc",
+            "url": "http://10.0.0.7:8080",
+            "status": "ready"
+          },
+          {
+            "podId": "weather-7d9f-def",
+            "url": "http://10.0.0.8:8080",
+            "status": "draining"
+          }
+        ],
+        "transport": "http",
+        "expose": true,
+        "headers": {
+          "X-Tenant": "acme"
+        },
+        "authentication": {
+          "type": "bearer",
+          "secretRef": "env:WEATHER_TOKEN"
+        },
+        "capabilityRevision": "sha256:abc123",
+        "autoscaling": {
+          "targetActiveTasksPerReplica": 5
+        }
+      },
+      "github": {
+        "displayName": "GitHub MCP",
+        "url": "https://mcp.internal.example/github",
+        "transport": "http",
+        "expose": false,
+        "headers": {
+          "X-Trace": "on"
+        },
+        "authentication": {
+          "type": "api-key",
+          "secretRef": "file:/run/secrets/github",
+          "header": "X-API-Key"
+        },
+        "capabilityRevision": "sha256:def456",
+        "autoscaling": {
+          "targetActiveTasksPerReplica": 2.5
+        }
+      }
+    },
+    "publications": {
+      "weather-plus": {
+        "displayName": "Weather Plus",
+        "revision": 3,
+        "tools": [
+          {
+            "exposedName": "get_forecast",
+            "sourceServerId": "weather",
+            "sourceToolName": "forecast",
+            "title": "Forecast",
+            "description": "Seven day forecast",
+            "descriptorSha256": "sha256:111aaa",
+            "descriptor": {
+              "name": "forecast",
+              "description": "Seven day forecast",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  },
+                  "days": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "city"
+                ]
+              },
+              "annotations": {
+                "readOnlyHint": true,
+                "maxDays": 10
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "checksumSha256": "56310be5c4e86ac4ec6b3f43817c2e3f4cd2a470f2f10c28e1517df34388336a"
+}

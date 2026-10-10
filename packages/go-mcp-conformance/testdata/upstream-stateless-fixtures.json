@@ -1,0 +1,636 @@
+{
+  "commit": "c37eec888e1c6ff140af79987a40008548b7cc5f",
+  "capabilities": {
+    "tools": {}
+  },
+  "supportedVersions": [
+    "2026-07-28"
+  ],
+  "cases": [
+    {
+      "name": "valid-without-optional-client-info",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "route",
+        "id": 7,
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "missing-version-header",
+      "request": {
+        "headers": {},
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "reject",
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "error": {
+            "code": -32020,
+            "message": "Missing MCP-Protocol-Version header"
+          }
+        }
+      }
+    },
+    {
+      "name": "empty-version-header",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": ""
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "reject",
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "error": {
+            "code": -32020,
+            "message": "Missing MCP-Protocol-Version header"
+          }
+        }
+      }
+    },
+    {
+      "name": "missing-params",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list"
+        }
+      },
+      "expected": {
+        "kind": "reject",
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params: missing _meta keys: io.modelcontextprotocol/protocolVersion, io.modelcontextprotocol/clientCapabilities"
+          }
+        }
+      }
+    },
+    {
+      "name": "missing-meta",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {}
+        }
+      },
+      "expected": {
+        "kind": "reject",
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params: missing _meta keys: io.modelcontextprotocol/protocolVersion, io.modelcontextprotocol/clientCapabilities"
+          }
+        }
+      }
+    },
+    {
+      "name": "null-meta",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {
+            "_meta": null
+          }
+        }
+      },
+      "expected": {
+        "kind": "reject",
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params: missing _meta keys: io.modelcontextprotocol/protocolVersion, io.modelcontextprotocol/clientCapabilities"
+          }
+        }
+      }
+    },
+    {
+      "name": "missing-io.modelcontextprotocol/protocolVersion",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "reject",
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params: missing _meta keys: io.modelcontextprotocol/protocolVersion"
+          }
+        }
+      }
+    },
+    {
+      "name": "null-io.modelcontextprotocol/protocolVersion",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": null,
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "reject",
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "error": {
+            "code": -32020,
+            "message": "MCP-Protocol-Version header does not match _meta.protocolVersion"
+          }
+        }
+      }
+    },
+    {
+      "name": "missing-io.modelcontextprotocol/clientCapabilities",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28"
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "reject",
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params: missing _meta keys: io.modelcontextprotocol/clientCapabilities"
+          }
+        }
+      }
+    },
+    {
+      "name": "null-io.modelcontextprotocol/clientCapabilities",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": null
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "route",
+        "id": 7,
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": null
+          }
+        }
+      }
+    },
+    {
+      "name": "mismatched-version",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2025-11-25",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "reject",
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "error": {
+            "code": -32020,
+            "message": "MCP-Protocol-Version header does not match _meta.protocolVersion"
+          }
+        }
+      }
+    },
+    {
+      "name": "unsupported-2025-11-25",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2025-11-25"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2025-11-25",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "reject",
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "error": {
+            "code": -32022,
+            "message": "Unsupported protocol version",
+            "data": {
+              "supported": [
+                "2026-07-28"
+              ],
+              "requested": "2025-11-25"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "unsupported-draft",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "draft"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "draft",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "reject",
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "error": {
+            "code": -32022,
+            "message": "Unsupported protocol version",
+            "data": {
+              "supported": [
+                "2026-07-28"
+              ],
+              "requested": "draft"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "unsupported-2099-01-01",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2099-01-01"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2099-01-01",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "reject",
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "error": {
+            "code": -32022,
+            "message": "Unsupported protocol version",
+            "data": {
+              "supported": [
+                "2026-07-28"
+              ],
+              "requested": "2099-01-01"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "server/discover",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "server/discover",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "handled",
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "result": {
+            "supportedVersions": [
+              "2026-07-28"
+            ],
+            "capabilities": {
+              "tools": {}
+            },
+            "_meta": {
+              "io.modelcontextprotocol/serverInfo": {
+                "name": "conformance-mock-server",
+                "version": "1.0.0"
+              }
+            },
+            "resultType": "complete",
+            "ttlMs": 0,
+            "cacheScope": "private"
+          }
+        }
+      }
+    },
+    {
+      "name": "initialize",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "initialize",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "route",
+        "id": 7,
+        "method": "initialize",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "unknown/method",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "unknown/method",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "route",
+        "id": 7,
+        "method": "unknown/method",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "notifications/initialized",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "notifications/initialized",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "route",
+        "id": 7,
+        "method": "notifications/initialized",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "missing-id",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "route",
+        "id": null,
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    },
+    {
+      "name": "string-id",
+      "request": {
+        "headers": {
+          "mcp-protocol-version": "2026-07-28"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": "request",
+          "method": "tools/list",
+          "params": {
+            "_meta": {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientCapabilities": {}
+            }
+          }
+        }
+      },
+      "expected": {
+        "kind": "route",
+        "id": "request",
+        "method": "tools/list",
+        "params": {
+          "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {}
+          }
+        }
+      }
+    }
+  ]
+}

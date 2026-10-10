@@ -1,0 +1,85 @@
+/me:
+  get:
+    summary: Get the current Console management account
+    operationId: getCurrentUser
+    responses:
+      "200":
+        description: The management identity associated with the session cookie. It is not the simulated MCP user.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/PlatformManagementIdentity
+/platform/tools/platform_get_current_user/call:
+  post:
+    summary: Resolve the Playground simulated MCP user
+    operationId: callPlatformCurrentUserTool
+    parameters:
+      - $ref: ../openapi.yaml#/components/parameters/SimulatedUserAuthorization
+    requestBody:
+      $ref: ../openapi.yaml#/components/requestBodies/JsonObject
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+      "401":
+        $ref: ../openapi.yaml#/components/responses/Error
+/settings/mode:
+  get:
+    summary: Get the hosting mode
+    operationId: getHostingMode
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/settings/infra-status:
+  get:
+    summary: Get infrastructure status
+    operationId: getInfrastructureStatus
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/settings/ssh-public-key:
+  get:
+    summary: Get the effective SSH public key
+    operationId: getSshPublicKey
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+  post:
+    summary: Resolve an SSH public key
+    operationId: resolveSshPublicKey
+    requestBody:
+      $ref: ../openapi.yaml#/components/requestBodies/JsonObject
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+/access-grants:
+  get:
+    summary: List access grants
+    operationId: listAccessGrants
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonArray
+  put:
+    summary: Replace access grants
+    operationId: putAccessGrants
+    requestBody:
+      $ref: ../openapi.yaml#/components/requestBodies/JsonArray
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonArray
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+/audit:
+  get:
+    summary: List audit events
+    operationId: listAuditEvents
+    parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonArray

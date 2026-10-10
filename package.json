@@ -1,0 +1,41 @@
+{
+  "name": "mcp-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "bootstrap": "npm install",
+    "console:build": "npm run build --workspace @mcp-platform/console",
+    "dev:console": "npm run dev --workspace @mcp-platform/console",
+    "dev:all": "node scripts/run-dev-all.mjs",
+    "dev": "node scripts/run-dev-all.mjs",
+    "dev:source": "npm run dev:all",
+    "contracts:lint": "redocly lint contracts/openapi/manager/v1/openapi.yaml --extends=minimal",
+    "contracts:generated": "node scripts/check-generated-api.mjs",
+    "contracts:check": "npm run contracts:lint && npm run contracts:generated",
+    "go:check": "node scripts/check-go.mjs",
+    "go:check:fast": "node scripts/check-go.mjs --no-race",
+    "docker:build": "node scripts/build-images.mjs",
+    "docker:config": "docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml config",
+    "docker:up": "docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml up -d --build",
+    "docker:down": "docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml down",
+    "migrate:state": "node scripts/migrate-state.mjs",
+    "test": "npm run test --workspace @mcp-platform/console",
+    "check": "npm run contracts:check && npm run check --workspace @mcp-platform/console && npm run go:check"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/conformance": "^0.1.16",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@redocly/cli": "^2.52.1",
+    "vite": "^8.3.0"
+  },
+  "engines": {
+    "node": ">=22.7.5"
+  }
+}

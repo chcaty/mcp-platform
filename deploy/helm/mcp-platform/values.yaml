@@ -1,0 +1,512 @@
+# Default values for mcp-platform.
+#
+# The platform has exactly two roles:
+#   manager  one replica, control plane + execution plane + management UI
+#   gateway  N replicas, stateless MCP data plane
+#
+# Images are built from deploy/docker/Dockerfile.manager-go and
+# deploy/docker/Dockerfile.gateway-go. The platform is Go-only: the Node
+# implementation has been removed from the repository, so there is no Node image
+# to deploy any more.
+
+# ---------------------------------------------------------------------------
+# Required values — everything else has a working default. Full failure modes:
+# docs/k8s-postgres-deployment.md §0.1.
+#   image.repository / image.tag              Manager image you pushed
+#   gatewayImage.repository / .tag            Gateway image, same tag
+#   imageNamespace                            MCP build-artifact registry namespace
+#   manager.database.existingSecret (or .url) paired with state.enabled=false
+#   auth.existingSecret — or auth.internalServiceToken + auth.gatewayControlToken
+#     (+ auth.gatewayDownloadSecret) to let the chart create the Secret
+#   auth.mode; the three auth.keycloak* values when auth.mode=keycloak
+#   gateway.publicBaseUrl                     real external Gateway origin
+# Conditionally required: manager.dockerConfigSecret (authenticated registry
+# push), git.existingSecret (private Git), imagePullSecrets +
+# runtime.imagePullSecret (private image registries), buildkitd.address
+# (buildkitd.enabled=false), *storageClassName fields (no default
+# StorageClass), gateway.resources.requests.cpu (autoscaling enabled).
+# ---------------------------------------------------------------------------
+image:
+  repository: mcp-platform/manager-go
+  tag: latest
+  pullPolicy: IfNotPresent
+
+gatewayImage:
+  repository: mcp-platform/gateway-go
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# Pull secret names for all platform service images (e.g. a Harbor robot secret).
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+auth:
+  # Prefer an externally managed Secret in production. Required keys:
+  #   internal-service-token, gateway-control-token, gateway-download-secret,
+  #   manager-gateway-token (unless auth.mode=none)
+  # Optional keys:
+  #   gateway-download-secret-previous (accepted during a signing-key rotation)
+  existingSecret: ""
+  # keycloak (platform verifies JWKS; requires the three KEYCLOAK_* values),
+  # trusted-gateway (JWT validated by an upstream ingress/gateway; always
+  # requires a Bearer JWT), or none (trusted intranet with no user
+  # authentication). Service-to-service authentication is configured separately
+  # and is never disabled by this value.
+  mode: trusted-gateway
+  keycloakIssuer: ""
+  keycloakAudience: ""
+  keycloakJwksUri: ""
+  internalServiceToken: ""
+  # Service-to-service credential for /internal/snapshot and the shared
+  # learned-resource table. Independent of auth.mode. Generate: openssl rand -hex 32
+  gatewayControlToken: ""
+  # Optional OIDC service-account JWT used by Manager for MCP capability
+  # discovery. Empty reuses gatewayControlToken as an internal read-only token.
+  managerGatewayToken: ""
+  gatewayDownloadSecret: ""
+  # Optional previous signing key, still accepted for verification during a
+  # rotation window. Leave empty outside a rotation.
+  gatewayDownloadSecretPrevious: ""
+  # Identity used by auth.mode=none. Manager and Gateway must agree.
+  anonymousSubject: intranet-user
+  anonymousRoles: mcp-admin
+
+git:
+  # Optional Secret for Manager catalog sync and image builds.
+  # It must contain an unencrypted OpenSSH private key under "private-key".
+  # This is the platform-wide *fallback* key: only repositories that have no
+  # deploy key of their own use it. A repository registered as SSH Key in the
+  # Console gets its own pair (设置 → Git 仓库 → 生成密钥对) which outranks it —
+  # Gitea and friends attach a deploy key to exactly one repository, so a single
+  # shared key cannot serve several of them.
+  existingSecret: ""
+  # Secret reference of the platform-wide fallback key (MCP_GIT_SSH_SECRET),
+  # e.g. "env:GIT_DEPLOY_KEY" or "file:/run/secrets/git/private-key". Empty falls
+  # back to existingSecret above.
+  sshSecretRef: ""
+  # Directory holding the platform key and each repository's own key pair
+  # (MCP_SSH_KEY_DIR). Empty keeps the platform default <MCP_DATA_DIR>/ssh —
+  # the state volume when state.enabled=true — and needs no extra volume, so
+  # leave it empty unless the key material has to live outside the state volume.
+  sshKeyDir: ""
+  # Pre-created PersistentVolumeClaim mounted at sshKeyDir. ReadWriteOnce is
+  # enough: Manager is a single replica with strategy=Recreate. Required as soon
+  # as sshKeyDir leaves /app/state — otherwise the private keys live on the
+  # container filesystem and a restart regenerates them, silently invalidating
+  # the public keys already configured on the Git hosts.
+  sshKeyExistingClaim: ""
+
+# Image namespace used for MCP builds (registry host[:port]/project).
+imageNamespace: registry.example.com/mcp
+# Display name of the image builder shown on the Settings page. There is no
+# longer a builder *object* to create: the Manager speaks the BuildKit gateway
+# protocol to buildkitd.address directly, and this name is only the label the
+# status strip reports (IMAGE_BUILDER).
+imageBuilder: mcp-builder
+
+# Manager is the single container for both control plane and execution plane.
+# It handles API requests, catalog sync, image builds (via BuildKit), and
+# MCP pod lifecycle management through the Kubernetes runtime driver. The built
+# management UI bundle is embedded in the image and served from the same port.
+# The Manager image carries no CLI at all: the Kubernetes runtime driver and the
+# Gateway node discovery go through client-go and read the mounted service
+# account directly (see docs/go-rewrite-roadmap.md §7), the Docker driver goes
+# through the Engine API, image builds go through the BuildKit gateway API
+# (github.com/moby/buildkit/client), and catalog synchronization goes through
+# go-git with SSH keys parsed in process. It does need manager.serviceAccount
+# with automountServiceAccountToken, or workloads are silently never created
+# while the management API keeps answering normally.
+manager:
+  # Must stay 1: Manager owns desired state and runs the execution plane.
+  replicas: 1
+  port: 8080
+  # Pod/container user. The Go Manager image is distroless-based and runs as
+  # `nonroot` (uid/gid 65532), so these defaults match it. State, the Git deploy
+  # keys and the local-process runtime directories are all written by this user,
+  # so a mismatch shows up as an unwritable volume rather than as a permission
+  # error at start.
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  builderName: mcp-builder
+  # Automatic retries when pushing a freshly built image to the registry.
+  # A "failed to resolve source metadata for python:3.12-slim" style timeout is
+  # NOT a push failure: buildkitd cannot reach Docker Hub, so raising this does
+  # not help — set buildkitd.config registry mirrors instead.
+  buildPushRetries: 2
+  # Builds and build+deploy pipelines allowed to overlap. Each build materialises
+  # the pinned commit into its own source snapshot, so builds of one repository
+  # no longer share a checkout. 1 = strictly serial (previous behaviour). The shared
+  # buildkitd daemon is the real ceiling: raise this together with
+  # buildkitd.resources when the node has CPU to spare, and expect base-image
+  # pulls and layer pushes to contend for the same network.
+  buildConcurrency: 1
+  # Gateway data-plane nodes shown on the Settings page (probed with /health).
+  # Comma separated, optionally labeled, e.g.
+  #   gateway-1=http://mcp-mcp-platform-gateway-0:8090,gateway-2=http://mcp-mcp-platform-gateway-1:8090
+  # Empty = probe the gateway Service once (Gateway > replicas > 1 only shows
+  # one of the replicas unless an explicit pod list is given). The first entry
+  # (or, when empty, GATEWAY_INTERNAL_URL) is also what the Console service page
+  # offers as the in-cluster Gateway call entry (`<entry>/mcp`), so keep it
+  # namespace-qualified (`<fullname>-gateway.<namespace>.svc:<port>`).
+  gatewayNodes: ""
+  # Logical execution domain used to scope the Kubernetes runtime driver.
+  environmentId: default
+  # kubernetes only. The Manager runs as a pod and probes deployed MCP
+  # containers on the docker bridge IP, so a node-local Docker daemon is not
+  # reachable; use the Docker Compose deployment for the docker driver.
+  provider: kubernetes
+  # Kubernetes Secret with key "config.json" (a Docker CLI config file) holding
+  # registry credentials. It is mounted read-only at DOCKER_CONFIG and consumed
+  # twice: by the BuildKit session auth provider for image pushes, and by the
+  # Engine API client for image pulls during deployment.
+  dockerConfigSecret: ""
+  # Extra /etc/hosts entries for the Manager Pod (same shape as
+  # buildkitd.hostAliases). Only needed when Manager itself must reach a name
+  # that lives in the *nodes'* /etc/hosts, e.g. a private Git host used for
+  # catalog sync and builds.
+  hostAliases: []
+  # Optional PostgreSQL state backend. With both fields empty Manager uses the
+  # default JSON backend on the state volume, so state.enabled must stay true.
+  # Configure one of them and set state.enabled=false to keep all state in an
+  # external database instead.
+  database:
+    # Secret containing the connection string under the key below.
+    existingSecret: ""
+    secretKey: database-url
+    # Inline connection string for non-sensitive/local setups. Prefer the Secret.
+    url: ""
+    # One-time import of legacy JSON state files on first boot. Leave false.
+    migrateJson: false
+  # Days of audit history kept in the partitioned mcp_platform.audit_event log
+  # (PostgreSQL backend only). The Manager drops whole day partitions past the
+  # cutoff on boot and hourly; 0 keeps every partition forever. Ignored by the
+  # JSON backend, where audit stays in the JSONL file under the state volume.
+  auditRetentionDays: 90
+  # Request body size limit in bytes (MAX_JSON_BODY_BYTES). Raise for large
+  # file uploads; the platform default is 16MiB.
+  maxJsonBodyBytes: 16777216
+  # How long the Manager waits for the Gateway to apply a freshly published
+  # route snapshot and re-read tools/resources/prompts (GATEWAY_APPLY_TIMEOUT_MS).
+  gatewayApplyTimeoutMs: 15000
+  # Wall-clock budget for a single image build, ms (MCP_BUILD_TIMEOUT_MS).
+  buildTimeoutMs: 1200000
+  # How long a deployed MCP instance may take to become healthy, ms
+  # (MCP_DEPLOY_HEALTH_TIMEOUT_MS).
+  deployHealthTimeoutMs: 120000
+
+buildkitd:
+  enabled: true
+  # Required external tcp:// or unix:// endpoint when enabled=false.
+  address: ""
+  image:
+    repository: moby/buildkit
+    # Rootless mode uses the "rootless" moving tag; to pin, use an explicit
+    # "<version>-rootless" tag (a plain version tag is the rootful image and the
+    # chart refuses to render rootless=true with it).
+    tag: latest
+  port: 1234
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  # Run the daemon as non-root (moby/buildkit rootless image). Use when
+  # privileged pods are not allowed; requires unprivileged user namespaces on
+  # the nodes.
+  rootless: false
+  # Rootful BuildKit normally needs privileged mode for snapshot mounts.
+  # Set rootless=true and privileged=false where privileged pods are forbidden.
+  privileged: true
+  cache:
+    enabled: true
+    storageClassName: ""
+    size: 20Gi
+  # Optional buildkitd.toml content (registry mirrors, TLS, credentials baked
+  # into the daemon). Most setups can leave this empty and let Manager pass
+  # registry credentials per build session, from the Secret mounted at
+  # DOCKER_CONFIG (manager.dockerConfigSecret).
+  # 国内 Docker Hub 加速示例(基础镜像 FROM 拉取):
+  # config: |
+  #   [registry."docker.io"]
+  #     mirrors = ["https://docker.m.daocloud.io", "https://docker.1ms.run"]
+  config: ""
+  # Extra /etc/hosts entries for the buildkitd Pod, e.g.
+  #   hostAliases:
+  #     - ip: 10.0.0.10
+  #       hostnames: ["easzlab.io.local"]
+  # A registry hostname that exists only in the *nodes'* /etc/hosts (the
+  # kubespray/kubeasz local registries, e.g. easzlab.io.local:5000) is invisible
+  # inside a Pod: pods resolve through CoreDNS/NodeLocalDNS and never read a
+  # node's /etc/hosts, so the push fails with
+  #   dial tcp: lookup easzlab.io.local on 169.254.20.10:53: no such host
+  # Do NOT copy the nodes' value when it is 127.0.0.1. kubeasz's ezdown writes
+  # "127.0.0.1 easzlab.io.local" into every node's /etc/hosts while running its
+  # local_registry container with --network host, so the registry really listens
+  # on the node's 0.0.0.0:5000 — use that host's LAN IP here. Inside a Pod
+  # 127.0.0.1 is the Pod itself. Or skip DNS entirely with <ip>:<port> in
+  # imageNamespace + buildkitd.config's [registry."<ip>:<port>"] section, but
+  # only if the nodes' containerd/docker insecure-registries allowlist covers
+  # that IP too (kubeasz only allows the name easzlab.io.local:5000).
+  hostAliases: []
+
+gateway:
+  replicas: 2
+  port: 8090
+  # See manager.runAsUser: the Go Gateway image is distroless and runs as
+  # `nonroot` (uid/gid 65532).
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  # External Gateway origin used in signed file download links, and shown as the
+  # public MCP call address on the Console service page. Leave empty (or keep an
+  # unfilled placeholder) when the Gateway has no external entry: the Console then
+  # lists the in-cluster addresses only, instead of handing out a host nobody
+  # outside can reach.
+  publicBaseUrl: https://mcp-gateway.example.com
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  # Rolling updates keep at least one replica serving at all times.
+  strategy:
+    maxUnavailable: 0
+    maxSurge: 1
+  # Seconds between SIGTERM and SIGKILL; must exceed the longest in-flight MCP
+  # call / SSE stream so a terminating replica can drain.
+  terminationGracePeriodSeconds: 60
+  # Seconds to stay in Endpoints after shutdown starts, so load balancers stop
+  # sending new requests before the process closes its listener. The Go Gateway
+  # image is distroless, so the default 0 omits the preStop hook entirely: the
+  # hook runs `sh`, which that image does not contain. Raise this only if you
+  # substitute an image that ships a shell.
+  preStopSleepSeconds: 0
+  # Spread replicas across nodes so a single node loss cannot take them all.
+  topologySpread:
+    enabled: true
+  # PodDisruptionBudget: voluntary disruptions (drain/upgrade) keep one replica.
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  # Horizontal Pod Autoscaler. CPU is a lagging signal for an IO-bound proxy;
+  # prefer a custom metric (in-flight requests) once a metrics adapter exists.
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  # Cross-replica state (dynamic resource ownership). Strongly recommended for
+  # reliable multi-replica operation: without it the Gateway mirrors through the
+  # Manager instead (consistent while it is up, but lost on a Manager restart).
+  # When every field below is empty and manager.database is configured, Gateway
+  # reuses the Manager database automatically. Sharing the platform database is
+  # fine: the table is created by the Manager (the platform's migration owner),
+  # so the Gateway needs no DDL privileges and a dedicated role with
+  # SELECT/INSERT/UPDATE/DELETE on this one table is enough when isolation is
+  # wanted.
+  database:
+    # Secret containing the connection string under the key below. Overrides the
+    # Manager database when set (e.g. a restricted mcp_gateway role).
+    existingSecret: ""
+    secretKey: database-url
+    # Inline connection string for non-sensitive/local setups. Prefer the Secret.
+    url: ""
+    # Fully-qualified table. Defaults to the platform schema.
+    table: mcp_platform.learned_resource
+  # Platform-hosted MCP Tasks V2 state. Off by default: with `enabled: false` the
+  # Gateway behaves exactly as before and never opens the task table.
+  #
+  # Turn this on whenever a task may be created through one Gateway replica and
+  # polled through another, or when MCP replicas are scaled by
+  # runtime.autoscaling below (the HPA reads these counts). It requires
+  # `database` above (or the Manager database), because the state must be shared;
+  # with no database URL the Gateway falls back to process memory, which is only
+  # correct for a single replica and says so in a warning.
+  taskStore:
+    enabled: false
+    # Fully-qualified table. The Manager creates it; the Gateway only reads and
+    # writes rows, so a restricted role needs no DDL privilege here.
+    table: mcp_platform.task_record
+    # Task records (and their cached results) are deleted after this long. A
+    # downstream MCP's own ttlMs wins when it declares one.
+    ttlMs: 3600000
+    # Let the Gateway create the table when it is missing (development and
+    # single-owner setups). Keep true in production too: the Gateway checks
+    # `to_regclass` first and never issues DDL once the Manager has created it.
+    ensureSchema: true
+    # How long a server may stay *missing* from the route snapshot before its
+    # still-active task rows are marked failed (ms; 0 disables the sweep).
+    #
+    # The Manager publishes only healthy deployments, so a route can vanish for
+    # one poll interval and come back; failing its tasks on that single
+    # observation would destroy live work. Rows that carry no replica (created
+    # while the server published no Pod) are only ever closed out by this sweep,
+    # so 0 leaves them `working` for their whole TTL.
+    taskOrphanGraceMs: 60000
+  # Spread stateless calls (`tools/call` only) over the ready Pods of an MCP that
+  # publishes them, choosing the least loaded replica per call, instead of
+  # sending every one through the first connection — which is what left replicas
+  # an HPA had just added with no traffic. Set false for an MCP that keeps
+  # per-MCP-session state across calls (see docs/mcp-horizontal-scaling.md §4,
+  # "同步调用的副本分摊").
+  spreadStatelessCalls: true
+  # Admission control: seconds-scale protection for a replica that is already
+  # full, while the HPA is still reacting (metric pipeline + Pod start-up take
+  # 20-40s). Off by default, and a no-op when off.
+  #
+  #   off      -> nothing is counted and nothing is rejected (the default)
+  #   observe  -> the identical decision is counted but still served; use this
+  #               first to size the ceilings from real traffic
+  #   enforce  -> a call over the ceiling fails with a retryable error
+  #
+  # A task-creating call never waits (a task slot frees in minutes, not seconds)
+  # while a synchronous call waits `syncWaitMs` before failing.
+  admission:
+    mode: "off"
+    # Explicit per-replica ceiling for every MCP. 0 = derive it per MCP from the
+    # autoscaling target it declares, and leave MCPs without one unlimited.
+    maxInFlightPerReplica: 0
+    # Derived ceiling = max(target + 1, ceil(target * multiplier)). It must stay
+    # strictly above the target, or the average would sit at the target forever
+    # and the HPA would never scale out.
+    ceilingMultiplier: 2
+    # Wait budget for a synchronous call; 0 disables waiting entirely.
+    syncWaitMs: 3000
+    # Callers that may wait for one MCP at a time before failing fast instead.
+    maxQueue: 64
+    # Suggested retry delay handed to the caller with a rejection.
+    retryAfterMs: 1000
+  # Prometheus scrape endpoint (/metrics). Off by default: it exposes MCP server
+  # ids and active task counts, so it must stay reachable only from inside the
+  # cluster. Required by runtime.autoscaling below.
+  metrics:
+    enabled: false
+    # Adds prometheus.io/scrape annotations to the Gateway Pods. Enable only when
+    # the cluster runs a Prometheus that honours them; otherwise configure the
+    # scrape job by hand.
+    annotations: false
+    path: /metrics
+  # Platform-owned identity enrichment. The Gateway maps verified JWT
+  # wecom_department_ids through public.department in FastDB. This is not a
+  # data-entry MCP setting. Leave serviceUrl empty to disable it.
+  fastdb:
+    serviceUrl: ""
+    database: ""
+    # Secret containing only the FastDB bearer credential.
+    existingSecret: ""
+    secretKey: access-token
+    requestTimeoutMs: 10000
+    cacheTtlMs: 300000
+    allowInsecureHttp: false
+  rateLimit:
+    enabled: true
+    windowMs: 60000
+    max: 600
+  # Comma separated Host=serverId routes, e.g. "weather.example.com=weather"
+  hostRoutes: ""
+  # Retry interval for downstream MCP servers that are not connected (ms).
+  # 0 disables retrying. Each replica retries independently.
+  reconnectIntervalMs: 15000
+  # Connect timeout for downstream MCP servers, ms (MCP_CONNECT_TIMEOUT_MS).
+  connectTimeoutMs: 10000
+  # Per-request timeout for one forwarded downstream MCP call, ms
+  # (MCP_REQUEST_TIMEOUT_MS). The Gateway has a single forwarding path, so this
+  # one value bounds both SDK-style calls and the raw Tasks requests. A
+  # non-positive or non-numeric value falls back to 60000 rather than
+  # disabling the bound. Three things it does and does not cover:
+  #   - the shared downstream HTTP transport no longer sets a separate 30s
+  #     response-header cap, so this value really does bound the whole call;
+  #   - `resources/read` and `prompts/get` still carry their own hard-coded 30s
+  #     context caps, so raising this does not extend those two paths;
+  #   - it also bounds the downstream `initialize` handshake, so keep it at or
+  #     above MCP_CONNECT_TIMEOUT_MS (connectTimeoutMs, default 10000) or
+  #     downstream servers never connect.
+  requestTimeoutMs: 60000
+
+# Target namespace/options for MCP instances created by the runtime driver.
+# Empty namespace means the chart release namespace.
+runtime:
+  namespace: ""
+  imagePullSecret: ""
+  storageClassName: ""
+  # Default PVC size for every mcp.yaml volume (MCP_PVC_STORAGE). A volume that
+  # declares its own `size` wins over this. Note that a PVC can only grow, never
+  # shrink, and growing it needs allowVolumeExpansion on the StorageClass.
+  pvcStorage: 1Gi
+  # Default resources for MCP instances whose manifest declares none
+  # (MCP_DEFAULT_CPU / MCP_DEFAULT_MEMORY). Memory accepts <n>[kmg].
+  defaultCpu: 1
+  defaultMemory: 512m
+  # How often the Manager re-reads the MCP Pod list on Kubernetes, ms
+  # (MCP_POD_REFRESH_INTERVAL_MS). 0 disables the tick, in which case a scale-down
+  # or a failed replica is only noticed when something else republishes routes.
+  # Shorter notices it sooner at the cost of more API-server calls (client-go).
+  podRefreshIntervalMs: 15000
+  # Platform-wide replica default for MCP instances whose mcp.yaml declares no
+  # `runtime.replicas`. 0 keeps the historical behaviour (1 replica). Raising it
+  # makes every MCP start with several replicas, which requires Gateway.taskStore
+  # to be enabled: without shared task state, a Tasks V2 call cannot be resumed
+  # through another replica.
+  defaultReplicas: 0
+  # Platform-wide MCP autoscaling (Kubernetes only). Off by default. An MCP's own
+  # `runtime.autoscaling` block always wins; these values decide what happens for
+  # an MCP that does not declare one, so `enabled: true` turns autoscaling on for
+  # every deployed MCP.
+  #
+  # The HPA is created by the Manager (the platform, not this chart) because MCP
+  # Deployments only exist at runtime: the values below become Manager
+  # environment defaults, not chart-rendered resources.
+  #
+  # Preconditions: Gateway.metrics.enabled and a Prometheus Adapter exposing the
+  # `mcp_active_tasks` external metric. Without the adapter the HPA stays at its
+  # minimum, which is safe but useless.
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 10
+    # Average active tasks per replica the autoscaler targets.
+    targetActiveTasksPerReplica: 5
+    # Optional CPU-utilization metric, as a percentage of each container's CPU
+    # *request*. 0 = off (the default), which keeps every generated HPA identical
+    # to before. Worth setting because the task metric is blind to long
+    # *synchronous* calls (they never become task rows). The MCP must declare
+    # `runtime.docker.resources.cpus`: with no CPU request Kubernetes reports
+    # `<unknown>` forever, and the Manager warns and skips the metric.
+    cpuUtilization: 0
+    # Name of the external metric. Change only together with the Prometheus
+    # Adapter rule.
+    metric: mcp_active_tasks
+
+# Manager-only state volume. Gateway replicas always use private ephemeral LKG
+# state and never mount this. Set enabled=false only when the Manager keeps its
+# state in an external database (manager.database.*, DATA_BACKEND=postgres);
+# with the default JSON backend the Manager would lose all state on restart.
+state:
+  enabled: true
+  storageClassName: ""
+  accessMode: ReadWriteOnce
+  size: 1Gi
+
+networkPolicy:
+  # Defence in depth only. The Gateway's /metrics is unauthenticated on purpose
+  # (Prometheus cannot present a platform credential), so it is reachable by any
+  # Pod in the cluster either way; this policy narrows that. It is not a
+  # substitute for keeping /metrics out of the Ingress — which the chart's own
+  # gateway Ingress does by routing only /mcp.
+  enabled: false
+  # Enable only when an Ingress/controller or another client must call Manager directly.
+  allowExternalManager: false
+
+ingress:
+  # Admin entry: the management UI and /api are served by Manager itself.
+  manager:
+    enabled: false
+    className: ""
+    host: mcp.example.com
+    tls: []
+  gateway:
+    enabled: false
+    className: ""
+    host: mcp-gateway.example.com
+    tls: []

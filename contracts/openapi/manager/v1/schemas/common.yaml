@@ -1,0 +1,16 @@
+Identifier:
+  type: string
+  pattern: ^[a-zA-Z0-9][a-zA-Z0-9_-]*$
+JsonObject:
+  type: object
+  additionalProperties: true
+JsonArray:
+  type: array
+  items: {}
+Error:
+  type: object
+  required:
+    - error
+  properties:
+    error:
+      type: string

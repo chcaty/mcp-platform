@@ -1,0 +1,107 @@
+{
+  "apiVersion": "mcp-platform.io/gateway-control/v1",
+  "kind": "GatewaySnapshot",
+  "revision": 42,
+  "document": {
+    "version": 1,
+    "generatedAt": "2026-01-15T10:30:00.000Z",
+    "grants": [
+      {
+        "subjectType": "authenticated",
+        "subjectId": "*",
+        "serverId": "*",
+        "actions": [
+          "discover",
+          "call"
+        ]
+      },
+      {
+        "subjectType": "group",
+        "subjectId": "platform-eng",
+        "serverId": "echo",
+        "actions": [
+          "call"
+        ]
+      }
+    ],
+    "claimMapping": {
+      "username": "preferred_username",
+      "email": "email",
+      "tenantId": "tenant_id",
+      "groups": "groups",
+      "roles": "realm_access.roles",
+      "department": {
+        "source": "wecom_department_ids",
+        "strategy": "priority",
+        "priorityIds": [
+          10,
+          20
+        ],
+        "onNoMatch": "omit"
+      }
+    },
+    "servers": {
+      "echo": {
+        "displayName": "Echo Service",
+        "url": "http://echo.mcp.svc:8080/mcp",
+        "pods": [
+          {
+            "podId": "echo-0",
+            "url": "http://10.0.0.7:8080/mcp",
+            "status": "ready"
+          },
+          {
+            "podId": "echo-1",
+            "url": "http://10.0.0.8:8080/mcp",
+            "status": "draining"
+          }
+        ],
+        "transport": "http",
+        "expose": true,
+        "headers": {
+          "authorization": "Bearer static",
+          "x-api-key": "k-1"
+        },
+        "capabilityRevision": "registry.local/mcp/echo:1",
+        "autoscaling": {
+          "targetActiveTasksPerReplica": 4
+        }
+      }
+    },
+    "publications": {
+      "pub-1": {
+        "displayName": "Curated",
+        "revision": 3,
+        "tools": [
+          {
+            "exposedName": "echo_say",
+            "sourceServerId": "echo",
+            "sourceToolName": "say",
+            "title": "Say",
+            "description": "Echo a message",
+            "descriptorSha256": "deadbeef",
+            "descriptor": {
+              "name": "say",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "message"
+                ]
+              },
+              "annotations": {
+                "readOnlyHint": true
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "checksumSha256": "d8c9965a2dd3509c8fee51e5bf94ce29d0f89200680aaa0691169c3c843c2ee0"
+}

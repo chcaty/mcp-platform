@@ -1,0 +1,141 @@
+package build
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/mcp-platform/contracts"
+)
+
+// TimestampTag returns a docker-safe timestamp tag, e.g. 20250907-193312. It is
+// the default/primary tag of a build, so a build record can be deployed
+// directly. The time's own location supplies the wall-clock fields, matching
+// the TS local-time Date accessors.
+func TimestampTag(at time.Time) string {
+	return fmt.Sprintf("%04d%02d%02d-%02d%02d%02d",
+		at.Year(), int(at.Month()), at.Day(), at.Hour(), at.Minute(), at.Second())
+}
+
+// ImageTags returns the primary stamp tag plus the declared tags, de-duplicated
+// and in that order. The git short commit and `latest` are intentionally NOT
+// added, so the registry stays tidy.
+func ImageTags(declared []string, stamp string) []string {
+	seen := make(map[string]bool, len(declared)+1)
+	tags := make([]string, 0, len(declared)+1)
+	if stamp != "" {
+		tags = append(tags, stamp)
+		seen[stamp] = true
+	}
+	for _, tag := range declared {
+		if seen[tag] {
+			continue
+		}
+		seen[tag] = true
+		tags = append(tags, tag)
+	}
+	return tags
+}
+
+// runBuild performs the clone→build→push sequence and returns the first error.
+func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase func(func(*contracts.BuildJob)) error) error {
+	if m.catalog == nil {
+		return fmt.Errorf("build: no catalog configured")
+	}
+	if m.executor == nil {
+		return fmt.Errorf("build: no executor configured")
+	}
+
+	// Name the silent step. The catalog syncs the repository before the executor
+	// logs anything, so without this line a job that is syncing (or waiting on a
+	// slow first clone) is indistinguishable from one that never started.
+	m.appendLog(job.ID, fmt.Sprintf("[build] syncing repository %s\n", job.RepoID))
+	// The log line above used to be the only thing that happened: the entry was
+	// read from the last scan, so a build could compile a stale commit — or fail
+	// with "MCP not found" for a repository that had simply never been synced.
+	if err := m.catalog.Sync(ctx, []string{job.RepoID}); err != nil {
+		return err
+	}
+	entry, err := m.catalog.FindMcp(ctx, job.RepoID, job.McpID)
+	if err != nil {
+		return err
+	}
+	if entry == nil {
+		return fmt.Errorf("MCP %q was not found in repository %q", job.McpID, job.RepoID)
+	}
+	if entry.Commit == "" {
+		return fmt.Errorf("repository %q has no resolved commit to build", job.RepoID)
+	}
+	if directory := m.catalog.CheckoutDirectory(job.RepoID); directory != "" {
+		m.appendLog(job.ID, fmt.Sprintf("[build] checkout %s\n", directory))
+	}
+
+	// Default tag = current timestamp (stable, unique enough, directly
+	// deployable). Only the mcp.yaml-declared tags ride along; the git short
+	// commit and `latest` are intentionally not pushed.
+	tags := ImageTags(entry.ImageTags, TimestampTag(time.Now()))
+	repository, err := m.catalog.Get(ctx, job.RepoID)
+	if err != nil {
+		return err
+	}
+	if repository == nil {
+		return fmt.Errorf("repository %q was not found", job.RepoID)
+	}
+	// An ssh-key repository pulls with a platform-managed key, so its stored
+	// secretRef is ignored and must not be forwarded; the runtime executor
+	// resolves the platform key itself. https-token still needs the stored ref.
+	buildSecretRef := ""
+	if repository.Spec.Auth != contracts.RepositoryAuthSSHKey {
+		buildSecretRef = repository.Spec.SecretRef
+	}
+
+	primaryTag := ""
+	if len(tags) > 0 {
+		primaryTag = tags[0]
+	}
+	if err := setPhase(func(current *contracts.BuildJob) {
+		current.Commit = entry.Commit
+		current.SourceRevision = entry.SourceRevision
+		current.ImageRepository = entry.ImageRepository
+		current.Tag = primaryTag
+		current.Phase = contracts.BuildBuilding
+	}); err != nil {
+		return err
+	}
+
+	result, err := m.executor.Build(ctx, ExecutionInput{
+		RepositoryID:     job.RepoID,
+		RepositoryURL:    repository.Spec.URL,
+		Commit:           entry.Commit,
+		Authentication:   string(repository.Spec.Auth),
+		Username:         repository.Spec.Username,
+		SecretRef:        buildSecretRef,
+		Subdirectory:     entry.Subdir,
+		Context:          fallback(entry.Build.Context, "."),
+		Dockerfile:       fallback(entry.Build.Dockerfile, "Dockerfile"),
+		Builder:          m.builder,
+		ImageRepository:  entry.ImageRepository,
+		Tags:             tags,
+		BuildArgs:        entry.Build.BuildArgs,
+		PushRetries:      m.pushRetries,
+		PushRetryDelayMs: m.pushRetryDelayMs,
+	}, func(text string) {
+		m.appendLog(job.ID, text)
+	})
+	if err != nil {
+		return err
+	}
+
+	for _, tag := range tags {
+		m.appendLog(job.ID, fmt.Sprintf("[build] pushed %s:%s\n", entry.ImageRepository, tag))
+	}
+	if result.Digest != "" {
+		m.appendLog(job.ID, fmt.Sprintf("[build] digest %s\n", result.Digest))
+	} else {
+		m.appendLog(job.ID, "[build] digest not reported\n")
+	}
+	return setPhase(func(current *contracts.BuildJob) {
+		current.Phase = contracts.BuildDone
+		current.FinishedAt = nowISO()
+	})
+}

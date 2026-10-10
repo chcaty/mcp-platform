@@ -1,0 +1,5 @@
+# 固定 1.x：mcp 2.x 把 FastMCP 改名为 MCPServer 并调整了传输 API，
+# 本示例（以及绝大多数现存 MCP server）用的是 1.x 写法，不 pin 会在构建时
+# 静默装上 2.x，容器启动即 ModuleNotFoundError。
+mcp>=1.0,<2
+uvicorn>=0.30

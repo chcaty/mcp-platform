@@ -1,0 +1,19 @@
+# MCP Tasks Go server contract
+
+This project package implements the server-side wire contract and declaration checks for the [official MCP Tasks 2026-07-28 extension](https://github.com/modelcontextprotocol/ext-tasks/blob/main/specification/2026-07-28/tasks.md). It is not an official MCP SDK release. Core MCP transport and version negotiation remain with the official Go MCP SDK.
+
+Use `ClientCapabilities`, `ServerCapability`, and the capability inspectors to advertise Tasks only on the current stateless protocol and only when the request opts in. `RegisterServerMethods` attaches the three Tasks methods to an official `mcp.Server`; the application supplies get, update, and cancel handlers and owns durable state. Typed `Task`, `CreateTaskResult`, `GetTaskResult`, request parameters, and acknowledgement builders cover the server wire shapes. The validators cover `CreateTaskResult`, `tasks/get`, `tasks/update`, `tasks/cancel`, and `notifications/tasks`. Validation permits unknown fields so future extension settings can coexist. Validators require the official `cancelled` spelling. Platform-specific legacy spelling adaptation belongs to the consuming application.
+
+These functions validate observable wire shapes. They cannot prove that a task was durably created, that inputs correspond to outstanding requests, or that a cancellation eventually takes effect; those properties require stateful integration tests. The official Go SDK v1.8.0 does not expose custom task status notification or task ID subscription hooks, so this package registers the required polling methods but does not send optional `notifications/tasks` updates.
+
+`RegisterServerMethods` enforces the V2 client capability on each request and returns `-32021` with `requiredCapabilities` when it is missing. Parameter and result types embed the official Go SDK bases to retain metadata. The capability guard requires the Tasks extension value to be exactly `{}`. Wire timestamps and IDs are strings; any additional application constraints must be checked separately.
+
+`RegisterServerMethodsV1` provides legacy `tasks/get`, `tasks/result`, `tasks/list` and `tasks/cancel` adapters for 2025-11-25, with distinct V1 types and capability negotiation helpers. The application owns result waiting, paging, authorization, retention and cancellation state. V1 and V2 registrars have overlapping method names; configure separate servers for the appropriate generation. This server adapter does not implement the official V1 SDK Client receiver.
+
+`ReadServerTaskCapabilitiesV1` validates and reads the legacy root capability without converting it to V2; `ValidateTaskRequestV1` checks the complete method request. `Status.Active` includes `input_required`, and `Status.Terminal` identifies the three canonical terminal states. Gateway uses these contracts for its V1/V2 HTTP proxy, signed routing and status accounting; these platform policies remain outside this SDK.
+
+`ValidateWire(generation, schemaName, value)` covers 26 V1 and 39 V2 SDK schemas from ext-tasks 0.2.2, commit `899c1bbc869567670093face3591b39c28ce3219`. Tests compare 2,009 official acceptance cases, including nested sampling/roots/elicitation shapes. `ContributeTaskFilter` and `ReadAcceptedTaskIDs` cover filter composition and acknowledgement reading, without owning a subscription lifecycle.
+
+The official requester session/controller, input routing, recovery and retention runtime, and V1 sampling/elicitation receiver are **not fully ported**. This package cannot yet be described as the complete official SDK rewritten in Go. See [the audit and API inventory](../../docs/mcp-sdk-review.md).
+
+Tasks schemas and capability guards live in this module's `internal/taskwire`. Common schema execution is supplied by `go-mcp-protocol`. This SDK has no platform-contract dependency.

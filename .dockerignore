@@ -1,0 +1,37 @@
+.git
+.env
+**/.env
+**/.env.*
+!**/.env.example
+node_modules
+dist
+data
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.pyc
+**/*.log
+# 本地源码 MCP(mcp-services/)不进任何 Docker 构建上下文:它们由平台在开发模式
+# 下直接以本地进程托管,或经平台“仓库”注册后走镜像构建流程。
+mcp-services
+# 镜像只需要 apps/、packages/、deploy/docker/ 与
+# config/ —— 两个 Dockerfile 也只 COPY 这些。其余目录显式排除：
+#   (a) examples/ 这类示例仓库结构上不可能被误 COPY 进镜像；
+#   (b) 每次构建不必把 scripts/、契约文档等白传给 daemon。
+# UI tokens 已归入 packages/ui-tokens；deploy/ 只排除镜像不需要的 helm/。
+examples
+docs
+contracts
+scripts
+# tests/ 目前在工作区里不存在（tests/go-k8s/ 是 .gitignore 保留的本地集群验证
+# 材料），但这一行必须保留：.gitignore 仍为本地集群清单预留该路径，
+# deploy/helm/mcp-platform/.helmignore 也仍列出 tests/。哪天下游测试目录重新入库，
+# 少了这行它就会随 `COPY` 进入每个镜像的构建上下文——8c036d8 在目录消失时删掉过它，
+# 恢复它是为了防止这种回归。
+tests
+tmp-review
+deploy/helm
+README.md

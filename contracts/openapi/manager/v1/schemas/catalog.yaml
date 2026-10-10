@@ -1,0 +1,179 @@
+McpServiceOrigin:
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required:
+        - type
+        - repoId
+        - mcpId
+        - subdir
+      properties:
+        type:
+          type: string
+          const: repository
+        repoId:
+          type: string
+        mcpId:
+          type: string
+        subdir:
+          type: string
+        commit:
+          type: string
+    - type: object
+      additionalProperties: false
+      required:
+        - type
+        - deploymentId
+        - repoId
+        - mcpId
+        - image
+      properties:
+        type:
+          type: string
+          const: deployment
+        deploymentId:
+          type: string
+        repoId:
+          type: string
+        mcpId:
+          type: string
+        image:
+          type: string
+    - type: object
+      additionalProperties: false
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          const: local
+        directory:
+          type: string
+        manifestPath:
+          type: string
+    - type: object
+      additionalProperties: false
+      required:
+        - type
+        - transport
+        - target
+      properties:
+        type:
+          type: string
+          const: external
+        transport:
+          type: string
+          enum:
+            - http
+            - stdio
+        target:
+          type: string
+    - type: object
+      additionalProperties: false
+      required:
+        - type
+        - registryUrl
+        - serverName
+      properties:
+        type:
+          type: string
+          const: registry
+        registryUrl:
+          type: string
+        serverName:
+          type: string
+        version:
+          type: string
+    - type: object
+      additionalProperties: false
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          const: unknown
+ServiceCatalogEntry:
+  type: object
+  additionalProperties: false
+  required:
+    - uid
+    - id
+    - displayName
+    - origins
+    - desiredState
+    - observedState
+    - conflicts
+    - firstSeenAt
+    - lastSeenAt
+    - updatedAt
+  properties:
+    uid:
+      type: string
+    id:
+      type: string
+    displayName:
+      type: string
+    origins:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/McpServiceOrigin
+    desiredState:
+      type: string
+      enum:
+        - cataloged
+        - enabled
+        - disabled
+    observedState:
+      type: string
+      enum:
+        - discovered
+        - starting
+        - connected
+        - degraded
+        - error
+        - disabled
+        - stopped
+    conflicts:
+      type: array
+      items:
+        type: string
+    error:
+      type: string
+    firstSeenAt:
+      type: string
+      format: date-time
+    lastSeenAt:
+      type: string
+      format: date-time
+    lastConnectedAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    capabilities:
+      type: object
+      additionalProperties: false
+      required:
+        - capturedAt
+        - tools
+        - resources
+        - prompts
+      properties:
+        capturedAt:
+          type: string
+          format: date-time
+        tools:
+          type: array
+          items:
+            $ref: ../openapi.yaml#/components/schemas/ToolDescriptor
+        resources:
+          type: array
+          items:
+            $ref: ../openapi.yaml#/components/schemas/ResourceDescriptor
+        prompts:
+          type: array
+          items:
+            $ref: ../openapi.yaml#/components/schemas/PromptDescriptor
+        protocol:
+          $ref: ../openapi.yaml#/components/schemas/McpProtocolDiagnostics

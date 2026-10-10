@@ -1,0 +1,213 @@
+// Package node assembles and runs the Gateway data plane.
+package node
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/contracts/identity"
+	"github.com/mcp-platform/gateway/internal/admission"
+	"github.com/mcp-platform/gateway/internal/audit"
+	"github.com/mcp-platform/gateway/internal/config"
+	"github.com/mcp-platform/gateway/internal/control"
+	"github.com/mcp-platform/gateway/internal/gateway"
+	"github.com/mcp-platform/gateway/internal/ratelimit"
+	"github.com/mcp-platform/gateway/internal/registry"
+	"github.com/mcp-platform/gateway/internal/routing"
+	"github.com/mcp-platform/gateway/internal/store"
+)
+
+// Node is the top-level Gateway data-plane process.
+type Node struct {
+	cfg            *config.Config
+	controlClient  *control.Client
+	reg            *registry.Registry
+	authenticator  *identity.Authenticator
+	jwks           *identity.JWKSClient
+	gatewayHandler *gateway.Handler
+	auditWriter    *audit.Writer
+	limiter        *ratelimit.Limiter
+	admissionCtrl  *admission.Controller
+	// serverLoads caches each server's task backlog for admission, refreshed when
+	// the route snapshot changes rather than per request.
+	serverLoads   map[string]int
+	downloadProxy *routing.DownloadProxy
+	tasks         store.TaskStore
+	taskTokens    *routing.TokenCodec
+	learned       store.LearnedResourceStore
+
+	mu          sync.RWMutex
+	document    *contracts.RoutesDocument
+	taskOrphans map[string]time.Time // serverID → first-seen-missing time
+	// replicaRiskSignature is the last set of servers warned about for having
+	// multiple replicas without a shared task store, so an unchanged snapshot
+	// does not repeat the warning.
+	replicaRiskSignature string
+
+	server       *http.Server
+	orphanCancel context.CancelFunc
+	orphanDone   <-chan struct{}
+}
+
+// New creates a Gateway node from configuration.
+func New(cfg *config.Config) (*Node, error) {
+	auditWriter, err := newAuditWriter(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("init audit writer: %w", err)
+	}
+
+	var limiter *ratelimit.Limiter
+	if cfg.RateLimitEnabled {
+		limiter = ratelimit.New(cfg.RateLimitWindow, cfg.RateLimitMaxReqs)
+	}
+
+	admissionCfg := admission.Config{
+		Mode:                  admission.Mode(cfg.AdmissionMode),
+		MaxInFlightPerReplica: cfg.AdmissionMaxInFlight,
+		CeilingMultiplier:     cfg.AdmissionCeilingMultiplier,
+		SyncWait:              time.Duration(cfg.AdmissionSyncWaitMs) * time.Millisecond,
+		MaxQueue:              cfg.AdmissionMaxQueue,
+		RetryAfter:            time.Duration(cfg.AdmissionRetryAfterMs) * time.Millisecond,
+	}
+	if admissionCfg.Mode != admission.ModeOff {
+		slog.Info("admission control is enabled", "mode", cfg.AdmissionMode,
+			"maxInFlightPerReplica", cfg.AdmissionMaxInFlight, "ceilingMultiplier", cfg.AdmissionCeilingMultiplier,
+			"syncWaitMs", cfg.AdmissionSyncWaitMs, "maxQueue", cfg.AdmissionMaxQueue,
+			"retryAfterMs", cfg.AdmissionRetryAfterMs)
+	}
+
+	n := &Node{
+		cfg: cfg,
+		reg: registry.New(
+			registry.WithConnectTimeout(cfg.ConnectTimeout),
+			registry.WithRequestTimeout(cfg.RequestTimeout),
+		),
+		auditWriter:   auditWriter,
+		limiter:       limiter,
+		admissionCtrl: admission.New(admissionCfg),
+		downloadProxy: routing.NewDownloadProxy(cfg.DownloadKeys()),
+		taskTokens:    routing.NewTokenCodec(cfg.TaskKeys()),
+		taskOrphans:   make(map[string]time.Time),
+		serverLoads:   make(map[string]int),
+	}
+
+	// Initialize task store.
+	if cfg.TaskStoreEnabled && cfg.DatabaseURL != "" {
+		ts, err := store.NewPostgresTaskStore(context.Background(), cfg.DatabaseURL, cfg.TaskTable, cfg.TaskEnsureSchema)
+		if err != nil {
+			slog.Warn("task store init failed, tasks disabled", "error", err)
+		} else {
+			n.tasks = ts
+			slog.Info("task state shared through PostgreSQL", "ttl", cfg.TaskTTL)
+		}
+	} else if cfg.TaskStoreEnabled {
+		n.tasks = store.NewMemoryTaskStore()
+		slog.Warn("task store is in-memory: legacy task tokens need the original Gateway's record and task counts are not shared across Gateways")
+	}
+
+	// Dynamic resource ownership. A shared database is authoritative for a
+	// multi-replica Gateway; without one the mapping is mirrored through the
+	// Manager, which needs no extra infrastructure. Either way the node-local
+	// cache is always present, so routing keeps working during an outage.
+	n.learned = newLearnedResourceStore(cfg)
+
+	n.controlClient = control.NewClient(
+		cfg.ControlAddress,
+		cfg.LKGPath,
+		cfg.InstanceID,
+		cfg.ManagerToken,
+		cfg.PollInterval,
+	)
+
+	// One JWKS client per process. `applySnapshot` rebuilds the authenticator
+	// whenever the Manager publishes a new claim mapping, and a fresh client each
+	// time would refetch the key set on every poll.
+	if cfg.KeycloakJWKSURI != "" {
+		n.jwks = identity.NewJWKSClient(identity.JWKSOptions{URI: cfg.KeycloakJWKSURI})
+	}
+
+	return n, nil
+}
+
+// Start begins serving on the configured port.
+func (n *Node) Start(ctx context.Context) error {
+	// Defaults are only the bootstrap: a restored or streamed snapshot must
+	// replace them, never be overwritten by startup after subscription begins.
+	n.mu.Lock()
+	if err := n.buildAuthenticator(nil); err != nil {
+		n.mu.Unlock()
+		return fmt.Errorf("build authenticator: %w", err)
+	}
+	n.gatewayHandler = n.buildGatewayHandler()
+	n.mu.Unlock()
+	listener, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", n.cfg.Port))
+	if err != nil {
+		return fmt.Errorf("listen for Gateway: %w", err)
+	}
+	if err := n.controlClient.Start(ctx, func(doc *contracts.RoutesDocument) error { return n.applySnapshotContext(ctx, doc) }); err != nil {
+		_ = listener.Close()
+		return fmt.Errorf("start control client: %w", err)
+	}
+
+	// Create HTTP server.
+	addr := fmt.Sprintf("0.0.0.0:%d", n.cfg.Port)
+	n.server = &http.Server{
+		Addr:         addr,
+		Handler:      n.handler(),
+		ReadTimeout:  30 * time.Second,
+		WriteTimeout: 10 * time.Minute, // MCP calls can be long-running
+		IdleTimeout:  120 * time.Second,
+		BaseContext:  func(_ net.Listener) context.Context { return ctx },
+	}
+
+	n.startOrphanSweep(ctx)
+
+	// Startup TTL cleanup.
+	if n.tasks != nil {
+		if removed, err := n.tasks.Cleanup(ctx); err == nil && removed > 0 {
+			slog.Info("task store: removed expired records", "count", removed)
+		}
+	}
+
+	slog.Info("MCP gateway listening", "addr", addr, "control", n.cfg.ControlAddress)
+
+	go func() {
+		if err := n.server.Serve(listener); err != http.ErrServerClosed {
+			slog.Error("HTTP server error", "error", err)
+		}
+	}()
+
+	return nil
+}
+
+// Close gracefully shuts down the node.
+func (n *Node) Close(ctx context.Context) error {
+	if err := n.stopOrphanSweep(ctx); err != nil {
+		return err
+	}
+	n.admissionCtrl.Close()
+	n.controlClient.Close()
+	// Keep downstream sessions and task dependencies alive until HTTP requests
+	// have drained. The caller's deadline also bounds downstream cleanup.
+	var shutdownErr error
+	if n.server != nil {
+		shutdownErr = n.server.Shutdown(ctx)
+	}
+	cleanupErr := n.reg.CloseAllContext(ctx)
+	if n.learned != nil {
+		_ = n.learned.Close()
+	}
+	if n.tasks != nil {
+		n.tasks.Close()
+	}
+	n.auditWriter.Close()
+
+	return errors.Join(shutdownErr, cleanupErr)
+}

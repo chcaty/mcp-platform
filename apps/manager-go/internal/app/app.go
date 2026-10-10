@@ -1,0 +1,338 @@
+// Package app is the Manager composition root. Domain packages do not depend on it.
+package app
+
+import (
+	"context"
+	"fmt"
+	"github.com/mcp-platform/manager/internal/platform"
+	"log/slog"
+	"path/filepath"
+	"time"
+
+	"github.com/mcp-platform/manager/internal/accounts"
+	"github.com/mcp-platform/manager/internal/bootstrap"
+	"github.com/mcp-platform/manager/internal/build"
+	"github.com/mcp-platform/manager/internal/catalog"
+	"github.com/mcp-platform/manager/internal/control"
+	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/server"
+)
+
+// version is reported by the management API's health endpoint.
+const version = "0.1.0"
+
+// shutdownTimeout bounds the graceful shutdown of the listener and the control
+// plane, matching the Node.js shutdown budget.
+const shutdownTimeout = 30 * time.Second
+
+// Compile-time proof that the composed concrete types satisfy the ports the
+// control plane, the build manager and the HTTP server declare. The catalog and
+// the deployment manager are structural ports (declared in their consumer's
+// package), so a signature drift would otherwise only show up at run time.
+var (
+	_ runtime.CatalogLookup       = (*catalog.Service)(nil)
+	_ build.CatalogLookup         = (*catalog.Service)(nil)
+	_ control.PipelineBuilds      = (*build.Manager)(nil)
+	_ control.SnapshotStore       = (*bootstrap.FileSnapshotStore)(nil)
+	_ server.SnapshotSource       = (*control.GatewayControl)(nil)
+	_ server.APIHandler           = (*control.ControlAPI)(nil)
+	_ server.LearnedResourceStore = (*database.LearnedResourceStore)(nil)
+	_ build.Executor              = buildExecutorAdapter{}
+	_ control.BuildExecutor       = runtimeControlBuildExecutor{}
+	_ control.PipelineDeployments = pipelineDeploymentsAdapter{}
+)
+
+// Run composes the Manager and serves until ctx is canceled.
+func Run(ctx context.Context, logger *slog.Logger) error {
+	config, err := bootstrap.Load()
+	if err != nil {
+		return err
+	}
+
+	// State: the database (when configured), the platform configuration store,
+	// the audit store and the learned-resource table, plus the resolved hosting
+	// mode every later decision reads.
+	state, err := bootstrap.Initialize(ctx, bootstrap.StateOptions{
+		Config: config,
+		// DATA_BACKEND=postgres without DATABASE_URL is a configuration error,
+		// exactly like the Node.js `throw` in initializeManagerState.
+		RequireDatabase: config.DataBackend == "postgres",
+	})
+	if err != nil {
+		return err
+	}
+	defer state.Close()
+
+	hosting := state.Hosting
+	logger.Info("[mode] hosting", "mode", hosting.Mode, "detectedBy", hosting.DetectedBy,
+		"capabilities", hosting.Capabilities)
+
+	if report := bootstrap.ValidateDependencies(ctx, config, hosting); !report.OK {
+		logger.Warn("[startup] required dependencies are unavailable; continuing in a reduced mode",
+			"dependencies", report.Dependencies)
+	}
+
+	// The state-document backend: PostgreSQL when a pool exists, JSON files
+	// under MCP_DATA_DIR otherwise.
+	backend := bootstrap.NewStoreBackend(state.Pool(), config)
+	if state.Database != nil {
+		logger.Info("[db] postgres state backend ready", "snapshotTable", config.GatewaySnapshotTable)
+	} else {
+		logger.Info("[db] json state backend", "dataDir", config.DataDir)
+	}
+
+	// Gateway control: builds the route snapshot the Gateway data plane polls,
+	// and keeps the revision across restarts.
+	var snapshots control.SnapshotStore
+	if state.Database != nil {
+		snapshots = control.NewPGSnapshotStore(state.Database.Pool, config.GatewaySnapshotTable)
+	} else {
+		snapshots = bootstrap.NewFileSnapshotStore(config.GatewaySnapshotPath)
+	}
+	gateway := control.NewGatewayControl(snapshots)
+
+	// Registry: the Manager observes capabilities through the Gateway and never
+	// dials a downstream MCP endpoint itself.
+	registry := control.NewRegistry(control.RegistryOptions{
+		GatewayBaseURL: config.GatewayInternalURL,
+		BearerToken:    platform.FirstNonEmpty(config.ManagerGatewayToken, config.ControlToken),
+		ControlToken:   config.ControlToken,
+		ApplyTimeout:   config.GatewayApplyTimeout,
+	})
+
+	// State documents shared by every hosting mode.
+	serviceCatalog := control.NewServiceCatalog(bootstrap.Store(backend, "services.json",
+		[]database.PgStateTable{{Table: "mcp_platform.service_catalog", MapKey: "Services"}},
+		control.CreateDefaultServiceCatalog, control.NormalizeServiceCatalogDocument))
+	publications := control.NewToolPublications(bootstrap.Store(backend, "tool-publications.json",
+		[]database.PgStateTable{{Table: "mcp_platform.tool_publications", MapKey: "Publications"}},
+		control.CreateDefaultPublications, control.NormalizePublicationsDocument))
+	localRuntime := runtime.NewLocalRuntimeConfigStore(bootstrap.Store(backend, "local-runtime-configs.json",
+		[]database.PgStateTable{{Table: "mcp_platform.local_runtime_config", MapKey: "Services"}},
+		runtime.CreateDefaultLocalRuntimeConfig, runtime.NormalizeLocalRuntimeConfig))
+	var accountRepository accounts.Repository
+	if backend.Pool != nil {
+		accountRepository = accounts.NewPostgresRepository(backend.Pool)
+	} else {
+		accountRepository = accounts.NewFileRepository(bootstrap.DocumentPath(backend, "platform-accounts.json"))
+	}
+	accountService := accounts.New(accountRepository)
+	if err := accountService.Load(ctx); err != nil {
+		return fmt.Errorf("load platform accounts: %w", err)
+	}
+
+	// Local source hosting: the supervisor, the discovery that feeds it and the
+	// registration of what it publishes. Only a local deployment gets one; a git
+	// deployment leaves it nil and the plane tolerates that.
+	var localSources *control.LocalSourceHost
+	if hosting.LocalSourcesEnabled {
+		provider := runtime.NewLocalProcessProvider(runtime.LocalProcessOptions{
+			Root:         filepath.Join(config.DataDir, "local-processes"),
+			StartTimeout: config.LocalProcessStartTimeout,
+		})
+		localSources = control.NewLocalSourceHost(control.LocalSourceHostOptions{
+			Directory:      config.McpSourcesDir,
+			Provider:       provider,
+			Registry:       registry,
+			Config:         state.ConfigStore,
+			Overrides:      localRuntime,
+			Publish:        nil, // wired after the plane exists
+			RefreshCatalog: nil,
+		})
+	}
+
+	planeOptions := control.PlaneOptions{
+		Config:         state.ConfigStore,
+		LocalSources:   localSources,
+		Registry:       registry,
+		Gateway:        gateway,
+		Audit:          state.AuditStore,
+		Learned:        state.LearnedResources,
+		ServiceCatalog: serviceCatalog,
+		Publications:   publications,
+		LocalRuntime:   localRuntime,
+		Hosting:        hosting,
+		PlatformRoot:   config.PlatformRoot,
+		// Resolved once, here at the composition root, and handed to both
+		// consumers: the runtime driver that generates each MCP's HPA, and the
+		// route publisher that tells the Gateway what target to size its
+		// admission ceiling against. Neither reads the environment itself, so
+		// the two cannot disagree.
+		AutoscalingDefaults: runtime.PlatformAutoscalingDefaults(),
+	}
+
+	// The Runtime Agent's control endpoint always exists, so a Runtime Agent
+	// gets a clear "not configured" answer rather than a 404 in a hosting mode
+	// that has no managed runtime.
+	runtimeControlOptions := control.RuntimeControlOptions{
+		Token:     config.InternalServiceToken,
+		Namespace: config.KubeNamespace,
+	}
+
+	// The repository / build / deploy plane only exists in git hosting mode; a
+	// pure local deployment leaves every one of these fields nil and the control
+	// plane tolerates that.
+	if hosting.Capabilities.Repositories {
+		// With a database the private keys live in PostgreSQL and the files are
+		// only a mirror for ssh/git, so a repository's deploy key survives a lost
+		// or ephemeral data volume — the case where a Git host's pasted key would
+		// otherwise stop authenticating.
+		sshKeys := control.NewSSHKeyStore(control.SSHKeyStoreOptions{
+			Root: config.SSHKeyDirectory,
+			DB:   state.Database,
+		})
+		catalogService := catalog.New(catalog.Options{
+			Root: filepath.Join(config.DataDir, "checkouts"),
+			// The credential chain: the repository's own deploy key first, then
+			// MCP_GIT_SSH_SECRET, then the platform-managed key. Without this the
+			// key the Console generates and the operator pastes into the Git host
+			// was never used, and git fell back to the shared secret.
+			SSHKeys: sshKeys,
+			Store: bootstrap.Store(backend, "catalog.json", []database.PgStateTable{
+				// The catalog document keeps the repository specs and their
+				// scanned checkouts in two collections; the schema provides one
+				// entity table for each. Table and collection names match the
+				// Node.js implementation so both read the same rows.
+				{Table: "mcp_platform.catalog_repositories", MapKey: "Repositories"},
+				{Table: "mcp_platform.catalog_checkouts", MapKey: "Checkouts"},
+			}, catalog.NewCatalogDocument, catalog.NormalizeCatalogDocument),
+		})
+
+		driver, err := newRuntimeDriver(config)
+		if err != nil {
+			return err
+		}
+		deployments := runtime.NewDeploymentManager(runtime.DeploymentManagerOptions{
+			Store: bootstrap.Store(backend, "deployments.json",
+				[]database.PgStateTable{{Table: "mcp_platform.deployments", MapKey: "Deployments"}},
+				runtime.CreateDefaultDeployments, runtime.NormalizeDeploymentsDocument),
+			Driver:          driver,
+			Catalog:         catalogService,
+			Network:         config.McpInternalNetwork,
+			DriverNamespace: driverNamespace(driver, config),
+			LogDirectory:    filepath.Join(config.DataDir, "deploy-logs"),
+		})
+
+		executor := runtime.NewBuildExecutor(runtime.BuildExecutorOptions{
+			Builder: config.ImageBuilder,
+			// BUILDKIT_ADDRESS: the buildkitd endpoint. In Kubernetes the chart
+			// deploys buildkitd and points this at its Service; the executor speaks
+			// the BuildKit gateway protocol to it directly, so there is no builder
+			// object to create — Builder above is only the label the Settings page
+			// shows.
+			Address: config.BuildkitAddress,
+		})
+		builds := build.NewManager(build.ManagerOptions{
+			Store: bootstrap.Store(backend, "builds.json",
+				[]database.PgStateTable{{Table: "mcp_platform.builds", MapKey: "Jobs"}},
+				build.CreateDefaultBuilds, build.NormalizeBuildsDocument),
+			Catalog:      catalogService,
+			LogDirectory: filepath.Join(config.DataDir, "build-logs"),
+			Builder:      config.ImageBuilder,
+			Executor:     buildExecutorAdapter{executor: executor, catalog: catalogService, logger: logger},
+			Concurrency:  config.BuildConcurrency,
+		})
+		pipelines := control.NewComboManager(control.ComboOptions{
+			Store: bootstrap.Store(backend, "pipelines.json",
+				[]database.PgStateTable{{Table: "mcp_platform.pipelines", MapKey: "Pipelines"}},
+				control.CreateDefaultPipelines, control.NormalizePipelinesDocument),
+			Builds:      builds,
+			Deployments: pipelineDeploymentsAdapter{manager: deployments},
+			Concurrency: config.BuildConcurrency,
+		})
+
+		planeOptions.Catalog = catalogService
+		planeOptions.SSHKeys = sshKeys
+		planeOptions.Deployments = deployments
+		planeOptions.Builds = builds
+		planeOptions.Pipelines = pipelines
+		planeOptions.Conformance = control.NewConformanceRunner()
+
+		runtimeControlOptions.Driver = driver
+		runtimeControlOptions.Builder = runtimeControlBuildExecutor{
+			executor: executor,
+			catalog:  catalogService,
+			logger:   logger,
+		}
+	}
+
+	plane := control.NewControlPlane(planeOptions)
+	if err := plane.Init(ctx); err != nil {
+		return fmt.Errorf("initialize the control plane: %w", err)
+	}
+
+	// The source host publishes through the plane, which only exists now, and it
+	// refreshes the derived catalog the same way the API does after a change.
+	stopLocalSources := func() {}
+	if localSources != nil {
+		stopLocalSources = startLocalSources(ctx, plane, localSources, logger)
+	}
+	defer stopLocalSources()
+
+	// On Kubernetes the replica set changes without any Manager action (an HPA
+	// scales, a node drains, a Pod is replaced), so a publish-triggered refresh
+	// alone would leave the Gateway routing to Pods that are already gone. The
+	// tick exists precisely to observe a change nothing triggered.
+	stopTopologyRefresh := startTopologyRefresh(ctx, plane, config, logger)
+	defer stopTopologyRefresh()
+
+	// The catalog is derived from the Gateway registry, so it has to be rebuilt
+	// when a Gateway joins, reloads or leaves — not only when a publish happens
+	// to trigger one.
+	stopCatalogSync := startCatalogSync(ctx, plane.Reconcile, registry, logger)
+	defer stopCatalogSync()
+
+	api := control.NewControlAPI(control.ControlAPIOptions{Plane: plane, Accounts: accountService, Logger: logger, Version: version})
+
+	// A pipeline that finishes must publish the routes and register the servers
+	// it produced, record `pipeline.finish`, and surface a failure to do so on
+	// the pipeline itself. The hook needs the HTTP layer, so it is installed here
+	// rather than at pipeline construction.
+	if pipelines := plane.Pipelines(); pipelines != nil {
+		pipelines.SetOnSettled(api.HandlePipelineSettled)
+	}
+	runtimeControl := control.NewRuntimeControlServer(runtimeControlOptions)
+
+	// A nil *database.LearnedResourceStore must stay a nil interface, or the
+	// endpoint would answer "configured" and then dereference a nil pool.
+	var learned server.LearnedResourceStore
+	if state.LearnedResources != nil {
+		learned = state.LearnedResources
+	}
+
+	httpServer := server.New(server.Options{
+		Config:         config,
+		Plane:          plane,
+		API:            api,
+		RuntimeControl: runtimeControl,
+		Gateway:        gateway,
+		Learned:        learned,
+		Logger:         logger,
+	})
+	if err := httpServer.Start(ctx); err != nil {
+		return err
+	}
+	// Start() creates the listener synchronously and returns only once it
+	// succeeded, so config.Port is now the port this process actually holds —
+	// including the platform.SelectAvailablePort fallback Load() applied. The
+	// `healthcheck` subcommand is a separate process that cannot ask this one, so
+	// the port is published for it (best-effort: see bootstrap.PublishBoundPort).
+	bootstrap.PublishBoundPort(config.DataDir, config.Port, logger)
+
+	<-ctx.Done()
+	logger.Info("shutdown signal received", "reason", ctx.Err())
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+
+	if err := httpServer.Close(shutdownCtx); err != nil {
+		logger.Error("HTTP server shutdown failed", "error", err)
+	}
+	if err := plane.Close(shutdownCtx); err != nil {
+		logger.Error("control plane shutdown failed", "error", err)
+	}
+	state.Close()
+	logger.Info("manager stopped")
+	return nil
+}

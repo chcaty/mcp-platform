@@ -1,0 +1,33 @@
+{
+  "revision": 25,
+  "document": {
+    "version": 1,
+    "generatedAt": "2026-09-23T07:21:09.606Z",
+    "grants": [
+      {
+        "subjectType": "authenticated",
+        "subjectId": "*",
+        "serverId": "*",
+        "actions": [
+          "discover",
+          "call",
+          "manage"
+        ]
+      }
+    ],
+    "claimMapping": {
+      "username": "preferred_username",
+      "email": "email",
+      "tenantId": "tenant_id",
+      "groups": "groups",
+      "roles": "realm_access.roles",
+      "department": {
+        "source": "wecom_department_ids",
+        "onNoMatch": "omit"
+      }
+    },
+    "servers": {},
+    "publications": {}
+  },
+  "checksumSha256": "a43ced452f3a62415a95e33b40ef1417f5e661b451fa68833aafd2e30d74a919"
+}

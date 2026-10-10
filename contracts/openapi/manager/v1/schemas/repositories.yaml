@@ -1,0 +1,272 @@
+RepositoryAuth:
+  type: string
+  enum:
+    - https-token
+    - ssh-key
+RepositorySpec:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - url
+    - auth
+    - ref
+    - enabled
+  properties:
+    id:
+      $ref: ../openapi.yaml#/components/schemas/Identifier
+    displayName:
+      type: string
+    url:
+      type: string
+    auth:
+      $ref: ../openapi.yaml#/components/schemas/RepositoryAuth
+    username:
+      type: string
+    secretRef:
+      type: string
+    ref:
+      type: string
+    enabled:
+      type: boolean
+    mcpSelection:
+      type: object
+      additionalProperties: false
+      required:
+        - mcpIds
+      properties:
+        mcpIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: ../openapi.yaml#/components/schemas/Identifier
+McpBuildSpec:
+  type: object
+  additionalProperties: false
+  properties:
+    context:
+      type: string
+    dockerfile:
+      type: string
+    buildArgs:
+      type: object
+      additionalProperties:
+        type: string
+McpEndpoint:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - displayName
+    - path
+  properties:
+    id:
+      type: string
+    displayName:
+      type: string
+    path:
+      type: string
+McpRuntimeSpec:
+  type: object
+  additionalProperties: false
+  required:
+    - port
+  properties:
+    port:
+      type: integer
+      minimum: 1
+      maximum: 65535
+    healthPath:
+      type: string
+    mcpPath:
+      type: string
+    endpoints:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - path
+        properties:
+          path:
+            type: string
+          id:
+            type: string
+          displayName:
+            type: string
+    env:
+      type: object
+      additionalProperties:
+        type: string
+    docker:
+      type: object
+      additionalProperties: false
+      properties:
+        volumes:
+          type: object
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: object
+                additionalProperties: false
+                required: [path]
+                properties:
+                  path:
+                    type: string
+                  size:
+                    type: string
+                    pattern: '^\d+(\.\d+)?(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)?$'
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        resources:
+          type: object
+          additionalProperties: false
+          properties:
+            cpus:
+              type: number
+            memory:
+              type: string
+              # Same syntax the Manager accepts for a Docker memory limit:
+              # a number with an optional k/m/g/t/p suffix and an optional
+              # `b`/`B` (so "512m", "512mb", "2g" and "1t" all validate).
+              # Keep in step with `dockerMemoryPattern` in
+              # apps/manager-go/internal/manifest/manifest.go and with
+              # contracts/jsonschema/mcp-manifest/v1/mcp-manifest.schema.json.
+              pattern: '^\d+(?:\.\d+)?[kKmMgGtTpP]?[bB]?$'
+    replicas:
+      type: integer
+      minimum: 1
+      maximum: 100
+      default: 1
+      description: >-
+        Number of identical runtime replicas (Kubernetes Pods) to run. Omit it to
+        keep the previous single-replica behaviour. Replicas are addressed
+        directly by the Gateway, which routes a task back to the Pod that
+        created it.
+    autoscaling:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+        minReplicas:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 1
+        maxReplicas:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+        targetActiveTasksPerReplica:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000
+          default: 5
+        # Optional CPU-utilization target (percent of the container CPU request).
+        # Requires runtime.docker.resources.cpus; 0/absent leaves the HPA on the
+        # external task metric alone.
+        cpuUtilization:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 100
+CatalogMcp:
+  type: object
+  additionalProperties: false
+  required:
+    - repoId
+    - commit
+    - subdir
+    - id
+    - displayName
+    - manifestPath
+    - dockerfilePresent
+    - build
+    - runtime
+    - imageRepository
+  properties:
+    repoId:
+      type: string
+    commit:
+      type: string
+    sourceRevision:
+      type: string
+    subdir:
+      type: string
+    id:
+      type: string
+    displayName:
+      type: string
+    manifestPath:
+      type: string
+    dockerfilePresent:
+      type: boolean
+    build:
+      $ref: ../openapi.yaml#/components/schemas/McpBuildSpec
+    runtime:
+      $ref: ../openapi.yaml#/components/schemas/McpRuntimeSpec
+    imageRepository:
+      type: string
+    imageTags:
+      type: array
+      items:
+        type: string
+    endpoints:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/McpEndpoint
+RepositoryCheckout:
+  type: object
+  additionalProperties: false
+  required:
+    - repoId
+    - ref
+    - commit
+    - syncedAt
+    - mcps
+    - issues
+  properties:
+    repoId:
+      type: string
+    ref:
+      type: string
+    commit:
+      type: string
+    syncedAt:
+      type: string
+      format: date-time
+    error:
+      type: string
+    mcps:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CatalogMcp
+    issues:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - subdir
+          - message
+        properties:
+          subdir:
+            type: string
+          message:
+            type: string
+RepositoryView:
+  type: object
+  additionalProperties: false
+  required:
+    - spec
+  properties:
+    spec:
+      $ref: ../openapi.yaml#/components/schemas/RepositorySpec
+    checkout:
+      $ref: ../openapi.yaml#/components/schemas/RepositoryCheckout

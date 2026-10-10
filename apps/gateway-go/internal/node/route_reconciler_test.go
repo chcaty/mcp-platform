@@ -1,0 +1,122 @@
+package node
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/registry"
+)
+
+type topologyFixture struct {
+	servers map[string]registry.ServerSnapshot
+	routes  map[string]registry.RouteConfig
+	err     error
+	ctx     context.Context
+}
+
+func (f *topologyFixture) Get(id string) *registry.ServerSnapshot {
+	s, ok := f.servers[id]
+	if !ok {
+		return nil
+	}
+	return &s
+}
+func (f *topologyFixture) List() []registry.ServerSnapshot {
+	var result []registry.ServerSnapshot
+	for _, s := range f.servers {
+		result = append(result, s)
+	}
+	return result
+}
+func (f *topologyFixture) Remove(id string) { delete(f.servers, id) }
+func (f *topologyFixture) Reload(ctx context.Context, id string, route registry.RouteConfig) error {
+	f.ctx = ctx
+	f.routes[id] = route
+	if f.err != nil {
+		return f.err
+	}
+	pods := make([]registry.PodConnection, 0, len(route.Pods))
+	for _, pod := range route.Pods {
+		pods = append(pods, registry.PodConnection{
+			PodID:  pod.PodID,
+			URL:    pod.URL,
+			Status: registry.ConnectionStatus(pod.Status),
+		})
+	}
+	f.servers[id] = registry.ServerSnapshot{ID: id, Pods: pods}
+	return nil
+}
+
+type departedTasksFixture struct {
+	pods []string
+	ctx  context.Context
+}
+
+func (f *departedTasksFixture) FailTasksOnPods(ctx context.Context, pods []string, _ string) (int, error) {
+	f.ctx = ctx
+	f.pods = append(f.pods, pods...)
+	return len(pods), nil
+}
+
+func TestRouteReconcilerUpdatesTopologyAndTasks(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		reloadErr    error
+		wantDeparted []string
+	}{
+		{name: "successful reload", wantDeparted: []string{"departed"}},
+		{name: "failed reload retains previous replicas", reloadErr: errors.New("unavailable")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			reg := &topologyFixture{servers: map[string]registry.ServerSnapshot{
+				"active":  {ID: "active", Pods: []registry.PodConnection{{PodID: "departed"}, {PodID: "draining", Status: "draining"}}},
+				"removed": {ID: "removed"},
+			}, routes: make(map[string]registry.RouteConfig), err: tc.reloadErr}
+			tasks := &departedTasksFixture{}
+			var missing []string
+			reconciler := routeReconciler{registry: reg, tasks: tasks, onMissing: func(id string) { missing = append(missing, id) }}
+			entry := contracts.RouteServerEntry{DisplayName: "Active", URL: "http://active/mcp", Transport: "http", Expose: true,
+				Headers: map[string]string{"X-Test": "value"}, CapabilityRevision: "revision",
+				Pods: []contracts.RoutePodEntry{{PodID: "draining", Status: "draining"}, {PodID: "new", Status: "ready"}}}
+			reconciler.reconcile(ctx, map[string]contracts.RouteServerEntry{"active": entry})
+			if reg.Get("removed") != nil || !reflect.DeepEqual(missing, []string{"removed"}) {
+				t.Fatalf("removed route or notification incorrect: %v", missing)
+			}
+			if !reflect.DeepEqual(tasks.pods, tc.wantDeparted) {
+				t.Fatalf("departed pods = %v, want %v", tasks.pods, tc.wantDeparted)
+			}
+			got := reg.routes["active"]
+			want := registry.RouteConfig{
+				DisplayName:        entry.DisplayName,
+				URL:                entry.URL,
+				Transport:          entry.Transport,
+				Expose:             entry.Expose,
+				Enabled:            true,
+				CapabilityRevision: entry.CapabilityRevision,
+				Headers:            entry.Headers,
+				Pods:               entry.Pods,
+				Authentication:     entry.Authentication,
+				Autoscaling:        entry.Autoscaling,
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("route = %+v, want %+v", got, want)
+			}
+			if reg.ctx != ctx || (len(tc.wantDeparted) > 0 && tasks.ctx != ctx) {
+				t.Fatal("reconciliation did not propagate the caller context")
+			}
+		})
+	}
+}
+
+func TestRouteReconcilerWithoutTaskStore(t *testing.T) {
+	reg := &topologyFixture{servers: map[string]registry.ServerSnapshot{"old": {ID: "old"}}, routes: make(map[string]registry.RouteConfig)}
+	routeReconciler{registry: reg}.reconcile(context.Background(), nil)
+	if len(reg.servers) != 0 {
+		t.Fatal("empty snapshot retained a route")
+	}
+}

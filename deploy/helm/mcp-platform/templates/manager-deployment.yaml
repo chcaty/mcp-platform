@@ -1,0 +1,345 @@
+{{- if ne (int .Values.manager.replicas) 1 }}
+{{- fail "manager.replicas must be 1 because Manager is a single-container control+execution plane" }}
+{{- end }}
+{{- $databaseConfigured := or .Values.manager.database.existingSecret .Values.manager.database.url }}
+{{- if and (not .Values.state.enabled) (not $databaseConfigured) }}
+{{- fail "state.enabled=false requires manager.database.existingSecret or manager.database.url (DATA_BACKEND=postgres); the default JSON backend stores state on that volume." }}
+{{- end }}
+{{- if eq .Values.manager.provider "docker" }}
+{{- fail "manager.provider=docker is not supported by this chart: the Manager runs as a pod, so MCP containers started on a node's Docker daemon are unreachable (the docker driver probes the container's mcp-internal bridge IP and the pod has no route to it). Use manager.provider=kubernetes, or the Docker Compose deployment (deploy/docker/compose.yaml) for the docker driver." }}
+{{- end }}
+{{- /* Autoscaling MCP replicas needs `mcp_active_tasks`, which only exists when
+       the Gateway both exposes metrics and keeps task state. Without this guard
+       the release installs an HPA that can never fetch its metric: it reports
+       `<unknown>` targets and silently never scales, which is far harder to
+       diagnose than a failed render. */}}
+{{- if .Values.runtime.autoscaling.enabled }}
+{{- if not .Values.gateway.metrics.enabled }}
+{{- fail "runtime.autoscaling.enabled requires gateway.metrics.enabled: the HPA scales on the external metric mcp_active_tasks, which the Gateway only serves from /metrics when its metrics endpoint is on." }}
+{{- end }}
+{{- if not .Values.gateway.taskStore.enabled }}
+{{- fail "runtime.autoscaling.enabled requires gateway.taskStore.enabled: the HPA scales on the external metric mcp_active_tasks, which is aggregated from the task store, so MCP autoscaling cannot work without it." }}
+{{- end }}
+{{- end }}
+{{- /* A key directory is a long-lived credential store: with nothing mounted
+       behind it the private keys are regenerated on every restart, and every Git
+       host that already trusts the old public keys starts rejecting
+       authentication. /app/state/ is allowed without a claim because when the
+       state volume is off, DATA_BACKEND=postgres is enforced and PostgreSQL is
+       the authoritative store for the key rows anyway. */}}
+{{- if and .Values.git.sshKeyDir (not (hasPrefix "/app/state/" .Values.git.sshKeyDir)) (not .Values.git.sshKeyExistingClaim) }}
+{{- fail "git.sshKeyDir is set outside the state volume but git.sshKeyExistingClaim is empty" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-manager
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: manager
+spec:
+  replicas: {{ .Values.manager.replicas }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "mcp-platform.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: manager
+  template:
+    metadata:
+      labels:
+        {{- include "mcp-platform.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: manager
+    spec:
+      serviceAccountName: {{ include "mcp-platform.managerServiceAccount" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.manager.hostAliases }}
+      # Names that only exist in the nodes' /etc/hosts (e.g. a private Git host)
+      # are not visible to Pods: they resolve via CoreDNS/NodeLocalDNS.
+      hostAliases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        # Defaults match the Go Manager image's `nonroot` user (65532).
+        runAsUser: {{ .Values.manager.runAsUser }}
+        runAsGroup: {{ .Values.manager.runAsGroup }}
+        fsGroup: {{ .Values.manager.fsGroup }}
+        fsGroupChangePolicy: OnRootMismatch
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: manager
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - name: http
+              containerPort: {{ .Values.manager.port }}
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: {{ .Values.manager.port | quote }}
+            # Without this the process binds 127.0.0.1 (the entry point's default)
+            # and the httpGet probes below — which connect to the *Pod IP* — never
+            # succeed, so the Pod stays NotReady and the Service has no endpoints.
+            # Compose has always set it; the chart did not.
+            - name: MANAGER_HOST
+              value: "0.0.0.0"
+            - name: BASE_URL
+              value: "http://{{ include "mcp-platform.fullname" . }}-manager:{{ .Values.manager.port }}"
+            - name: RUNTIME_ENVIRONMENT_ID
+              value: {{ .Values.manager.environmentId | quote }}
+            - name: RUNTIME_PROVIDER
+              value: {{ .Values.manager.provider | quote }}
+            - name: MCP_KUBE_NAMESPACE
+              value: {{ include "mcp-platform.runtimeNamespace" . | quote }}
+            - name: GATEWAY_INTERNAL_URL
+              value: "http://{{ include "mcp-platform.fullname" . }}-gateway:{{ .Values.gateway.port }}"
+            - name: MANAGER_GATEWAY_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mcp-platform.authSecret" . }}
+                  key: manager-gateway-token
+                  # Optional independent OIDC service credential. When absent
+                  # Manager reuses gateway-control-token for read-only MCP
+                  # capability discovery.
+                  optional: true
+            - name: GATEWAY_SNAPSHOT_PATH
+              value: /app/state/gateway-control-snapshot.json
+            - name: GATEWAY_NODES
+              {{- /* Namespace-qualified so the address is unambiguous inside the
+                     cluster and works from any namespace; the bare Service name
+                     reads like a Docker/Compose container name. Only a fallback
+                     on Kubernetes — the Manager enumerates the real replicas. */}}
+              value: {{ .Values.manager.gatewayNodes | default (printf "gateway=http://%s-gateway.%s.svc:%d" (include "mcp-platform.fullname" .) .Release.Namespace (int .Values.gateway.port)) | quote }}
+            - name: GATEWAY_PUBLIC_BASE_URL
+              value: {{ .Values.gateway.publicBaseUrl | quote }}
+            - name: GATEWAY_CONTROL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mcp-platform.authSecret" . }}
+                  key: gateway-control-token
+            - name: INTERNAL_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mcp-platform.authSecret" . }}
+                  key: internal-service-token
+            - name: IMAGE_NAMESPACE
+              value: {{ .Values.imageNamespace | quote }}
+            {{- if .Values.git.sshKeyDir }}
+            # Where the platform key and each repository's own key pair live.
+            # Unset keeps the platform default <MCP_DATA_DIR>/ssh.
+            - name: MCP_SSH_KEY_DIR
+              value: {{ .Values.git.sshKeyDir | quote }}
+            {{- end }}
+            {{- if .Values.git.sshSecretRef }}
+            # Platform-wide fallback deploy key. A repository's own generated key
+            # takes precedence over it.
+            - name: MCP_GIT_SSH_SECRET
+              value: {{ .Values.git.sshSecretRef | quote }}
+            {{- else if .Values.git.existingSecret }}
+            - name: MCP_GIT_SSH_SECRET
+              value: file:/run/secrets/git/private-key
+            {{- end }}
+            - name: IMAGE_BUILDER
+              value: {{ .Values.manager.builderName | quote }}
+            # Retries for the image push after a build succeeded. A FROM base
+            # image pull timeout is not covered by this: it needs a BuildKit
+            # registry mirror (see buildkitd.config).
+            - name: MCP_BUILD_PUSH_RETRIES
+              value: {{ .Values.manager.buildPushRetries | quote }}
+            # Builds and build+deploy pipelines that may overlap. Each build gets
+            # its own git worktree, so parallel builds of one repository do not
+            # share a checkout; the shared BuildKit daemon is the real limit.
+            - name: MCP_BUILD_CONCURRENCY
+              value: {{ .Values.manager.buildConcurrency | quote }}
+            - name: MCP_INTERNAL_NETWORK
+              value: mcp-internal
+            - name: MCP_DATA_DIR
+              value: /app/state
+            - name: PLATFORM_CONFIG_PATH
+              value: /app/state/platform.json
+            - name: AUDIT_LOG_PATH
+              value: /app/state/audit.jsonl
+            # Audit history kept in the partitioned PostgreSQL audit log; 0 =
+            # keep forever. Only meaningful with DATA_BACKEND=postgres: the
+            # Manager creates the daily partitions and drops expired ones.
+            - name: AUDIT_RETENTION_DAYS
+              value: {{ .Values.manager.auditRetentionDays | quote }}
+            # State backend: PostgreSQL when manager.database.* is configured,
+            # otherwise the JSON documents on the state volume (default).
+            - name: DATA_BACKEND
+              value: {{ if $databaseConfigured }}postgres{{ else }}json{{ end }}
+            {{- if .Values.manager.database.existingSecret }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.manager.database.existingSecret }}
+                  key: {{ .Values.manager.database.secretKey }}
+            {{- else if .Values.manager.database.url }}
+            - name: DATABASE_URL
+              value: {{ .Values.manager.database.url | quote }}
+            {{- end }}
+            {{- if .Values.manager.database.migrateJson }}
+            - name: MIGRATE_JSON_TO_PG
+              value: "true"
+            {{- end }}
+            # In-process execution plane (builds, local processes, container runtime).
+            - name: RUNTIME_BUILD_ROOT
+              value: /app/state/build-cache
+            - name: BUILDKIT_ADDRESS
+              value: {{ include "mcp-platform.buildkitAddress" . | quote }}
+            - name: DOCKER_CONFIG
+              value: /app/state/.docker
+            - name: MCP_KUBE_IMAGE_PULL_SECRET
+              value: {{ .Values.runtime.imagePullSecret | quote }}
+            - name: MCP_KUBE_STORAGE_CLASS
+              value: {{ .Values.runtime.storageClassName | quote }}
+            # Default PVC size for every mcp.yaml volume; a volume's own size wins.
+            - name: MCP_PVC_STORAGE
+              value: {{ .Values.runtime.pvcStorage | quote }}
+            # Request body size limit (bytes); raise for large file uploads.
+            - name: MAX_JSON_BODY_BYTES
+              value: {{ int64 .Values.manager.maxJsonBodyBytes | quote }}
+            # Wait budget for the Gateway to apply a published route snapshot.
+            - name: GATEWAY_APPLY_TIMEOUT_MS
+              value: {{ .Values.manager.gatewayApplyTimeoutMs | quote }}
+            # Wall-clock budget per image build.
+            - name: MCP_BUILD_TIMEOUT_MS
+              value: {{ int64 .Values.manager.buildTimeoutMs | quote }}
+            # Health-wait budget per deployed MCP instance.
+            - name: MCP_DEPLOY_HEALTH_TIMEOUT_MS
+              value: {{ .Values.manager.deployHealthTimeoutMs | quote }}
+            # Defaults for MCP instances whose manifest declares no resources.
+            - name: MCP_DEFAULT_CPU
+              value: {{ .Values.runtime.defaultCpu | quote }}
+            - name: MCP_DEFAULT_MEMORY
+              value: {{ .Values.runtime.defaultMemory | quote }}
+            # Platform-wide replica default (0 = keep the historical 1).
+            {{- if gt (int .Values.runtime.defaultReplicas) 0 }}
+            - name: MCP_DEFAULT_REPLICAS
+              value: {{ .Values.runtime.defaultReplicas | quote }}
+            {{- end }}
+            # Platform-wide MCP autoscaling defaults. The Manager generates each
+            # MCP's HorizontalPodAutoscaler from these plus that MCP's own
+            # `runtime.autoscaling` block; the chart cannot render those HPAs
+            # itself because MCP Deployments only exist at runtime.
+            - name: MCP_AUTOSCALING_ENABLED
+              value: {{ .Values.runtime.autoscaling.enabled | quote }}
+            - name: MCP_AUTOSCALING_MIN_REPLICAS
+              value: {{ .Values.runtime.autoscaling.minReplicas | quote }}
+            - name: MCP_AUTOSCALING_MAX_REPLICAS
+              value: {{ .Values.runtime.autoscaling.maxReplicas | quote }}
+            - name: MCP_AUTOSCALING_TARGET_ACTIVE_TASKS
+              value: {{ .Values.runtime.autoscaling.targetActiveTasksPerReplica | quote }}
+            - name: MCP_AUTOSCALING_METRIC
+              value: {{ .Values.runtime.autoscaling.metric | quote }}
+            - name: MCP_AUTOSCALING_CPU_UTILIZATION
+              value: {{ .Values.runtime.autoscaling.cpuUtilization | quote }}
+            # How often the Manager re-reads the MCP Pod list (0 disables).
+            - name: MCP_POD_REFRESH_INTERVAL_MS
+              value: {{ .Values.runtime.podRefreshIntervalMs | quote }}
+          {{- with .Values.manager.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          volumeMounts:
+            {{- if .Values.state.enabled }}
+            - name: state
+              mountPath: /app/state
+            {{- end }}
+            - name: runtime-k8s-token
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
+            {{- if .Values.git.existingSecret }}
+            - name: git-credential
+              mountPath: /run/secrets/git
+              readOnly: true
+            {{- end }}
+            {{- if and .Values.git.sshKeyDir .Values.git.sshKeyExistingClaim }}
+            # Writable: the platform generates and renews key pairs here.
+            - name: git-ssh-key
+              mountPath: {{ .Values.git.sshKeyDir | quote }}
+            {{- end }}
+            {{- if .Values.manager.dockerConfigSecret }}
+            # Registry credentials. The Secret is mounted straight at
+            # DOCKER_CONFIG, read-only: the Manager only ever *reads*
+            # config.json now (the BuildKit session auth provider and the image
+            # pull both load it), so nothing has to copy it into a writable
+            # location first — which is what the `registry-config` init
+            # container used to do with a shell the distroless image does not
+            # have. The few bytes BuildKit's auth provider may want to write
+            # (its token seed) are explicitly tolerated on a read-only
+            # filesystem.
+            - name: docker-config-secret
+              mountPath: /app/state/.docker
+              readOnly: true
+            {{- end }}
+      volumes:
+        {{- if .Values.state.enabled }}
+        - name: state
+          persistentVolumeClaim:
+            claimName: {{ include "mcp-platform.fullname" . }}-state
+        {{- end }}
+        - name: runtime-k8s-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3600
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef:
+                        apiVersion: v1
+                        fieldPath: metadata.namespace
+        {{- if .Values.git.existingSecret }}
+        - name: git-credential
+          secret:
+            secretName: {{ .Values.git.existingSecret }}
+        {{- end }}
+        {{- if and .Values.git.sshKeyDir .Values.git.sshKeyExistingClaim }}
+        - name: git-ssh-key
+          persistentVolumeClaim:
+            claimName: {{ .Values.git.sshKeyExistingClaim }}
+        {{- end }}
+        {{- if .Values.manager.dockerConfigSecret }}
+        - name: docker-config-secret
+          secret:
+            secretName: {{ .Values.manager.dockerConfigSecret }}
+        {{- end }}
+      {{- with .Values.manager.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.manager.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

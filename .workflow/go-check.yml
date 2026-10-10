@@ -1,0 +1,77 @@
+# Gitee Go pipeline: verify the platform.
+#
+#   https://help.gitee.com/gitee-go/pipeline/basic-config   (version/name/displayName)
+#   https://help.gitee.com/gitee-go/pipeline/trigger        (triggers.push.branches)
+#   https://help.gitee.com/gitee-go/pipeline/parameter      (step/name/displayName/commands)
+#
+# The platform is Go-only: the two services and the shared contracts are the three
+# Go modules (`packages/go-contracts`, `apps/gateway-go`, `apps/manager-go`), and
+# the only remaining JavaScript is the Console frontend plus the repository
+# tooling (the go:check driver, the OpenAPI generator check, the image build
+# wrapper).
+#
+# The Go step runs exactly `npm run go:check`, the same command a developer runs
+# locally, so a green build here means the same thing as a green local run:
+# gofmt, build, vet, test and test -race for all three modules.
+#
+# The Go toolchain is installed from the official tarball because the runner's
+# own Go may be older than the `go 1.26` the modules require, and the modules
+# refuse to download a toolchain themselves (GOTOOLCHAIN=local). GO_DOWNLOAD_BASE
+# mirrors https://go.dev/dl where that host is unreachable, e.g.
+#   https://golang.google.cn/dl
+version: '1.0'
+name: verify
+displayName: 平台校验（契约 + Console + Go）
+
+triggers:
+  push:
+    branches:
+      # Every branch, plus pull requests: this is a verification pipeline, not a
+      # release one.
+      include:
+        - '.*'
+  pr:
+    branches:
+      include:
+        - '.*'
+
+variables:
+  GO_VERSION: 1.26.8
+  GO_DOWNLOAD_BASE: https://go.dev/dl
+
+stages:
+  - stage:
+      name: verify
+      displayName: 校验
+      steps:
+        - step: build@nodejs
+          name: console_check
+          displayName: 契约 + Console 检查 + 单元测试
+          nodejsVersion: 22
+          commands:
+            - set -e
+            - npm ci
+            # OpenAPI lint plus the "generated API client is up to date" check.
+            - npm run contracts:check
+            # tsc --noEmit + vite build + the Console's own vitest suite.
+            - npm run check --workspace @mcp-platform/console
+
+        - step: build@nodejs
+          name: go_check
+          displayName: Go：gofmt / build / vet / test / -race
+          nodejsVersion: 22
+          commands:
+            # `set -e` so a failing command fails the task instead of being
+            # reported as a green build with a silent error above it.
+            - set -e
+            - |
+              if ! command -v go >/dev/null 2>&1 || [ "$(go env GOVERSION 2>/dev/null)" != "go${GO_VERSION}" ]; then
+                echo "installing go${GO_VERSION}"
+                curl -fsSL -o /tmp/go.tar.gz "${GO_DOWNLOAD_BASE}/go${GO_VERSION}.linux-amd64.tar.gz"
+                tar -C /usr/local -xzf /tmp/go.tar.gz
+                export PATH="/usr/local/go/bin:$PATH"
+              fi
+              go version
+            # go:check is a Node script (it only uses Node built-ins), so this step
+            # still needs the Node runtime that build@nodejs provides.
+            - export PATH="/usr/local/go/bin:$PATH" && npm run go:check

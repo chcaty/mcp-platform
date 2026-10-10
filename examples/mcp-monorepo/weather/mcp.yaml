@@ -1,0 +1,13 @@
+id: weather
+displayName: Weather MCP
+build:
+  context: .
+  dockerfile: Dockerfile
+image:
+  tags: [v1]
+runtime:
+  port: 8080
+  healthPath: /health
+  mcpPath: /mcp
+  env:
+    LOG_LEVEL: info

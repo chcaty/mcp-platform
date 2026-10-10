@@ -1,0 +1,66 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-gateway
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "mcp-platform.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: gateway
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.gateway.port }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-manager
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "mcp-platform.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: manager
+  policyTypes: [Ingress]
+  ingress:
+    {{- if .Values.networkPolicy.allowExternalManager }}
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.manager.port }}
+    {{- end }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "mcp-platform.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: gateway
+      ports:
+        - protocol: TCP
+          port: {{ .Values.manager.port }}
+{{- if .Values.buildkitd.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-buildkitd
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "mcp-platform.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: buildkitd
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "mcp-platform.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: manager
+      ports:
+        - protocol: TCP
+          port: {{ .Values.buildkitd.port }}
+{{- end }}
+{{- end }}

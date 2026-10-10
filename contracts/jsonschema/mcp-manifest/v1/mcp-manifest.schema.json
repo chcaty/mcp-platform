@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mcp-platform.dev/contracts/mcp-manifest/v1/schema.json",
+  "title": "MCP Platform application manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "displayName": { "$ref": "#/$defs/nonEmptyString" },
+    "development": { "$ref": "#/$defs/development" },
+    "image": { "$ref": "#/$defs/image" },
+    "build": { "$ref": "#/$defs/build" },
+    "runtime": { "$ref": "#/$defs/runtime" }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": ".*\\S.*"
+    },
+    "environment": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$" },
+      "additionalProperties": { "type": "string" }
+    },
+    "development": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startCommand"],
+      "properties": {
+        "runtime": { "enum": ["auto", "python", "node", "command"] },
+        "startCommand": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "env": { "$ref": "#/$defs/environment" },
+        "envFile": {
+          "allOf": [
+            { "$ref": "#/$defs/nonEmptyString" },
+            { "not": { "type": "string", "pattern": "(^|[\\/])\\.\\.([\\/]|$)" } }
+          ]
+        },
+        "inheritEnv": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$" }
+        }
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]*$" }
+        }
+      }
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "allOf": [
+            { "$ref": "#/$defs/nonEmptyString" },
+            { "not": { "type": "string", "pattern": "(^|[\\/])\\.\\.([\\/]|$)" } }
+          ]
+        },
+        "dockerfile": {
+          "allOf": [
+            { "$ref": "#/$defs/nonEmptyString" },
+            { "not": { "type": "string", "pattern": "(^|[\\/])\\.\\.([\\/]|$)" } }
+          ]
+        },
+        "buildArgs": { "$ref": "#/$defs/environment" }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["port"],
+      "properties": {
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "healthPath": { "type": "string", "pattern": "^/" },
+        "mcpPath": { "type": "string", "pattern": "^/" },
+        "endpoints": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/$defs/endpoint" }
+        },
+        "env": { "$ref": "#/$defs/environment" },
+        "docker": { "$ref": "#/$defs/docker" },
+        "replicas": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "autoscaling": { "$ref": "#/$defs/autoscaling" }
+      },
+      "not": {
+        "type": "object",
+        "properties": {
+          "mcpPath": true,
+          "endpoints": true
+        },
+        "required": ["mcpPath", "endpoints"]
+      }
+    },
+    "autoscaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minReplicas": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "maxReplicas": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "targetActiveTasksPerReplica": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+        "cpuUtilization": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }
+      }
+    },
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": { "type": "string", "pattern": "^/" },
+        "id": { "$ref": "#/$defs/id" },
+        "displayName": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "docker": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "volumes": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$" },
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "string", "pattern": "^/" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["path"],
+                "properties": {
+                  "path": { "type": "string", "pattern": "^/" },
+                  "size": { "type": "string", "pattern": "^\\d+(\\.\\d+)?(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)?$" }
+                }
+              }
+            ]
+          }
+        },
+        "labels": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[a-zA-Z0-9](?:[a-zA-Z0-9._-]*[a-zA-Z0-9])?$" },
+          "additionalProperties": { "type": "string" }
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "cpus": { "type": "number", "exclusiveMinimum": 0 },
+            "memory": { "type": "string", "pattern": "^\\d+(?:\\.\\d+)?[kKmMgGtTpP]?[bB]?$" }
+          }
+        }
+      }
+    }
+  }
+}

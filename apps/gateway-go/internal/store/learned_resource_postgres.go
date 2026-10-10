@@ -1,0 +1,225 @@
+package store
+
+import (
+	"context"
+	"encoding/hex"
+	"fmt"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mcp-platform/contracts"
+)
+
+// PostgresLearnedResourceStore is the durable cross-replica ownership table.
+//
+// It is the authoritative shared state for a multi-replica Gateway: every
+// replica reads and writes the same rows, so a `resources/read` landing on a
+// replica that never saw the originating `tools/call` still resolves. Only that
+// one table is touched, so a restricted Gateway role needs no DDL rights — the
+// Manager, as the single migration owner, creates it.
+type PostgresLearnedResourceStore struct {
+	pool            *pgxpool.Pool
+	table           string
+	ensureSchema    bool
+	clock           func() time.Time
+	pruneInterval   time.Duration
+	lastPrune       time.Time
+	schemaMu        sync.Mutex
+	schemaReady     bool
+	schemaError     error
+	insert          string
+	insertChunkSize int
+}
+
+// PostgresLearnedResourceStoreOptions configures the shared table store.
+type PostgresLearnedResourceStoreOptions struct {
+	ConnectionString string
+	Table            string
+	EnsureSchema     bool
+	Now              func() time.Time
+	PruneInterval    time.Duration
+}
+
+// NewPostgresLearnedResourceStore opens the shared routing table.
+func NewPostgresLearnedResourceStore(ctx context.Context, options PostgresLearnedResourceStoreOptions) (*PostgresLearnedResourceStore, error) {
+	table := strings.TrimSpace(options.Table)
+	if table == "" {
+		table = contracts.LearnedResourceDefaultTable
+	}
+	if _, err := contracts.ParseQualifiedTable("Learned-resource", table, 40); err != nil {
+		return nil, err
+	}
+	poolConfig, err := pgxpool.ParseConfig(options.ConnectionString)
+	if err != nil {
+		return nil, fmt.Errorf("parse learned-resource connection string: %w", err)
+	}
+	poolConfig.MaxConns = 2
+	poolConfig.ConnConfig.RuntimeParams["application_name"] = "mcp-platform-gateway"
+	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
+	if err != nil {
+		return nil, fmt.Errorf("create learned-resource pool: %w", err)
+	}
+
+	clock := options.Now
+	if clock == nil {
+		clock = time.Now
+	}
+	pruneInterval := options.PruneInterval
+	if pruneInterval <= 0 {
+		pruneInterval = time.Minute
+	}
+
+	store := &PostgresLearnedResourceStore{
+		pool:            pool,
+		table:           table,
+		ensureSchema:    options.EnsureSchema,
+		clock:           clock,
+		pruneInterval:   pruneInterval,
+		insertChunkSize: contracts.LearnedResourceMaxPush,
+	}
+	store.insert = fmt.Sprintf(`INSERT INTO %s (resource_key, server_id, expires_at)
+		VALUES ($1, $2, $3)
+		ON CONFLICT (resource_key, server_id) DO UPDATE SET expires_at = EXCLUDED.expires_at`, table)
+	return store, nil
+}
+
+// Remember writes one batch, deduplicated by (key, server_id).
+//
+// PostgreSQL rejects an ON CONFLICT DO UPDATE that would touch the same row twice
+// in a single statement, so a batch mentioning one pair twice has to collapse
+// first; the longest TTL wins.
+func (s *PostgresLearnedResourceStore) Remember(ctx context.Context, entries []contracts.LearnedResourceEntry) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	if err := s.ensureReady(ctx); err != nil {
+		return err
+	}
+
+	pending := make(map[string]contracts.LearnedResourceEntry, len(entries))
+	order := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		id := entry.Key + "\x00" + entry.ServerID
+		previous, seen := pending[id]
+		if !seen {
+			order = append(order, id)
+		}
+		if !seen || previous.TTLMS < entry.TTLMS {
+			pending[id] = entry
+		}
+	}
+
+	now := s.clock()
+	for start := 0; start < len(order); start += s.insertChunkSize {
+		end := min(start+s.insertChunkSize, len(order))
+		for _, id := range order[start:end] {
+			entry := pending[id]
+			key, err := hex.DecodeString(entry.Key)
+			if err != nil {
+				return fmt.Errorf("learned resource key must be hex: %w", err)
+			}
+			if _, err := s.pool.Exec(ctx, s.insert, key, entry.ServerID, now.Add(learnedResourceTTL(entry.TTLMS))); err != nil {
+				return err
+			}
+		}
+	}
+	s.pruneIfDue(ctx, now)
+	return nil
+}
+
+// Owners returns the live server ids that own a key. The table already filters
+// by expiry, so the caller's clock is unused.
+func (s *PostgresLearnedResourceStore) Owners(ctx context.Context, key string) ([]string, error) {
+	if err := s.ensureReady(ctx); err != nil {
+		return nil, err
+	}
+	decoded, err := hex.DecodeString(key)
+	if err != nil {
+		return nil, fmt.Errorf("learned resource key must be hex: %w", err)
+	}
+	rows, err := s.pool.Query(ctx,
+		fmt.Sprintf("SELECT server_id FROM %s WHERE resource_key = $1 AND expires_at > now() ORDER BY server_id", s.table),
+		decoded)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// Close releases the pool.
+func (s *PostgresLearnedResourceStore) Close() error {
+	if s.pool != nil {
+		s.pool.Close()
+	}
+	return nil
+}
+
+// ensureReady checks for the table once, retrying after a failure instead of
+// poisoning the store for the lifetime of the process.
+//
+// `to_regclass` is a catalog lookup and needs no DDL privilege, so a Gateway
+// running with a restricted role finds the Manager-created table and never
+// issues DDL at all.
+func (s *PostgresLearnedResourceStore) ensureReady(ctx context.Context) error {
+	if !s.ensureSchema {
+		return nil
+	}
+	s.schemaMu.Lock()
+	defer s.schemaMu.Unlock()
+	if s.schemaReady {
+		return nil
+	}
+	if s.schemaError != nil {
+		return s.schemaError
+	}
+
+	var present *string
+	if err := s.pool.QueryRow(ctx, "SELECT to_regclass($1)::text", s.table).Scan(&present); err != nil {
+		s.schemaError = err
+		return err
+	}
+	if present != nil && *present != "" {
+		s.schemaReady = true
+		return nil
+	}
+
+	statements, err := contracts.LearnedResourceStatements(s.table)
+	if err != nil {
+		s.schemaError = err
+		return err
+	}
+	for _, statement := range statements {
+		if _, err := s.pool.Exec(ctx, statement); err != nil {
+			s.schemaError = err
+			return err
+		}
+	}
+	slog.Info("learned-resource table created", "table", s.table)
+	s.schemaReady = true
+	return nil
+}
+
+// pruneIfDue removes expired rows. They are already invisible to reads; this
+// only stops unbounded growth.
+func (s *PostgresLearnedResourceStore) pruneIfDue(ctx context.Context, now time.Time) {
+	if now.Sub(s.lastPrune) < s.pruneInterval {
+		return
+	}
+	s.lastPrune = now
+	if _, err := s.pool.Exec(ctx, fmt.Sprintf("DELETE FROM %s WHERE expires_at < now()", s.table)); err != nil {
+		slog.Warn("learned-resource prune failed", "error", err)
+	}
+}

@@ -1,0 +1,3772 @@
+{
+  "date": "2026-10-10",
+  "upstreamCommit": "c37eec888e1c6ff140af79987a40008548b7cc5f",
+  "referenceClient": "examples/clients/typescript/everything-client.ts",
+  "timeoutSeconds": 10,
+  "runs": [
+    {
+      "protocolVersion": "2026-07-28",
+      "phase": "initial batch",
+      "scenarios": [
+        {
+          "scenario": "tools_call",
+          "checks": [
+            {
+              "id": "tool-add-numbers",
+              "status": "FAILURE",
+              "error": "Tool was not called by client with numeric a and b arguments"
+            }
+          ]
+        },
+        {
+          "scenario": "request-metadata",
+          "checks": [
+            {
+              "id": "sep-2575-http-client-sends-version-header",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2575-client-populates-meta",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2575-client-sends-client-info",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2575-http-version-header-matches-meta",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2575-client-declares-roots-capability",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2575-client-declares-sampling-capability",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2575-client-declares-elicitation-capability",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2575-client-retry-supported-version",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/metadata-default",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/metadata-var1",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/metadata-var2",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "FAILURE",
+              "error": "resource differs from PRM identifier"
+            }
+          ]
+        },
+        {
+          "scenario": "auth/metadata-var3",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/basic-cimd",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "cimd-client-id-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/scope-from-www-authenticate",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "scope-from-www-authenticate",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/scope-from-scopes-supported",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "scope-from-scopes-supported",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/scope-omitted-when-undefined",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "scope-omitted-when-undefined",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/scope-step-up",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "client-registration",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "authorization-request",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "token-request",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "FAILURE",
+              "error": "missing resource"
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "FAILURE",
+              "error": "missing resource"
+            },
+            {
+              "id": "scope-step-up-initial",
+              "status": "FAILURE",
+              "error": "authorization request missing"
+            },
+            {
+              "id": "scope-step-up-escalation",
+              "status": "FAILURE",
+              "error": "authorization request missing"
+            },
+            {
+              "id": "sep-2350-scope-union-on-reauth",
+              "status": "FAILURE",
+              "error": "second authorization request missing"
+            }
+          ]
+        },
+        {
+          "scenario": "auth/scope-retry-limit",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "client-registration",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "authorization-request",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "token-request",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "FAILURE",
+              "error": "missing resource"
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "FAILURE",
+              "error": "missing resource"
+            },
+            {
+              "id": "scope-retry-limit",
+              "status": "FAILURE",
+              "error": "authorization attempts: 0"
+            }
+          ]
+        },
+        {
+          "scenario": "auth/token-endpoint-auth-basic",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-endpoint-auth-method",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/token-endpoint-auth-post",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-endpoint-auth-method",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/token-endpoint-auth-none",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-endpoint-auth-method",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/pre-registration",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "authorization-request",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "token-request",
+              "status": "FAILURE",
+              "error": "client did not complete OAuth metadata flow"
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "FAILURE",
+              "error": "missing resource"
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "FAILURE",
+              "error": "missing resource"
+            },
+            {
+              "id": "pre-registration-auth",
+              "status": "FAILURE",
+              "error": "scope or CIMD behavior was not observed"
+            }
+          ]
+        },
+        {
+          "scenario": "auth/resource-mismatch",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-mismatch-rejected",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/offline-access-scope",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2207-offline-access-requested",
+              "status": "INFO",
+              "error": "client chose not to request optional offline_access"
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2207-client-metadata-grant-types",
+              "status": "INFO",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/offline-access-not-supported",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2207-offline-access-not-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/authorization-server-migration",
+          "checks": [
+            {
+              "id": "sep-2352-reregister-on-as-change",
+              "status": "FAILURE",
+              "error": "new AS received no registration"
+            },
+            {
+              "id": "sep-2352-no-reuse-on-as-change",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2352-no-cross-as-credential-reuse",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/iss-supported",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2468-client-compare-iss-supported",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/iss-not-advertised",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2468-client-proceed-no-iss",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/iss-supported-missing",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2468-client-reject-missing-iss",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/iss-wrong-issuer",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2468-client-compare-iss-supported",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/iss-unexpected",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2468-client-compare-iss-unadvertised",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/iss-normalized",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2468-client-no-normalization",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/metadata-issuer-mismatch",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2468-client-validate-metadata-issuer",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "sep-2322-client-request-state",
+          "checks": [
+            {
+              "id": "sep-2322-client-request-state-echoed",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2322-client-jsonrpc-id-different",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2322-client-no-state-omitted",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2322-client-parallel-isolation",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2322-default-result-type-complete",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "http-standard-headers",
+          "checks": [
+            {
+              "id": "sep-2243-client-includes-standard-headers",
+              "status": "SKIPPED",
+              "error": "Client did not send a initialize request"
+            },
+            {
+              "id": "sep-2243-client-includes-standard-headers",
+              "status": "SKIPPED",
+              "error": "Client did not send a notifications/initialized request"
+            },
+            {
+              "id": "sep-2243-client-includes-standard-headers",
+              "status": "SKIPPED",
+              "error": "Client did not send a tools/list request"
+            },
+            {
+              "id": "sep-2243-client-includes-standard-headers",
+              "status": "SKIPPED",
+              "error": "Client did not send a tools/call request"
+            },
+            {
+              "id": "sep-2243-client-includes-standard-headers",
+              "status": "SKIPPED",
+              "error": "Client did not send a resources/list request"
+            },
+            {
+              "id": "sep-2243-client-includes-standard-headers",
+              "status": "SKIPPED",
+              "error": "Client did not send a resources/read request"
+            },
+            {
+              "id": "sep-2243-client-includes-standard-headers",
+              "status": "SKIPPED",
+              "error": "Client did not send a prompts/list request"
+            },
+            {
+              "id": "sep-2243-client-includes-standard-headers",
+              "status": "SKIPPED",
+              "error": "Client did not send a prompts/get request"
+            },
+            {
+              "id": "sep-2243-client-includes-standard-headers",
+              "status": "SKIPPED",
+              "error": "Client did not send a tools/call request"
+            },
+            {
+              "id": "sep-2243-client-includes-standard-headers",
+              "status": "SKIPPED",
+              "error": "Client did not send a resources/read request"
+            },
+            {
+              "id": "sep-2243-client-includes-standard-headers",
+              "status": "SKIPPED",
+              "error": "Client did not send a prompts/get request"
+            }
+          ]
+        },
+        {
+          "scenario": "http-custom-headers",
+          "checks": [
+            {
+              "id": "sep-2243-client-supports-custom-headers",
+              "status": "FAILURE",
+              "error": "Client did not call test_custom_headers"
+            },
+            {
+              "id": "sep-2243-client-mirrors-designated-params",
+              "status": "FAILURE",
+              "error": "Client did not call test_custom_headers"
+            },
+            {
+              "id": "sep-2243-client-encode-values",
+              "status": "FAILURE",
+              "error": "Client did not call test_custom_headers"
+            },
+            {
+              "id": "sep-2243-client-base64-unsafe",
+              "status": "FAILURE",
+              "error": "Client did not call test_custom_headers"
+            },
+            {
+              "id": "sep-2243-client-omit-null",
+              "status": "FAILURE",
+              "error": "Client did not call test_custom_headers_null"
+            }
+          ]
+        },
+        {
+          "scenario": "http-invalid-tool-headers",
+          "checks": [
+            {
+              "id": "sep-2243-invalid-tool-tools-list-gate",
+              "status": "FAILURE",
+              "error": "Client did not send tools/list"
+            },
+            {
+              "id": "sep-2243-client-reject-invalid-tool",
+              "status": "FAILURE",
+              "error": "Client did not call valid_tool"
+            },
+            {
+              "id": "sep-2243-x-mcp-header-not-empty",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2243-x-mcp-header-primitive-only",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2243-x-mcp-header-primitive-only",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2243-x-mcp-header-primitive-only",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2243-x-mcp-header-primitive-only",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2243-x-mcp-header-unique",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2243-x-mcp-header-unique",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2243-x-mcp-header-charset",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2243-x-mcp-header-charset",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2243-x-mcp-header-charset",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2243-x-mcp-header-charset",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "json-schema-ref-no-deref",
+          "checks": [
+            {
+              "id": "sep-2106-no-network-ref-deref",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/client-credentials-jwt",
+          "checks": [
+            {
+              "id": "client-credentials-jwt-verified",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/client-credentials-basic",
+          "checks": [
+            {
+              "id": "client-credentials-basic-auth",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/enterprise-managed-authorization",
+          "checks": [
+            {
+              "id": "complete-flow-token-exchange",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "complete-flow-jwt-bearer",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/dpop",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-1932-client-token-request-proof",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-1932-client-dpop-auth-scheme",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-1932-client-fresh-proof",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/dpop-nonce",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-837-application-type-present",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-1932-client-token-request-proof",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-1932-client-dpop-auth-scheme",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-1932-client-fresh-proof",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-1932-client-as-nonce",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-1932-client-rs-nonce",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/wif-jwt-bearer",
+          "checks": [
+            {
+              "id": "wif-assertion-verified",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "json-schema-2020-12-preservation",
+          "checks": [
+            {
+              "id": "json-schema-2020-12-client-tool-found",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "json-schema-2020-12-client-echo-completed",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "json-schema-2020-12-client-$schema-preserved",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "json-schema-2020-12-client-$defs-preserved",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "json-schema-2020-12-client-additionalProperties-preserved",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2106-client-composition-keywords-preserved",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2106-client-conditional-keywords-preserved",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "sep-2106-client-anchor-keyword-preserved",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "sep-2640-client-no-prefetch",
+          "checks": [
+            {
+              "id": "sep-2640-host-no-prefetch",
+              "status": "SKIPPED",
+              "error": "client never called skills/list"
+            }
+          ]
+        },
+        {
+          "scenario": "sep-2640-client-verify-digest",
+          "checks": [
+            {
+              "id": "sep-2640-host-verify-digest",
+              "status": "SKIPPED",
+              "error": "client never called skills/list"
+            }
+          ]
+        },
+        {
+          "scenario": "sep-2640-client-verify-size",
+          "checks": [
+            {
+              "id": "sep-2640-host-size-mismatch-failure",
+              "status": "SKIPPED",
+              "error": "client never called skills/list"
+            }
+          ]
+        },
+        {
+          "scenario": "sep-2640-client-verify-frontmatter",
+          "checks": [
+            {
+              "id": "sep-2640-host-frontmatter-comparison",
+              "status": "SKIPPED",
+              "error": "client never called skills/list"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "protocolVersion": "2025-11-25",
+      "phase": "initial batch",
+      "scenarios": [
+        {
+          "scenario": "initialize",
+          "checks": [
+            {
+              "id": "mcp-client-initialization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "server-info",
+              "status": "INFO",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "tools_call",
+          "checks": [
+            {
+              "id": "tool-add-numbers",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "elicitation-sep1034-client-defaults",
+          "checks": [
+            {
+              "id": "client-elicitation-sep1034-string-default",
+              "status": "FAILURE",
+              "error": "Tool was not called by client"
+            },
+            {
+              "id": "client-elicitation-sep1034-integer-default",
+              "status": "FAILURE",
+              "error": "Tool was not called by client"
+            },
+            {
+              "id": "client-elicitation-sep1034-number-default",
+              "status": "FAILURE",
+              "error": "Tool was not called by client"
+            },
+            {
+              "id": "client-elicitation-sep1034-enum-default",
+              "status": "FAILURE",
+              "error": "Tool was not called by client"
+            },
+            {
+              "id": "client-elicitation-sep1034-boolean-default",
+              "status": "FAILURE",
+              "error": "Tool was not called by client"
+            }
+          ]
+        },
+        {
+          "scenario": "sse-retry",
+          "checks": [
+            {
+              "id": "client-sse-graceful-reconnect",
+              "status": "FAILURE",
+              "error": "Client did not attempt GET reconnection after stream closure"
+            }
+          ]
+        },
+        {
+          "scenario": "auth/metadata-default",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/metadata-var1",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/metadata-var2",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "FAILURE",
+              "error": "resource differs from PRM identifier"
+            }
+          ]
+        },
+        {
+          "scenario": "auth/metadata-var3",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/basic-cimd",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "cimd-client-id-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/scope-from-www-authenticate",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "scope-from-www-authenticate",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/scope-from-scopes-supported",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "scope-from-scopes-supported",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/scope-omitted-when-undefined",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "scope-omitted-when-undefined",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/scope-step-up",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "scope-step-up-initial",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "scope-step-up-escalation",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/scope-retry-limit",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "scope-retry-auth-attempt",
+              "status": "INFO",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "scope-retry-limit",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/token-endpoint-auth-basic",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-endpoint-auth-method",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/token-endpoint-auth-post",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-endpoint-auth-method",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/token-endpoint-auth-none",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "client-registration",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-endpoint-auth-method",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        },
+        {
+          "scenario": "auth/pre-registration",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pre-registration-auth",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "protocolVersion": "2026-07-28",
+      "phase": "after fix",
+      "scenarios": [
+        {
+          "scenario": "auth/basic-cimd",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "cimd-client-id-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "protocolVersion": "2026-07-28",
+      "phase": "after fix",
+      "scenarios": [
+        {
+          "scenario": "auth/pre-registration",
+          "checks": [
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-challenge-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-s256-method-used",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "prm-pathbased-requested",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "authorization-server-metadata",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "token-request",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pre-registration-auth",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-code-verifier-sent",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "pkce-verifier-matches-challenge",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-authorization",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-in-token",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-valid-uri",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-consistency",
+              "status": "SUCCESS",
+              "error": null
+            },
+            {
+              "id": "resource-parameter-matches-prm",
+              "status": "SUCCESS",
+              "error": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

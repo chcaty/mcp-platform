@@ -1,0 +1,8674 @@
+{
+  "commit": "82221c0c8ce7661efa6771c9d461511b1650495f",
+  "cases": [
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "omit experimental",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "experimental=null",
+      "value": {
+        "experimental": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "experimental=true",
+      "value": {
+        "experimental": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "experimental=0",
+      "value": {
+        "experimental": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "experimental=\"\"",
+      "value": {
+        "experimental": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "experimental=[]",
+      "value": {
+        "experimental": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "experimental={}",
+      "value": {
+        "experimental": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "experimental={}",
+      "value": {
+        "experimental": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "omit tools",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "tools=null",
+      "value": {
+        "tools": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "tools=true",
+      "value": {
+        "tools": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "tools=0",
+      "value": {
+        "tools": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "tools=\"\"",
+      "value": {
+        "tools": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "tools=[]",
+      "value": {
+        "tools": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "tools={}",
+      "value": {
+        "tools": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "tools={}",
+      "value": {
+        "tools": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "omit availableDisplayModes",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "availableDisplayModes=null",
+      "value": {
+        "availableDisplayModes": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "availableDisplayModes=true",
+      "value": {
+        "availableDisplayModes": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "availableDisplayModes=0",
+      "value": {
+        "availableDisplayModes": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "availableDisplayModes=\"\"",
+      "value": {
+        "availableDisplayModes": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "availableDisplayModes=[]",
+      "value": {
+        "availableDisplayModes": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "availableDisplayModes={}",
+      "value": {
+        "availableDisplayModes": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "availableDisplayModes=[]",
+      "value": {
+        "availableDisplayModes": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiAppCapabilitiesSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "omit mimeTypes",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "mimeTypes=null",
+      "value": {
+        "mimeTypes": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "mimeTypes=true",
+      "value": {
+        "mimeTypes": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "mimeTypes=0",
+      "value": {
+        "mimeTypes": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "mimeTypes=\"\"",
+      "value": {
+        "mimeTypes": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "mimeTypes=[]",
+      "value": {
+        "mimeTypes": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "mimeTypes={}",
+      "value": {
+        "mimeTypes": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "mimeTypes=[]",
+      "value": {
+        "mimeTypes": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiClientCapabilitiesSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiDisplayModeSchema",
+      "label": "sample",
+      "value": "inline",
+      "valid": true
+    },
+    {
+      "schema": "McpUiDisplayModeSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiDisplayModeSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiDisplayModeSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiDisplayModeSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiDisplayModeSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiDisplayModeSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/download-file",
+        "params": {
+          "contents": []
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "omit method",
+      "value": {
+        "params": {
+          "contents": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {
+          "contents": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {
+          "contents": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {
+          "contents": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {
+          "contents": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {
+          "contents": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {
+          "contents": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "method=\"ui/download-file\"",
+      "value": {
+        "method": "ui/download-file",
+        "params": {
+          "contents": []
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/download-file"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/download-file",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/download-file",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/download-file",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/download-file",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/download-file",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/download-file",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "params={\"contents\":[]}",
+      "value": {
+        "method": "ui/download-file",
+        "params": {
+          "contents": []
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiDownloadFileRequestSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/download-file",
+        "params": {
+          "contents": []
+        },
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "omit isError",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "isError=null",
+      "value": {
+        "isError": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "isError=true",
+      "value": {
+        "isError": true
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "isError=0",
+      "value": {
+        "isError": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "isError=\"\"",
+      "value": {
+        "isError": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "isError=[]",
+      "value": {
+        "isError": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "isError={}",
+      "value": {
+        "isError": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "isError=false",
+      "value": {
+        "isError": false
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiDownloadFileResultSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "omit experimental",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "experimental=null",
+      "value": {
+        "experimental": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "experimental=true",
+      "value": {
+        "experimental": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "experimental=0",
+      "value": {
+        "experimental": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "experimental=\"\"",
+      "value": {
+        "experimental": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "experimental=[]",
+      "value": {
+        "experimental": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "experimental={}",
+      "value": {
+        "experimental": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "experimental={}",
+      "value": {
+        "experimental": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "omit openLinks",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "openLinks=null",
+      "value": {
+        "openLinks": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "openLinks=true",
+      "value": {
+        "openLinks": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "openLinks=0",
+      "value": {
+        "openLinks": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "openLinks=\"\"",
+      "value": {
+        "openLinks": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "openLinks=[]",
+      "value": {
+        "openLinks": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "openLinks={}",
+      "value": {
+        "openLinks": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "openLinks={}",
+      "value": {
+        "openLinks": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "omit downloadFile",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "downloadFile=null",
+      "value": {
+        "downloadFile": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "downloadFile=true",
+      "value": {
+        "downloadFile": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "downloadFile=0",
+      "value": {
+        "downloadFile": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "downloadFile=\"\"",
+      "value": {
+        "downloadFile": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "downloadFile=[]",
+      "value": {
+        "downloadFile": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "downloadFile={}",
+      "value": {
+        "downloadFile": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "downloadFile={}",
+      "value": {
+        "downloadFile": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "omit serverTools",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverTools=null",
+      "value": {
+        "serverTools": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverTools=true",
+      "value": {
+        "serverTools": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverTools=0",
+      "value": {
+        "serverTools": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverTools=\"\"",
+      "value": {
+        "serverTools": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverTools=[]",
+      "value": {
+        "serverTools": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverTools={}",
+      "value": {
+        "serverTools": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverTools={}",
+      "value": {
+        "serverTools": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "omit serverResources",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverResources=null",
+      "value": {
+        "serverResources": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverResources=true",
+      "value": {
+        "serverResources": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverResources=0",
+      "value": {
+        "serverResources": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverResources=\"\"",
+      "value": {
+        "serverResources": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverResources=[]",
+      "value": {
+        "serverResources": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverResources={}",
+      "value": {
+        "serverResources": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "serverResources={}",
+      "value": {
+        "serverResources": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "omit logging",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "logging=null",
+      "value": {
+        "logging": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "logging=true",
+      "value": {
+        "logging": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "logging=0",
+      "value": {
+        "logging": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "logging=\"\"",
+      "value": {
+        "logging": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "logging=[]",
+      "value": {
+        "logging": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "logging={}",
+      "value": {
+        "logging": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "logging={}",
+      "value": {
+        "logging": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "omit sandbox",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sandbox=null",
+      "value": {
+        "sandbox": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sandbox=true",
+      "value": {
+        "sandbox": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sandbox=0",
+      "value": {
+        "sandbox": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sandbox=\"\"",
+      "value": {
+        "sandbox": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sandbox=[]",
+      "value": {
+        "sandbox": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sandbox={}",
+      "value": {
+        "sandbox": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sandbox={}",
+      "value": {
+        "sandbox": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "omit updateModelContext",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "updateModelContext=null",
+      "value": {
+        "updateModelContext": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "updateModelContext=true",
+      "value": {
+        "updateModelContext": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "updateModelContext=0",
+      "value": {
+        "updateModelContext": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "updateModelContext=\"\"",
+      "value": {
+        "updateModelContext": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "updateModelContext=[]",
+      "value": {
+        "updateModelContext": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "updateModelContext={}",
+      "value": {
+        "updateModelContext": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "updateModelContext={}",
+      "value": {
+        "updateModelContext": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "omit message",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "message=null",
+      "value": {
+        "message": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "message=true",
+      "value": {
+        "message": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "message=0",
+      "value": {
+        "message": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "message=\"\"",
+      "value": {
+        "message": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "message=[]",
+      "value": {
+        "message": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "message={}",
+      "value": {
+        "message": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "message={}",
+      "value": {
+        "message": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "omit sampling",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sampling=null",
+      "value": {
+        "sampling": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sampling=true",
+      "value": {
+        "sampling": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sampling=0",
+      "value": {
+        "sampling": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sampling=\"\"",
+      "value": {
+        "sampling": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sampling=[]",
+      "value": {
+        "sampling": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sampling={}",
+      "value": {
+        "sampling": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "sampling={}",
+      "value": {
+        "sampling": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCapabilitiesSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/notifications/host-context-changed",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "omit method",
+      "value": {
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "method=\"ui/notifications/host-context-changed\"",
+      "value": {
+        "method": "ui/notifications/host-context-changed",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/notifications/host-context-changed"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/notifications/host-context-changed",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/notifications/host-context-changed",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/notifications/host-context-changed",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/notifications/host-context-changed",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/notifications/host-context-changed",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/host-context-changed",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/host-context-changed",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextChangedNotificationSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/notifications/host-context-changed",
+        "params": {},
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "omit toolInfo",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "toolInfo=null",
+      "value": {
+        "toolInfo": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "toolInfo=true",
+      "value": {
+        "toolInfo": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "toolInfo=0",
+      "value": {
+        "toolInfo": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "toolInfo=\"\"",
+      "value": {
+        "toolInfo": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "toolInfo=[]",
+      "value": {
+        "toolInfo": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "toolInfo={}",
+      "value": {
+        "toolInfo": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "toolInfo={\"tool\":{\"name\":\"value\",\"inputSchema\":{\"type\":\"object\"}}}",
+      "value": {
+        "toolInfo": {
+          "tool": {
+            "name": "value",
+            "inputSchema": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "omit theme",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "theme=null",
+      "value": {
+        "theme": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "theme=true",
+      "value": {
+        "theme": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "theme=0",
+      "value": {
+        "theme": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "theme=\"\"",
+      "value": {
+        "theme": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "theme=[]",
+      "value": {
+        "theme": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "theme={}",
+      "value": {
+        "theme": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "theme=\"light\"",
+      "value": {
+        "theme": "light"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "omit styles",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "styles=null",
+      "value": {
+        "styles": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "styles=true",
+      "value": {
+        "styles": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "styles=0",
+      "value": {
+        "styles": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "styles=\"\"",
+      "value": {
+        "styles": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "styles=[]",
+      "value": {
+        "styles": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "styles={}",
+      "value": {
+        "styles": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "styles={}",
+      "value": {
+        "styles": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "omit displayMode",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "displayMode=null",
+      "value": {
+        "displayMode": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "displayMode=true",
+      "value": {
+        "displayMode": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "displayMode=0",
+      "value": {
+        "displayMode": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "displayMode=\"\"",
+      "value": {
+        "displayMode": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "displayMode=[]",
+      "value": {
+        "displayMode": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "displayMode={}",
+      "value": {
+        "displayMode": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "displayMode=\"inline\"",
+      "value": {
+        "displayMode": "inline"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "omit availableDisplayModes",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "availableDisplayModes=null",
+      "value": {
+        "availableDisplayModes": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "availableDisplayModes=true",
+      "value": {
+        "availableDisplayModes": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "availableDisplayModes=0",
+      "value": {
+        "availableDisplayModes": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "availableDisplayModes=\"\"",
+      "value": {
+        "availableDisplayModes": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "availableDisplayModes=[]",
+      "value": {
+        "availableDisplayModes": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "availableDisplayModes={}",
+      "value": {
+        "availableDisplayModes": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "availableDisplayModes=[]",
+      "value": {
+        "availableDisplayModes": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "omit containerDimensions",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "containerDimensions=null",
+      "value": {
+        "containerDimensions": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "containerDimensions=true",
+      "value": {
+        "containerDimensions": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "containerDimensions=0",
+      "value": {
+        "containerDimensions": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "containerDimensions=\"\"",
+      "value": {
+        "containerDimensions": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "containerDimensions=[]",
+      "value": {
+        "containerDimensions": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "containerDimensions={}",
+      "value": {
+        "containerDimensions": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "containerDimensions={\"height\":0,\"width\":0}",
+      "value": {
+        "containerDimensions": {
+          "height": 0,
+          "width": 0
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "omit locale",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "locale=null",
+      "value": {
+        "locale": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "locale=true",
+      "value": {
+        "locale": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "locale=0",
+      "value": {
+        "locale": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "locale=\"\"",
+      "value": {
+        "locale": ""
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "locale=[]",
+      "value": {
+        "locale": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "locale={}",
+      "value": {
+        "locale": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "locale=\"value\"",
+      "value": {
+        "locale": "value"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "omit timeZone",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "timeZone=null",
+      "value": {
+        "timeZone": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "timeZone=true",
+      "value": {
+        "timeZone": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "timeZone=0",
+      "value": {
+        "timeZone": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "timeZone=\"\"",
+      "value": {
+        "timeZone": ""
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "timeZone=[]",
+      "value": {
+        "timeZone": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "timeZone={}",
+      "value": {
+        "timeZone": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "timeZone=\"value\"",
+      "value": {
+        "timeZone": "value"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "omit userAgent",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "userAgent=null",
+      "value": {
+        "userAgent": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "userAgent=true",
+      "value": {
+        "userAgent": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "userAgent=0",
+      "value": {
+        "userAgent": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "userAgent=\"\"",
+      "value": {
+        "userAgent": ""
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "userAgent=[]",
+      "value": {
+        "userAgent": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "userAgent={}",
+      "value": {
+        "userAgent": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "userAgent=\"value\"",
+      "value": {
+        "userAgent": "value"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "omit platform",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "platform=null",
+      "value": {
+        "platform": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "platform=true",
+      "value": {
+        "platform": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "platform=0",
+      "value": {
+        "platform": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "platform=\"\"",
+      "value": {
+        "platform": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "platform=[]",
+      "value": {
+        "platform": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "platform={}",
+      "value": {
+        "platform": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "platform=\"web\"",
+      "value": {
+        "platform": "web"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "omit deviceCapabilities",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "deviceCapabilities=null",
+      "value": {
+        "deviceCapabilities": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "deviceCapabilities=true",
+      "value": {
+        "deviceCapabilities": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "deviceCapabilities=0",
+      "value": {
+        "deviceCapabilities": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "deviceCapabilities=\"\"",
+      "value": {
+        "deviceCapabilities": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "deviceCapabilities=[]",
+      "value": {
+        "deviceCapabilities": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "deviceCapabilities={}",
+      "value": {
+        "deviceCapabilities": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "deviceCapabilities={}",
+      "value": {
+        "deviceCapabilities": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "omit safeAreaInsets",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "safeAreaInsets=null",
+      "value": {
+        "safeAreaInsets": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "safeAreaInsets=true",
+      "value": {
+        "safeAreaInsets": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "safeAreaInsets=0",
+      "value": {
+        "safeAreaInsets": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "safeAreaInsets=\"\"",
+      "value": {
+        "safeAreaInsets": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "safeAreaInsets=[]",
+      "value": {
+        "safeAreaInsets": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "safeAreaInsets={}",
+      "value": {
+        "safeAreaInsets": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "safeAreaInsets={\"top\":0,\"right\":0,\"bottom\":0,\"left\":0}",
+      "value": {
+        "safeAreaInsets": {
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostContextSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "omit fonts",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "fonts=null",
+      "value": {
+        "fonts": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "fonts=true",
+      "value": {
+        "fonts": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "fonts=0",
+      "value": {
+        "fonts": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "fonts=\"\"",
+      "value": {
+        "fonts": ""
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "fonts=[]",
+      "value": {
+        "fonts": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "fonts={}",
+      "value": {
+        "fonts": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "fonts=\"value\"",
+      "value": {
+        "fonts": "value"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostCssSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "omit variables",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "variables=null",
+      "value": {
+        "variables": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "variables=true",
+      "value": {
+        "variables": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "variables=0",
+      "value": {
+        "variables": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "variables=\"\"",
+      "value": {
+        "variables": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "variables=[]",
+      "value": {
+        "variables": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "variables={}",
+      "value": {
+        "variables": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "variables={}",
+      "value": {
+        "variables": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "omit css",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "css=null",
+      "value": {
+        "css": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "css=true",
+      "value": {
+        "css": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "css=0",
+      "value": {
+        "css": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "css=\"\"",
+      "value": {
+        "css": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "css=[]",
+      "value": {
+        "css": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "css={}",
+      "value": {
+        "css": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "css={}",
+      "value": {
+        "css": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiHostStylesSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/initialize",
+        "params": {
+          "appInfo": {
+            "name": "value",
+            "version": "value"
+          },
+          "appCapabilities": {},
+          "protocolVersion": "value"
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "omit method",
+      "value": {
+        "params": {
+          "appInfo": {
+            "name": "value",
+            "version": "value"
+          },
+          "appCapabilities": {},
+          "protocolVersion": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {
+          "appInfo": {
+            "name": "value",
+            "version": "value"
+          },
+          "appCapabilities": {},
+          "protocolVersion": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {
+          "appInfo": {
+            "name": "value",
+            "version": "value"
+          },
+          "appCapabilities": {},
+          "protocolVersion": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {
+          "appInfo": {
+            "name": "value",
+            "version": "value"
+          },
+          "appCapabilities": {},
+          "protocolVersion": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {
+          "appInfo": {
+            "name": "value",
+            "version": "value"
+          },
+          "appCapabilities": {},
+          "protocolVersion": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {
+          "appInfo": {
+            "name": "value",
+            "version": "value"
+          },
+          "appCapabilities": {},
+          "protocolVersion": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {
+          "appInfo": {
+            "name": "value",
+            "version": "value"
+          },
+          "appCapabilities": {},
+          "protocolVersion": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "method=\"ui/initialize\"",
+      "value": {
+        "method": "ui/initialize",
+        "params": {
+          "appInfo": {
+            "name": "value",
+            "version": "value"
+          },
+          "appCapabilities": {},
+          "protocolVersion": "value"
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/initialize"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/initialize",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/initialize",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/initialize",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/initialize",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/initialize",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/initialize",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "params={\"appInfo\":{\"name\":\"value\",\"version\":\"value\"},\"appCapabilities\":{},\"protocolVersion\":\"value\"}",
+      "value": {
+        "method": "ui/initialize",
+        "params": {
+          "appInfo": {
+            "name": "value",
+            "version": "value"
+          },
+          "appCapabilities": {},
+          "protocolVersion": "value"
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeRequestSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/initialize",
+        "params": {
+          "appInfo": {
+            "name": "value",
+            "version": "value"
+          },
+          "appCapabilities": {},
+          "protocolVersion": "value"
+        },
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "sample",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "omit protocolVersion",
+      "value": {
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "protocolVersion=null",
+      "value": {
+        "protocolVersion": null,
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "protocolVersion=true",
+      "value": {
+        "protocolVersion": true,
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "protocolVersion=0",
+      "value": {
+        "protocolVersion": 0,
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "protocolVersion=\"\"",
+      "value": {
+        "protocolVersion": "",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "protocolVersion=[]",
+      "value": {
+        "protocolVersion": [],
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "protocolVersion={}",
+      "value": {
+        "protocolVersion": {},
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "protocolVersion=\"value\"",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "omit hostInfo",
+      "value": {
+        "protocolVersion": "value",
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostInfo=null",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": null,
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostInfo=true",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": true,
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostInfo=0",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": 0,
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostInfo=\"\"",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": "",
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostInfo=[]",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": [],
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostInfo={}",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {},
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostInfo={\"name\":\"value\",\"version\":\"value\"}",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "omit hostCapabilities",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostCapabilities=null",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": null,
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostCapabilities=true",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": true,
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostCapabilities=0",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": 0,
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostCapabilities=\"\"",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": "",
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostCapabilities=[]",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": [],
+        "hostContext": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostCapabilities={}",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostCapabilities={}",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "omit hostContext",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostContext=null",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostContext=true",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostContext=0",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostContext=\"\"",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostContext=[]",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostContext={}",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "hostContext={}",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializeResultSchema",
+      "label": "extension fields",
+      "value": {
+        "protocolVersion": "value",
+        "hostInfo": {
+          "name": "value",
+          "version": "value"
+        },
+        "hostCapabilities": {},
+        "hostContext": {},
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/notifications/initialized"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "omit method",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "method=null",
+      "value": {
+        "method": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "method=true",
+      "value": {
+        "method": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "method=[]",
+      "value": {
+        "method": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "method={}",
+      "value": {
+        "method": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "method=\"ui/notifications/initialized\"",
+      "value": {
+        "method": "ui/notifications/initialized"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/notifications/initialized"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/notifications/initialized",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/notifications/initialized",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/notifications/initialized",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/notifications/initialized",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/notifications/initialized",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/initialized",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/initialized",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiInitializedNotificationSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/notifications/initialized",
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/message",
+        "params": {
+          "role": "user",
+          "content": []
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "omit method",
+      "value": {
+        "params": {
+          "role": "user",
+          "content": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {
+          "role": "user",
+          "content": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {
+          "role": "user",
+          "content": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {
+          "role": "user",
+          "content": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {
+          "role": "user",
+          "content": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {
+          "role": "user",
+          "content": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {
+          "role": "user",
+          "content": []
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "method=\"ui/message\"",
+      "value": {
+        "method": "ui/message",
+        "params": {
+          "role": "user",
+          "content": []
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/message"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/message",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/message",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/message",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/message",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/message",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/message",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "params={\"role\":\"user\",\"content\":[]}",
+      "value": {
+        "method": "ui/message",
+        "params": {
+          "role": "user",
+          "content": []
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiMessageRequestSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/message",
+        "params": {
+          "role": "user",
+          "content": []
+        },
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "omit isError",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "isError=null",
+      "value": {
+        "isError": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "isError=true",
+      "value": {
+        "isError": true
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "isError=0",
+      "value": {
+        "isError": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "isError=\"\"",
+      "value": {
+        "isError": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "isError=[]",
+      "value": {
+        "isError": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "isError={}",
+      "value": {
+        "isError": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "isError=false",
+      "value": {
+        "isError": false
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiMessageResultSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/open-link",
+        "params": {
+          "url": "value"
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "omit method",
+      "value": {
+        "params": {
+          "url": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {
+          "url": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {
+          "url": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {
+          "url": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {
+          "url": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {
+          "url": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {
+          "url": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "method=\"ui/open-link\"",
+      "value": {
+        "method": "ui/open-link",
+        "params": {
+          "url": "value"
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/open-link"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/open-link",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/open-link",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/open-link",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/open-link",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/open-link",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/open-link",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "params={\"url\":\"value\"}",
+      "value": {
+        "method": "ui/open-link",
+        "params": {
+          "url": "value"
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiOpenLinkRequestSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/open-link",
+        "params": {
+          "url": "value"
+        },
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "omit isError",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "isError=null",
+      "value": {
+        "isError": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "isError=true",
+      "value": {
+        "isError": true
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "isError=0",
+      "value": {
+        "isError": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "isError=\"\"",
+      "value": {
+        "isError": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "isError=[]",
+      "value": {
+        "isError": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "isError={}",
+      "value": {
+        "isError": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "isError=false",
+      "value": {
+        "isError": false
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiOpenLinkResultSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/request-display-mode",
+        "params": {
+          "mode": "inline"
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "omit method",
+      "value": {
+        "params": {
+          "mode": "inline"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {
+          "mode": "inline"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {
+          "mode": "inline"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {
+          "mode": "inline"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {
+          "mode": "inline"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {
+          "mode": "inline"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {
+          "mode": "inline"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "method=\"ui/request-display-mode\"",
+      "value": {
+        "method": "ui/request-display-mode",
+        "params": {
+          "mode": "inline"
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/request-display-mode"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/request-display-mode",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/request-display-mode",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/request-display-mode",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/request-display-mode",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/request-display-mode",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/request-display-mode",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "params={\"mode\":\"inline\"}",
+      "value": {
+        "method": "ui/request-display-mode",
+        "params": {
+          "mode": "inline"
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestDisplayModeRequestSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/request-display-mode",
+        "params": {
+          "mode": "inline"
+        },
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "sample",
+      "value": {
+        "mode": "inline"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "omit mode",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "mode=null",
+      "value": {
+        "mode": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "mode=true",
+      "value": {
+        "mode": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "mode=0",
+      "value": {
+        "mode": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "mode=\"\"",
+      "value": {
+        "mode": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "mode=[]",
+      "value": {
+        "mode": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "mode={}",
+      "value": {
+        "mode": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "mode=\"inline\"",
+      "value": {
+        "mode": "inline"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestDisplayModeResultSchema",
+      "label": "extension fields",
+      "value": {
+        "mode": "inline",
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/notifications/request-teardown"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "omit method",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "method=null",
+      "value": {
+        "method": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "method=true",
+      "value": {
+        "method": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "method=[]",
+      "value": {
+        "method": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "method={}",
+      "value": {
+        "method": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "method=\"ui/notifications/request-teardown\"",
+      "value": {
+        "method": "ui/notifications/request-teardown"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/notifications/request-teardown"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/notifications/request-teardown",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/notifications/request-teardown",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/notifications/request-teardown",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/notifications/request-teardown",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/notifications/request-teardown",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/request-teardown",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/request-teardown",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiRequestTeardownNotificationSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/notifications/request-teardown",
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "omit connectDomains",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "connectDomains=null",
+      "value": {
+        "connectDomains": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "connectDomains=true",
+      "value": {
+        "connectDomains": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "connectDomains=0",
+      "value": {
+        "connectDomains": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "connectDomains=\"\"",
+      "value": {
+        "connectDomains": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "connectDomains=[]",
+      "value": {
+        "connectDomains": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "connectDomains={}",
+      "value": {
+        "connectDomains": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "connectDomains=[]",
+      "value": {
+        "connectDomains": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "omit resourceDomains",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "resourceDomains=null",
+      "value": {
+        "resourceDomains": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "resourceDomains=true",
+      "value": {
+        "resourceDomains": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "resourceDomains=0",
+      "value": {
+        "resourceDomains": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "resourceDomains=\"\"",
+      "value": {
+        "resourceDomains": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "resourceDomains=[]",
+      "value": {
+        "resourceDomains": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "resourceDomains={}",
+      "value": {
+        "resourceDomains": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "resourceDomains=[]",
+      "value": {
+        "resourceDomains": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "omit frameDomains",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "frameDomains=null",
+      "value": {
+        "frameDomains": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "frameDomains=true",
+      "value": {
+        "frameDomains": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "frameDomains=0",
+      "value": {
+        "frameDomains": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "frameDomains=\"\"",
+      "value": {
+        "frameDomains": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "frameDomains=[]",
+      "value": {
+        "frameDomains": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "frameDomains={}",
+      "value": {
+        "frameDomains": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "frameDomains=[]",
+      "value": {
+        "frameDomains": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "omit baseUriDomains",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "baseUriDomains=null",
+      "value": {
+        "baseUriDomains": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "baseUriDomains=true",
+      "value": {
+        "baseUriDomains": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "baseUriDomains=0",
+      "value": {
+        "baseUriDomains": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "baseUriDomains=\"\"",
+      "value": {
+        "baseUriDomains": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "baseUriDomains=[]",
+      "value": {
+        "baseUriDomains": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "baseUriDomains={}",
+      "value": {
+        "baseUriDomains": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "baseUriDomains=[]",
+      "value": {
+        "baseUriDomains": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceCspSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "omit csp",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "csp=null",
+      "value": {
+        "csp": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "csp=true",
+      "value": {
+        "csp": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "csp=0",
+      "value": {
+        "csp": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "csp=\"\"",
+      "value": {
+        "csp": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "csp=[]",
+      "value": {
+        "csp": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "csp={}",
+      "value": {
+        "csp": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "csp={}",
+      "value": {
+        "csp": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "omit permissions",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "permissions=null",
+      "value": {
+        "permissions": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "permissions=true",
+      "value": {
+        "permissions": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "permissions=0",
+      "value": {
+        "permissions": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "permissions=\"\"",
+      "value": {
+        "permissions": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "permissions=[]",
+      "value": {
+        "permissions": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "permissions={}",
+      "value": {
+        "permissions": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "permissions={}",
+      "value": {
+        "permissions": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "omit domain",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "domain=null",
+      "value": {
+        "domain": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "domain=true",
+      "value": {
+        "domain": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "domain=0",
+      "value": {
+        "domain": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "domain=\"\"",
+      "value": {
+        "domain": ""
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "domain=[]",
+      "value": {
+        "domain": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "domain={}",
+      "value": {
+        "domain": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "domain=\"value\"",
+      "value": {
+        "domain": "value"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "omit prefersBorder",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "prefersBorder=null",
+      "value": {
+        "prefersBorder": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "prefersBorder=true",
+      "value": {
+        "prefersBorder": true
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "prefersBorder=0",
+      "value": {
+        "prefersBorder": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "prefersBorder=\"\"",
+      "value": {
+        "prefersBorder": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "prefersBorder=[]",
+      "value": {
+        "prefersBorder": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "prefersBorder={}",
+      "value": {
+        "prefersBorder": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "prefersBorder=false",
+      "value": {
+        "prefersBorder": false
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceMetaSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "omit camera",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "camera=null",
+      "value": {
+        "camera": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "camera=true",
+      "value": {
+        "camera": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "camera=0",
+      "value": {
+        "camera": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "camera=\"\"",
+      "value": {
+        "camera": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "camera=[]",
+      "value": {
+        "camera": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "camera={}",
+      "value": {
+        "camera": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "camera={}",
+      "value": {
+        "camera": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "omit microphone",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "microphone=null",
+      "value": {
+        "microphone": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "microphone=true",
+      "value": {
+        "microphone": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "microphone=0",
+      "value": {
+        "microphone": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "microphone=\"\"",
+      "value": {
+        "microphone": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "microphone=[]",
+      "value": {
+        "microphone": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "microphone={}",
+      "value": {
+        "microphone": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "microphone={}",
+      "value": {
+        "microphone": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "omit geolocation",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "geolocation=null",
+      "value": {
+        "geolocation": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "geolocation=true",
+      "value": {
+        "geolocation": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "geolocation=0",
+      "value": {
+        "geolocation": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "geolocation=\"\"",
+      "value": {
+        "geolocation": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "geolocation=[]",
+      "value": {
+        "geolocation": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "geolocation={}",
+      "value": {
+        "geolocation": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "geolocation={}",
+      "value": {
+        "geolocation": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "omit clipboardWrite",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "clipboardWrite=null",
+      "value": {
+        "clipboardWrite": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "clipboardWrite=true",
+      "value": {
+        "clipboardWrite": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "clipboardWrite=0",
+      "value": {
+        "clipboardWrite": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "clipboardWrite=\"\"",
+      "value": {
+        "clipboardWrite": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "clipboardWrite=[]",
+      "value": {
+        "clipboardWrite": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "clipboardWrite={}",
+      "value": {
+        "clipboardWrite": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "clipboardWrite={}",
+      "value": {
+        "clipboardWrite": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourcePermissionsSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/resource-teardown",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "omit method",
+      "value": {
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "method=\"ui/resource-teardown\"",
+      "value": {
+        "method": "ui/resource-teardown",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/resource-teardown"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/resource-teardown",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/resource-teardown",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/resource-teardown",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/resource-teardown",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/resource-teardown",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/resource-teardown",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/resource-teardown",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceTeardownRequestSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/resource-teardown",
+        "params": {},
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceTeardownResultSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceTeardownResultSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownResultSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownResultSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownResultSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownResultSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiResourceTeardownResultSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiResourceTeardownResultSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/notifications/sandbox-proxy-ready",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "omit method",
+      "value": {
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "method=\"ui/notifications/sandbox-proxy-ready\"",
+      "value": {
+        "method": "ui/notifications/sandbox-proxy-ready",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/notifications/sandbox-proxy-ready"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/notifications/sandbox-proxy-ready",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/notifications/sandbox-proxy-ready",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/notifications/sandbox-proxy-ready",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/notifications/sandbox-proxy-ready",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/notifications/sandbox-proxy-ready",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/sandbox-proxy-ready",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/sandbox-proxy-ready",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSandboxProxyReadyNotificationSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/notifications/sandbox-proxy-ready",
+        "params": {},
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/notifications/sandbox-resource-ready",
+        "params": {
+          "html": "value"
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "omit method",
+      "value": {
+        "params": {
+          "html": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {
+          "html": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {
+          "html": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {
+          "html": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {
+          "html": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {
+          "html": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {
+          "html": "value"
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "method=\"ui/notifications/sandbox-resource-ready\"",
+      "value": {
+        "method": "ui/notifications/sandbox-resource-ready",
+        "params": {
+          "html": "value"
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/notifications/sandbox-resource-ready"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/notifications/sandbox-resource-ready",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/notifications/sandbox-resource-ready",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/notifications/sandbox-resource-ready",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/notifications/sandbox-resource-ready",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/notifications/sandbox-resource-ready",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/sandbox-resource-ready",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "params={\"html\":\"value\"}",
+      "value": {
+        "method": "ui/notifications/sandbox-resource-ready",
+        "params": {
+          "html": "value"
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSandboxResourceReadyNotificationSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/notifications/sandbox-resource-ready",
+        "params": {
+          "html": "value"
+        },
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/notifications/size-changed",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "omit method",
+      "value": {
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "method=\"ui/notifications/size-changed\"",
+      "value": {
+        "method": "ui/notifications/size-changed",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/notifications/size-changed"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/notifications/size-changed",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/notifications/size-changed",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/notifications/size-changed",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/notifications/size-changed",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/notifications/size-changed",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/size-changed",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/size-changed",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSizeChangedNotificationSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/notifications/size-changed",
+        "params": {},
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiStyleVariableKeySchema",
+      "label": "sample",
+      "value": "--color-background-primary",
+      "valid": true
+    },
+    {
+      "schema": "McpUiStyleVariableKeySchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiStyleVariableKeySchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiStyleVariableKeySchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiStyleVariableKeySchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiStyleVariableKeySchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiStyleVariableKeySchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiStylesSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiStylesSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiStylesSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiStylesSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiStylesSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiStylesSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiStylesSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiStylesSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "omit text",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "text=null",
+      "value": {
+        "text": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "text=true",
+      "value": {
+        "text": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "text=0",
+      "value": {
+        "text": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "text=\"\"",
+      "value": {
+        "text": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "text=[]",
+      "value": {
+        "text": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "text={}",
+      "value": {
+        "text": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "text={}",
+      "value": {
+        "text": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "omit image",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "image=null",
+      "value": {
+        "image": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "image=true",
+      "value": {
+        "image": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "image=0",
+      "value": {
+        "image": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "image=\"\"",
+      "value": {
+        "image": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "image=[]",
+      "value": {
+        "image": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "image={}",
+      "value": {
+        "image": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "image={}",
+      "value": {
+        "image": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "omit audio",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "audio=null",
+      "value": {
+        "audio": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "audio=true",
+      "value": {
+        "audio": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "audio=0",
+      "value": {
+        "audio": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "audio=\"\"",
+      "value": {
+        "audio": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "audio=[]",
+      "value": {
+        "audio": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "audio={}",
+      "value": {
+        "audio": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "audio={}",
+      "value": {
+        "audio": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "omit resource",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resource=null",
+      "value": {
+        "resource": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resource=true",
+      "value": {
+        "resource": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resource=0",
+      "value": {
+        "resource": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resource=\"\"",
+      "value": {
+        "resource": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resource=[]",
+      "value": {
+        "resource": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resource={}",
+      "value": {
+        "resource": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resource={}",
+      "value": {
+        "resource": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "omit resourceLink",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resourceLink=null",
+      "value": {
+        "resourceLink": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resourceLink=true",
+      "value": {
+        "resourceLink": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resourceLink=0",
+      "value": {
+        "resourceLink": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resourceLink=\"\"",
+      "value": {
+        "resourceLink": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resourceLink=[]",
+      "value": {
+        "resourceLink": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resourceLink={}",
+      "value": {
+        "resourceLink": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "resourceLink={}",
+      "value": {
+        "resourceLink": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "omit structuredContent",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "structuredContent=null",
+      "value": {
+        "structuredContent": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "structuredContent=true",
+      "value": {
+        "structuredContent": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "structuredContent=0",
+      "value": {
+        "structuredContent": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "structuredContent=\"\"",
+      "value": {
+        "structuredContent": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "structuredContent=[]",
+      "value": {
+        "structuredContent": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "structuredContent={}",
+      "value": {
+        "structuredContent": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "structuredContent={}",
+      "value": {
+        "structuredContent": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiSupportedContentBlockModalitiesSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiThemeSchema",
+      "label": "sample",
+      "value": "light",
+      "valid": true
+    },
+    {
+      "schema": "McpUiThemeSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiThemeSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiThemeSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiThemeSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiThemeSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiThemeSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/notifications/tool-cancelled",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "omit method",
+      "value": {
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "method=\"ui/notifications/tool-cancelled\"",
+      "value": {
+        "method": "ui/notifications/tool-cancelled",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/notifications/tool-cancelled"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/notifications/tool-cancelled",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/notifications/tool-cancelled",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/notifications/tool-cancelled",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/notifications/tool-cancelled",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/notifications/tool-cancelled",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/tool-cancelled",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/tool-cancelled",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolCancelledNotificationSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/notifications/tool-cancelled",
+        "params": {},
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/notifications/tool-input",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "omit method",
+      "value": {
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "method=\"ui/notifications/tool-input\"",
+      "value": {
+        "method": "ui/notifications/tool-input",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/notifications/tool-input"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/notifications/tool-input",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/notifications/tool-input",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/notifications/tool-input",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/notifications/tool-input",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/notifications/tool-input",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/tool-input",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/tool-input",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolInputNotificationSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/notifications/tool-input",
+        "params": {},
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/notifications/tool-input-partial",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "omit method",
+      "value": {
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "method=\"ui/notifications/tool-input-partial\"",
+      "value": {
+        "method": "ui/notifications/tool-input-partial",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/notifications/tool-input-partial"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/notifications/tool-input-partial",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/notifications/tool-input-partial",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/notifications/tool-input-partial",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/notifications/tool-input-partial",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/notifications/tool-input-partial",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/tool-input-partial",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/tool-input-partial",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolInputPartialNotificationSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/notifications/tool-input-partial",
+        "params": {},
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "sample",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "omit resourceUri",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "resourceUri=null",
+      "value": {
+        "resourceUri": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "resourceUri=true",
+      "value": {
+        "resourceUri": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "resourceUri=0",
+      "value": {
+        "resourceUri": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "resourceUri=\"\"",
+      "value": {
+        "resourceUri": ""
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "resourceUri=[]",
+      "value": {
+        "resourceUri": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "resourceUri={}",
+      "value": {
+        "resourceUri": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "resourceUri=\"value\"",
+      "value": {
+        "resourceUri": "value"
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "omit visibility",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "visibility=null",
+      "value": {
+        "visibility": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "visibility=true",
+      "value": {
+        "visibility": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "visibility=0",
+      "value": {
+        "visibility": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "visibility=\"\"",
+      "value": {
+        "visibility": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "visibility=[]",
+      "value": {
+        "visibility": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "visibility={}",
+      "value": {
+        "visibility": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "visibility=[]",
+      "value": {
+        "visibility": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "omit csp",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "csp=null",
+      "value": {
+        "csp": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "csp=true",
+      "value": {
+        "csp": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "csp=0",
+      "value": {
+        "csp": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "csp=\"\"",
+      "value": {
+        "csp": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "csp=[]",
+      "value": {
+        "csp": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "csp={}",
+      "value": {
+        "csp": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "csp=null",
+      "value": {
+        "csp": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "omit permissions",
+      "value": {},
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "permissions=null",
+      "value": {
+        "permissions": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "permissions=true",
+      "value": {
+        "permissions": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "permissions=0",
+      "value": {
+        "permissions": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "permissions=\"\"",
+      "value": {
+        "permissions": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "permissions=[]",
+      "value": {
+        "permissions": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "permissions={}",
+      "value": {
+        "permissions": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "permissions=null",
+      "value": {
+        "permissions": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolMetaSchema",
+      "label": "extension fields",
+      "value": {
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/notifications/tool-result",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "omit method",
+      "value": {
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "method=\"ui/notifications/tool-result\"",
+      "value": {
+        "method": "ui/notifications/tool-result",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/notifications/tool-result"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/notifications/tool-result",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/notifications/tool-result",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/notifications/tool-result",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/notifications/tool-result",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/notifications/tool-result",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/tool-result",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/notifications/tool-result",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolResultNotificationSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/notifications/tool-result",
+        "params": {},
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolVisibilitySchema",
+      "label": "sample",
+      "value": "model",
+      "valid": true
+    },
+    {
+      "schema": "McpUiToolVisibilitySchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolVisibilitySchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolVisibilitySchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolVisibilitySchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolVisibilitySchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiToolVisibilitySchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "sample",
+      "value": {
+        "method": "ui/update-model-context",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "top-level null",
+      "value": null,
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "top-level true",
+      "value": true,
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "top-level 0",
+      "value": 0,
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "top-level \"\"",
+      "value": "",
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "top-level []",
+      "value": [],
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "top-level {}",
+      "value": {},
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "omit method",
+      "value": {
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "method=null",
+      "value": {
+        "method": null,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "method=true",
+      "value": {
+        "method": true,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "method=0",
+      "value": {
+        "method": 0,
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "method=\"\"",
+      "value": {
+        "method": "",
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "method=[]",
+      "value": {
+        "method": [],
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "method={}",
+      "value": {
+        "method": {},
+        "params": {}
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "method=\"ui/update-model-context\"",
+      "value": {
+        "method": "ui/update-model-context",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "omit params",
+      "value": {
+        "method": "ui/update-model-context"
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "params=null",
+      "value": {
+        "method": "ui/update-model-context",
+        "params": null
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "params=true",
+      "value": {
+        "method": "ui/update-model-context",
+        "params": true
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "params=0",
+      "value": {
+        "method": "ui/update-model-context",
+        "params": 0
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "params=\"\"",
+      "value": {
+        "method": "ui/update-model-context",
+        "params": ""
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "params=[]",
+      "value": {
+        "method": "ui/update-model-context",
+        "params": []
+      },
+      "valid": false
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/update-model-context",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "params={}",
+      "value": {
+        "method": "ui/update-model-context",
+        "params": {}
+      },
+      "valid": true
+    },
+    {
+      "schema": "McpUiUpdateModelContextRequestSchema",
+      "label": "extension fields",
+      "value": {
+        "method": "ui/update-model-context",
+        "params": {},
+        "vendor/extra": {
+          "preserved": [
+            1,
+            null,
+            true
+          ]
+        }
+      },
+      "valid": true
+    }
+  ]
+}

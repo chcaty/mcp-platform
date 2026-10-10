@@ -1,0 +1,396 @@
+ToolDescriptor:
+  type: object
+  additionalProperties: true
+  required:
+    - name
+  properties:
+    name:
+      type: string
+    title:
+      type: string
+    description:
+      type: string
+    icons:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - src
+        properties:
+          src:
+            type: string
+          mimeType:
+            type: string
+          sizes:
+            type: array
+            items:
+              type: string
+          theme:
+            type: string
+            enum:
+              - light
+              - dark
+    inputSchema:
+      type: object
+      additionalProperties: true
+    outputSchema:
+      type: object
+      additionalProperties: true
+    execution:
+      type: object
+      additionalProperties: false
+      properties:
+        taskSupport:
+          type: string
+          enum:
+            - optional
+            - required
+            - forbidden
+    annotations:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+        readOnlyHint:
+          type: boolean
+        destructiveHint:
+          type: boolean
+        idempotentHint:
+          type: boolean
+        openWorldHint:
+          type: boolean
+    _meta:
+      type: object
+      additionalProperties: true
+ResourceDescriptor:
+  type: object
+  additionalProperties: true
+  required:
+    - uri
+  properties:
+    uri:
+      type: string
+    name:
+      type: string
+    title:
+      type: string
+    description:
+      type: string
+    mimeType:
+      type: string
+    _meta:
+      type: object
+      additionalProperties: true
+PromptDescriptor:
+  type: object
+  additionalProperties: true
+  required:
+    - name
+  properties:
+    name:
+      type: string
+    title:
+      type: string
+    description:
+      type: string
+    arguments:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - name
+        properties:
+          name:
+            type: string
+          description:
+            type: string
+          required:
+            type: boolean
+DownstreamAuthentication:
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required:
+        - type
+        - secretRef
+      properties:
+        type:
+          type: string
+          const: bearer
+        secretRef:
+          type: string
+    - type: object
+      additionalProperties: false
+      required:
+        - type
+        - secretRef
+        - header
+      properties:
+        type:
+          type: string
+          const: api-key
+        secretRef:
+          type: string
+        header:
+          type: string
+HttpServerConfig:
+  type: object
+  additionalProperties: false
+  required:
+    - displayName
+    - transport
+    - url
+    - enabled
+    - expose
+  properties:
+    displayName:
+      type: string
+    transport:
+      type: string
+      const: http
+    url:
+      type: string
+    headers:
+      type: object
+      additionalProperties:
+        type: string
+    authentication:
+      $ref: ../openapi.yaml#/components/schemas/DownstreamAuthentication
+    enabled:
+      type: boolean
+    expose:
+      type: boolean
+ExternalServerEntry:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - config
+  properties:
+    id:
+      type: string
+    config:
+      $ref: ../openapi.yaml#/components/schemas/HttpServerConfig
+PlaygroundFileInput:
+  type: object
+  additionalProperties: false
+  required:
+    - encoding
+  properties:
+    encoding:
+      type: string
+      enum:
+        - base64
+        - data-uri
+    accept:
+      type: array
+      items:
+        type: string
+    maxSize:
+      type: number
+    filenameArgument:
+      type: string
+ServerPlaygroundConfig:
+  type: object
+  additionalProperties: false
+  required:
+    - tools
+  properties:
+    tools:
+      type: object
+      additionalProperties:
+        type: object
+        additionalProperties: false
+        properties:
+          fileInputs:
+            type: object
+            additionalProperties:
+              $ref: ../openapi.yaml#/components/schemas/PlaygroundFileInput
+McpCacheHint:
+  type: object
+  additionalProperties: false
+  properties:
+    ttlMs:
+      type: number
+    cacheScope:
+      type: string
+      enum:
+        - public
+        - private
+McpProtocolDiagnostics:
+  type: object
+  additionalProperties: false
+  required:
+    - supportedVersions
+    - capabilities
+    - cache
+    - connectedAt
+  properties:
+    negotiatedVersion:
+      type: string
+    era:
+      type: string
+      enum:
+        - legacy
+        - modern
+    supportedVersions:
+      type: array
+      items:
+        type: string
+    serverInfo:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - version
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+        title:
+          type: string
+    instructions:
+      type: string
+    capabilities:
+      type: object
+      additionalProperties: true
+    discover:
+      $ref: ../openapi.yaml#/components/schemas/McpCacheHint
+    cache:
+      type: object
+      additionalProperties: false
+      properties:
+        tools:
+          $ref: ../openapi.yaml#/components/schemas/McpCacheHint
+        resources:
+          $ref: ../openapi.yaml#/components/schemas/McpCacheHint
+        prompts:
+          $ref: ../openapi.yaml#/components/schemas/McpCacheHint
+    connectedAt:
+      type: string
+      format: date-time
+McpServiceCheckReport:
+  type: object
+  additionalProperties: false
+  required:
+    - schemaVersion
+    - serverId
+    - status
+    - checkedAt
+    - checks
+  properties:
+    schemaVersion:
+      type: integer
+      const: 1
+    serverId:
+      type: string
+    status:
+      type: string
+      enum:
+        - pass
+        - warning
+        - fail
+    checkedAt:
+      type: string
+      format: date-time
+    checks:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - label
+          - status
+          - message
+        properties:
+          id:
+            type: string
+          label:
+            type: string
+          status:
+            type: string
+            enum:
+              - pass
+              - warning
+              - fail
+              - info
+          message:
+            type: string
+McpConformanceReport:
+  type: object
+  additionalProperties: false
+  required:
+    - serverId
+    - status
+    - startedAt
+    - finishedAt
+    - checks
+  properties:
+    serverId:
+      type: string
+    status:
+      type: string
+      enum:
+        - passed
+        - failed
+        - unavailable
+    startedAt:
+      type: string
+      format: date-time
+    finishedAt:
+      type: string
+      format: date-time
+    exitCode:
+      type: integer
+    reason:
+      type: string
+    checks:
+      type: array
+      items: {}
+    output:
+      type: string
+ServerSnapshot:
+  type: object
+  additionalProperties: true
+  required:
+    - id
+    - config
+    - status
+    - tools
+    - resources
+    - prompts
+  properties:
+    id:
+      type: string
+    config:
+      type: object
+      additionalProperties: true
+    status:
+      type: string
+      enum:
+        - connected
+        - error
+        - disabled
+    error:
+      type: string
+    tools:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ToolDescriptor
+    resources:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ResourceDescriptor
+    prompts:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/PromptDescriptor
+    protocol:
+      $ref: ../openapi.yaml#/components/schemas/McpProtocolDiagnostics
+    playground:
+      $ref: ../openapi.yaml#/components/schemas/ServerPlaygroundConfig

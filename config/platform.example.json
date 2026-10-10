@@ -1,0 +1,24 @@
+{
+  "mcpServers": {},
+  "downstreamAuth": {},
+  "playground": {},
+  "accessGrants": [
+    {
+      "subjectType": "authenticated",
+      "subjectId": "*",
+      "serverId": "*",
+      "actions": ["discover", "call", "manage"]
+    }
+  ],
+  "claimMapping": {
+    "username": "preferred_username",
+    "email": "email",
+    "tenantId": "tenant_id",
+    "groups": "groups",
+    "roles": "realm_access.roles",
+    "department": {
+      "source": "wecom_department_ids",
+      "onNoMatch": "omit"
+    }
+  }
+}

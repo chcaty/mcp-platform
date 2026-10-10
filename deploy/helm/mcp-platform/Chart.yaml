@@ -1,0 +1,14 @@
+apiVersion: v2
+name: mcp-platform
+description: >-
+  MCP Platform: a single-replica Manager (control plane, in-process execution
+  plane and embedded management UI) plus a horizontally scalable, stateless MCP
+  Gateway data plane.
+type: application
+version: 0.3.0
+appVersion: "0.1.0"
+keywords:
+  - mcp
+  - model-context-protocol
+  - gateway
+maintainers: []

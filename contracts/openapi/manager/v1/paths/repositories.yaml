@@ -1,0 +1,74 @@
+/repositories:
+  get:
+    summary: List repositories
+    operationId: listRepositories
+    responses:
+      "200":
+        description: Registered repositories and checkout state.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../openapi.yaml#/components/schemas/RepositoryView
+/repositories/{repositoryId}:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/RepositoryId
+  get:
+    summary: Get a repository
+    operationId: getRepository
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+  put:
+    summary: Create or update a repository
+    operationId: putRepository
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/RepositorySpec
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+  delete:
+    summary: Delete a repository
+    operationId: deleteRepository
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/repositories/{repositoryId}/sync:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/RepositoryId
+  post:
+    summary: Synchronize a repository
+    operationId: syncRepository
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/repositories/{repositoryId}/ssh-key:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/RepositoryId
+  get:
+    summary: Get a repository's dedicated SSH deploy key
+    description: Returns the repository's own deploy key. 404 when the repository has no dedicated key, in which case pulls fall back to the platform-wide key. Git hosts such as Gitea scope a deploy key to a single repository, so each repository needs its own pair.
+    operationId: getRepositorySshKey
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+      "404":
+        $ref: ../openapi.yaml#/components/responses/Error
+  post:
+    summary: Generate or rotate a repository's SSH deploy key
+    description: "Generates the repository's key pair on first call and returns the public key to paste into the Git host. Later calls reuse the existing pair, so a key already configured keeps working. Send `{\"regenerate\": true}` to replace it — the Git host then has to be updated with the returned key. Generating a key for a repository id that is not registered yet is allowed, so the Git host can be prepared before the repository is saved."
+    operationId: generateRepositorySshKey
+    requestBody:
+      $ref: ../openapi.yaml#/components/requestBodies/JsonObject
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error

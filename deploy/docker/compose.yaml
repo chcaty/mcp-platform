@@ -1,0 +1,390 @@
+# MCP Platform — Go Manager (with the Console embedded) and Go Gateway.
+#
+#   manager-go   one image/container: public Console :8080; the control plane is
+#                on the same port, because the Console bundle is embedded in the
+#                image and served by the Manager itself
+#   gateway-go   stateless MCP data-plane replicas polling the manager for route
+#                snapshots and sharing dynamic-resource ownership
+#   buildkitd    resident BuildKit daemon used for image builds/pushes
+#   registry     optional built-in plain-HTTP image registry for local installs
+#
+# Start it with:
+#   cp deploy/docker/.env.example deploy/docker/.env   # then edit
+#   docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml up -d --build
+# or, equivalently, `npm run docker:up`.
+#
+# Prerequisites / notes:
+#   * Image registry — two options:
+#     - Built-in registry (the `registry` service below, distribution/registry:2,
+#       plain HTTP on ${REGISTRY_PORT:-5000}). Built images are PUSHED by the
+#       buildkitd *container* and PULLED by the *host* Docker daemon when
+#       deploying, so the IMAGE_NAMESPACE host must resolve from BOTH network
+#       namespaces. Inside a container 127.0.0.1/localhost points at the
+#       container itself, NOT at the host-published port — so with the
+#       containerized buildkitd you CANNOT use 127.0.0.1:5000 here. Set
+#       IMAGE_NAMESPACE to a host address reachable from both sides, e.g. the
+#       host LAN IP:
+#         IMAGE_NAMESPACE=192.0.2.50:5000/mcp
+#       Then configure both ends:
+#         (1) buildkitd (push): copy deploy/docker/buildkitd.toml.example to
+#             deploy/docker/buildkitd.toml, add
+#               [registry."192.0.2.50:5000"]
+#                 http = true
+#                 insecure = true
+#             uncomment the buildkitd.toml volume mount below, and recreate
+#             buildkitd. buildkitd does NOT read /etc/docker/daemon.json.
+#         (2) host Docker daemon (pull): a plain-HTTP registry on a non-loopback
+#             address must be listed in /etc/docker/daemon.json:
+#               { "insecure-registries": ["192.0.2.50:5000"] }
+#             then `systemctl restart docker`. (127.0.0.1/localhost are treated
+#             as insecure automatically, but are unreachable from the buildkitd
+#             container, so they do not work for the built-in registry.)
+#         After both ends are configured, verify the containerized buildkitd can
+#         actually reach the host-published port — host firewalls (ufw/firewalld)
+#         may block the container→host-LAN-IP path:
+#           docker compose exec buildkitd sh -c 'wget -q --spider http://<LAN IP>:5000/v2/ && echo ok'
+#         The anonymous built-in registry needs no `docker login`.
+#     - External registry (Harbor / registry with TLS): push credentials are the
+#       config.json the Manager reads from DOCKER_CONFIG (/app/state/.docker) on
+#       its state volume, so they survive restarts/rebuilds. The image has no
+#       shell and no docker CLI, so there is nothing to `exec` a login into:
+#       put the file there before `up`, e.g.
+#         docker run --rm -i -v mcp-platform_state:/state alpine \
+#           sh -c 'mkdir -p /state/.docker && cat > /state/.docker/config.json' \
+#           < config.json
+#       (config.json is the usual docker CLI file, {"auths":{"<registry>":
+#       {"auth":"<base64 user:pass>"}}}; `docker volume create
+#       mcp-platform_state` first if the volume does not exist yet.)
+#       Alternatively bind-mount the credential directory read-only at
+#       /app/state/.docker, the way the Helm chart mounts
+#       manager.dockerConfigSecret, keeping the state volume for the rest of
+#       /app/state:
+#         - ./docker-config:/app/state/.docker:ro
+#       Set IMAGE_NAMESPACE to match that registry. With TLS the host daemon
+#       needs no insecure-registries entry.
+#   * Manager deploys MCP containers through the host Docker engine, so it
+#     bind-mounts the docker socket and joins the host docker group. Set
+#     DOCKER_GID to the host docker gid (`stat -c %g /var/run/docker.sock`).
+#     Remove the socket mount + group_add if you use the kubernetes provider.
+#     Gateways never need docker runtime or the socket.
+#   * MCP instances join mcp-internal and are never published to the host.
+#   * IMAGE_NAMESPACE and the mcp-internal network name must match between
+#     manager and gateways via the shared environment. (IMAGE_BUILDER is only a
+#     label the Settings page shows: the Manager speaks the BuildKit gateway
+#     protocol to BUILDKIT_ADDRESS directly and creates no remote builder.)
+name: mcp-platform
+
+x-manager-env: &manager-env
+  # The Go Manager reads PORT / MANAGER_HOST. It does not read NODE_ENV, and the
+  # Console is embedded in the same image, so there is no separate console port.
+  PORT: "8080"
+  MANAGER_HOST: "0.0.0.0"
+  PLATFORM_BUNDLED_CONSOLE: "true"
+  # Console reverse proxy admission credential. This is not a user identity;
+  # it only prevents bypassing the Console and calling Manager directly.
+  MANAGER_CONSOLE_TOKEN: ${MANAGER_CONSOLE_TOKEN:-}
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
+  # 镜像仓库命名空间。用内置 registry 服务时，必须填宿主可达的 LAN IP:端口
+  # （容器内不能用 127.0.0.1/localhost），如 192.0.2.50:${REGISTRY_PORT:-5000}/mcp，
+  # 详见文件头部 registry 说明；用外部 Harbor/TLS registry 时填其域名。
+  IMAGE_NAMESPACE: ${IMAGE_NAMESPACE:-registry.example.com/mcp}
+  IMAGE_BUILDER: ${IMAGE_BUILDER:-mcp-builder}
+  # Gateway data-plane nodes shown on the Settings page (per-node /health probe;
+  # {status:"ok"|"ready"} counts as healthy, /health/live is used as a fallback).
+  GATEWAY_NODES: gateway-go=http://gateway-go:8090
+  # Console 从 manager 读取该值生成服务页的公开 MCP 调用地址。
+  GATEWAY_PUBLIC_BASE_URL: ${GATEWAY_PUBLIC_BASE_URL:-http://localhost:8090}
+  GATEWAY_INTERNAL_URL: http://gateway-go:8090
+  # Manager 发布路由后等待 Gateway 完成能力重建的最长时间。
+  GATEWAY_APPLY_TIMEOUT_MS: ${GATEWAY_APPLY_TIMEOUT_MS:-15000}
+  RUNTIME_ENVIRONMENT_ID: ${RUNTIME_ENVIRONMENT_ID:-local}
+  # Deploy driver for MCP instances: docker (host socket) or kubernetes (the
+  # Manager talks to the API through client-go; there is no kubectl in the
+  # image). See docs for the kubernetes options.
+  RUNTIME_PROVIDER: ${RUNTIME_PROVIDER:-docker}
+  MCP_KUBE_NAMESPACE: ${MCP_KUBE_NAMESPACE:-default}
+  MCP_KUBE_IMAGE_PULL_SECRET: ${MCP_KUBE_IMAGE_PULL_SECRET:-}
+  MCP_KUBE_STORAGE_CLASS: ${MCP_KUBE_STORAGE_CLASS:-}
+  # 每个 mcp.yaml 卷的默认 PVC 容量；卷自身声明的 size 优先。
+  MCP_PVC_STORAGE: ${MCP_PVC_STORAGE:-1Gi}
+  # 平台级 MCP 横向扩展默认值（仅 Kubernetes 驱动有意义：MCP Deployment/HPA 由
+  # Manager 生成）。Compose 本身不支持 HPA，这里只是把同一组开关透传给 Manager。
+  MCP_DEFAULT_REPLICAS: ${MCP_DEFAULT_REPLICAS:-0}
+  MCP_AUTOSCALING_ENABLED: ${MCP_AUTOSCALING_ENABLED:-false}
+  MCP_AUTOSCALING_MIN_REPLICAS: ${MCP_AUTOSCALING_MIN_REPLICAS:-1}
+  MCP_AUTOSCALING_MAX_REPLICAS: ${MCP_AUTOSCALING_MAX_REPLICAS:-10}
+  MCP_AUTOSCALING_TARGET_ACTIVE_TASKS: ${MCP_AUTOSCALING_TARGET_ACTIVE_TASKS:-5}
+  MCP_AUTOSCALING_METRIC: ${MCP_AUTOSCALING_METRIC:-mcp_active_tasks}
+  # CPU 利用率指标（占容器 CPU request 的百分比）；0 关闭。要求 MCP 声明
+  # runtime.docker.resources.cpus，否则 Kubernetes 永远报 <unknown>。
+  MCP_AUTOSCALING_CPU_UTILIZATION: ${MCP_AUTOSCALING_CPU_UTILIZATION:-0}
+  # MCP Pod 列表轮询间隔（毫秒）；0 关闭。仅 Kubernetes 驱动。
+  MCP_POD_REFRESH_INTERVAL_MS: ${MCP_POD_REFRESH_INTERVAL_MS:-15000}
+  RUNTIME_BUILD_ROOT: /app/state/build-cache
+  # buildkitd 网关地址。Manager 直接用 buildkit/client 说网关协议（镜像里没有
+  # docker CLI / buildx），因此这里是**唯一**的构建入口：留空则退回 Docker daemon
+  # 自带的 buildkit（经 /grpc 劫持）。
+  BUILDKIT_ADDRESS: tcp://buildkitd:1234
+  # 推送镜像仓库失败时的自动重试次数。FROM 基础镜像拉取超时（docker.io 不可达）
+  # 不在此列，需给 buildkitd 配 registry mirror，见 buildkitd.toml.example。
+  MCP_BUILD_PUSH_RETRIES: ${MCP_BUILD_PUSH_RETRIES:-2}
+  # 允许同时进行的构建/「构建+部署」流水线数。每个构建有独立的 git worktree，
+  # 不再共用同一个 checkout；真正的瓶颈是共享的 buildkitd（CPU/内存/带宽）。
+  MCP_BUILD_CONCURRENCY: ${MCP_BUILD_CONCURRENCY:-1}
+  # 私有仓库凭据：Manager 从这个目录读 config.json，一路喂给 buildkit 会话的
+  # authprovider（推送）与 Docker 镜像拉取（部署）。等价于 docker CLI 的
+  # ~/.docker/config.json，只是不再需要那个 CLI。留空则匿名。
+  DOCKER_CONFIG: /app/state/.docker
+  # 可选独立 OIDC service-account JWT；留空时 Manager 复用下方控制凭据。
+  MANAGER_GATEWAY_TOKEN: ${MANAGER_GATEWAY_TOKEN:-}
+  # 服务间凭据：/internal/snapshot 与共享 learned-resource 表。必填，且与
+  # AUTH_MODE 无关——AUTH_MODE=none 也不会关闭控制面认证。生成：
+  #   openssl rand -hex 32
+  GATEWAY_CONTROL_TOKEN: ${GATEWAY_CONTROL_TOKEN:?GATEWAY_CONTROL_TOKEN must be set (openssl rand -hex 32)}
+  MCP_INTERNAL_NETWORK: mcp-internal
+  MCP_DATA_DIR: /app/state
+  PLATFORM_CONFIG_PATH: /app/state/platform.json
+  AUDIT_LOG_PATH: /app/state/audit.jsonl
+  # 审计保留天数（仅 DATA_BACKEND=postgres 生效）。审计事件写入按天分区的
+  # mcp_platform.audit_event：Manager 建分区并按此天数丢弃过期分区，0 = 永久保留。
+  # json 后端仍写上面的 AUDIT_LOG_PATH 文件。
+  AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-90}
+  # 平台基址（设置页网关探测回退用）；容器内用服务名互相访问。
+  BASE_URL: http://manager-go:8080
+  # 部署形态：compose 是正式托管形态，不监听本地源码目录。
+  PLATFORM_HOSTING_MODE: ${PLATFORM_HOSTING_MODE:-git}
+  # —— 状态后端：json（默认，落 state 卷）或 postgres ——
+  DATA_BACKEND: ${DATA_BACKEND:-json}
+  DATABASE_URL: ${DATABASE_URL:-}
+  # 可选：覆盖平台自动生成的 Git SSH 拉取密钥，值为 secret-ref。
+  # 留空时 Manager 在共享 credential volume（git-ssh-key）中生成密钥并使用它
+  # （读写挂载：生成与读取都在 Manager 内完成）。
+  MCP_SSH_KEY_DIR: /app/ssh-keys
+  MCP_GIT_SSH_SECRET: ${MCP_GIT_SSH_SECRET:-}
+  GIT_DEPLOY_KEY: ${GIT_DEPLOY_KEY:-}
+  # 请求体大小上限（字节），默认 16MiB。
+  MAX_JSON_BODY_BYTES: ${MAX_JSON_BODY_BYTES:-16777216}
+
+x-gateway-env: &gateway-env
+  GATEWAY_PUBLIC_BASE_URL: ${GATEWAY_PUBLIC_BASE_URL:-http://localhost:8090}
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
+  GATEWAY_DOWNLOAD_SECRET: ${GATEWAY_DOWNLOAD_SECRET:-}
+  # 轮换期间仍接受的上一个下载签名密钥（只验签，不签发）。
+  GATEWAY_DOWNLOAD_SECRET_PREVIOUS: ${GATEWAY_DOWNLOAD_SECRET_PREVIOUS:-}
+  # MCP Tasks 路由令牌签名；所有副本必须一致。留空时复用下载/控制密钥。
+  GATEWAY_TASK_SECRET: ${GATEWAY_TASK_SECRET:-}
+  GATEWAY_TASK_SECRET_PREVIOUS: ${GATEWAY_TASK_SECRET_PREVIOUS:-}
+  # 跨副本共享存储（动态 resource_link 归属）。可以直接复用控制面数据库：填同一个
+  # DATABASE_URL 即可；需要最小权限时用专用账户的连接串覆盖 GATEWAY_DATABASE_URL。
+  # 表由 Manager 在 postgres 后端下创建，网关只读写、不需要任何 DDL 权限。
+  # 两者都为空则退化为经 Manager 镜像（多副本仍一致，但 Manager 重启会清空）。
+  DATABASE_URL: ${DATABASE_URL:-}
+  GATEWAY_DATABASE_URL: ${GATEWAY_DATABASE_URL:-}
+  GATEWAY_LEARNED_TABLE: ${GATEWAY_LEARNED_TABLE:-mcp_platform.learned_resource}
+  # 平台托管的 Tasks V2 任务状态。默认关闭；关闭时行为与之前完全一致。
+  # 打开后任务绑定到具体 MCP 副本，任意 Gateway 副本都能把 tasks/get 路由回去。
+  # 依赖上面的 DATABASE_URL / GATEWAY_DATABASE_URL：没有数据库时会退化为进程内存，
+  # 只对单副本正确（启动时会打印警告）。
+  GATEWAY_TASK_STORE_ENABLED: ${GATEWAY_TASK_STORE_ENABLED:-false}
+  GATEWAY_TASK_TABLE: ${GATEWAY_TASK_TABLE:-mcp_platform.task_record}
+  GATEWAY_TASK_TTL_MS: ${GATEWAY_TASK_TTL_MS:-3600000}
+  # 路由从快照里消失多久之后，才把它残留的 working 任务收尾（毫秒；0 = 关闭这次清扫）。
+  # 需要上面打开任务表：没有任务行就没有可收尾的对象。
+  # 宽限期是必须的——Manager 只发布健康部署，一次健康检查失败就会让路由消失一个轮询周期。
+  GATEWAY_TASK_ORPHAN_GRACE_MS: ${GATEWAY_TASK_ORPHAN_GRACE_MS:-60000}
+  # Prometheus /metrics。默认关闭；只有集群内有 Prometheus 时才打开。
+  GATEWAY_METRICS_ENABLED: ${GATEWAY_METRICS_ENABLED:-false}
+  # 准入控制：HPA 还在扩容的那 20-40s 里保护已经打满的副本。
+  # off（默认，行为不变）/ observe（只统计不拦）/ enforce（超额返回可重试错误）。
+  GATEWAY_ADMISSION_MODE: ${GATEWAY_ADMISSION_MODE:-off}
+  # 每副本硬上限；0 = 按该 MCP 声明的 autoscaling 目标推导，没声明的就不限制。
+  GATEWAY_ADMISSION_MAX_INFLIGHT_PER_REPLICA: ${GATEWAY_ADMISSION_MAX_INFLIGHT_PER_REPLICA:-0}
+  GATEWAY_ADMISSION_CEILING_MULTIPLIER: ${GATEWAY_ADMISSION_CEILING_MULTIPLIER:-2}
+  # 同步调用的等待预算（毫秒）；0 = 不等待。任务型调用永远不等待。
+  GATEWAY_ADMISSION_SYNC_WAIT_MS: ${GATEWAY_ADMISSION_SYNC_WAIT_MS:-3000}
+  GATEWAY_ADMISSION_MAX_QUEUE: ${GATEWAY_ADMISSION_MAX_QUEUE:-64}
+  # 拒绝时回给调用方的建议重试延迟（毫秒）。
+  GATEWAY_ADMISSION_RETRY_AFTER_MS: ${GATEWAY_ADMISSION_RETRY_AFTER_MS:-1000}
+  # 同步调用（仅 tools/call）是否按「最空闲副本」分摊：true（默认）让 HPA 新扩出来的
+  # 副本真正吃到流量；依赖「同一 HTTP 会话内跨调用状态」的有状态 MCP 设为 false，
+  # 恢复「一律走第一个连接」的旧行为。
+  GATEWAY_SPREAD_STATELESS_CALLS: ${GATEWAY_SPREAD_STATELESS_CALLS:-true}
+  AUTH_MODE: ${AUTH_MODE:-trusted-gateway}
+  KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-}
+  KEYCLOAK_AUDIENCE: ${KEYCLOAK_AUDIENCE:-}
+  KEYCLOAK_JWKS_URI: ${KEYCLOAK_JWKS_URI:-}
+  # Platform-owned identity enrichment; unrelated to data-entry MCP settings.
+  GATEWAY_FASTDB_SERVICE_URL: ${GATEWAY_FASTDB_SERVICE_URL:-}
+  GATEWAY_FASTDB_ACCESS_TOKEN: ${GATEWAY_FASTDB_ACCESS_TOKEN:-}
+  GATEWAY_FASTDB_DATABASE: ${GATEWAY_FASTDB_DATABASE:-}
+  GATEWAY_FASTDB_REQUEST_TIMEOUT_MS: ${GATEWAY_FASTDB_REQUEST_TIMEOUT_MS:-10000}
+  GATEWAY_DEPARTMENT_CACHE_TTL_MS: ${GATEWAY_DEPARTMENT_CACHE_TTL_MS:-300000}
+  GATEWAY_FASTDB_ALLOW_INSECURE_HTTP: ${GATEWAY_FASTDB_ALLOW_INSECURE_HTTP:-false}
+  # 与 manager 同步：免认证逃生舱，见上。无 IdP 时两处都设为 true。
+  DEV_AUTH: ${DEV_AUTH:-false}
+  # 控制面地址：Go Gateway 直连 manager-go 的控制面端口（8080）。
+  GATEWAY_CONTROL_ADDRESS: http://manager-go:8080
+  GATEWAY_CONTROL_TOKEN: ${GATEWAY_CONTROL_TOKEN:?GATEWAY_CONTROL_TOKEN must be set (openssl rand -hex 32)}
+  # AUTH_MODE=none 时由 Gateway 使用的匿名身份。
+  ANONYMOUS_SUBJECT: ${ANONYMOUS_SUBJECT:-intranet-user}
+  ANONYMOUS_ROLES: ${ANONYMOUS_ROLES:-mcp-admin}
+  # 必须落在挂载的持久卷内：gateway-go 把 gateway-go-state 挂在 /app/data，与
+  # Dockerfile.gateway-go 里的默认值一致。此前这里写的是 /app/gateway-state，
+  # 那个目录既不在卷里、也不在 nonroot 可写的范围内（/app 属主是 root），
+  # 因此 LKG 快照与 JSONL 审计实际落不了盘。
+  GATEWAY_LKG_PATH: /app/data/gateway-routes-lkg.json
+  GATEWAY_AUDIT_PATH: /app/data/audit-gateway.jsonl
+  GATEWAY_RATE_LIMIT_ENABLED: ${GATEWAY_RATE_LIMIT_ENABLED:-true}
+  GATEWAY_RATE_LIMIT_MAX: ${GATEWAY_RATE_LIMIT_MAX:-600}
+  GATEWAY_RATE_LIMIT_WINDOW_MS: ${GATEWAY_RATE_LIMIT_WINDOW_MS:-60000}
+  # 专用域名 → 单个 MCP 的 Host 路由；重连间隔（毫秒，0 关闭）。
+  GATEWAY_HOST_ROUTES: ${GATEWAY_HOST_ROUTES:-}
+  GATEWAY_RECONNECT_INTERVAL_MS: ${GATEWAY_RECONNECT_INTERVAL_MS:-15000}
+  # 转发到下游 MCP 的单次请求超时（毫秒）。网关只有一条转发路径（registry.exchange），
+  # 所以这一个值同时约束 SDK 风格调用与 Tasks 的原始请求。默认 60000；非法值或非正值
+  # 回退到默认值，而不是取消超时。
+  MCP_REQUEST_TIMEOUT_MS: ${MCP_REQUEST_TIMEOUT_MS:-60000}
+
+services:
+  # 内置镜像仓库 (distribution/registry:2)，明文 HTTP，无认证。buildkitd 构建后
+  # push 到这里，host docker daemon 部署 MCP 容器时再从这里 pull。镜像数据持久化
+  # 到 registry-data 卷。端口发布到宿主所有网卡：buildkitd 容器与 host daemon 都
+  # 经「宿主 IP:REGISTRY_PORT」访问（容器内不能用 127.0.0.1，见文件头部说明）。
+  # 明文 HTTP 仅限可信内网；公网请改用外部 TLS registry 或在前置反代终止 TLS。
+  registry:
+    image: registry:2
+    restart: unless-stopped
+    networks: [mcp-internal]
+    ports:
+      - ${REGISTRY_PORT:-5000}:5000
+    volumes:
+      - registry-data:/var/lib/registry
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5000/v2/"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 5
+
+  buildkitd:
+    image: moby/buildkit:latest
+    command: ["--addr", "tcp://0.0.0.0:1234"]
+    # Privileged root daemon. Do not add --oci-worker-no-process-sandbox here:
+    # that flag only works for rootless buildkitd and aborts otherwise.
+    privileged: true
+    restart: unless-stopped
+    networks: [mcp-internal]
+    depends_on: [registry]
+    volumes:
+      - buildkit-cache:/var/lib/buildkit
+      # 国内镜像加速 / registry 配置: 复制 deploy/docker/buildkitd.toml.example
+      # 为 deploy/docker/buildkitd.toml（内置明文 registry 需在其中加
+      # [registry."<宿主IP>:5000"] http=true, insecure=true），再取消下一行注释、
+      # 重建 buildkitd。buildkitd 不读 /etc/docker/daemon.json。
+      # 注意路径是 ./buildkitd.toml（相对本 compose 文件所在目录 deploy/docker），
+      # 不是 ../buildkitd.toml——后者会解析到仓库根目录，挂载不到这份配置。
+      # - ./buildkitd.toml:/etc/buildkit/buildkitd.toml:ro
+      #
+      # 排查：确认配置是否真的生效（未挂载时输出为空，FROM 基础镜像必然超时）
+      #   docker compose exec buildkitd cat /etc/buildkit/buildkitd.toml
+      #   docker compose exec buildkitd sh -c 'wget -q -O- https://docker.m.daocloud.io/v2/ | head -c 40'
+
+  # ── 平台服务 ──────────────────────────────────────────────────────────────
+  #
+  # manager-go 是 Manager + Console 的单一容器：Console 构建产物内嵌在镜像里，
+  # 由 Manager 自己在同一个端口上服务，因此对外只需要发布一个端口。
+  #
+  #   docker compose up -d manager-go gateway-go
+  #   docker compose build manager-go gateway-go
+  #
+  # manager-go 镜像**不含任何 CLI**：Docker 驱动走 moby client、镜像构建走
+  # buildkit/client（网关协议）、catalog 同步走 go-git、Kubernetes 驱动与网关
+  # 节点发现走 client-go 直接读挂载的 service account（见
+  # docs/go-rewrite-roadmap.md §7）。基础镜像是 distroless/static，没有 shell、
+  # 没有包管理器，也没有 curl —— 健康检查用镜像自带的子命令。
+  manager-go:
+    image: "${IMAGE_PREFIX:-mcp-platform}/manager-go:${IMAGE_TAG:-latest}"
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.manager-go
+      args:
+        # 默认 proxy.golang.org 在部分内网不可达；与仓库 .goenv.sh 保持一致的
+        # 内网可用镜像。
+        GOPROXY: ${GOPROXY:-https://goproxy.cn,direct}
+    environment:
+      <<: *manager-env
+      # Manager 的健康检查/MCP 客户端（ProxyFromEnvironment）会因宿主 HTTP(S)_PROXY
+      # 把内网 gateway-go 请求送进代理 → 502。显式声明 NO_PROXY，让控制面/数据面
+      # 在内网直连。
+      # 私网网段不能省：MCP 容器是**按 IP** 访问的（k8s/docker 驱动经
+      # mcp-internal 探测容器 IP），主机名条目覆盖不到；而该子网由 Docker 从默认
+      # 地址池分配、各机器不同，所以写整个 172.16.0.0/12，不要写死单个 /16。
+      NO_PROXY: "localhost,127.0.0.1,gateway-go,manager-go,mcp-internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,host.docker.internal,${NO_PROXY:-}"
+      no_proxy: "localhost,127.0.0.1,gateway-go,manager-go,mcp-internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,host.docker.internal,${no_proxy:-}"
+    volumes:
+      - state:/app/state
+      - git-ssh-key:/app/ssh-keys
+    ports:
+      - ${CONSOLE_PORT:-8081}:8080
+    healthcheck:
+      # distroless 没有 shell 也没有 curl，所以探针是 Manager 自己的子命令：
+      # 它对 127.0.0.1:<实际绑定的端口> 的 /health（公开路径，不需要凭据）发一次
+      # 请求，非 2xx 就非零退出。端口不是重新解析 --port/PORT/MANAGER_PORT，而是读
+      # 服务在监听成功后写下的 <MCP_DATA_DIR>/manager-bound-port：请求的端口被占用
+      # 时 Load() 会改用别的端口，只有这个文件是权威的；文件不存在时才依次回落到
+      # <PLATFORM_ROOT>/.env 与请求值。Gateway 镜像同样是 distroless，用 HTTP 探针，
+      # 所以这里不需要 healthcheck。compose 的 HEALTHCHECK 与镜像里的定义等价，显式
+      # 写出只是为了让 docker compose config 能直接看到探针。
+      test: ["CMD", "/manager", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 5
+    # Manager builds images through the shared buildkitd daemon.
+    depends_on: [buildkitd]
+    restart: unless-stopped
+    networks: [mcp-internal]
+
+  gateway-go:
+    image: "${IMAGE_PREFIX:-mcp-platform}/gateway-go:${IMAGE_TAG:-latest}"
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.gateway-go
+      args:
+        GOPROXY: ${GOPROXY:-https://goproxy.cn,direct}
+    environment:
+      <<: *gateway-env
+      GATEWAY_PORT: "8090"
+      GATEWAY_INSTANCE_ID: gateway-go-1
+      # 宿主若带 HTTP(S)_PROXY，Compose 会自动透传进容器，Go 的
+      # http.DefaultClient 会按 ProxyFromEnvironment 把内网快照请求也送进代理，
+      # 代理无法解析 manager-go 主机名 → 502，gateway 永远 not-ready。这里显式
+      # 声明 NO_PROXY（显式值优先于透传），只让下游 MCP 的出网流量走代理。
+      # 私网网段同 manager-go：MCP 容器按 IP 访问，且其子网由 Docker 动态分配。
+      NO_PROXY: "localhost,127.0.0.1,manager-go,mcp-internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,host.docker.internal,${NO_PROXY:-}"
+      no_proxy: "localhost,127.0.0.1,manager-go,mcp-internal,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,host.docker.internal,${no_proxy:-}"
+    volumes:
+      - gateway-go-state:/app/data
+    ports:
+      - ${GATEWAY_HOST_PORT:-8090}:8090
+    depends_on: [manager-go]
+    restart: unless-stopped
+    networks: [mcp-internal]
+
+
+networks:
+  # 固定 Docker 网络名为 mcp-internal（不带 compose project 前缀）：docker 运行时
+  # 驱动经 /var/run/docker.sock 以 `--network mcp-internal`（= MCP_INTERNAL_NETWORK）
+  # 部署 MCP 容器，必须与 manager/gateway/buildkitd 所在的 compose 网络是同一个
+  # bridge；否则 driver 会另建一个同名 bridge，manager 跨网络探测不到 MCP 容器 IP，
+  # 健康检查必然超时（"did not become healthy"）。
+  mcp-internal:
+    name: mcp-internal
+    driver: bridge
+
+volumes:
+  state:
+  gateway-go-state:
+  git-ssh-key:
+  buildkit-cache:
+  registry-data:

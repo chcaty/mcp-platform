@@ -1,0 +1,189 @@
+/external-servers:
+  get:
+    summary: List external MCP servers
+    operationId: listExternalServers
+    responses:
+      "200":
+        description: External MCP registrations.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../openapi.yaml#/components/schemas/ExternalServerEntry
+/service-catalog:
+  get:
+    summary: List the MCP service catalog
+    operationId: listServiceCatalog
+    responses:
+      "200":
+        description: Durable service catalog.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../openapi.yaml#/components/schemas/ServiceCatalogEntry
+/servers:
+  get:
+    summary: List gateway-visible servers
+    operationId: listServers
+    responses:
+      "200":
+        description: Gateway-visible server snapshots.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../openapi.yaml#/components/schemas/ServerSnapshot
+/servers/{serverId}:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/ServerId
+  put:
+    summary: Create or update an external server
+    operationId: putServer
+    requestBody:
+      $ref: ../openapi.yaml#/components/requestBodies/JsonObject
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+  delete:
+    summary: Delete a server
+    description: "Remove a server and every source that holds its id. A containerized deployment behind the id is stopped and its persisted record plus operation log are purged (`purged: true` in the response), so the service cannot stay listed as permanently offline; the audit row keeps the deleted image snapshot. With `?purgeStorage=true` the instance's PVCs / named volumes are deleted as well: if that teardown fails, the record is kept as `stopped` so the purge can be retried and the response answers `purged: false` together with the error, rather than orphaning the storage silently. Use `DELETE /deployments/{deploymentId}` instead when the deployment record should be kept as stopped history."
+    operationId: deleteServer
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/servers/{serverId}/authentication:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/ServerId
+  put:
+    summary: Update downstream authentication
+    operationId: putServerAuthentication
+    requestBody:
+      $ref: ../openapi.yaml#/components/requestBodies/NullableJsonObject
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+/servers/{serverId}/reload:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/ServerId
+  post:
+    summary: Reload a server connection
+    operationId: reloadServer
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/servers/{serverId}/check:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/ServerId
+  get:
+    summary: Get the latest server check
+    operationId: getServerCheck
+    responses:
+      "200":
+        description: Current service check.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/McpServiceCheckReport
+  post:
+    summary: Run a server check
+    operationId: runServerCheck
+    responses:
+      "200":
+        description: Completed service check.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/McpServiceCheckReport
+/servers/{serverId}/conformance:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/ServerId
+  get:
+    summary: Get the latest platform-native MCP check report
+    operationId: getServerConformance
+    responses:
+      "200":
+        description: Latest read-only Go check report, when available. Includes a partial port of official server scenarios and coverage details; it is not a full official conformance run.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: ../openapi.yaml#/components/schemas/McpConformanceReport
+                - type: "null"
+  post:
+    summary: Run platform-native MCP checks
+    operationId: runServerConformance
+    responses:
+      "200":
+        description: Completed read-only Go check report. Includes a partial port of official server scenarios and coverage details; it is not a full official conformance run.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/McpConformanceReport
+/servers/{serverId}/origin:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/ServerId
+  get:
+    summary: Get server origin details
+    operationId: getServerOrigin
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/servers/{serverId}/runtime-log:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/ServerId
+  get:
+    summary: Get the managed runtime log for a server
+    operationId: getServerRuntimeLog
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/servers/{serverId}/local-runtime-config:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/ServerId
+  get:
+    summary: Get local runtime configuration
+    operationId: getLocalRuntimeConfig
+    responses:
+      "200":
+        description: Local runtime configuration.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/LocalRuntimeConfig
+      "404":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "409":
+        $ref: ../openapi.yaml#/components/responses/Error
+  put:
+    summary: Replace local runtime environment overrides
+    operationId: putLocalRuntimeConfig
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              envOverrides:
+                $ref: ../openapi.yaml#/components/schemas/DeploymentEnvOverrides
+    responses:
+      "200":
+        description: Updated local runtime configuration.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/LocalRuntimeConfig
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "404":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "409":
+        $ref: ../openapi.yaml#/components/responses/Error

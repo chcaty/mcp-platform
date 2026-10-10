@@ -1,0 +1,31 @@
+{
+  "apiVersion": "mcp-platform.io/gateway-control/v1",
+  "kind": "GatewaySnapshot",
+  "revision": 42,
+  "document": {
+    "version": 1,
+    "generatedAt": "2026-01-15T10:30:00.000Z",
+    "grants": [],
+    "claimMapping": {
+      "username": "preferred_username",
+      "email": "email",
+      "tenantId": "tenant_id",
+      "groups": "groups",
+      "roles": "realm_access.roles"
+    },
+    "servers": {
+      "echo": {
+        "displayName": "Echo",
+        "url": "http://echo/mcp",
+        "transport": "http",
+        "expose": true,
+        "authentication": {
+          "type": "bearer",
+          "secretRef": "env:ECHO_TOKEN"
+        }
+      }
+    },
+    "publications": {}
+  },
+  "checksumSha256": "77d5876a791c1ef84ae958aa35378576a3d3b1ae771cb925507531967a2b25ad"
+}

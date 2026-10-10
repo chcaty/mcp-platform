@@ -1,0 +1,8 @@
+.git
+.helmignore
+README.md
+docs/
+deploy/
+tests/
+*.tgz
+node_modules

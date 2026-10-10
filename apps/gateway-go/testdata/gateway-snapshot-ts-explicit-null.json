@@ -1,0 +1,31 @@
+{
+  "apiVersion": "mcp-platform.io/gateway-control/v1",
+  "kind": "GatewaySnapshot",
+  "revision": 42,
+  "document": {
+    "version": 1,
+    "generatedAt": "2026-01-15T10:30:00.000Z",
+    "grants": [],
+    "claimMapping": {
+      "username": "preferred_username",
+      "email": "email",
+      "tenantId": "tenant_id",
+      "groups": "groups",
+      "roles": "realm_access.roles"
+    },
+    "servers": {
+      "weather": {
+        "displayName": "Weather",
+        "url": "https://mcp.internal.example/weather",
+        "transport": "http",
+        "expose": true,
+        "authentication": null,
+        "autoscaling": null,
+        "pods": null,
+        "fieldThisGoStructDoesNotKnow": { "nested": [1, null, "x"] }
+      }
+    },
+    "publications": {}
+  },
+  "checksumSha256": "ca784165034d78c4fde12c307ccfc5b90974afcbe3afff7b971e8f8a78b78e6b"
+}

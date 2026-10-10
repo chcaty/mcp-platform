@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "mcp-platform.gatewayServiceAccount" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "mcp-platform.managerServiceAccount" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-manager
+  namespace: {{ include "mcp-platform.runtimeNamespace" . }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # A storage purge deletes every PVC of one instance with a single
+  # DeleteCollection call, selected by the instance label. Kubernetes
+  # authorizes that as the distinct verb `deletecollection` — granting `delete`
+  # alone makes `?purgeStorage=true` fail with 403. It is a separate rule
+  # because Services are never collection-deleted and must keep the minimal
+  # verb set above.
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete", "deletecollection"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list", "watch"]
+  # One HorizontalPodAutoscaler is rendered per MCP whose runtime declares
+  # `autoscaling`, and the driver reads the object back after applying it.
+  # Without this rule every such deployment fails with "cannot get resource
+  # \"horizontalpodautoscalers\" in API group \"autoscaling\"".
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-manager
+  namespace: {{ include "mcp-platform.runtimeNamespace" . }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "mcp-platform.fullname" . }}-manager
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "mcp-platform.managerServiceAccount" . }}
+    namespace: {{ .Release.Namespace }}

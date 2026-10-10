@@ -1,0 +1,156 @@
+PlatformAccountRole:
+  type: string
+  enum:
+    - admin
+    - project
+
+PlatformManagementIdentity:
+  type: object
+  additionalProperties: false
+  description: Current Console management identity. This is not an MCP UserContext and is never forwarded to MCP servers.
+  required:
+    - id
+    - username
+    - role
+    - mcpIds
+    - canManage
+  properties:
+    id:
+      type: string
+    username:
+      type: string
+    displayName:
+      type: string
+    role:
+      $ref: ../openapi.yaml#/components/schemas/PlatformAccountRole
+    mcpIds:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Identifier
+    canManage:
+      type: boolean
+
+PlatformAccount:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - username
+    - role
+    - enabled
+    - mcpIds
+    - createdAt
+    - updatedAt
+  properties:
+    id:
+      type: string
+      format: uuid
+    username:
+      type: string
+      minLength: 3
+      maxLength: 64
+      pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$'
+    displayName:
+      type: string
+    role:
+      $ref: ../openapi.yaml#/components/schemas/PlatformAccountRole
+    enabled:
+      type: boolean
+    mcpIds:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Identifier
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+
+PlatformAuthStatus:
+  type: object
+  additionalProperties: false
+  required:
+    - initialized
+    - authenticated
+  properties:
+    initialized:
+      type: boolean
+    authenticated:
+      type: boolean
+    account:
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/PlatformAccount
+        - type: "null"
+
+PlatformAuthInput:
+  type: object
+  additionalProperties: false
+  required:
+    - username
+    - password
+  properties:
+    username:
+      type: string
+      minLength: 3
+      maxLength: 64
+    password:
+      type: string
+      minLength: 8
+      maxLength: 72
+    displayName:
+      type: string
+
+PlatformAccountCreate:
+  type: object
+  additionalProperties: false
+  required:
+    - username
+    - password
+    - role
+  properties:
+    username:
+      type: string
+      minLength: 3
+      maxLength: 64
+    displayName:
+      type: string
+    password:
+      type: string
+      minLength: 8
+      maxLength: 72
+    role:
+      $ref: ../openapi.yaml#/components/schemas/PlatformAccountRole
+    enabled:
+      type: boolean
+      default: true
+    mcpIds:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Identifier
+
+PlatformAccountUpdate:
+  type: object
+  additionalProperties: false
+  properties:
+    username:
+      type: string
+      minLength: 3
+      maxLength: 64
+    displayName:
+      type: string
+    password:
+      type: string
+      minLength: 8
+      maxLength: 72
+    role:
+      $ref: ../openapi.yaml#/components/schemas/PlatformAccountRole
+    enabled:
+      type: boolean
+    mcpIds:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Identifier

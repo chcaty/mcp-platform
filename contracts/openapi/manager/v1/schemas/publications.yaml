@@ -1,0 +1,135 @@
+ToolPublicationDraftBinding:
+  type: object
+  additionalProperties: false
+  required:
+    - exposedName
+    - sourceServerId
+    - sourceToolName
+  properties:
+    exposedName:
+      $ref: ../openapi.yaml#/components/schemas/Identifier
+    sourceServerId:
+      $ref: ../openapi.yaml#/components/schemas/Identifier
+    sourceToolName:
+      type: string
+      minLength: 1
+    title:
+      type: string
+    description:
+      type: string
+ToolPublicationInput:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - displayName
+  properties:
+    id:
+      $ref: ../openapi.yaml#/components/schemas/Identifier
+    displayName:
+      type: string
+      minLength: 1
+    description:
+      type: string
+    enabled:
+      type: boolean
+      default: true
+    draft:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ToolPublicationDraftBinding
+ToolPublicationUpdate:
+  type: object
+  additionalProperties: false
+  required:
+    - displayName
+  properties:
+    displayName:
+      type: string
+      minLength: 1
+    description:
+      type: string
+    enabled:
+      type: boolean
+    draft:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ToolPublicationDraftBinding
+ToolPublicationRevision:
+  type: object
+  additionalProperties: false
+  required:
+    - revision
+    - publishedAt
+    - tools
+  properties:
+    revision:
+      type: integer
+      minimum: 1
+    publishedAt:
+      type: string
+      format: date-time
+    tools:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ToolPublicationBinding
+ToolPublicationBinding:
+  type: object
+  additionalProperties: false
+  required:
+    - exposedName
+    - sourceServerId
+    - sourceToolName
+    - descriptor
+    - descriptorSha256
+  properties:
+    exposedName:
+      $ref: ../openapi.yaml#/components/schemas/Identifier
+    sourceServerId:
+      $ref: ../openapi.yaml#/components/schemas/Identifier
+    sourceToolName:
+      type: string
+      minLength: 1
+    title:
+      type: string
+    description:
+      type: string
+    descriptor:
+      type: object
+      additionalProperties: true
+    descriptorSha256:
+      type: string
+      pattern: ^[a-f0-9]{64}$
+ToolPublication:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - displayName
+    - enabled
+    - draft
+    - createdAt
+    - updatedAt
+  properties:
+    id:
+      $ref: ../openapi.yaml#/components/schemas/Identifier
+    displayName:
+      type: string
+    description:
+      type: string
+    enabled:
+      type: boolean
+    draft:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ToolPublicationDraftBinding
+    activeRevision:
+      $ref: ../openapi.yaml#/components/schemas/ToolPublicationRevision
+    previousRevision:
+      $ref: ../openapi.yaml#/components/schemas/ToolPublicationRevision
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time

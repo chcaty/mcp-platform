@@ -1,0 +1,5 @@
+# Individually reviewed non-secret findings. New findings still fail scanning.
+# Empty KEYCLOAK_ISSUER example, not a credential.
+README.md:generic-api-key:94
+# SHA256 checksum for the downstream-auth golden fixture.
+apps/gateway-go/internal/contracttest/golden_test.go:generic-api-key:71

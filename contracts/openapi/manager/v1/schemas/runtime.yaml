@@ -1,0 +1,182 @@
+DeploymentEnvOverride:
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required:
+        - kind
+        - value
+      properties:
+        kind:
+          type: string
+          const: literal
+        value:
+          type: string
+    - type: object
+      additionalProperties: false
+      required:
+        - kind
+        - secretRef
+      properties:
+        kind:
+          type: string
+          const: secret
+        secretRef:
+          type: string
+    - type: object
+      additionalProperties: false
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          const: remove
+DeploymentEnvOverrides:
+  type: object
+  additionalProperties:
+    $ref: ../openapi.yaml#/components/schemas/DeploymentEnvOverride
+LocalRuntimeConfig:
+  type: object
+  additionalProperties: false
+  required:
+    - serviceId
+    - manifestPath
+    - manifestYaml
+    - declaredEnv
+    - inheritEnv
+    - envOverrides
+    - reservedNames
+  properties:
+    serviceId:
+      type: string
+    manifestPath:
+      type: string
+    manifestYaml:
+      type: string
+    declaredEnv:
+      type: object
+      additionalProperties:
+        type: string
+    envFile:
+      type: string
+    inheritEnv:
+      type: array
+      items:
+        type: string
+    envOverrides:
+      $ref: ../openapi.yaml#/components/schemas/DeploymentEnvOverrides
+    reservedNames:
+      type: array
+      items:
+        type: string
+BuildPhase:
+  type: string
+  enum:
+    - queued
+    - cloning
+    - building
+    - pushing
+    - done
+    - failed
+    - canceled
+BuildJob:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - repoId
+    - mcpId
+    - ref
+    - imageRepository
+    - tag
+    - phase
+    - createdAt
+  properties:
+    id:
+      type: string
+    repoId:
+      type: string
+    mcpId:
+      type: string
+    ref:
+      type: string
+    commit:
+      type: string
+    sourceRevision:
+      type: string
+    imageRepository:
+      type: string
+    tag:
+      type: string
+    phase:
+      $ref: ../openapi.yaml#/components/schemas/BuildPhase
+    createdAt:
+      type: string
+      format: date-time
+    startedAt:
+      type: string
+      format: date-time
+    finishedAt:
+      type: string
+      format: date-time
+    error:
+      type: string
+DeploymentState:
+  type: string
+  enum:
+    - starting
+    - healthy
+    - unhealthy
+    - stopped
+    - error
+Deployment:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - repoId
+    - mcpId
+    - image
+    - driver
+    - state
+  properties:
+    id:
+      type: string
+    repoId:
+      type: string
+    mcpId:
+      type: string
+    image:
+      type: string
+    digest:
+      type: string
+    driver:
+      type: string
+      enum:
+        - docker
+        - kubernetes
+    namespace:
+      type: string
+    state:
+      $ref: ../openapi.yaml#/components/schemas/DeploymentState
+    internalUrl:
+      type: string
+    containerId:
+      type: string
+    deployedAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    error:
+      type: string
+    previousImage:
+      type: string
+    runtime:
+      $ref: ../openapi.yaml#/components/schemas/McpRuntimeSpec
+    envOverrides:
+      $ref: ../openapi.yaml#/components/schemas/DeploymentEnvOverrides
+    endpoints:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/McpEndpoint

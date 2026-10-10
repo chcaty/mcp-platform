@@ -1,0 +1,566 @@
+/* The repository currently carries no font binaries. Keep this token layer
+ * dependency-free and use the declared system stacks until self-hosted assets are
+ * added; do not add remote runtime font dependencies. */
+
+/*
+ * AI4C 设计 token(Spec 09 §1)。
+ * 唯一权威来源:docs/design.md。--ui-* 是唯一值源,下方旧 token 是其别名层
+ * (2026-08-12 收敛,消除新旧两套值漂移;按页迁完旧名字即删别名层)。
+ * 主题切换:<html data-theme="light|dark">。
+ */
+
+/* Tailwind v4 semantic theme. Values stay owned by the --ui-* token layer
+ * below, while utility classes get stable product names. `inline` keeps
+ * light/dark overrides live without introducing a second token value source. */
+@theme inline {
+  --color-canvas: var(--ui-canvas);
+  --color-surface: var(--ui-surface-card);
+  --color-surface-subtle: var(--ui-surface-1);
+  --color-surface-muted: var(--ui-surface-2);
+  --color-surface-strong: var(--ui-surface-3);
+  --color-border: var(--ui-border-default);
+  --color-border-subtle: var(--ui-border-subtle);
+  --color-border-strong: var(--ui-border-strong);
+  --color-ink: var(--ui-text-primary);
+  --color-copy: var(--ui-text-secondary);
+  --color-muted: var(--ui-text-muted);
+  --color-disabled: var(--ui-text-disabled);
+  --color-accent: var(--ui-accent);
+  --color-accent-soft: var(--ui-accent-soft);
+  --color-success: var(--ui-success);
+  --color-success-soft: var(--ui-success-soft);
+  --color-success-border: var(--ui-success-border);
+  --color-warning: var(--ui-warning);
+  --color-warning-soft: var(--ui-warning-soft);
+  --color-warning-border: var(--ui-warning-border);
+  --color-danger: var(--ui-danger);
+  --color-danger-soft: var(--ui-danger-soft);
+  --color-danger-border: var(--ui-danger-border);
+  --font-ui: var(--ui-font);
+  --font-mono: var(--ui-font-mono);
+  --radius-ui: var(--ui-radius-element);
+  --radius-control: var(--ui-radius-control);
+  --radius-card: var(--ui-radius-card);
+  --radius-overlay: var(--ui-radius-overlay);
+  --shadow-card: var(--ui-shadow-card);
+  --shadow-float: var(--ui-shadow-float);
+  --shadow-overlay: var(--ui-shadow-overlay);
+}
+
+:root {
+  color-scheme: light;
+
+  /* -----------------------------------------------------------------
+   * Console UI 唯一 token 值源(design.md 的代码入口)。
+   * 下方旧 token 均为本层的别名,值只在这里定义一处。
+   * 颜色克制:主题蓝只用于链接、焦点与真实进度，状态色只表达状态；其余界面使用中性色。
+   */
+  /* 小云雀参考页使用明显的灰色画布，而不是“白色后台 + 浅灰内容区”。 */
+  --ui-canvas: #e9e9e9;
+  --ui-surface-1: #f2f2f2;
+  --ui-surface-2: #e5e5e5;
+  --ui-surface-3: #dcdcdc;
+  --ui-surface-hover: #e6e6e6;
+  --ui-surface-card: #f7f7f7;
+  --ui-surface-overlay: #f7f7f7;
+
+  --ui-border-subtle: #e0e0e0;
+  --ui-border-default: #d8d8d8;
+  --ui-border-strong: #bdbdbd;
+
+  --ui-text-primary: #080808;
+  --ui-text-secondary: #606060;
+  --ui-text-muted: #929292;
+  --ui-text-disabled: #b8b8b8;
+  --ui-text-inverse: #ffffff;
+
+  --ui-accent: #171717;
+  --ui-accent-hover: #000000;
+  --ui-accent-soft: rgba(0, 0, 0, 0.055);
+  --ui-focus-ring: rgba(0, 0, 0, 0.2);
+
+  --ui-success: #16a34a;
+  --ui-success-soft: #f0fdf4;
+  --ui-success-border: #bbf7d0;
+  --ui-warning: #d97706;
+  --ui-warning-soft: #fffbeb;
+  --ui-warning-border: #fde68a;
+  --ui-danger: #dc2626;
+  --ui-danger-solid: #dc2626;
+  --ui-danger-soft: #fef2f2;
+  --ui-danger-border: #fecaca;
+  --ui-info: #525252;
+  --ui-info-soft: #f5f5f5;
+  --ui-info-border: #dedede;
+  --ui-neutral-status: #6b6b6b;
+  --ui-accent-soft-strong: rgba(0, 0, 0, 0.1);
+
+  /* 功能图标色：只给承担分类/能力识别的 Lucide 描边，不用于底座、文字或装饰。 */
+  --ui-icon-resource: var(--ui-text-secondary);
+  --ui-icon-runtime: var(--ui-text-secondary);
+  --ui-template-published: rgb(5 186 10);
+  --ui-icon-intelligence: var(--ui-text-secondary);
+  --ui-icon-domain: var(--ui-text-secondary);
+  --ui-icon-organization: var(--ui-text-secondary);
+
+  /* 字母头像：统一雾蓝字块；不可用态由组件单独降回中性灰。 */
+  --ui-avatar-bg: #f0f0f0;
+  --ui-avatar-border: #e3e3e3;
+  --ui-avatar-text: var(--ui-text-primary);
+
+  --ui-action-primary: #171717;
+  --ui-action-primary-hover: #2b2b2b;
+  --ui-action-primary-pressed: #000000;
+  --ui-action-primary-text: #ffffff;
+
+  --ui-radius-element: 8px;
+  --ui-radius-control: 9px;
+  --ui-radius-card: 12px;
+  --ui-radius-overlay: 12px;
+  --ui-radius-conversation: 24px;
+
+  /* 阴影:业务卡无阴影(design.md §6.2),阴影只给浮层/Composer */
+  --ui-shadow-card: none;
+  --ui-shadow-card-hover: none;
+  --ui-shadow-float: 0 10px 28px rgba(0, 0, 0, 0.1);
+  --ui-shadow-overlay: 0 18px 48px rgba(0, 0, 0, 0.14);
+  --ui-overlay: rgba(0, 0, 0, 0.32);
+
+  --ui-font: Manrope, "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", ui-sans-serif, system-ui, sans-serif;
+  --ui-font-mono: "IBM Plex Mono", "Noto Sans SC Variable", "Noto Sans SC", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* 中文优先的产品排版：层级主要由字号与留白建立，字重只使用 400/500/600。 */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  --type-display-size: 28px;
+  --type-display-weight: var(--font-weight-semibold);
+  --type-display-leading: 36px;
+  --type-display-tracking: -0.01em;
+
+  --type-page-size: 22px;
+  --type-page-weight: var(--font-weight-semibold);
+  --type-page-leading: 30px;
+  --type-page-tracking: 0;
+
+  --type-section-size: 16px;
+  --type-section-weight: var(--font-weight-semibold);
+  --type-section-leading: 24px;
+  --type-section-tracking: 0;
+
+  --type-object-size: 14px;
+  --type-object-weight: var(--font-weight-medium);
+  --type-object-leading: 22px;
+  --type-object-tracking: 0;
+
+  --type-nav-size: 13px;
+  --type-nav-weight: var(--font-weight-medium);
+  --type-nav-leading: 20px;
+  --type-nav-tracking: 0;
+  --type-label-tracking: 0.01em;
+
+  --type-body-size: 14px;
+  --type-body-weight: var(--font-weight-regular);
+  --type-body-leading: 22px;
+  --type-secondary-size: 13px;
+  --type-secondary-leading: 20px;
+  --type-caption-size: 12px;
+  --type-caption-leading: 18px;
+  --ui-text-xs: 12px;
+  --ui-text-sm: 13px;
+  --ui-text-md: var(--type-body-size);
+  --ui-text-lg: var(--type-section-size);
+  --ui-text-title: var(--type-page-size);
+
+  --ui-control-sm: 32px;
+  --ui-control-md: 40px;
+  --ui-control-lg: 48px;
+  --ui-icon-sm: 16px;
+  --ui-icon-md: 20px;
+  --ui-icon-lg: 24px;
+  --ui-content-max: 1280px;
+  --ui-page-gutter: 20px;
+  /* 详情页内容的最小宽度:窗口窄于它时整个详情页左右滑动,内容不被压扁。
+     卡片详情页(数字员工/雇佣流程/模板详情/市场模板)共用一个值,一处可调。 */
+  --ui-detail-min: 880px;
+
+  --ui-z-base: 0;
+  --ui-z-sticky: 10;
+  --ui-z-header: 20;
+  --ui-z-dropdown: 40;
+  --ui-z-popover: 50;
+  --ui-z-overlay: 80;
+  --ui-z-modal: 100;
+  --ui-z-toast: 120;
+  --ui-z-tooltip: 140;
+
+  /* ─────────── 旧 token 别名层(2026-08-12 收敛:全部解析到上方 --ui-* 唯一值源) ───────────
+   * 迁移期旧页面仍引用这些名字;它们是 --ui-* 的别名,值一律来自 --ui-* 块,
+   * 消除两套值漂移。后续按页把旧名字迁成 --ui-*,迁完即删本层。
+   * 无 --ui-* 等价的特殊值(顶栏玻璃、品牌渐变、composer、图谱、证据紫)原样保留。 */
+
+  /* 表面 */
+  --surface-canvas: var(--ui-canvas);
+  --surface-content: var(--ui-canvas);
+  --surface-card: var(--ui-surface-card);
+  --surface-sunken: var(--ui-surface-3);
+  --surface-nav: rgba(255, 255, 255, 0.82);
+  --surface-modal: var(--ui-surface-overlay);
+  --surface-hover: var(--ui-surface-hover);
+
+  /* 描边 */
+  --border-subtle: var(--ui-border-subtle);
+  --border-default: var(--ui-border-default);
+  --border-strong: var(--ui-border-strong);
+
+  /* 文字(旧三档折叠进新四档:heading/body → primary,muted → secondary) */
+  --text-heading: var(--ui-text-primary);
+  --text-body: var(--ui-text-primary);
+  --text-muted: var(--ui-text-secondary);
+  --text-disabled: var(--ui-text-disabled);
+  --text-on-brand: var(--ui-text-inverse);
+
+  /* 品牌 */
+  --brand: var(--ui-accent);
+  --brand-hover: var(--ui-accent-hover);
+  --brand-strong: var(--ui-text-primary);
+  --brand-soft: var(--ui-surface-2);
+  --brand-soft-strong: var(--ui-surface-3);
+  --brand-gradient: var(--ui-action-primary);
+  --brand-shadow: none;
+  --brand-shadow-strong: none;
+
+  /* 对话输入框(聊天承托层专属) */
+  --composer-footer: linear-gradient(180deg, transparent 0%, #ffffff 42%);
+  --composer-surface: #ffffff;
+  --composer-border: rgba(218, 220, 224, 0.88);
+  --composer-shadow: 0 8px 24px rgba(60, 64, 67, 0.16);
+  --composer-text: var(--ui-text-primary);
+  --composer-placeholder: var(--ui-text-muted);
+  --composer-action: var(--ui-text-secondary);
+  --composer-action-hover: rgba(0, 0, 0, 0.06);
+  --composer-expand-hover: var(--ui-text-secondary);
+  /* 会话发送是高频主动作，保持高对比，不跟随全局中性浅灰按钮。 */
+  --composer-send: #303030;
+  --composer-send-hover: #252525;
+  --composer-send-icon: #ffffff;
+  --composer-focus-border: #b9bec8;
+  --composer-chip: #f5f6f8;
+  --composer-send-idle: #e9eaee;
+  --composer-send-idle-icon: #b4b8c0;
+  --font-composer: var(--ui-font);
+
+  /* 语义色(别名到 --ui-* 状态档) */
+  --success: var(--ui-success);
+  --success-soft: var(--ui-success-soft);
+  --success-border: var(--ui-success-border);
+  --warning: var(--ui-warning);
+  --warning-soft: var(--ui-warning-soft);
+  --warning-border: var(--ui-warning-border);
+  --danger: var(--ui-danger);
+  --danger-solid: var(--ui-danger-solid);
+  --danger-soft: var(--ui-danger-soft);
+  --danger-border: var(--ui-danger-border);
+  --info: var(--ui-info);
+  --info-soft: var(--ui-info-soft);
+  --info-border: var(--ui-info-border);
+
+  /* 本体取证紫与图谱(数据可视化豁免) */
+  --evidence: #7c3aed;
+  --evidence-soft: #f5f3ff;
+  --evidence-border: #ddd6fe;
+  --graph-canvas: #eef2f8;
+  --graph-seed-ring: #ffffff;
+  --graph-delta-ring: #475569;
+  --graph-arrow: #9aa3b2;
+
+  /* 圆角(别名到 --ui-radius-*) */
+  --r-control: var(--ui-radius-control);
+  --r-card: var(--ui-radius-card);
+  --r-lg: var(--ui-radius-card);
+  --r-pill: 999px;
+
+  /* 阴影(别名到 --ui-shadow-*) */
+  --shadow-soft: var(--ui-shadow-card);
+  --shadow-md: var(--ui-shadow-float);
+  --shadow-lg: var(--ui-shadow-overlay);
+  --shadow-pop: 0 18px 42px rgba(0, 0, 0, 0.16), 0 0 0 1px var(--border-subtle);
+
+  /* 遮罩 / 焦点 */
+  --overlay: var(--ui-overlay);
+  --ring: var(--ui-focus-ring);
+
+  /* 排版 */
+  --font-ui: var(--ui-font);
+  --font-mono: var(--ui-font-mono);
+
+  /* 节奏:4pt 栅格(唯一间距体系) */
+  --s0: 2px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  /* 动效 */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-fast: 140ms;
+  --t-base: 180ms;
+  --t-slow: 320ms;
+
+  /* 层级(别名到 --ui-z-*,保序 nav<modal<toast) */
+  --z-nav: var(--ui-z-header);
+  --z-modal: var(--ui-z-modal);
+  --z-toast: var(--ui-z-toast);
+
+  /* 布局 */
+  --topbar-h: 52px;
+  --roster-w: 216px;
+  --sidebar-collapsed-w: 56px;
+  --tool-navigator-w: 240px;
+  --workspace-panel-min: 320px;
+  --dossier-w: 372px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Console UI vNext 暗色映射：语义与亮色一致，只替换材料值。 */
+  --ui-canvas: #212121;
+  --ui-surface-1: #171717;
+  --ui-surface-2: #2f2f2f;
+  --ui-surface-3: #424242;
+  --ui-surface-hover: #2f2f2f;
+  --ui-surface-card: #272727;
+  --ui-surface-overlay: #171717;
+
+  --ui-border-subtle: #2f2f2f;
+  --ui-border-default: #424242;
+  --ui-border-strong: #525252;
+
+  --ui-text-primary: #ececec;
+  --ui-text-secondary: #b4b4b4;
+  --ui-text-muted: #8f8f8f;
+  --ui-text-disabled: #6b6b6b;
+  --ui-text-inverse: #212121;
+
+  --ui-accent: #eeeeee;
+  --ui-accent-hover: #ffffff;
+  --ui-accent-soft: rgba(255, 255, 255, 0.08);
+  --ui-focus-ring: rgba(255, 255, 255, 0.28);
+
+  --ui-success: #59d6a3;
+  --ui-success-soft: rgba(15, 154, 103, 0.16);
+  --ui-success-border: rgba(89, 214, 163, 0.32);
+  --ui-warning: #f2b866;
+  --ui-warning-soft: rgba(179, 105, 0, 0.18);
+  --ui-warning-border: rgba(242, 184, 102, 0.34);
+  --ui-danger: #ff7d9f;
+  --ui-danger-solid: #ff668f;
+  --ui-danger-soft: rgba(215, 61, 100, 0.18);
+  --ui-danger-border: rgba(255, 125, 159, 0.34);
+  --ui-info: #d4d4d4;
+  --ui-info-soft: rgba(255, 255, 255, 0.08);
+  --ui-info-border: rgba(255, 255, 255, 0.18);
+  --ui-neutral-status: #b4b4b4;
+  --ui-accent-soft-strong: rgba(255, 255, 255, 0.14);
+
+  --ui-icon-resource: var(--ui-text-secondary);
+  --ui-icon-runtime: var(--ui-text-secondary);
+  --ui-template-published: rgb(5 186 10);
+  --ui-icon-intelligence: var(--ui-text-secondary);
+  --ui-icon-domain: var(--ui-text-secondary);
+  --ui-icon-organization: var(--ui-text-secondary);
+
+  --ui-avatar-bg: #2f2f2f;
+  --ui-avatar-border: #424242;
+  --ui-avatar-text: var(--ui-text-primary);
+
+  --ui-action-primary: #eeeeee;
+  --ui-action-primary-hover: #ffffff;
+  --ui-action-primary-pressed: #d8d8d8;
+  --ui-action-primary-text: #171717;
+
+  --ui-shadow-card: none;
+  --ui-shadow-card-hover: none;
+  --ui-shadow-float: 0 12px 32px rgba(0, 0, 0, 0.32);
+  --ui-shadow-overlay: 0 20px 56px rgba(0, 0, 0, 0.48);
+  --ui-overlay: rgba(0, 0, 0, 0.72);
+
+  /* 旧 token 别名层(解析到上方 --ui-* 暗色值) */
+  --surface-canvas: var(--ui-canvas);
+  --surface-content: var(--ui-canvas);
+  --surface-card: var(--ui-surface-card);
+  --surface-sunken: var(--ui-surface-3);
+  --surface-nav: rgba(20, 20, 20, 0.82);
+  --surface-modal: var(--ui-surface-overlay);
+  --surface-hover: var(--ui-surface-hover);
+
+  --border-subtle: var(--ui-border-subtle);
+  --border-default: var(--ui-border-default);
+  --border-strong: var(--ui-border-strong);
+
+  --text-heading: var(--ui-text-primary);
+  --text-body: var(--ui-text-primary);
+  --text-muted: var(--ui-text-secondary);
+  --text-disabled: var(--ui-text-disabled);
+  --text-on-brand: var(--ui-text-inverse);
+
+  --brand: var(--ui-accent);
+  --brand-hover: var(--ui-accent-hover);
+  --brand-strong: var(--ui-text-primary);
+  --brand-soft: var(--ui-surface-2);
+  --brand-soft-strong: var(--ui-surface-3);
+  --brand-gradient: var(--ui-action-primary);
+  --brand-shadow: none;
+  --brand-shadow-strong: none;
+
+  --composer-footer: linear-gradient(180deg, transparent 0%, #262626 42%);
+  --composer-surface: #262626;
+  --composer-border: rgba(255, 255, 255, 0.14);
+  --composer-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
+  --composer-text: var(--ui-text-primary);
+  --composer-placeholder: var(--ui-text-muted);
+  --composer-action: var(--ui-text-secondary);
+  --composer-action-hover: rgba(255, 255, 255, 0.1);
+  --composer-expand-hover: var(--ui-text-secondary);
+  --composer-send: #151515;
+  --composer-send-hover: #080808;
+  --composer-send-icon: #ffffff;
+  --composer-focus-border: #5c6370;
+  --composer-chip: rgba(255, 255, 255, 0.06);
+  --composer-send-idle: rgba(255, 255, 255, 0.08);
+  --composer-send-idle-icon: rgba(255, 255, 255, 0.35);
+
+  --success: var(--ui-success);
+  --success-soft: var(--ui-success-soft);
+  --success-border: var(--ui-success-border);
+  --warning: var(--ui-warning);
+  --warning-soft: var(--ui-warning-soft);
+  --warning-border: var(--ui-warning-border);
+  --danger: var(--ui-danger);
+  --danger-solid: var(--ui-danger-solid);
+  --danger-soft: var(--ui-danger-soft);
+  --danger-border: var(--ui-danger-border);
+  --info: var(--ui-info);
+  --info-soft: var(--ui-info-soft);
+  --info-border: var(--ui-info-border);
+
+  /* 本体取证紫与图谱(数据可视化豁免) */
+  --evidence: #b79dff;
+  --evidence-soft: rgba(124, 58, 237, 0.16);
+  --evidence-border: rgba(167, 139, 250, 0.34);
+  --graph-canvas: #161e30;
+  --graph-seed-ring: #0b1120;
+  --graph-delta-ring: #9fb4d8;
+  --graph-arrow: #7b8bab;
+
+  --shadow-soft: var(--ui-shadow-card);
+  --shadow-md: var(--ui-shadow-float);
+  --shadow-lg: var(--ui-shadow-overlay);
+  --shadow-pop: 0 22px 48px rgba(0, 0, 0, 0.46), 0 0 0 1px var(--border-default);
+
+  --overlay: var(--ui-overlay);
+  --ring: var(--ui-focus-ring);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--surface-canvas);
+  color: var(--text-body);
+  font-family: var(--font-ui);
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+  line-height: var(--type-body-leading);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color var(--t-base) ease, color var(--t-base) ease;
+}
+
+h1, h2, h3, h4 {
+  margin: 0;
+  color: var(--text-heading);
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--type-page-size);
+  font-weight: var(--type-page-weight);
+  line-height: var(--type-page-leading);
+  letter-spacing: var(--type-page-tracking);
+}
+
+h2 {
+  font-size: var(--type-section-size);
+  font-weight: var(--type-section-weight);
+  line-height: var(--type-section-leading);
+  letter-spacing: var(--type-section-tracking);
+}
+
+h3, h4 {
+  font-size: var(--type-object-size);
+  font-weight: var(--type-object-weight);
+  line-height: var(--type-object-leading);
+  letter-spacing: var(--type-object-tracking);
+}
+
+button, input, textarea, select {
+  font: inherit;
+  color: inherit;
+}
+
+/* 焦点环:全局统一,任何地方都不许 outline:none 了事(a11y priority 1) */
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--brand-soft-strong);
+}
+
+/* 滚动条:细、低对比,不与内容抢注意力 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--text-disabled);
+  background-clip: content-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

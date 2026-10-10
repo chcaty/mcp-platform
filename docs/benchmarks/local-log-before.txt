@@ -1,0 +1,18 @@
+goos: linux
+goarch: amd64
+pkg: github.com/mcp-platform/manager/internal/runtime
+cpu: Intel(R) Core(TM) i5-14600KF
+BenchmarkLocalProcessLogRetention/capacity_32         	  425128	       565.5 ns/op	    1664 B/op	       2 allocs/op
+BenchmarkLocalProcessLogRetention/capacity_32         	  444062	       572.4 ns/op	    1664 B/op	       2 allocs/op
+BenchmarkLocalProcessLogRetention/capacity_32         	  427382	       893.9 ns/op	    1664 B/op	       2 allocs/op
+BenchmarkLocalProcessLogRetention/capacity_32         	  452292	       561.9 ns/op	    1664 B/op	       2 allocs/op
+BenchmarkLocalProcessLogRetention/capacity_32         	  397322	       619.2 ns/op	    1664 B/op	       2 allocs/op
+BenchmarkLocalProcessLogRetention/capacity_32         	  401956	       584.6 ns/op	    1664 B/op	       2 allocs/op
+BenchmarkLocalProcessLogRetention/capacity_2000       	   22675	     10671 ns/op	   32768 B/op	       1 allocs/op
+BenchmarkLocalProcessLogRetention/capacity_2000       	   23164	     11469 ns/op	   32768 B/op	       1 allocs/op
+BenchmarkLocalProcessLogRetention/capacity_2000       	   22075	     11012 ns/op	   32768 B/op	       1 allocs/op
+BenchmarkLocalProcessLogRetention/capacity_2000       	   21540	     11308 ns/op	   32768 B/op	       1 allocs/op
+BenchmarkLocalProcessLogRetention/capacity_2000       	   19528	     13456 ns/op	   32768 B/op	       1 allocs/op
+BenchmarkLocalProcessLogRetention/capacity_2000       	   18603	     12944 ns/op	   32768 B/op	       1 allocs/op
+PASS
+ok  	github.com/mcp-platform/manager/internal/runtime	3.153s

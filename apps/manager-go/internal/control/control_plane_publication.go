@@ -1,0 +1,179 @@
+package control
+
+import (
+	"context"
+	"github.com/mcp-platform/manager/internal/platform"
+	"log/slog"
+
+	"github.com/mcp-platform/contracts"
+)
+
+// --- Routes --------------------------------------------------------------
+
+// PublishRoutes recomputes the data-plane document from the current
+// configuration, deployments and active publications, publishes it to the
+// Gateway, and waits for the Gateway to acknowledge the revision so the caller
+// can answer a mutation with the routes actually live.
+func (p *ControlPlane) PublishRoutes(ctx context.Context) error {
+	return p.publishRoutes(ctx, true)
+}
+
+// publishRoutesWithoutWaiting publishes the same document but does not block on
+// the Gateway acknowledging it. Startup uses this so the HTTP listener is never
+// held hostage by a data plane that is not running (the apply timeout is
+// seconds long, and a Manager that has not bound its port cannot serve the
+// Console or health checks at all).
+func (p *ControlPlane) publishRoutesWithoutWaiting(ctx context.Context) error {
+	return p.publishRoutes(ctx, false)
+}
+
+// ConfigRoutes projects the platform configuration onto Gateway route entries.
+//
+// It mirrors currentGatewayRoutes() in the removed apps/manager/src/main.ts: `enabled` alone
+// decides routability, `expose` is published as configured (the Gateway is what
+// hides a non-exposed server from callers), and the credentials travel with the
+// route so the data plane has something to present to a protected MCP.
+func ConfigRoutes(config *contracts.PlatformConfig) map[string]contracts.RouteServerEntry {
+	servers := map[string]contracts.RouteServerEntry{}
+	if config == nil {
+		return servers
+	}
+	for id, server := range config.MCPServers {
+		if !server.Enabled {
+			continue
+		}
+		// `downstreamAuth[id]` is the Console-managed override; the source
+		// manifest's own `authentication` is the fallback. Dropping either one
+		// leaves the Gateway sending nothing and the downstream answering 401.
+		authentication := server.Authentication
+		if override, ok := config.DownstreamAuth[id]; ok && override != nil {
+			authentication = override
+		}
+		servers[id] = contracts.RouteServerEntry{
+			DisplayName:    platform.FirstNonEmpty(server.DisplayName, id),
+			URL:            server.URL,
+			Transport:      server.Transport,
+			Expose:         server.Expose,
+			Headers:        server.Headers,
+			Authentication: authentication,
+		}
+	}
+	return servers
+}
+
+func (p *ControlPlane) publishRoutes(ctx context.Context, wait bool) error {
+	if p.options.Gateway == nil {
+		return nil
+	}
+	config := p.currentConfig()
+	if config == nil {
+		config = &contracts.PlatformConfig{MCPServers: map[string]contracts.McpServerConfig{}}
+	}
+
+	deployments := []contracts.Deployment{}
+	if p.options.Deployments != nil {
+		// Refresh replicas before reading, so every publish carries current Pod
+		// addresses and draining flags. The manager throttles this internally
+		// (replica topology does not change between two publishes a moment apart),
+		// and a runtime hiccup must not fail the publish: the last observed set
+		// still serves, and the next publish retries.
+		if err := p.options.Deployments.RefreshPods(ctx); err != nil {
+			slog.Warn("[gateway-control] replica refresh failed, publishing the last observed set", "error", err)
+		}
+		loaded, err := p.options.Deployments.List(ctx)
+		if err != nil {
+			slog.Warn("listing deployments for route publication failed", "error", err)
+		} else {
+			deployments = loaded
+		}
+	}
+
+	// Precedence, lowest to highest: a supervised local source, the platform
+	// configuration, then a deployment. The platform configuration deliberately
+	// wins over a discovered source: an id the operator configured by hand is
+	// authoritative, and letting the discovered endpoint override it would make
+	// the Console's own edit look ineffective.
+	servers := map[string]contracts.RouteServerEntry{}
+	if p.options.LocalSources != nil {
+		for id, server := range p.options.LocalSources.Configs() {
+			if !server.Enabled {
+				continue
+			}
+			servers[id] = contracts.RouteServerEntry{
+				DisplayName: platform.FirstNonEmpty(server.DisplayName, id),
+				URL:         server.URL,
+				Transport:   server.Transport,
+				Expose:      server.Expose,
+				Headers:     server.Headers,
+			}
+		}
+	}
+	for id, entry := range ConfigRoutes(config) {
+		servers[id] = entry
+	}
+	for id, entry := range DeploymentRoutes(deployments, p.options.AutoscalingDefaults) {
+		servers[id] = entry
+	}
+
+	publications := map[string]contracts.RouteToolPublication{}
+	if p.options.Publications != nil {
+		publications = p.options.Publications.ActiveRoutes()
+	}
+
+	document := CreateRoutesDocument(config.AccessGrants, config.ClaimMapping, servers, publications)
+	if err := p.options.Gateway.Publish(ctx, document); err != nil {
+		return err
+	}
+	if snapshot := p.options.Gateway.Current(); snapshot != nil {
+		p.mu.Lock()
+		p.revision = snapshot.Revision
+		p.mu.Unlock()
+		if wait && p.options.Registry != nil {
+			if err := p.options.Registry.WaitForRevision(ctx, snapshot.Revision, 0); err != nil {
+				slog.Warn("gateway did not acknowledge the published revision", "revision", snapshot.Revision, "error", err)
+			}
+		}
+	}
+	return nil
+}
+
+// Reconcile refreshes the observed state of every deployment and the unified
+// service catalog, then republishes routes when anything changed.
+//
+// Serialised: the local source loop and the Gateway-registry change sync both
+// call it, and its steps write shared state.
+func (p *ControlPlane) Reconcile(ctx context.Context) error {
+	p.reconcileMu.Lock()
+	defer p.reconcileMu.Unlock()
+
+	if p.options.Deployments != nil {
+		if err := p.options.Deployments.Reconcile(ctx); err != nil {
+			slog.Warn("deployment reconcile failed", "error", err)
+		}
+	}
+	if err := p.reconcileCatalog(ctx); err != nil {
+		slog.Warn("service catalog reconcile failed", "error", err)
+	}
+	return p.PublishRoutes(ctx)
+}
+
+// RefreshPodsAndRepublish re-reads the replica topology and republishes the route
+// snapshot when it changed.
+//
+// It is the Manager's half of the Gateway's topology tick: a replica that left
+// must stop receiving work, and one that appeared must start. The refresh is
+// forced because the caller exists precisely to observe a change no publish
+// triggered.
+func (p *ControlPlane) RefreshPodsAndRepublish(ctx context.Context) (bool, error) {
+	if p.options.Deployments == nil {
+		return false, nil
+	}
+	changed, err := p.options.Deployments.RefreshPodsForced(ctx)
+	if err != nil {
+		return false, err
+	}
+	if !changed {
+		return false, nil
+	}
+	return true, p.PublishRoutes(ctx)
+}

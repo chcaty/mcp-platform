@@ -1,0 +1,36 @@
+import { describe, expect, it, vi } from "vitest";
+import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER } from "../src/api";
+
+describe("generated Manager API transport", () => {
+  it("targets the OpenAPI base path and attaches the bearer token", async () => {
+    const fetchImpl = vi.fn(async (_request: Request) => new Response(JSON.stringify({ subject: "u1" }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }));
+    const api = createApiClient("test-token", fetchImpl as typeof fetch, "http://localhost/api");
+    expect(await api<{ subject: string }>("/api/me")).toEqual({ subject: "u1" });
+    const request = fetchImpl.mock.calls[0]![0];
+    expect(request.url.endsWith("/api/me")).toBe(true);
+    expect(request.headers.get("authorization")).toBe("Bearer test-token");
+  });
+
+  it("keeps the simulated MCP caller token on the dedicated Playground header", async () => {
+    const fetchImpl = vi.fn(async (_request: Request) => new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    }));
+    const api = createApiClient("caller-token", fetchImpl as typeof fetch, "http://localhost/api", PLAYGROUND_AUTHORIZATION_HEADER);
+    await api("/api/playground/demo/tools/echo/call", { method: "POST", body: "{}" });
+    const request = fetchImpl.mock.calls[0]![0];
+    expect(request.headers.get(PLAYGROUND_AUTHORIZATION_HEADER)).toBe("Bearer caller-token");
+    expect(request.headers.get("authorization")).toBeNull();
+  });
+
+  it("surfaces the Manager error payload", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ error: "denied" }), {
+      status: 403,
+      headers: { "content-type": "application/json" },
+    }));
+    await expect(createApiClient("", fetchImpl as typeof fetch, "http://localhost/api")("/api/me")).rejects.toThrow("denied");
+  });
+});

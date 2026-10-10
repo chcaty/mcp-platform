@@ -1,0 +1,33 @@
+{{- if .Values.ingress.gateway.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-gateway
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+spec:
+  {{- with .Values.ingress.gateway.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.gateway.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.gateway.host }}
+      http:
+        paths:
+          # Everything a caller may reach lives under /mcp: `/mcp`, `/mcp/<id>`,
+          # `/mcp/<id>/_download` and `/mcp/publish/<id>`. Scoping the route here —
+          # instead of `path: /` — is what keeps `/metrics` (server ids, task
+          # counts, no authentication) off the public host. It also keeps the
+          # health endpoints off it.
+          - path: /mcp
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "mcp-platform.fullname" . }}-gateway
+                port:
+                  name: mcp
+{{- end }}

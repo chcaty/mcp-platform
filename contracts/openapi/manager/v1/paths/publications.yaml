@@ -1,0 +1,98 @@
+/tool-publications:
+  get:
+    summary: List curated tool publications
+    operationId: listToolPublications
+    responses:
+      "200":
+        description: Tool publications.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../openapi.yaml#/components/schemas/ToolPublication
+  post:
+    summary: Create a curated tool publication
+    operationId: createToolPublication
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/ToolPublicationInput
+    responses:
+      "201":
+        description: Created publication.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ToolPublication
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+/tool-publications/{publicationId}:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/PublicationId
+  get:
+    summary: Get a tool publication
+    operationId: getToolPublication
+    responses:
+      "200":
+        description: Tool publication.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ToolPublication
+      "404":
+        $ref: ../openapi.yaml#/components/responses/Error
+  put:
+    summary: Replace tool publication metadata and draft
+    operationId: updateToolPublication
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/ToolPublicationUpdate
+    responses:
+      "200":
+        description: Updated publication.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ToolPublication
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+  delete:
+    summary: Delete a tool publication
+    operationId: deleteToolPublication
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+      "404":
+        $ref: ../openapi.yaml#/components/responses/Error
+/tool-publications/{publicationId}/validate:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/PublicationId
+  post:
+    summary: Validate the draft against current Gateway capabilities
+    operationId: validateToolPublication
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+      "409":
+        $ref: ../openapi.yaml#/components/responses/Error
+/tool-publications/{publicationId}/publish:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/PublicationId
+  post:
+    summary: Activate the current draft and publish a Gateway snapshot
+    operationId: publishToolPublication
+    responses:
+      "200":
+        description: Published revision.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ToolPublication
+      "409":
+        $ref: ../openapi.yaml#/components/responses/Error

@@ -1,0 +1,35 @@
+{{- if .Values.gateway.autoscaling.enabled }}
+{{- if not (dig "resources" "requests" "cpu" "" .Values.gateway) }}
+{{- fail "gateway.autoscaling.enabled requires gateway.resources.requests.cpu: without a CPU request the HPA cannot compute utilization and will not scale." }}
+{{- end }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-gateway
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "mcp-platform.fullname" . }}-gateway
+  minReplicas: {{ .Values.gateway.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.gateway.autoscaling.maxReplicas }}
+  metrics:
+    # CPU is a lagging signal for an IO-bound proxy. Prefer a custom metric
+    # (in-flight requests / downstream connection count) once a metrics adapter
+    # is available; keep this as the baseline guardrail.
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.gateway.autoscaling.targetCPUUtilizationPercentage }}
+  behavior:
+    scaleDown:
+      # Downstream MCP connections are re-established per replica; avoid
+      # flapping by damping scale-down.
+      stabilizationWindowSeconds: 300
+{{- end }}

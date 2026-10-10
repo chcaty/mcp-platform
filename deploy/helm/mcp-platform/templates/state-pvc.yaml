@@ -1,0 +1,18 @@
+{{- if .Values.state.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-state
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - {{ .Values.state.accessMode }}
+  {{- with .Values.state.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.state.size }}
+{{- end }}

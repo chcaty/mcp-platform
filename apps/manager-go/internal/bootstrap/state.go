@@ -1,0 +1,148 @@
+package bootstrap
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/url"
+
+	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/platform"
+)
+
+// State bundles the initialised platform state handed to the HTTP server.
+type State struct {
+	// Config is the resolved bootstrap configuration.
+	Config *Config
+	// Hosting is the resolved hosting mode and its capabilities.
+	Hosting platform.HostingModeInfo
+	// Database is the connection pool; nil when no database is configured.
+	Database *database.DB
+	// ConfigStore reads and writes the platform configuration.
+	ConfigStore *database.ConfigStore
+	// AuditStore appends and queries audit events.
+	AuditStore *database.AuditStore
+	// LearnedResources is the Gateway's shared dynamic-resource routing table.
+	LearnedResources *database.LearnedResourceStore
+}
+
+// StateOptions configures Initialize.
+type StateOptions struct {
+	Config *Config
+	// RequireDatabase fails startup when the database is unreachable.
+	RequireDatabase bool
+}
+
+// Initialize opens the database (when configured), resolves the hosting mode,
+// prepares the schema and returns the assembled state. It degrades gracefully
+// when DATABASE_URL is unset.
+func Initialize(ctx context.Context, options StateOptions) (*State, error) {
+	config := options.Config
+	if config == nil {
+		return nil, errors.New("bootstrap: a configuration is required")
+	}
+
+	hosting, err := platform.ResolveHostingMode(config.HostingMode, config.LocalSourcesEnabled, config.RuntimeControlEnabled)
+	if err != nil {
+		return nil, fmt.Errorf("bootstrap: resolve hosting mode: %w", err)
+	}
+
+	state := &State{Config: config, Hosting: hosting}
+	if err := initializeDatabase(ctx, state, options); err != nil {
+		return nil, err
+	}
+	return state, nil
+}
+
+// initializeDatabase opens the pool, prepares the schema and builds the stores.
+//
+// The schema is created by database.Open, so a successful Open means the tables
+// the stores need already exist.
+func initializeDatabase(ctx context.Context, state *State, options StateOptions) error {
+	config := state.Config
+
+	// DATA_BACKEND, not the presence of a connection string, selects the
+	// backend — exactly as initializeManagerState does in
+	// the removed apps/manager/src/bootstrap/state.ts. A deployment may set DATABASE_URL for
+	// the *Gateway's* shared stores while keeping DATA_BACKEND=json (which is the
+	// documented default); switching the control plane onto PostgreSQL in that
+	// case makes every existing server, repository and deployment disappear from
+	// the Console without a single error.
+	if config.DataBackend != DataBackendPostgres {
+		slog.Info("[db] json state backend (files under MCP_DATA_DIR)", "dataDir", config.DataDir)
+		configStore := database.NewFileConfigStore(config.PlatformConfigPath)
+		if _, err := configStore.Load(ctx); err != nil {
+			slog.Warn("platform configuration could not be loaded; serving defaults", "error", err)
+		}
+		state.ConfigStore = configStore
+		state.AuditStore = database.NewFileAuditStore(config.AuditLogPath)
+		return nil
+	}
+
+	if config.DatabaseURL == "" {
+		if options.RequireDatabase {
+			return errors.New("bootstrap: DATABASE_URL is required but is not set")
+		}
+		slog.Info("[db] no DATABASE_URL configured; running without persistent storage")
+		return nil
+	}
+
+	db, err := database.Open(ctx, config.DatabaseURL, database.OpenOptions{
+		AuditRetentionDays: &config.AuditRetentionDays,
+		Strict:             config.SchemaStrict,
+	})
+	if err != nil {
+		if options.RequireDatabase {
+			return fmt.Errorf("bootstrap: open database: %w", err)
+		}
+		slog.Warn("database unavailable; continuing without persistent storage", "error", err)
+		return nil
+	}
+
+	state.Database = db
+
+	if schemaErr := db.SchemaError(); schemaErr != nil {
+		// The pool still works, but a schema that is not up to date is the
+		// difference between "empty" and "misread", so say so at this level too.
+		slog.Error("[db] schema is not up to date; some features will misbehave",
+			"error", schemaErr,
+			"hint", "set MCP_SCHEMA_STRICT=1 to refuse to start instead")
+	}
+
+	configStore := database.NewConfigStore(db)
+	if _, err := configStore.Load(ctx); err != nil {
+		// The store still answers with defaults, so a broken document must not
+		// stop the Manager from serving the health endpoints.
+		slog.Warn("platform configuration could not be loaded; serving defaults", "error", err)
+	}
+	state.ConfigStore = configStore
+	// The JSONL file stays attached as a fallback sink: losing an audit row is
+	// worse than a duplicate file copy, and a single failed insert must not drop
+	// the event (mirrors the try/catch in the removed apps/manager/src/audit-log.ts).
+	state.AuditStore = database.NewAuditStore(db).WithFallbackPath(config.AuditLogPath)
+	state.LearnedResources = database.NewLearnedResourceStore(db)
+
+	slog.Info("[db] postgres state backend ready", "host", databaseHost(config.DatabaseURL),
+		"auditRetentionDays", config.AuditRetentionDays)
+	return nil
+}
+
+// Close releases the database pool, when one was opened.
+func (s *State) Close() {
+	if s == nil || s.Database == nil {
+		return
+	}
+	s.Database.Close()
+	s.Database = nil
+}
+
+// databaseHost extracts the host of a connection string for a log line. It never
+// returns credentials: only the host and port are reported.
+func databaseHost(connectionString string) string {
+	parsed, err := url.Parse(connectionString)
+	if err != nil || parsed.Host == "" {
+		return "configured"
+	}
+	return parsed.Host
+}

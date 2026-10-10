@@ -1,0 +1,46 @@
+/playground/{serverId}/tools/{toolName}/call:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/ServerId
+    - $ref: ../openapi.yaml#/components/parameters/SimulatedUserAuthorization
+    - name: toolName
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    summary: Call a tool from the playground
+    operationId: callPlaygroundTool
+    requestBody:
+      $ref: ../openapi.yaml#/components/requestBodies/JsonObject
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/playground/{serverId}/resources/read:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/ServerId
+    - $ref: ../openapi.yaml#/components/parameters/SimulatedUserAuthorization
+  post:
+    summary: Read a resource from the playground
+    operationId: readPlaygroundResource
+    requestBody:
+      $ref: ../openapi.yaml#/components/requestBodies/JsonObject
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/playground/{serverId}/prompts/{promptName}/get:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/ServerId
+    - $ref: ../openapi.yaml#/components/parameters/SimulatedUserAuthorization
+    - name: promptName
+      in: path
+      required: true
+      schema:
+        type: string
+  post:
+    summary: Get a prompt from the playground
+    operationId: getPlaygroundPrompt
+    requestBody:
+      $ref: ../openapi.yaml#/components/requestBodies/JsonObject
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject

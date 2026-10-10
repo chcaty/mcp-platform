@@ -1,0 +1,46 @@
+package store
+
+import (
+	"testing"
+
+	"github.com/mcp-platform/contracts"
+)
+
+func TestInputRequiredRemainsActiveAndIsSwept(t *testing.T) {
+	t.Parallel()
+	for _, sweep := range []string{"pod", "server"} {
+		t.Run(sweep, func(t *testing.T) {
+			ctx := t.Context()
+			store := NewMemoryTaskStore()
+			record := newRecord(t, "task", "server", contracts.TaskStatusInputRequired)
+			record.PodID = "pod"
+			if err := store.Set(ctx, record); err != nil {
+				t.Fatal(err)
+			}
+			byServer, err := store.CountActiveByServer(ctx)
+			if err != nil || byServer["server"] != 1 {
+				t.Fatalf("input task absent from server load: %+v, %v", byServer, err)
+			}
+			byPod, err := store.CountActiveByPod(ctx)
+			if err != nil || byPod["pod"] != 1 {
+				t.Fatalf("input task absent from pod load: %+v, %v", byPod, err)
+			}
+			var failed int
+			if sweep == "pod" {
+				failed, err = store.FailTasksOnPods(ctx, []string{"pod"}, "gone")
+			} else {
+				failed, err = store.FailTasksForServer(ctx, "server", "gone")
+			}
+			if err != nil || failed != 1 {
+				t.Fatalf("input task was not swept: %d, %v", failed, err)
+			}
+			if err := store.UpdateStatus(ctx, "task", "server", TaskStoreUpdate{Status: contracts.TaskStatusWorking}); err != nil {
+				t.Fatal(err)
+			}
+			record, err = store.Get(ctx, "task", "server")
+			if err != nil || record.Status != contracts.TaskStatusFailed {
+				t.Fatalf("stale poll revived orphan: %+v, %v", record, err)
+			}
+		})
+	}
+}

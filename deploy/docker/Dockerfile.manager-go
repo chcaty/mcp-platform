@@ -1,0 +1,130 @@
+# Go Manager image.
+#
+# Build context is the repository root, exactly like the Node Platform image:
+#
+#   docker build -f deploy/docker/Dockerfile.manager-go -t mcp-platform/manager-go .
+#
+# The context must be the root because the module uses a local `replace` for the
+# shared contracts module (`packages/go-contracts`); building from `apps/manager-go`
+# alone cannot resolve it. The module's own `Dockerfile` only copied a
+# pre-built `dist/manager`, so it could not build from a clean checkout at all.
+#
+# The Manager embeds the Console bundle (`internal/server/webapp`). A clean
+# checkout carries the placeholder shell, which is a valid build; pass
+# CONSOLE_DIST=directory to bake the real bundle in instead.
+
+# Pinned to the patch release the module graph requires: buildkit v0.34 declares
+# `go 1.26.8`, and `go.mod` was raised to the same floor. `golang:1.26` would
+# float to whatever patch tag Docker Hub currently serves, which is not
+# reproducible and breaks the moment the registry lags a Go release.
+FROM golang:1.26.8 AS build
+
+# GOPROXY is a build arg because the default proxy is unreachable from some
+# intranets; the repository's own .goenv.sh assumes goproxy.cn for the same
+# reason.
+ARG GOPROXY=https://proxy.golang.org,direct
+ENV CGO_ENABLED=0 \
+    GOOS=linux \
+    GOFLAGS=-mod=mod
+
+WORKDIR /src
+
+# Dependencies first, so editing a source file does not re-download them.
+COPY packages/go-contracts/go.mod packages/go-contracts/go.sum ./packages/go-contracts/
+COPY packages/go-mcp-protocol/go.mod packages/go-mcp-protocol/go.sum ./packages/go-mcp-protocol/
+COPY packages/go-mcp-apps/go.mod packages/go-mcp-apps/go.sum ./packages/go-mcp-apps/
+COPY packages/go-mcp-tasks/go.mod packages/go-mcp-tasks/go.sum ./packages/go-mcp-tasks/
+COPY packages/go-mcp-conformance/go.mod packages/go-mcp-conformance/go.sum ./packages/go-mcp-conformance/
+COPY apps/manager-go/go.mod apps/manager-go/go.sum ./apps/manager-go/
+RUN cd apps/manager-go && go mod download
+
+COPY packages/go-contracts ./packages/go-contracts
+COPY packages/go-mcp-protocol ./packages/go-mcp-protocol
+COPY packages/go-mcp-apps ./packages/go-mcp-apps
+COPY packages/go-mcp-tasks ./packages/go-mcp-tasks
+COPY packages/go-mcp-conformance ./packages/go-mcp-conformance
+COPY apps/manager-go ./apps/manager-go
+
+# The Console bundle is baked in above. A checkout carries the placeholder shell
+# (a valid build); to ship the real Console, run `make console` in apps/manager-go
+# first, which copies the built bundle into internal/server/webapp, and then build
+# this image. Passing a path through a build arg instead would let an empty value
+# copy the whole build context into the embed directory.
+
+# -ldflags "-s -w" drops the symbol table and DWARF data: the runtime image only
+# has to run, and the saved ~30% is paid on every pull.
+RUN cd apps/manager-go && \
+    go build -trimpath -ldflags "-s -w" -o /out/manager ./cmd/manager && \
+    go version -m /out/manager >/dev/null
+
+# Runtime: distroless static, deliberately with no userland at all.
+#
+# The Manager used to be an execution plane that shelled out: `docker` for the
+# Docker runtime driver, `docker buildx` for image builds, `git` for catalog
+# sync, plus `curl` for the health check and an `openssh-client` for Git over
+# SSH. Those tools forced a Debian userland and a 242 MB apt layer — the single
+# biggest thing in the image (515 MB total, 130 MB compressed).
+#
+# Every one of them is now an in-process SDK call:
+#
+#   Docker   -> github.com/moby/moby/client, `client.FromEnv()` (DOCKER_HOST,
+#               the same default unix socket) for deploy/inspect/logs/remove.
+#   BuildKit -> github.com/moby/buildkit/client, speaking the gateway protocol
+#               to BUILDKIT_ADDRESS (tcp://buildkitd:1234) with the built-in
+#               `dockerfile.v0` frontend. No `buildx`, no builder definitions
+#               under $HOME/.docker, so a fresh Pod no longer needs bootstrapping.
+#   git      -> github.com/go-git/go-git/v5 for clone/fetch/checkout, and
+#               golang.org/x/crypto/ssh in-process for SSH deploy keys. No `git`
+#               binary and no `ssh` binary on PATH.
+#   kubectl  -> was already gone: the Kubernetes driver and Gateway node
+#               discovery both use client-go against the projected service
+#               account.
+#
+# With the CLI surface gone there is nothing left for a shell, a libc or a
+# package manager to do, so the image is back to distroless/static:nonroot — the
+# same base the Gateway uses, ~2 MB, no shell, no package manager, and a much
+# smaller CVE surface. The health check is the Manager's own subcommand
+# (`/manager healthcheck`) because distroless has no curl.
+FROM gcr.io/distroless/static-debian12:nonroot AS runtime
+
+# The unprivileged identity stays at uid/gid 65532 — distroless's `nonroot` is
+# exactly that number — so existing compose volumes and any Helm runAsUser
+# override keep writing without being re-owned.
+#
+# MCP_DATA_DIR, the Git deploy keys and the supervised local-process
+# directories are named volumes. A named volume mounted on a directory the image
+# does not define is created as root:root by the daemon and this Manager runs as
+# 65532, so the directories are copied in with the right ownership. distroless
+# has no shell to `mkdir && chown`, hence the COPY of an empty directory.
+COPY --from=build /out/manager /manager
+
+# Paths the Manager writes by default. MCP_SSH_KEY_DIR is deliberately left to
+# the deployment (compose/Helm): it names a secret location, and a per-deployment
+# value keeps the image generic.
+#
+# HOME points at the writable state volume rather than distroless's default
+# /home/nonroot: no component writes under $HOME any more (that was buildx's
+# builder cache), but anything that does must not fail on a read-only path.
+ENV MCP_DATA_DIR=/app/state \
+    PLATFORM_ROOT=/app \
+    HOME=/app/state \
+    TZ=Asia/Shanghai
+
+WORKDIR /app
+COPY --chown=nonroot:nonroot deploy/docker/emptydir/ /app/state/
+COPY --chown=nonroot:nonroot deploy/docker/emptydir/ /app/ssh-keys/
+COPY --chown=nonroot:nonroot deploy/docker/emptydir/ /app/local-processes/
+
+USER nonroot:nonroot
+EXPOSE 8080
+
+# Self-probe instead of curl: /health is a public path that needs no credential.
+# The subcommand exits non-zero unless it gets a 2xx. It probes the port the server
+# actually bound, which the server publishes to <MCP_DATA_DIR>/manager-bound-port —
+# the requested port is not always the bound one, because Load() falls back to
+# platform.SelectAvailablePort when it is taken. Only when that file is absent does
+# the probe fall back to <PLATFORM_ROOT>/.env and then to the requested port.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=15s --retries=5 \
+    CMD ["/manager", "healthcheck"]
+
+ENTRYPOINT ["/manager"]

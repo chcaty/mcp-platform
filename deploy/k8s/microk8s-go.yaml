@@ -1,0 +1,551 @@
+# Go 重写版 mcp-platform 在 microk8s（示例环境，部署前替换地址和镜像）上的部署清单。
+# namespace: mcp-hpa。资源名统一带 -go 后缀。
+#
+# 这份清单现在是**唯一**的部署来源：原先的 Helm release `mcp` 已经卸载，所以集群内
+# BuildKit 也从 chart 手里接了过来（见文件末尾的 mcp-buildkitd-*）；Manager 的
+# BUILDKIT_ADDRESS 依旧指向 tcp://mcp-buildkitd:1234，与之一致。
+#
+# 镜像 tag 固定为 go-<sha>：kubelet 用 IfNotPresent，浮动 latest 会命中旧层。
+#
+# 不在本清单内的两样东西：
+#   * mcp-pg    PostgreSQL 状态库（Deployment/Service/PVC，独立于本清单，含全部平台状态）
+#   * mcp-auth  凭据 Secret（gateway-control-token / internal-service-token /
+#               gateway-download-secret / manager-gateway-token）。**故意不写进本文件**，
+#               以免把凭据提交进 Git；由部署者另行创建，主机上留有副本
+#               ~/mcp-auth-secret.yaml（权限 600）：
+#                 sudo microk8s kubectl apply -f ~/mcp-auth-secret.yaml
+#               这些 token 必须与 Gateway 一致，随意轮换会让控制面 401。
+#
+# 应用：sudo microk8s kubectl apply -f mcp-go-deploy.yaml
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mcp-manager-go
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-manager-go
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mcp-manager-go
+  namespace: mcp-hpa
+rules:
+  # 驱动要创建/更新/删除的就是这几类：Deployment（MCP 工作负载）、Service、
+  # PersistentVolumeClaim（清单里的卷）、HorizontalPodAutoscaler（runtime.autoscaling）。
+  # 读 Pod 与 Pod 日志用于状态回读和容器日志接口。
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # ?purgeStorage=true 按实例标签用一次 DeleteCollection 删掉该实例的全部 PVC，
+  # Kubernetes 把 DeleteCollection 判定为独立的 `deletecollection` 动词——只给
+  # `delete` 会让 purge 返回 403。Service 从不做集合删除，所以拆成单独一条规则。
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete", "deletecollection"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mcp-manager-go
+  namespace: mcp-hpa
+subjects:
+  - kind: ServiceAccount
+    name: mcp-manager-go
+    namespace: mcp-hpa
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mcp-manager-go
+---
+# Manager 拥有期望状态，重启后必须还在（DB 之外还有生成的 SSH 部署密钥等文件）。
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mcp-manager-go-state
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-manager-go
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-manager-go
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-manager-go
+    mcp-platform/instance: mcp-go
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mcp-manager-go
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mcp-manager-go
+        mcp-platform/instance: mcp-go
+    spec:
+      # client-go 的 InClusterConfig 读的就是这个挂载点。为 false（或没设
+      # serviceAccountName）时驱动拿不到任何凭据，部署与 HPA 全部创建失败。
+      serviceAccountName: mcp-manager-go
+      automountServiceAccountToken: true
+      # 没有 initContainers：SDK 版 Manager 镜像（distroless/static）里没有 shell，
+      # 无法再跑「mkdir + cp」那种拷贝，而且也不再需要——它只**读** DOCKER_CONFIG
+      # 里的 config.json（构建会话的 authprovider 与部署时的镜像拉取都从那里取凭据）。
+      # 注意：下面这个镜像 tag 必须是 SDK 版（无 docker CLI/buildx、无 shell）；
+      # 用回旧 tag 时只读挂载会让 buildx 写 builder 状态失败，所有构建都会报错。
+      containers:
+        - name: manager
+          # go-6be5416-r4：mcpSelection 改为按**顶层目录名**过滤（精确匹配），
+          # 与 mcp.yaml 里的 id 完全解耦。r4 与 r3 同一份代码，但**在
+          # `make console` 之后构建**，因此内嵌的是真实 Console。
+          #
+          # 构建这个镜像前必须先跑：npm run console:build && (cd apps/manager-go && make console)
+          # 否则烘进去的是占位 shell —— 首页会显示「serving this placeholder shell」。
+          #
+          # r2 的改动：启动时把「已部署且健康」的 MCP 重新注册进路由表。注册只由
+          # 部署 API 写入，而重启恢复不是 API 调用，所以此前每次重启后 Console 的
+          # 服务列表（GET /api/servers）都会少掉已部署的 MCP——网关侧不受影响
+          # （publishRoutes 自己会把 DeploymentRoutes 并进快照）。
+          image: registry.example.com/mcp/manager-go:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: PORT
+              value: "8080"
+            - name: MANAGER_HOST
+              value: "0.0.0.0"
+            - name: DATA_BACKEND
+              value: "postgres"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: mcp-pg, key: database-url }
+            - name: GATEWAY_CONTROL_TOKEN
+              valueFrom:
+                secretKeyRef: { name: mcp-auth, key: gateway-control-token }
+            - name: INTERNAL_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef: { name: mcp-auth, key: internal-service-token }
+            # Go 栈：数据面只有 gateway-go，节点列表与内部 URL 指向它。
+            - name: GATEWAY_NODES
+              value: "mcp-gateway-go=http://mcp-gateway-go.mcp-hpa.svc:8090"
+            - name: GATEWAY_INTERNAL_URL
+              value: "http://mcp-gateway-go:8090"
+            - name: GATEWAY_PUBLIC_BASE_URL
+              value: "http://192.0.2.10:30091"
+            - name: MCP_DATA_DIR
+              value: "/app/state"
+            - name: RUNTIME_ENVIRONMENT_ID
+              value: "default"
+            - name: RUNTIME_PROVIDER
+              value: "kubernetes"
+            - name: MCP_KUBE_NAMESPACE
+              value: "mcp-hpa"
+            # 平台自己部署的 MCP Pod 要能拉取本仓库的镜像（该仓库需要认证）。
+            - name: MCP_KUBE_IMAGE_PULL_SECRET
+              value: "registry-pull"
+            - name: MCP_AUTOSCALING_ENABLED
+              value: "true"
+            - name: MCP_AUTOSCALING_METRIC
+              value: "mcp_active_tasks"
+            - name: MCP_AUTOSCALING_TARGET_ACTIVE_TASKS
+              value: "2"
+            - name: MCP_AUTOSCALING_MIN_REPLICAS
+              value: "1"
+            - name: MCP_AUTOSCALING_MAX_REPLICAS
+              value: "4"
+            # 构建产物推送到哪个仓库命名空间（registry host[:port]/project）。
+            - name: IMAGE_NAMESPACE
+              value: "registry.example.com/mcp"
+            # 推送凭据走 DOCKER_CONFIG：SDK 版 Manager 只读 config.json，所以
+            # Secret 直接只读挂上去即可（见下面 volumeMounts 的 docker-config）。
+            - name: DOCKER_CONFIG
+              value: "/app/state/.docker"
+            # 镜像构建走集群内已有的 buildkitd（Helm chart 部署的 mcp-buildkitd）。
+            - name: BUILDKIT_ADDRESS
+              value: "tcp://mcp-buildkitd:1234"
+            - name: IMAGE_BUILDER
+              value: "mcp-builder"
+          resources:
+            # 512Mi 装不下 `demo` 仓库的同步：go-git 要在内存里处理 76MB 的 pack，
+            # 加目录物化与 catalog 扫描（该仓库工作树 242MB，含一个 90MB 的 ONNX
+            # 模型），进程会在同步中途被 OOMKilled（exit 137），表现为同步请求
+            # 连接被掐断、Pod 反复 CrashLoopBackOff。512Mi 是 Go 版 Manager 的
+            # 最差值，不是它的实际需求：Helm chart 的默认值一直是
+            # requests 512Mi / limits 2Gi。
+            requests: { cpu: "250m", memory: "512Mi" }
+            limits: { cpu: "2", memory: "4Gi" }
+          volumeMounts:
+            - name: state
+              mountPath: /app/state
+            # 只读挂载：Manager 不往这里写任何东西。
+            - name: registry-config
+              mountPath: /app/state/.docker
+              readOnly: true
+          # 启动必须先于存活判定。管理器要建 schema、跑迁移（本集群实测约 65s 才
+          # listen），10s + 3×20s ≈ 70s 的预算刚好卡在边上，会一边启动一边被判死。
+          # startupProbe 最多给 3 分钟；只有它成功之后 readiness/liveness 才开始计时。
+          startupProbe:
+            httpGet: { path: /health, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /health, port: 8080 }
+            periodSeconds: 10
+            # 默认 1s：这个单节点集群 CPU 已经超卖，1 秒预算会把偶发的调度延迟当故障。
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /health, port: 8080 }
+            periodSeconds: 20
+            # 同步一个几百 MB 的仓库时 GC 会把响应推到数秒；3s 的预算会在同步
+            # 中途把 Manager 判死（实测出现过一次 "failed liveness probe"），
+            # 于是同步永远跑不完。
+            timeoutSeconds: 10
+            failureThreshold: 3
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: mcp-manager-go-state
+        - name: registry-config
+          secret:
+            secretName: registry-credentials
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-gateway-go
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-gateway-go
+    mcp-platform/instance: mcp-go
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mcp-gateway-go
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mcp-gateway-go
+        mcp-platform/instance: mcp-go
+        # 网关节点发现按这个标签枚举数据面副本（见 control/gateway_node_discovery.go
+        # 的 gatewayPodSelector）。少了它，发现结果为空，某个副本挂掉就看不见了。
+        app.kubernetes.io/component: gateway
+    spec:
+      automountServiceAccountToken: false
+      # emptyDir 默认是 root:root，而网关以 uid/gid 65532 运行；fsGroup 让
+      # kubelet 把卷的属组改成 65532 并加上组写权限，非 root 进程才写得进去。
+      securityContext:
+        fsGroup: 65532
+      containers:
+        - name: gateway
+          # go-6be5416-r1：下游 MCP 客户端开始跟随同 host 的 307/308。
+          # Starlette 的 `Mount("/mcp")`（MCP Python SDK 的 streamable_http_app
+          # 就是这么注册的）会用 307 把裸 `/mcp` 跳到 `/mcp/`；此前非 2xx 一律被
+          # downstreamTransport 变成 error，net/http 的跟随逻辑根本没机会跑。
+          image: registry.example.com/mcp/gateway-go:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8090
+              name: http
+              # Go gateway 的 /metrics 与 MCP 共用同一监听端口（8090），
+              # 无独立 metrics 端口；prometheus 经 headless Service 抓 8090。
+          env:
+            - name: GATEWAY_PORT
+              value: "8090"
+            - name: GATEWAY_INSTANCE_ID
+              value: "mcp-gateway-go"
+            - name: GATEWAY_CONTROL_ADDRESS
+              value: "http://mcp-manager-go:8080"
+            - name: GATEWAY_CONTROL_TOKEN
+              valueFrom:
+                secretKeyRef: { name: mcp-auth, key: gateway-control-token }
+            - name: INTERNAL_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef: { name: mcp-auth, key: internal-service-token }
+            # 共享 task 表（mcp_active_tasks 指标来源），多副本一致。
+            - name: GATEWAY_DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: mcp-pg, key: database-url }
+            - name: GATEWAY_TASK_STORE_ENABLED
+              value: "true"
+            - name: GATEWAY_LEARNED_TABLE
+              value: "mcp_platform.learned_resource"
+            - name: GATEWAY_TASK_TABLE
+              value: "mcp_platform.task_record"
+            - name: GATEWAY_METRICS_ENABLED
+              value: "true"
+            - name: AUTH_MODE
+              value: "none"
+            - name: ANONYMOUS_SUBJECT
+              value: "hpa-verify-user"
+            - name: ANONYMOUS_ROLES
+              value: "mcp-admin"
+            - name: GATEWAY_PUBLIC_BASE_URL
+              value: "http://192.0.2.10:30091"
+            # 必须落在镜像里 **nonroot 拥有** 的目录内。镜像的 WORKDIR /app 是
+            # root:root，distroless 又以 uid 65532 运行，所以此前写的
+            # /app/gateway-state 既不存在、也建不出来——LKG 快照与 JSONL 审计
+            # 实际从未落盘（网关不报错，只是静默降级）。镜像自己定义的 /app/data
+            # 是 COPY --chown=nonroot:nonroot 建的，这里保持与它一致，并用
+            # fsGroup 把下面 emptyDir 的属组对齐到 65532 后挂上去。
+            - name: GATEWAY_LKG_PATH
+              value: "/app/data/routes-lkg.json"
+            - name: GATEWAY_AUDIT_PATH
+              value: "/app/data/audit.jsonl"
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "1", memory: "512Mi" }
+          volumeMounts:
+            # LKG 路由快照与 JSONL 审计的落盘位置（见上面两个 *_PATH）。每个副本
+            # 各有一份自己的缓存，所以是 emptyDir 而不是共享卷：它要在 Manager
+            # 不可达时让该副本继续按上次快照服务，Pod 重建后丢掉即可。
+            - name: gateway-state
+              mountPath: /app/data
+          # 网关的就绪要等首份路由快照到达（无快照时 /health 返回 503，这是对的），
+          # 所以它天生"启动慢"。startupProbe 明确表达这一点；存活用与快照无关的
+          # /health/live。
+          startupProbe:
+            httpGet: { path: /health/live, port: 8090 }
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            httpGet: { path: /health, port: 8090 }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /health/live, port: 8090 }
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: gateway-state
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-manager-go
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-manager-go
+spec:
+  selector:
+    app.kubernetes.io/name: mcp-manager-go
+  ports:
+    - port: 8080
+      targetPort: 8080
+      name: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-gateway-go
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-gateway-go
+spec:
+  selector:
+    app.kubernetes.io/name: mcp-gateway-go
+  ports:
+    - port: 8090
+      targetPort: 8090
+      name: http
+---
+# Go gateway 的 headless Service，供 Prometheus 按 Pod 级抓取 /metrics。
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-gateway-go-headless
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-gateway-go
+    mcp-platform/role: metrics-discovery
+spec:
+  clusterIP: None
+  ports:
+    - name: mcp
+      port: 8090
+      targetPort: 8090
+  selector:
+    app.kubernetes.io/name: mcp-gateway-go
+---
+# 对外暴露：Manager 管理界面 / API → http://192.0.2.10:30080
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-manager-go-nodeport
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-manager-go
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: mcp-manager-go
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080
+      name: http
+---
+# 对外暴露：MCP 数据面入口 → http://192.0.2.10:30091
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-gateway-go-nodeport
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-gateway-go
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: mcp-gateway-go
+  ports:
+    - port: 8090
+      targetPort: 8090
+      nodePort: 30091
+      name: http
+---
+# ── 集群内 BuildKit ───────────────────────────────────────────────────────────
+#
+# Manager 构建 MCP 镜像的执行后端（buildx 的 remote driver）。原先由 Helm chart
+# 提供，chart 卸载后改由本清单接管；Service 名保持 mcp-buildkitd，因此 Manager 的
+# BUILDKIT_ADDRESS=tcp://mcp-buildkitd:1234 不需要改。
+#
+# 必须配镜像加速：集群出网受限，直连 registry-1.docker.io 会 i/o timeout，连 FROM
+# 的基础镜像都拉不下来，构建必然失败。
+#
+# 注意：moby/buildkit:latest 必须已存在于节点 containerd。kubelet 在磁盘压力下会
+# 回收未被任何 Pod 引用的镜像（本机根分区 87% 占用，属于会发生的情况），届时这个
+# Pod 会 ImagePullBackOff；恢复办法见文件末尾注释。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-buildkitd-config
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-buildkitd
+data:
+  buildkitd.toml: |
+    [registry."docker.io"]
+      mirrors = ["https://docker.m.daocloud.io", "https://docker.1ms.run"]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mcp-buildkitd-cache
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-buildkitd
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      # 原 chart 是 5Gi；本机根分区只剩约 8G，收敛到 2Gi 避免把宿主撑满。
+      # hostpath 是懒分配，实际占用取决于构建缓存大小。
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-buildkitd
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-buildkitd
+    app.kubernetes.io/component: buildkitd
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: mcp-buildkitd
+  ports:
+    - name: buildkit
+      port: 1234
+      targetPort: buildkit
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-buildkitd
+  namespace: mcp-hpa
+  labels:
+    app.kubernetes.io/name: mcp-buildkitd
+    app.kubernetes.io/component: buildkitd
+spec:
+  replicas: 1
+  strategy:
+    # 缓存卷是 RWO，滚动更新会让两个 Pod 抢挂同一个卷而卡死。
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mcp-buildkitd
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mcp-buildkitd
+        app.kubernetes.io/component: buildkitd
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: buildkitd
+          image: moby/buildkit:latest
+          imagePullPolicy: IfNotPresent
+          # rootful BuildKit 需要特权才能建 worker。
+          securityContext:
+            privileged: true
+          command: ["buildkitd"]
+          args: ["--addr=tcp://0.0.0.0:1234"]
+          ports:
+            - name: buildkit
+              containerPort: 1234
+          readinessProbe:
+            exec:
+              command: ["buildctl", "--addr", "tcp://127.0.0.1:1234", "debug", "workers"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["buildctl", "--addr", "tcp://127.0.0.1:1234", "debug", "workers"]
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests: { cpu: "100m", memory: "256Mi" }
+            limits: { cpu: "2", memory: "2Gi" }
+          volumeMounts:
+            - name: cache
+              mountPath: /var/lib/buildkit
+            - name: config
+              mountPath: /etc/buildkit/buildkitd.toml
+              subPath: buildkitd.toml
+              readOnly: true
+      volumes:
+        - name: cache
+          persistentVolumeClaim:
+            claimName: mcp-buildkitd-cache
+        - name: config
+          configMap:
+            name: mcp-buildkitd-config
+# 若 mcp-buildkitd 报 ImagePullBackOff（镜像被 kubelet GC 回收）：
+#   本地：docker save moby/buildkit:latest | gzip > buildkit.tar.gz
+#   传到节点后：sudo microk8s ctr images import buildkit.tar.gz

@@ -1,0 +1,179 @@
+{{- if .Values.buildkitd.enabled }}
+{{- $buildkitFull := printf "%s-buildkitd" (include "mcp-platform.fullname" .) }}
+{{- $imageTag := .Values.buildkitd.image.tag }}
+{{- /* Rootless BuildKit is published as a separate image variant. Deriving the
+       tag silently ("v0.15.0" is the *rootful* image) would run the rootful
+       daemon as uid 1000 with --oci-worker-no-process-sandbox and crash, so an
+       ambiguous tag fails the render instead. */}}
+{{- if .Values.buildkitd.rootless }}
+{{- if eq $imageTag "latest" }}{{- $imageTag = "rootless" }}
+{{- else if not (hasSuffix "-rootless" $imageTag) }}
+{{- fail (printf "buildkitd.rootless=true needs a rootless image tag: set buildkitd.image.tag to \"rootless\" (moving) or a pinned \"<version>-rootless\" tag; received %q, which would pull the rootful image and fail to start as non-root" $imageTag) }}
+{{- end }}
+{{- end }}
+{{- /* Rootless BuildKit stores its state under $HOME, not /var/lib/buildkit. */}}
+{{- $cachePath := "/var/lib/buildkit" }}
+{{- if .Values.buildkitd.rootless }}{{- $cachePath = "/home/user/.local/share/buildkit" }}{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $buildkitFull }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: buildkitd
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "mcp-platform.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: buildkitd
+  ports:
+    - name: buildkit
+      port: {{ .Values.buildkitd.port }}
+      targetPort: buildkit
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $buildkitFull }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: buildkitd
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "mcp-platform.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: buildkitd
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        {{- include "mcp-platform.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: buildkitd
+      annotations:
+        # Roll the daemon when its buildkitd.toml (registry mirrors, insecure
+        # registries) changes: BuildKit only reads that file at process start.
+        checksum/config: {{ .Values.buildkitd.config | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.buildkitd.hostAliases }}
+      # Registry/Git hostnames that only exist in the nodes' /etc/hosts are not
+      # visible to Pods (they resolve via CoreDNS/NodeLocalDNS), so the push
+      # fails with "dial tcp: lookup <host> ... no such host".
+      hostAliases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.buildkitd.rootless }}
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      {{- end }}
+      containers:
+        - name: buildkitd
+          image: "{{ .Values.buildkitd.image.repository }}:{{ $imageTag }}"
+          imagePullPolicy: IfNotPresent
+          {{- if and (not .Values.buildkitd.rootless) .Values.buildkitd.privileged }}
+          securityContext:
+            privileged: true
+          {{- end }}
+          {{- if .Values.buildkitd.rootless }}
+          env:
+            - name: BUILDKITD_FLAGS
+              value: "--addr tcp://0.0.0.0:{{ .Values.buildkitd.port }} --oci-worker-no-process-sandbox"
+          {{- else }}
+          command: ["buildkitd"]
+          args:
+            - --addr=tcp://0.0.0.0:{{ .Values.buildkitd.port }}
+          {{- end }}
+          ports:
+            - name: buildkit
+              containerPort: {{ .Values.buildkitd.port }}
+          readinessProbe:
+            exec:
+              command: ["buildctl", "--addr", "tcp://127.0.0.1:{{ .Values.buildkitd.port }}", "debug", "workers"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["buildctl", "--addr", "tcp://127.0.0.1:{{ .Values.buildkitd.port }}", "debug", "workers"]
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          {{- with .Values.buildkitd.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if or .Values.buildkitd.cache.enabled .Values.buildkitd.config }}
+          volumeMounts:
+            {{- if .Values.buildkitd.cache.enabled }}
+            - name: cache
+              mountPath: {{ $cachePath }}
+            {{- end }}
+            {{- if .Values.buildkitd.config }}
+            - name: config
+              mountPath: /etc/buildkit/buildkitd.toml
+              subPath: buildkitd.toml
+              readOnly: true
+            {{- end }}
+          {{- end }}
+      {{- if or .Values.buildkitd.cache.enabled .Values.buildkitd.config }}
+      volumes:
+        {{- if .Values.buildkitd.cache.enabled }}
+        - name: cache
+          persistentVolumeClaim:
+            claimName: {{ $buildkitFull }}-cache
+        {{- end }}
+        {{- if .Values.buildkitd.config }}
+        - name: config
+          configMap:
+            name: {{ $buildkitFull }}-config
+        {{- end }}
+      {{- end }}
+      {{- with .Values.buildkitd.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.buildkitd.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+{{- if .Values.buildkitd.cache.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $buildkitFull }}-cache
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with .Values.buildkitd.cache.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.buildkitd.cache.size }}
+{{- end }}
+---
+{{- if .Values.buildkitd.config }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $buildkitFull }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+data:
+  buildkitd.toml: |
+{{ .Values.buildkitd.config | indent 4 }}
+{{- end }}
+{{- end }}

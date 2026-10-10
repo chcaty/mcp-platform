@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from "react";
+import { RefreshCw, Rocket, ScrollText } from "lucide-react";
+import type { BuildJob } from "../../model";
+import { cx } from "../../components/common";
+import { LogDialog } from "../../components/log-dialog";
+import { readLogPages, type LogSlice } from "./log-tailing";
+import { PHASE_LABELS, statusPillClass } from "./repository-status";
+
+const TERMINAL_BUILD_PHASES: ReadonlySet<string> = new Set(["done", "failed", "canceled"]);
+/** Log tail cadence while the record is still running (same as the task popup). */
+const LOG_POLL_MS = 1_200;
+
+/** 构建记录 + 日志：只保留日志列表；成功的记录可直接“部署”，失败的记录可“重试”。 */
+export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog }: {
+  jobs: BuildJob[];
+  busy: boolean;
+  onDeploy: (job: BuildJob) => void;
+  onRetry?: (job: BuildJob) => void;
+  /** Reads the log lines after `offset`, so the popup can be tailed. */
+  readLog: (jobId: string, offset: number) => Promise<LogSlice>;
+}) {
+  // One dialog for the whole list: the log lives in a fixed-size popup, so an
+  // opened log never pushes the record cards around.
+  const [logJob, setLogJob] = useState<BuildJob>();
+  const [logLines, setLogLines] = useState<string[]>([]);
+  const [logBusy, setLogBusy] = useState(false);
+  const offsetRef = useRef(0);
+  // Latest reader, so the polling effect below does not restart whenever the
+  // parent re-creates its callback.
+  const readLogRef = useRef(readLog);
+  readLogRef.current = readLog;
+
+  // Follow the record the popup is showing from the list the page keeps
+  // refreshing, so the phase pill and footer keep up with the run.
+  const liveJob = (logJob && jobs.find((job) => job.id === logJob.id)) ?? logJob;
+  const running = Boolean(liveJob && !TERMINAL_BUILD_PHASES.has(liveJob.phase));
+
+  const openLog = (job: BuildJob) => {
+    offsetRef.current = 0;
+    setLogJob(job);
+    setLogLines([]);
+    setLogBusy(true);
+  };
+
+  /**
+   * Tail the log while the record runs, then read once more after it settles.
+   *
+   * This used to be a single read at open time, so a build watched from the
+   * start showed “暂无日志输出。” forever: the pane never picked up the output
+   * the build was already writing.
+   */
+  useEffect(() => {
+    if (!logJob) return;
+    const jobId = logJob.id;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const read = async (): Promise<void> => {
+      try {
+        await readLogPages(offsetRef.current, (offset) => readLogRef.current(jobId, offset), (slice, cursor) => {
+          offsetRef.current = cursor.offset;
+          if (cursor.replaced) setLogLines(slice.lines);
+          else if (slice.lines.length) setLogLines((previous) => [...previous, ...slice.lines]);
+        }, () => cancelled);
+      } catch (reason) {
+        if (cancelled) return;
+        setLogLines((previous) => previous.length
+          ? previous
+          : [`（读取构建日志失败：${reason instanceof Error ? reason.message : String(reason)}）`]);
+      } finally {
+        if (!cancelled) setLogBusy(false);
+      }
+    };
+
+    const tick = async (): Promise<void> => {
+      await read();
+      if (cancelled || !running) return;
+      timer = setTimeout(() => void tick(), LOG_POLL_MS);
+    };
+
+    void tick();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [logJob, running]);
+
+  if (jobs.length === 0) {
+    return <div className="flex min-h-72 flex-col items-center justify-center p-8 text-center text-copy [&>strong]:text-sm [&>strong]:font-medium [&>strong]:text-ink [&>p]:mt-2 [&>p]:max-w-[520px] [&>p]:text-[13px]"><strong>还没有构建任务</strong><p>前往“服务”页选择要发布的 MCP。构建成功后，本页会保留构建记录并提供部署入口。</p></div>;
+  }
+
+  return <div className="flex flex-col gap-4">
+    {jobs.map((job) => (
+      <section className="min-w-0 overflow-hidden rounded-card border border-border bg-surface shadow-card" key={job.id}>
+        <header className="flex items-start justify-between gap-4 px-5 py-4 max-sm:flex-col max-sm:gap-2 max-sm:px-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className={cx(statusPillClass(job.phase), "mt-0.5 flex-none")}>{PHASE_LABELS[job.phase] ?? job.phase}</span>
+            <div className="flex min-w-0 flex-col gap-1 [&>h2]:truncate [&>h2]:text-base [&>h2]:font-semibold [&>p]:m-0 [&>p]:truncate [&>p]:text-xs [&>p]:text-copy">
+              <h2>{job.mcpId}</h2>
+              <p className="mono">{job.repoId} · {job.commit ? `commit ${job.commit.slice(0, 12)}` : job.ref || "—"}</p>
+            </div>
+          </div>
+          <time className="flex-none whitespace-nowrap text-xs leading-[18px] text-muted">创建于 {new Date(job.createdAt).toLocaleString()}</time>
+        </header>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-surface-subtle px-5 py-3 max-sm:px-4">
+          <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs text-copy">
+            {job.imageRepository && <span className="break-all font-mono">{job.imageRepository}:{job.tag || "—"}</span>}
+            {job.finishedAt && <span>结束于 {new Date(job.finishedAt).toLocaleString()}</span>}
+          </div>
+          <div className="repo-actions ml-auto flex-wrap justify-end">
+            {job.phase === "done" && <button className="secondary-button compact" onClick={() => onDeploy(job)} disabled={busy} title={`部署 ${job.imageRepository}:${job.tag}`}><Rocket size={15} />部署</button>}
+            {(job.phase === "failed" || job.phase === "canceled") && onRetry && <button className="secondary-button compact" onClick={() => onRetry(job)} disabled={busy} title="从失败处重试：复用 BuildKit 缓存（推送失败时镜像不会全量重建），可实时看日志"><RefreshCw size={15} />重试</button>}
+            <button className="secondary-button compact" onClick={() => openLog(job)} title="查看该次构建的输出"><ScrollText size={15} />查看日志</button>
+          </div>
+        </div>
+        {job.error && <div className="border-t border-danger-border bg-danger-soft px-5 py-3 max-sm:px-4 [&>strong]:mb-1 [&>strong]:block [&>strong]:text-xs [&>strong]:font-medium [&>strong]:text-danger [&>pre]:m-0 [&>pre]:max-h-40 [&>pre]:overflow-auto [&>pre]:whitespace-pre-wrap [&>pre]:break-all [&>pre]:font-mono [&>pre]:text-xs [&>pre]:leading-5 [&>pre]:text-danger"><strong>构建失败</strong><pre>{job.error}</pre></div>}
+      </section>
+    ))}
+    <LogDialog
+      open={Boolean(logJob)}
+      onClose={() => setLogJob(undefined)}
+      kicker="构建日志"
+      title={liveJob?.mcpId ?? ""}
+      subtitle={liveJob ? `${liveJob.repoId} · ${liveJob.commit ? `commit ${liveJob.commit.slice(0, 12)}` : liveJob.ref || "—"}` : undefined}
+      status={liveJob && <span className={statusPillClass(liveJob.phase)}>{PHASE_LABELS[liveJob.phase] ?? liveJob.phase}</span>}
+      lines={logLines}
+      busy={logBusy}
+      placeholder={logBusy ? "读取日志…" : running ? "等待输出…" : "暂无日志输出。"}
+      footer={liveJob?.finishedAt ? `结束于 ${new Date(liveJob.finishedAt).toLocaleString()}` : undefined}
+    />
+  </div>;
+}
+

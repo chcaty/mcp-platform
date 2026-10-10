@@ -1,0 +1,60 @@
+# Go Gateway image.
+#
+# Build context is the repository root, exactly like the Node Gateway image:
+#
+#   docker build -f deploy/docker/Dockerfile.gateway-go -t mcp-platform/gateway-go .
+#
+# The context must be the root because the module uses a local `replace` for the
+# shared contracts module (`packages/go-contracts`); building from `apps/gateway-go`
+# alone cannot resolve it. The module's own `Dockerfile` only copied a pre-built
+# `dist/gateway`, so it could not build from a clean checkout at all.
+
+FROM golang:1.26 AS build
+
+# GOPROXY is a build arg because the default proxy is unreachable from some
+# intranets; the repository's own .goenv.sh assumes goproxy.cn for the same
+# reason.
+ARG GOPROXY=https://proxy.golang.org,direct
+ENV CGO_ENABLED=0 \
+    GOOS=linux \
+    GOFLAGS=-mod=mod
+
+WORKDIR /src
+
+COPY packages/go-contracts/go.mod packages/go-contracts/go.sum ./packages/go-contracts/
+COPY packages/go-mcp-protocol/go.mod packages/go-mcp-protocol/go.sum ./packages/go-mcp-protocol/
+COPY packages/go-mcp-apps/go.mod packages/go-mcp-apps/go.sum ./packages/go-mcp-apps/
+COPY packages/go-mcp-tasks/go.mod packages/go-mcp-tasks/go.sum ./packages/go-mcp-tasks/
+COPY apps/gateway-go/go.mod apps/gateway-go/go.sum ./apps/gateway-go/
+RUN cd apps/gateway-go && go mod download
+
+COPY packages/go-contracts ./packages/go-contracts
+COPY packages/go-mcp-protocol ./packages/go-mcp-protocol
+COPY packages/go-mcp-apps ./packages/go-mcp-apps
+COPY packages/go-mcp-tasks ./packages/go-mcp-tasks
+COPY apps/gateway-go ./apps/gateway-go
+
+# -ldflags "-s -w" drops the symbol table and DWARF data; the Gateway is the
+# hot path scaled by an HPA, so image pull time is paid on every scale-out.
+RUN cd apps/gateway-go && \
+    go build -trimpath -ldflags "-s -w" -o /out/gateway ./cmd/gateway
+
+FROM gcr.io/distroless/static-debian12:nonroot
+
+COPY --from=build /out/gateway /gateway
+
+# The last-known-good route snapshot and the JSONL audit fallback are written
+# below the working directory. A named volume mounted on a directory the image
+# does not define is created as root:root, and this Gateway runs as uid 65532, so
+# the directories are created here by copying an empty one in with the right
+# ownership (distroless has no shell to `mkdir && chown`).
+WORKDIR /app
+COPY --chown=nonroot:nonroot deploy/docker/emptydir/ /app/data/
+ENV GATEWAY_LKG_PATH=/app/data/gateway-routes-lkg.json \
+    GATEWAY_AUDIT_PATH=/app/data/audit-gateway.jsonl
+
+USER nonroot:nonroot
+EXPOSE 8090
+# The image has no shell, so the health probe is an HTTP endpoint; compose and
+# Kubernetes probe /health/live and /health/ready directly.
+ENTRYPOINT ["/gateway"]

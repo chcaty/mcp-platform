@@ -1,0 +1,41 @@
+# BuildKit 守护进程配置示例
+#
+# 用途: 平台构建 MCP 镜像时,BuildKit 需要拉取各 MCP Dockerfile 的 FROM 基础镜像
+#       (如 python:3.12-slim)。Docker Hub 在国内不稳定时,用这里的 mirror 加速。
+#
+# 用法(任选一种部署形态):
+#   1) docker compose (deploy/docker/compose.yaml): 把本文件复制为
+#      deploy/docker/buildkitd.toml,并取消 buildkitd 服务里对应的 volumes 注释。
+#   2) K8s helm: 把下面的内容(去掉行首缩进的注释后)填进 values.yaml 的
+#      buildkitd.config,模板会自动生成 ConfigMap 并挂到 /etc/buildkit/buildkitd.toml。
+#   3) 本地开发脚本: MCP_BUILDKITD_CONFIG=deploy/docker/buildkitd.toml node scripts/run-build-infra.mjs up
+#      (仅首次创建容器时生效;已存在则先 run-build-infra.mjs down)
+#
+# 本文件同时管两类事: (a) 构建期 FROM 基础镜像拉取的 mirror 加速;
+# (b) push 目标 registry 的明文 HTTP / 自签证书放行(见下方内置 registry 段)。
+# 推送到 Harbor 等需登录仓库的凭据由 Manager 的 docker config 提供(robot 账号),
+# 与这里互不影响; 内置匿名 registry:2 无需登录。
+
+# docker.io(Docker Hub)加速。mirror 地址请按你网络可达性自选,建议至少两个:
+#   docker.m.daocloud.io / docker.1ms.run / dockerproxy.net 等,上线前自行 curl 验证。
+# 若某个镜像站只提供 http,把 https:// 换成 http://,并取消下面 http = true 注释。
+[registry."docker.io"]
+  mirrors = ["https://docker.m.daocloud.io", "https://docker.1ms.run"]
+  # http = true
+
+# 内置/自建明文 HTTP registry (compose.yaml 里的 registry 服务, 或内网
+# registry:2)。需要时: 取消下面三行注释, 把 192.0.2.50 换成宿主可达的 LAN IP
+# (必须与 IMAGE_NAMESPACE 的 host:port 完全一致), 再重建 buildkitd。push 由 buildkitd
+# 容器发起, 容器内的 127.0.0.1/localhost 指向容器自身, 连不到宿主发布的端口, 所以
+# 不能写 127.0.0.1。用外部 Harbor/TLS registry 时保持下面注释即可。
+# [registry."192.0.2.50:5000"]
+#   http = true
+#   insecure = true
+
+# 其他私有/内网 registry 示例(域名或其它端口, 非 TLS 时同样取消注释):
+# [registry."registry.internal.example.com:5000"]
+#   http = true
+#   insecure = true
+
+# 注意: 阿里云/腾讯云个人镜像(registry.cn-hangzhou.aliyuncs.com / ccr.ccs.tencentyun.com)
+# 本身是独立 registry、国内可达,不需要镜像;只有 docker.io 的基础镜像才需要上面的 mirror。

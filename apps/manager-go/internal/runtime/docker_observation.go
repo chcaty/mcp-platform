@@ -1,0 +1,210 @@
+package runtime
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strconv"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/moby/moby/api/pkg/stdcopy"
+	"github.com/moby/moby/api/types/container"
+	mobyclient "github.com/moby/moby/client"
+)
+
+// Remove force-removes the container backing a deployment, and — only when the
+// caller opts in — the named volumes that instance declared.
+func (d *DockerDriver) Remove(ctx context.Context, id string, options RemoveOptions) error {
+	name := dockerContainerName(id)
+	if _, err := d.client.ContainerRemove(ctx, name, mobyclient.ContainerRemoveOptions{Force: true}); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		if !isDockerNotFound(err) {
+			return fmt.Errorf("remove Docker container %s: %w", name, err)
+		}
+	}
+	if !options.PurgeStorage {
+		return nil
+	}
+	// Volumes are named by dockerVolumeName, the same helper the create path
+	// uses; only those prefixed names are removed on purpose. Volumes created
+	// before that prefix existed kept the bare mcp.yaml key and were shared
+	// between MCPs, so deleting one here could destroy a different instance's
+	// data. Those need manual cleanup.
+	//
+	// A volume that is already gone is not a failure: purging is the last step of
+	// a teardown and must stay safe to repeat after a partially failed one.
+	var failures []error
+	for _, volumeName := range options.Volumes {
+		name := dockerVolumeName(id, volumeName)
+		if _, err := d.client.VolumeRemove(ctx, name, mobyclient.VolumeRemoveOptions{}); err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ctxErr
+			}
+			if isDockerNotFound(err) {
+				continue
+			}
+			failures = append(failures, fmt.Errorf("remove Docker volume %s: %w", name, err))
+		}
+	}
+	return errors.Join(failures...)
+}
+
+// Status maps the container state onto the runtime status vocabulary.
+func (d *DockerDriver) Status(ctx context.Context, id string) (RuntimeStatus, error) {
+	info, err := d.inspect(ctx, dockerContainerName(id))
+	if err != nil {
+		if isDockerNotFound(err) {
+			return StatusMissing, nil
+		}
+		return StatusMissing, err
+	}
+	return dockerRuntimeStatus(info)
+}
+
+// dockerRuntimeStatus maps an Engine container state onto the runtime
+// vocabulary. An unknown state is "starting", never "healthy": the health gate
+// is what decides that elsewhere.
+func dockerRuntimeStatus(info container.InspectResponse) (RuntimeStatus, error) {
+	if info.State == nil {
+		return StatusStarting, nil
+	}
+	switch info.State.Status {
+	case container.StateRunning:
+		return StatusHealthy, nil
+	case container.StateCreated, container.StateExited, container.StateDead:
+		return StatusError, nil
+	default:
+		return StatusStarting, nil
+	}
+}
+
+// ListPods reports the container as a single Pod.
+//
+// Docker runs exactly one replica per deployment, and the container IP *is* the
+// address the Gateway already dials — the Docker driver never published a
+// Service. Reporting it as a single Pod keeps the data plane bit-for-bit
+// identical while giving both drivers the same snapshot shape.
+//
+// An empty list is returned for a container that is not running: the Manager
+// then falls back to InternalURL, so a stopped instance is never published as
+// routable.
+func (d *DockerDriver) ListPods(ctx context.Context, id string, spec contracts.McpRuntimeSpec) ([]contracts.DeploymentPod, error) {
+	info, err := d.inspect(ctx, dockerContainerName(id))
+	if err != nil {
+		if isDockerNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if info.State == nil || !info.State.Running {
+		return nil, nil
+	}
+	address := containerAddress(info)
+	if address == "" {
+		return nil, nil
+	}
+	podID := truncateID(info.ID)
+	if podID == "" {
+		podID = dockerContainerName(id)
+	}
+	return []contracts.DeploymentPod{{
+		PodID:  podID,
+		URL:    fmt.Sprintf("http://%s:%d", address, spec.Port),
+		Status: contracts.PodStatusReady,
+	}}, nil
+}
+
+// Logs returns the tail of the container output.
+func (d *DockerDriver) Logs(ctx context.Context, id string, options LogsOptions) (LogsResult, error) {
+	lines := options.Lines
+	if lines < 1 {
+		lines = 300
+	}
+	request := mobyclient.ContainerLogsOptions{
+		ShowStdout: true,
+		ShowStderr: true,
+		Tail:       strconv.Itoa(lines),
+	}
+	if options.Since != "" {
+		request.Since = options.Since
+	}
+	stream, err := d.client.ContainerLogs(ctx, dockerContainerName(id), request)
+	if err != nil {
+		if isDockerNotFound(err) {
+			// A container that does not exist is not a failure to read logs.
+			return LogsResult{Missing: true}, nil
+		}
+		return LogsResult{}, err
+	}
+	defer func() { _ = stream.Close() }()
+
+	// The Engine multiplexes stdout and stderr with an 8-byte frame header when
+	// the container has no TTY — which is how every MCP is created. The raw
+	// bytes are kept so a stream that does not look multiplexed (an instance
+	// created by an older release with a TTY, say) still yields something
+	// readable instead of a parse error.
+	raw, err := io.ReadAll(stream)
+	if err != nil {
+		return LogsResult{}, err
+	}
+	var stdout, stderr bytes.Buffer
+	if _, err := stdcopy.StdCopy(&stdout, &stderr, bytes.NewReader(raw)); err != nil {
+		return LogsResult{Lines: splitLogLines(string(raw))}, nil
+	}
+	return LogsResult{Lines: splitLogLines(stdout.String() + stderr.String())}, nil
+}
+
+// dockerInstance is the subset of a container inspection a resume decision needs.
+type dockerInstance struct {
+	running        bool
+	image          string
+	containerID    string
+	configRevision string
+}
+
+// inspect reads one container, and reports whether it exists at all.
+func (d *DockerDriver) inspect(ctx context.Context, name string) (container.InspectResponse, error) {
+	result, err := d.client.ContainerInspect(ctx, name, mobyclient.ContainerInspectOptions{})
+	if err != nil {
+		return container.InspectResponse{}, err
+	}
+	return result.Container, nil
+}
+
+// inspectInstance reads whether an existing container runs and which image it
+// was started with. A missing container is the zero value, which no resume
+// decision accepts.
+func (d *DockerDriver) inspectInstance(ctx context.Context, name string) dockerInstance {
+	info, err := d.inspect(ctx, name)
+	if err != nil {
+		return dockerInstance{}
+	}
+	instance := dockerInstance{
+		running:     info.State != nil && info.State.Running,
+		containerID: info.ID,
+	}
+	if info.Config != nil {
+		instance.image = info.Config.Image
+		instance.configRevision = info.Config.Labels["mcp-platform.config-revision"]
+	}
+	return instance
+}
+
+// containerAddress returns the first IP the container holds on any network.
+func (d *DockerDriver) containerAddress(ctx context.Context, name string) string {
+	info, err := d.inspect(ctx, name)
+	if err != nil {
+		return ""
+	}
+	return containerAddress(info)
+}
+
+// imageExists reports whether the image is already present locally.
+func (d *DockerDriver) imageExists(ctx context.Context, image string) bool {
+	_, err := d.client.ImageInspect(ctx, image)
+	return err == nil
+}

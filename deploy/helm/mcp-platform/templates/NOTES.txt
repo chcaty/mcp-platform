@@ -1,0 +1,68 @@
+MCP Platform deployed (two roles: Manager + Gateway).
+
+Manager (management UI + management API + execution plane, single replica):
+  service: {{ include "mcp-platform.fullname" . }}-manager (port {{ .Values.manager.port }})
+  pod: single container (control plane + execution plane merged, kubectl included)
+  ui: served from the same origin under /
+{{- if .Values.ingress.manager.enabled }}
+  ingress: http{{ if .Values.ingress.manager.tls }}s{{ end }}://{{ .Values.ingress.manager.host }}
+{{- end }}
+
+Gateway (MCP data plane: /mcp, /mcp/:serverId, signed downloads; {{ .Values.gateway.replicas }} replicas):
+  service: {{ include "mcp-platform.fullname" . }}-gateway (port {{ .Values.gateway.port }})
+{{- if .Values.ingress.gateway.enabled }}
+  ingress: http{{ if .Values.ingress.gateway.tls }}s{{ end }}://{{ .Values.ingress.gateway.host }}/
+{{- end }}
+
+State backend:
+{{- if or .Values.manager.database.existingSecret .Values.manager.database.url }}
+  PostgreSQL (DATA_BACKEND=postgres); the state volume is {{ if .Values.state.enabled }}still mounted{{ else }}disabled{{ end }}.
+{{- else }}
+  JSON documents on the Manager state volume ({{ .Values.state.size }}, data loss if the volume is removed).
+{{- end }}
+{{- if .Values.state.enabled }}
+  claim: {{ include "mcp-platform.fullname" . }}-state
+{{- end }}
+
+BuildKit (in-cluster, {{ if .Values.buildkitd.enabled }}{{ if .Values.buildkitd.rootless }}rootless{{ else }}{{ if .Values.buildkitd.privileged }}privileged{{ else }}standard (set buildkitd.privileged=true if overlay mounts fail){{ end }}{{ end }}{{ else }}disabled{{ end }}):
+  service: {{ include "mcp-platform.fullname" . }}-buildkitd (tcp {{ .Values.buildkitd.port }})
+
+Runtime driver: {{ .Values.manager.provider }} (MCP instances land in namespace "{{ include "mcp-platform.runtimeNamespace" . }}").
+
+Notes:
+  1. Manager is a single container handling both control plane and execution.
+     Image builds run on the in-cluster BuildKit daemon. Manager prepares
+     the pinned Git checkout and drives that daemon directly over the BuildKit
+     gateway protocol — "{{ .Values.manager.builderName }}" is only the label the
+     Settings page shows, there is no buildx builder to create. BuildKit cache
+     is kept in a PVC (buildkitd.cache.size={{ .Values.buildkitd.cache.size }}).
+  2. Runtime authentication: production installs should set auth.existingSecret
+     to a Secret containing "internal-service-token", "gateway-control-token",
+     "gateway-download-secret" and (unless auth.mode=none) "manager-gateway-token".
+     "gateway-download-secret-previous" is optional and only needed while rotating
+     the download signing key. gateway-control-token secures /internal/snapshot
+     and the shared learned-resource table; it is required in every auth.mode.
+  3. Private Git over SSH: set git.existingSecret to one Secret containing
+     "private-key" (or point git.sshSecretRef at your own reference). Manager
+     mounts this key for catalog sync and builds. It is only the platform-wide
+     fallback: a repository that generated its own deploy key in the Console
+     (Settings > Git repositories) uses that key instead, which is what Gitea
+     needs since one deploy key binds to a single repository.
+  4. Push credentials: set manager.dockerConfigSecret to a Secret whose
+     "config.json" contains docker registry auth for {{ .Values.imageNamespace }}
+     (Harbor/ACR robot etc.). Without it only anonymous pushes work.
+  5. Rootful BuildKit defaults to privileged mode for snapshot mounts. Where
+     privileged pods are forbidden, set buildkitd.rootless=true and
+     buildkitd.privileged=false (requires unprivileged user namespaces); the
+     cache PVC then mounts under the rootless daemon's home directory.
+  6. Each Gateway replica keeps its own route LKG and audit stream. Use a log
+     collector when you need a cluster-wide ordered audit view.
+  7. Dynamic resource ownership is shared across Gateway replicas. Set
+     gateway.database.existingSecret (or gateway.database.url) to a restricted
+     data-plane role for isolation; when left empty the Gateway reuses
+     manager.database automatically. Without any database the Gateway mirrors
+     through the Manager instead.
+  8. Rate limiting is per replica, so the effective cluster limit is roughly
+     gateway.rateLimit.max multiplied by the replica count.
+  9. Register git repositories and deploy through Console or
+     POST /api/repositories, /api/builds, /api/deployments (manage permission).

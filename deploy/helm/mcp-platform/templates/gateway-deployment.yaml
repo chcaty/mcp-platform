@@ -1,0 +1,273 @@
+{{- $managerDatabase := or .Values.manager.database.existingSecret .Values.manager.database.url }}
+{{- $gatewayDatabase := or .Values.gateway.database.existingSecret .Values.gateway.database.url $managerDatabase }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-gateway
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+    app.kubernetes.io/component: gateway
+spec:
+  replicas: {{ .Values.gateway.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: {{ .Values.gateway.strategy.maxUnavailable }}
+      maxSurge: {{ .Values.gateway.strategy.maxSurge }}
+  selector:
+    matchLabels:
+      {{- include "mcp-platform.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: gateway
+  template:
+    metadata:
+      labels:
+        {{- include "mcp-platform.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: gateway
+      {{- if and .Values.gateway.metrics.enabled .Values.gateway.metrics.annotations }}
+      annotations:
+        # Prometheus scrape hints. Only for clusters whose Prometheus honours
+        # them; otherwise a scrape job is configured by hand against the same
+        # port and path.
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.gateway.port | quote }}
+        prometheus.io/path: {{ .Values.gateway.metrics.path | quote }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "mcp-platform.gatewayServiceAccount" . }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.gateway.terminationGracePeriodSeconds }}
+      securityContext:
+        runAsNonRoot: true
+        # Defaults match the Go Gateway image's distroless `nonroot` user
+        # (65532).
+        runAsUser: {{ .Values.gateway.runAsUser }}
+        runAsGroup: {{ .Values.gateway.runAsGroup }}
+        fsGroup: {{ .Values.gateway.fsGroup }}
+        fsGroupChangePolicy: OnRootMismatch
+      {{- if .Values.gateway.topologySpread.enabled }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "mcp-platform.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: gateway
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: gateway
+          image: "{{ .Values.gatewayImage.repository }}:{{ .Values.gatewayImage.tag }}"
+          imagePullPolicy: {{ .Values.gatewayImage.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - name: mcp
+              containerPort: {{ .Values.gateway.port }}
+          env:
+            - name: NODE_ENV
+              value: production
+            # The process listens on GATEWAY_PORT, so it must track the Service
+            # and probe port instead of silently keeping the image default.
+            - name: GATEWAY_PORT
+              value: {{ .Values.gateway.port | quote }}
+            - name: GATEWAY_CONTROL_ADDRESS
+              value: "{{ include "mcp-platform.fullname" . }}-manager:{{ .Values.manager.port }}"
+            # Cross-replica dynamic-resource ownership. Precedence:
+            #   1. gateway.database.existingSecret / url  (explicit, e.g. a
+            #      restricted mcp_gateway role)
+            #   2. manager.database.*  (share the platform database; the table is
+            #      created by the Manager, so no DDL privilege is needed here)
+            # With none of them the Gateway mirrors through the Manager instead.
+            {{- if .Values.gateway.database.existingSecret }}
+            - name: GATEWAY_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.gateway.database.existingSecret }}
+                  key: {{ .Values.gateway.database.secretKey }}
+            {{- else if .Values.gateway.database.url }}
+            - name: GATEWAY_DATABASE_URL
+              value: {{ .Values.gateway.database.url | quote }}
+            {{- else if .Values.manager.database.existingSecret }}
+            - name: GATEWAY_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.manager.database.existingSecret }}
+                  key: {{ .Values.manager.database.secretKey }}
+            {{- else if .Values.manager.database.url }}
+            - name: GATEWAY_DATABASE_URL
+              value: {{ .Values.manager.database.url | quote }}
+            {{- end }}
+            {{- if $gatewayDatabase }}
+            - name: GATEWAY_LEARNED_TABLE
+              value: {{ .Values.gateway.database.table | quote }}
+            {{- end }}
+            # Platform-hosted MCP Tasks V2 state. Off by default, and a true
+            # no-op when off: no table is opened and Tasks V2 routing is
+            # unchanged.
+            - name: GATEWAY_TASK_STORE_ENABLED
+              value: {{ .Values.gateway.taskStore.enabled | quote }}
+            {{- if .Values.gateway.taskStore.enabled }}
+            - name: GATEWAY_TASK_TABLE
+              value: {{ .Values.gateway.taskStore.table | quote }}
+            - name: GATEWAY_TASK_TTL_MS
+              value: {{ .Values.gateway.taskStore.ttlMs | quote }}
+            - name: GATEWAY_TASK_ENSURE_SCHEMA
+              value: {{ .Values.gateway.taskStore.ensureSchema | quote }}
+            # How long a server may stay missing from the route snapshot before
+            # its remaining task rows are failed (0 disables the sweep). Needs the
+            # task store: without tracked rows there is nothing to close out.
+            - name: GATEWAY_TASK_ORPHAN_GRACE_MS
+              value: {{ .Values.gateway.taskStore.taskOrphanGraceMs | quote }}
+            {{- end }}
+            # Replica-aware routing for stateless calls. `true` is the default and
+            # what makes an HPA's new replicas receive traffic; `false` restores
+            # "always the first connection" for an MCP that keeps per-session
+            # state across calls.
+            - name: GATEWAY_SPREAD_STATELESS_CALLS
+              value: {{ .Values.gateway.spreadStatelessCalls | quote }}
+            # Prometheus scrape endpoint. Off by default; required by
+            # runtime.autoscaling.
+            - name: GATEWAY_METRICS_ENABLED
+              value: {{ .Values.gateway.metrics.enabled | quote }}
+            # Seconds-scale admission control. `off` keeps every request on the
+            # pre-existing path.
+            - name: GATEWAY_ADMISSION_MODE
+              value: {{ .Values.gateway.admission.mode | quote }}
+            {{- if ne (.Values.gateway.admission.mode | toString) "off" }}
+            - name: GATEWAY_ADMISSION_MAX_INFLIGHT_PER_REPLICA
+              value: {{ .Values.gateway.admission.maxInFlightPerReplica | quote }}
+            - name: GATEWAY_ADMISSION_CEILING_MULTIPLIER
+              value: {{ .Values.gateway.admission.ceilingMultiplier | quote }}
+            - name: GATEWAY_ADMISSION_SYNC_WAIT_MS
+              value: {{ .Values.gateway.admission.syncWaitMs | quote }}
+            - name: GATEWAY_ADMISSION_MAX_QUEUE
+              value: {{ .Values.gateway.admission.maxQueue | quote }}
+            - name: GATEWAY_ADMISSION_RETRY_AFTER_MS
+              value: {{ .Values.gateway.admission.retryAfterMs | quote }}
+            {{- end }}
+            - name: GATEWAY_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: GATEWAY_PUBLIC_BASE_URL
+              value: {{ .Values.gateway.publicBaseUrl | quote }}
+            - name: GATEWAY_CONTROL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mcp-platform.authSecret" . }}
+                  key: gateway-control-token
+            - name: ANONYMOUS_SUBJECT
+              value: {{ .Values.auth.anonymousSubject | quote }}
+            - name: ANONYMOUS_ROLES
+              value: {{ .Values.auth.anonymousRoles | quote }}
+            - name: INTERNAL_SERVICE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mcp-platform.authSecret" . }}
+                  key: internal-service-token
+            - name: GATEWAY_DOWNLOAD_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mcp-platform.authSecret" . }}
+                  key: gateway-download-secret
+            # Optional: only present while a signing key is being rotated.
+            - name: GATEWAY_DOWNLOAD_SECRET_PREVIOUS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "mcp-platform.authSecret" . }}
+                  key: gateway-download-secret-previous
+                  optional: true
+            - name: AUTH_MODE
+              value: {{ .Values.auth.mode | quote }}
+            - name: KEYCLOAK_ISSUER
+              value: {{ .Values.auth.keycloakIssuer | quote }}
+            - name: KEYCLOAK_AUDIENCE
+              value: {{ .Values.auth.keycloakAudience | quote }}
+            - name: KEYCLOAK_JWKS_URI
+              value: {{ .Values.auth.keycloakJwksUri | quote }}
+            {{- if .Values.gateway.fastdb.serviceUrl }}
+            - name: GATEWAY_FASTDB_SERVICE_URL
+              value: {{ .Values.gateway.fastdb.serviceUrl | quote }}
+            - name: GATEWAY_FASTDB_DATABASE
+              value: {{ required "gateway.fastdb.database is required when FastDB department mapping is enabled" .Values.gateway.fastdb.database | quote }}
+            - name: GATEWAY_FASTDB_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "gateway.fastdb.existingSecret is required when FastDB department mapping is enabled" .Values.gateway.fastdb.existingSecret }}
+                  key: {{ .Values.gateway.fastdb.secretKey | quote }}
+            - name: GATEWAY_FASTDB_REQUEST_TIMEOUT_MS
+              value: {{ .Values.gateway.fastdb.requestTimeoutMs | quote }}
+            - name: GATEWAY_DEPARTMENT_CACHE_TTL_MS
+              value: {{ .Values.gateway.fastdb.cacheTtlMs | quote }}
+            - name: GATEWAY_FASTDB_ALLOW_INSECURE_HTTP
+              value: {{ .Values.gateway.fastdb.allowInsecureHttp | quote }}
+            {{- end }}
+            - name: GATEWAY_LKG_PATH
+              value: /app/gateway-state/routes-lkg.json
+            - name: GATEWAY_AUDIT_PATH
+              value: /app/gateway-state/audit.jsonl
+            - name: GATEWAY_RATE_LIMIT_ENABLED
+              value: {{ .Values.gateway.rateLimit.enabled | quote }}
+            - name: GATEWAY_RATE_LIMIT_MAX
+              value: {{ .Values.gateway.rateLimit.max | quote }}
+            - name: GATEWAY_RATE_LIMIT_WINDOW_MS
+              value: {{ .Values.gateway.rateLimit.windowMs | quote }}
+            - name: GATEWAY_HOST_ROUTES
+              value: {{ .Values.gateway.hostRoutes | quote }}
+            - name: GATEWAY_RECONNECT_INTERVAL_MS
+              value: {{ .Values.gateway.reconnectIntervalMs | quote }}
+            # Connect timeout for downstream MCP servers (ms).
+            - name: MCP_CONNECT_TIMEOUT_MS
+              value: {{ .Values.gateway.connectTimeoutMs | quote }}
+            # Per-request timeout for one forwarded downstream MCP call (ms).
+            - name: MCP_REQUEST_TIMEOUT_MS
+              value: {{ .Values.gateway.requestTimeoutMs | quote }}
+          {{- with .Values.gateway.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: mcp
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: mcp
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          {{- if gt (int .Values.gateway.preStopSleepSeconds) 0 }}
+          lifecycle:
+            preStop:
+              exec:
+                # Endpoint removal starts with termination; pausing keeps this
+                # replica in rotation long enough to drain in-flight requests.
+                # 0 omits the hook entirely: the Go image is distroless and has
+                # no `sh`, so a hook here would be an exec of a missing binary.
+                command: ["sh", "-c", "sleep {{ .Values.gateway.preStopSleepSeconds }}"]
+          {{- end }}
+          volumeMounts:
+            - name: gateway-state
+              mountPath: /app/gateway-state
+      volumes:
+        - name: gateway-state
+          emptyDir: {}
+      {{- with .Values.gateway.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.gateway.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

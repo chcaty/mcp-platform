@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mcp-platform.dev/contracts/tool-publication/v1/schema.json",
+  "title": "MCP Platform tool publication",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "displayName", "enabled", "draft", "createdAt", "updatedAt"],
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "displayName": { "$ref": "#/$defs/nonEmptyString" },
+    "description": { "type": "string" },
+    "enabled": { "type": "boolean" },
+    "draft": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/draftBinding" }
+    },
+    "activeRevision": { "$ref": "#/$defs/revision" },
+    "previousRevision": { "$ref": "#/$defs/revision" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": ".*\\S.*"
+    },
+    "draftBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exposedName", "sourceServerId", "sourceToolName"],
+      "properties": {
+        "exposedName": { "$ref": "#/$defs/id" },
+        "sourceServerId": { "$ref": "#/$defs/id" },
+        "sourceToolName": { "$ref": "#/$defs/nonEmptyString" },
+        "title": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+    "publishedBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["exposedName", "sourceServerId", "sourceToolName", "descriptor", "descriptorSha256"],
+      "properties": {
+        "exposedName": { "$ref": "#/$defs/id" },
+        "sourceServerId": { "$ref": "#/$defs/id" },
+        "sourceToolName": { "$ref": "#/$defs/nonEmptyString" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "descriptor": {
+          "type": "object",
+          "required": ["name", "inputSchema"],
+          "properties": {
+            "name": { "$ref": "#/$defs/nonEmptyString" },
+            "inputSchema": { "type": "object" }
+          }
+        },
+        "descriptorSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revision", "publishedAt", "tools"],
+      "properties": {
+        "revision": { "type": "integer", "minimum": 1 },
+        "publishedAt": { "type": "string", "format": "date-time" },
+        "tools": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/publishedBinding" }
+        }
+      }
+    }
+  }
+}

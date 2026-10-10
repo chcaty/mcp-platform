@@ -1,0 +1,305 @@
+package runtime
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/platform"
+)
+
+// Deploy deploys an MCP from a synced repository at the given image tag,
+// replacing any existing deployment of the same id and remembering the
+// previous image.
+//
+// Mirroring the TypeScript implementation, a runtime failure does not surface
+// as an error: the deployment record is persisted with state "error" and its
+// message, and that record is returned. Only catalog/validation failures and
+// persistence failures are reported as errors.
+func (m *DeploymentManager) Deploy(ctx context.Context, options DeployOptions) (*contracts.Deployment, error) {
+	key := options.DeployID
+	if key == "" {
+		key = options.McpID
+	}
+	var deployment *contracts.Deployment
+	err := m.runExclusive(key, func() error {
+		var innerErr error
+		deployment, innerErr = m.deploy(ctx, options)
+		return innerErr
+	})
+	return deployment, err
+}
+
+func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (*contracts.Deployment, error) {
+	if _, err := m.store.Load(ctx); err != nil {
+		return nil, err
+	}
+	// Sync before resolving the entry: the scan may predate the commit the
+	// operator just pushed, and a repository that was never synced reports the
+	// MCP as missing rather than stale. Mirrors the TypeScript deploy().
+	if err := m.catalog.Sync(ctx, []string{options.RepoID}); err != nil {
+		return nil, err
+	}
+	entry, err := m.catalog.FindMcp(ctx, options.RepoID, options.McpID)
+	if err != nil {
+		return nil, err
+	}
+	if entry == nil {
+		return nil, fmt.Errorf("MCP \"%s\" was not found in repository \"%s\"", options.McpID, options.RepoID)
+	}
+	if options.DeployID != "" && !deploymentIDPattern.MatchString(options.DeployID) {
+		return nil, fmt.Errorf("Invalid deployment id \"%s\"", options.DeployID)
+	}
+	id := options.DeployID
+	if id == "" {
+		id = options.McpID
+	}
+	// A multi-endpoint MCP registers one gateway server per endpoint whose id is
+	// fixed by the manifest, so a custom instance id cannot be honored (two
+	// parallel instances would collide on the same endpoint server ids).
+	if len(entry.Endpoints) > 0 && options.DeployID != "" && options.DeployID != options.McpID {
+		return nil, fmt.Errorf("MCP \"%s\" declares multiple endpoints; a custom deployment id is not supported", options.McpID)
+	}
+	var endpoints []contracts.McpEndpoint
+	if len(entry.Endpoints) > 0 {
+		endpoints = cloneDeploymentEndpoints(entry.Endpoints)
+	}
+	image := entry.ImageRepository + ":" + options.Tag
+	runtimeSpec := applyDeploymentRuntimeOverrides(entry.Runtime, options.Resources, options.EnvOverrides, options.VolumeSizes)
+	now := deploymentTimestamp()
+	namespace := ""
+	if m.driver.Kind() == "kubernetes" {
+		namespace = m.driverNamespace
+	}
+
+	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
+		previous, ok := document.Deployments[id]
+		deployment := contracts.Deployment{
+			ID:         id,
+			RepoID:     options.RepoID,
+			McpID:      options.McpID,
+			Image:      image,
+			Driver:     m.driver.Kind(),
+			Namespace:  namespace,
+			State:      contracts.DeploymentStarting,
+			Runtime:    &runtimeSpec,
+			DeployedAt: now,
+			UpdatedAt:  now,
+		}
+		if ok {
+			deployment.DeployedAt = platform.FirstNonEmpty(previous.DeployedAt, now)
+			deployment.PreviousImage = previous.Image
+		}
+		if len(options.EnvOverrides) > 0 {
+			deployment.EnvOverrides = cloneDeploymentEnvOverrides(options.EnvOverrides)
+		}
+		if endpoints != nil {
+			deployment.Endpoints = endpoints
+		}
+		document.Deployments[id] = deployment
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
+	m.appendOperationLog(id, "[deploy] start "+image)
+	return m.deployRecorded(ctx, id, image, runtimeSpec, options.EnvOverrides, options.Resume)
+}
+
+// deployRecorded runs the part of a deployment that does not depend on where the
+// image and spec came from: resolve the runtime secrets, hand the spec to the
+// driver, and persist either the healthy or the failed outcome.
+//
+// deploy() and deployImage() used to carry a byte-identical copy of this
+// sequence, which is exactly how a change to the failure path (or to where the
+// config revision is computed, or to the order of the two Mutates) lands in one
+// and not the other.
+func (m *DeploymentManager) deployRecorded(
+	ctx context.Context,
+	id, image string,
+	runtimeSpec contracts.McpRuntimeSpec,
+	envOverrides contracts.DeploymentEnvOverrides,
+	resume bool,
+) (*contracts.Deployment, error) {
+	resolvedRuntime, err := resolveDeploymentRuntimeSecrets(runtimeSpec, envOverrides)
+	if err != nil {
+		return m.failDeployment(ctx, id, err)
+	}
+	result, deployErr := m.driver.Deploy(ctx, DeployInput{
+		ID:             id,
+		Image:          image,
+		Runtime:        resolvedRuntime,
+		Network:        m.network,
+		Namespace:      m.driverNamespace,
+		OnLog:          func(line string) { m.appendOperationLog(id, line) },
+		Resume:         resume,
+		ConfigRevision: deploymentConfigRevisionHash(image, runtimeSpec),
+	})
+	if deployErr != nil {
+		return m.failDeployment(ctx, id, deployErr)
+	}
+	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
+		current, ok := document.Deployments[id]
+		if !ok {
+			return nil
+		}
+		current.State = contracts.DeploymentHealthy
+		current.InternalURL = result.InternalURL
+		current.ContainerID = result.ContainerID
+		current.UpdatedAt = deploymentTimestamp()
+		current.Error = ""
+		document.Deployments[id] = current
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	m.appendOperationLog(id, "[deploy] healthy at "+result.InternalURL)
+	return m.getOrThrow(ctx, id)
+}
+
+// Rollback redeploys the previous image of an existing deployment. It is a
+// no-op (returning the current record) when there is nothing to roll back to.
+func (m *DeploymentManager) Rollback(ctx context.Context, id string) (*contracts.Deployment, error) {
+	var deployment *contracts.Deployment
+	err := m.runExclusive(id, func() error {
+		var innerErr error
+		deployment, innerErr = m.rollback(ctx, id)
+		return innerErr
+	})
+	return deployment, err
+}
+
+func (m *DeploymentManager) rollback(ctx context.Context, id string) (*contracts.Deployment, error) {
+	deployment, err := m.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if deployment == nil || deployment.PreviousImage == "" {
+		return deployment, nil
+	}
+	return m.deployImage(ctx, id, deployment.PreviousImage, deployment.Runtime, deployment.PreviousImage, false, deployment.EnvOverrides)
+}
+
+// Retry re-runs a failed deploy from where it stopped, using resume semantics
+// so work the driver already did (image pull, a running container of the same
+// image) is not repeated. It is safe to call on a healthy deployment.
+func (m *DeploymentManager) Retry(ctx context.Context, id string) (*contracts.Deployment, error) {
+	var deployment *contracts.Deployment
+	err := m.runExclusive(id, func() error {
+		var innerErr error
+		deployment, innerErr = m.retry(ctx, id)
+		return innerErr
+	})
+	return deployment, err
+}
+
+func (m *DeploymentManager) retry(ctx context.Context, id string) (*contracts.Deployment, error) {
+	deployment, err := m.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if deployment == nil || deployment.Image == "" {
+		return deployment, nil
+	}
+	previousImage := deployment.PreviousImage
+	if previousImage == "" {
+		previousImage = deployment.Image
+	}
+	return m.deployImage(ctx, id, deployment.Image, deployment.Runtime, previousImage, true, deployment.EnvOverrides)
+}
+
+// deployImage redeploys a recorded image for an existing deployment, preserving
+// the multi-endpoint shape and the repository/MCP provenance. It mirrors the
+// TS private deployImage: a runtime failure is persisted on the record and
+// returned without an error.
+func (m *DeploymentManager) deployImage(
+	ctx context.Context,
+	id, image string,
+	runtimeSpec *contracts.McpRuntimeSpec,
+	previousImage string,
+	resume bool,
+	envOverrides contracts.DeploymentEnvOverrides,
+) (*contracts.Deployment, error) {
+	if _, err := m.store.Load(ctx); err != nil {
+		return nil, err
+	}
+	previous, err := m.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	now := deploymentTimestamp()
+	namespace := ""
+	if m.driver.Kind() == "kubernetes" {
+		namespace = m.driverNamespace
+	}
+	if namespace == "" && previous != nil {
+		namespace = previous.Namespace
+	}
+	resolvedSpec := runtimeSpec
+	if resolvedSpec == nil && previous != nil {
+		resolvedSpec = previous.Runtime
+	}
+	if resolvedSpec == nil {
+		return nil, fmt.Errorf("deployment %s has no runtime spec", id)
+	}
+
+	deployment := contracts.Deployment{
+		ID:         id,
+		Image:      image,
+		Driver:     m.driver.Kind(),
+		Namespace:  namespace,
+		State:      contracts.DeploymentStarting,
+		Runtime:    resolvedSpec,
+		DeployedAt: now,
+		UpdatedAt:  now,
+	}
+	if previous != nil {
+		deployment.RepoID = previous.RepoID
+		deployment.McpID = previous.McpID
+		deployment.DeployedAt = platform.FirstNonEmpty(previous.DeployedAt, now)
+		if len(previous.Endpoints) > 0 {
+			deployment.Endpoints = cloneDeploymentEndpoints(previous.Endpoints)
+		}
+	}
+	if deployment.McpID == "" {
+		deployment.McpID = id
+	}
+	if len(envOverrides) > 0 {
+		deployment.EnvOverrides = cloneDeploymentEnvOverrides(envOverrides)
+	}
+	deployment.PreviousImage = previousImage
+	if previous != nil && previous.Image != "" && previous.Image != image {
+		deployment.PreviousImage = previous.Image
+	}
+
+	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
+		document.Deployments[id] = deployment
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+
+	m.appendOperationLog(id, "[deploy] start "+image)
+	return m.deployRecorded(ctx, id, image, *resolvedSpec, deployment.EnvOverrides, resume)
+}
+
+// failDeployment records a failed operation on the deployment and returns the
+// persisted record with a nil error, mirroring the TS catch block. The error is
+// only propagated when the record itself cannot be persisted.
+func (m *DeploymentManager) failDeployment(ctx context.Context, id string, cause error) (*contracts.Deployment, error) {
+	m.appendOperationLog(id, "[deploy] failed: "+cause.Error())
+	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
+		current, ok := document.Deployments[id]
+		if !ok {
+			return nil
+		}
+		current.State = contracts.DeploymentError
+		current.Error = cause.Error()
+		current.UpdatedAt = deploymentTimestamp()
+		document.Deployments[id] = current
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	return m.getOrThrow(ctx, id)
+}

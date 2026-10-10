@@ -1,0 +1,300 @@
+openapi: 3.1.0
+info:
+  title: MCP Platform Manager API
+  version: 1.0.0
+  description: Public management-plane contract. MCP traffic is intentionally excluded.
+servers:
+  - url: /api
+security:
+  - sessionCookie: []
+paths:
+  /auth/status:
+    $ref: ./paths/accounts.yaml#/~1auth~1status
+  /auth/setup:
+    $ref: ./paths/accounts.yaml#/~1auth~1setup
+  /auth/login:
+    $ref: ./paths/accounts.yaml#/~1auth~1login
+  /auth/logout:
+    $ref: ./paths/accounts.yaml#/~1auth~1logout
+  /accounts:
+    $ref: ./paths/accounts.yaml#/~1accounts
+  /accounts/{accountId}:
+    $ref: ./paths/accounts.yaml#/~1accounts~1{accountId}
+  /me:
+    $ref: ./paths/platform.yaml#/~1me
+  /platform/tools/platform_get_current_user/call:
+    $ref: ./paths/platform.yaml#/~1platform~1tools~1platform_get_current_user~1call
+  /settings/mode:
+    $ref: ./paths/platform.yaml#/~1settings~1mode
+  /settings/infra-status:
+    $ref: ./paths/platform.yaml#/~1settings~1infra-status
+  /settings/ssh-public-key:
+    $ref: ./paths/platform.yaml#/~1settings~1ssh-public-key
+  /access-grants:
+    $ref: ./paths/platform.yaml#/~1access-grants
+  /audit:
+    $ref: ./paths/platform.yaml#/~1audit
+  /external-servers:
+    $ref: ./paths/servers.yaml#/~1external-servers
+  /service-catalog:
+    $ref: ./paths/servers.yaml#/~1service-catalog
+  /servers:
+    $ref: ./paths/servers.yaml#/~1servers
+  /servers/{serverId}:
+    $ref: ./paths/servers.yaml#/~1servers~1{serverId}
+  /servers/{serverId}/authentication:
+    $ref: ./paths/servers.yaml#/~1servers~1{serverId}~1authentication
+  /servers/{serverId}/reload:
+    $ref: ./paths/servers.yaml#/~1servers~1{serverId}~1reload
+  /servers/{serverId}/check:
+    $ref: ./paths/servers.yaml#/~1servers~1{serverId}~1check
+  /servers/{serverId}/conformance:
+    $ref: ./paths/servers.yaml#/~1servers~1{serverId}~1conformance
+  /servers/{serverId}/origin:
+    $ref: ./paths/servers.yaml#/~1servers~1{serverId}~1origin
+  /servers/{serverId}/runtime-log:
+    $ref: ./paths/servers.yaml#/~1servers~1{serverId}~1runtime-log
+  /servers/{serverId}/local-runtime-config:
+    $ref: ./paths/servers.yaml#/~1servers~1{serverId}~1local-runtime-config
+  /tool-publications:
+    $ref: ./paths/publications.yaml#/~1tool-publications
+  /tool-publications/{publicationId}:
+    $ref: ./paths/publications.yaml#/~1tool-publications~1{publicationId}
+  /tool-publications/{publicationId}/validate:
+    $ref: ./paths/publications.yaml#/~1tool-publications~1{publicationId}~1validate
+  /tool-publications/{publicationId}/publish:
+    $ref: ./paths/publications.yaml#/~1tool-publications~1{publicationId}~1publish
+  /repositories:
+    $ref: ./paths/repositories.yaml#/~1repositories
+  /repositories/{repositoryId}:
+    $ref: ./paths/repositories.yaml#/~1repositories~1{repositoryId}
+  /repositories/{repositoryId}/sync:
+    $ref: ./paths/repositories.yaml#/~1repositories~1{repositoryId}~1sync
+  /repositories/{repositoryId}/ssh-key:
+    $ref: ./paths/repositories.yaml#/~1repositories~1{repositoryId}~1ssh-key
+  /builds:
+    $ref: ./paths/deployments.yaml#/~1builds
+  /builds/{buildId}:
+    $ref: ./paths/deployments.yaml#/~1builds~1{buildId}
+  /builds/{buildId}/log:
+    $ref: ./paths/deployments.yaml#/~1builds~1{buildId}~1log
+  /builds/{buildId}/retry:
+    $ref: ./paths/deployments.yaml#/~1builds~1{buildId}~1retry
+  /deployments:
+    $ref: ./paths/deployments.yaml#/~1deployments
+  /deployments/{deploymentId}:
+    $ref: ./paths/deployments.yaml#/~1deployments~1{deploymentId}
+  /deployments/{deploymentId}/rollback:
+    $ref: ./paths/deployments.yaml#/~1deployments~1{deploymentId}~1rollback
+  /deployments/{deploymentId}/retry:
+    $ref: ./paths/deployments.yaml#/~1deployments~1{deploymentId}~1retry
+  /deployments/{deploymentId}/log:
+    $ref: ./paths/deployments.yaml#/~1deployments~1{deploymentId}~1log
+  /deployments/{deploymentId}/container-log:
+    $ref: ./paths/deployments.yaml#/~1deployments~1{deploymentId}~1container-log
+  /pipelines:
+    $ref: ./paths/deployments.yaml#/~1pipelines
+  /pipelines/{pipelineId}:
+    $ref: ./paths/deployments.yaml#/~1pipelines~1{pipelineId}
+  /pipelines/{pipelineId}/retry:
+    $ref: ./paths/deployments.yaml#/~1pipelines~1{pipelineId}~1retry
+  /playground/{serverId}/tools/{toolName}/call:
+    $ref: ./paths/playground.yaml#/~1playground~1{serverId}~1tools~1{toolName}~1call
+  /playground/{serverId}/resources/read:
+    $ref: ./paths/playground.yaml#/~1playground~1{serverId}~1resources~1read
+  /playground/{serverId}/prompts/{promptName}/get:
+    $ref: ./paths/playground.yaml#/~1playground~1{serverId}~1prompts~1{promptName}~1get
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: mcp_platform_session
+  parameters:
+    ServerId:
+      name: serverId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Identifier"
+    RepositoryId:
+      name: repositoryId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Identifier"
+    BuildId:
+      name: buildId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    DeploymentId:
+      name: deploymentId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Identifier"
+    PipelineId:
+      name: pipelineId
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+    PublicationId:
+      name: publicationId
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/Identifier"
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SimulatedUserAuthorization:
+      name: x-mcp-playground-authorization
+      in: header
+      required: false
+      description: Bearer credential for the simulated MCP caller. It is independent from the Manager session cookie and never grants Console permissions.
+      schema:
+        type: string
+  requestBodies:
+    JsonObject:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/JsonObject"
+    NullableJsonObject:
+      required: true
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: "#/components/schemas/JsonObject"
+              - type: "null"
+    JsonArray:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/JsonArray"
+  responses:
+    JsonObject:
+      description: Successful object response.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/JsonObject"
+    JsonArray:
+      description: Successful array response.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/JsonArray"
+    Error:
+      description: Request validation or processing failed.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Identifier:
+      $ref: ./schemas/common.yaml#/Identifier
+    JsonObject:
+      $ref: ./schemas/common.yaml#/JsonObject
+    JsonArray:
+      $ref: ./schemas/common.yaml#/JsonArray
+    Error:
+      $ref: ./schemas/common.yaml#/Error
+    PlatformAccountRole:
+      $ref: ./schemas/accounts.yaml#/PlatformAccountRole
+    PlatformManagementIdentity:
+      $ref: ./schemas/accounts.yaml#/PlatformManagementIdentity
+    PlatformAccount:
+      $ref: ./schemas/accounts.yaml#/PlatformAccount
+    PlatformAuthStatus:
+      $ref: ./schemas/accounts.yaml#/PlatformAuthStatus
+    PlatformAuthInput:
+      $ref: ./schemas/accounts.yaml#/PlatformAuthInput
+    PlatformAccountCreate:
+      $ref: ./schemas/accounts.yaml#/PlatformAccountCreate
+    PlatformAccountUpdate:
+      $ref: ./schemas/accounts.yaml#/PlatformAccountUpdate
+    ToolDescriptor:
+      $ref: ./schemas/mcp.yaml#/ToolDescriptor
+    ResourceDescriptor:
+      $ref: ./schemas/mcp.yaml#/ResourceDescriptor
+    PromptDescriptor:
+      $ref: ./schemas/mcp.yaml#/PromptDescriptor
+    DownstreamAuthentication:
+      $ref: ./schemas/mcp.yaml#/DownstreamAuthentication
+    HttpServerConfig:
+      $ref: ./schemas/mcp.yaml#/HttpServerConfig
+    ExternalServerEntry:
+      $ref: ./schemas/mcp.yaml#/ExternalServerEntry
+    PlaygroundFileInput:
+      $ref: ./schemas/mcp.yaml#/PlaygroundFileInput
+    ServerPlaygroundConfig:
+      $ref: ./schemas/mcp.yaml#/ServerPlaygroundConfig
+    McpCacheHint:
+      $ref: ./schemas/mcp.yaml#/McpCacheHint
+    McpProtocolDiagnostics:
+      $ref: ./schemas/mcp.yaml#/McpProtocolDiagnostics
+    McpServiceCheckReport:
+      $ref: ./schemas/mcp.yaml#/McpServiceCheckReport
+    McpConformanceReport:
+      $ref: ./schemas/mcp.yaml#/McpConformanceReport
+    ServerSnapshot:
+      $ref: ./schemas/mcp.yaml#/ServerSnapshot
+    McpServiceOrigin:
+      $ref: ./schemas/catalog.yaml#/McpServiceOrigin
+    ServiceCatalogEntry:
+      $ref: ./schemas/catalog.yaml#/ServiceCatalogEntry
+    RepositoryAuth:
+      $ref: ./schemas/repositories.yaml#/RepositoryAuth
+    RepositorySpec:
+      $ref: ./schemas/repositories.yaml#/RepositorySpec
+    McpBuildSpec:
+      $ref: ./schemas/repositories.yaml#/McpBuildSpec
+    McpEndpoint:
+      $ref: ./schemas/repositories.yaml#/McpEndpoint
+    McpRuntimeSpec:
+      $ref: ./schemas/repositories.yaml#/McpRuntimeSpec
+    CatalogMcp:
+      $ref: ./schemas/repositories.yaml#/CatalogMcp
+    RepositoryCheckout:
+      $ref: ./schemas/repositories.yaml#/RepositoryCheckout
+    RepositoryView:
+      $ref: ./schemas/repositories.yaml#/RepositoryView
+    DeploymentEnvOverride:
+      $ref: ./schemas/runtime.yaml#/DeploymentEnvOverride
+    DeploymentEnvOverrides:
+      $ref: ./schemas/runtime.yaml#/DeploymentEnvOverrides
+    LocalRuntimeConfig:
+      $ref: ./schemas/runtime.yaml#/LocalRuntimeConfig
+    BuildPhase:
+      $ref: ./schemas/runtime.yaml#/BuildPhase
+    BuildJob:
+      $ref: ./schemas/runtime.yaml#/BuildJob
+    DeploymentState:
+      $ref: ./schemas/runtime.yaml#/DeploymentState
+    Deployment:
+      $ref: ./schemas/runtime.yaml#/Deployment
+    ToolPublicationDraftBinding:
+      $ref: ./schemas/publications.yaml#/ToolPublicationDraftBinding
+    ToolPublicationInput:
+      $ref: ./schemas/publications.yaml#/ToolPublicationInput
+    ToolPublicationUpdate:
+      $ref: ./schemas/publications.yaml#/ToolPublicationUpdate
+    ToolPublicationRevision:
+      $ref: ./schemas/publications.yaml#/ToolPublicationRevision
+    ToolPublicationBinding:
+      $ref: ./schemas/publications.yaml#/ToolPublicationBinding
+    ToolPublication:
+      $ref: ./schemas/publications.yaml#/ToolPublication

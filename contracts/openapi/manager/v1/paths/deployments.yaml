@@ -1,0 +1,167 @@
+/builds:
+  get:
+    summary: List builds
+    operationId: listBuilds
+    responses:
+      "200":
+        description: Build jobs.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../openapi.yaml#/components/schemas/BuildJob
+  post:
+    summary: Create a build
+    operationId: createBuild
+    requestBody:
+      $ref: ../openapi.yaml#/components/requestBodies/JsonObject
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+/builds/{buildId}:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/BuildId
+  get:
+    summary: Get a build
+    operationId: getBuild
+    responses:
+      "200":
+        description: Build job.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/BuildJob
+/builds/{buildId}/log:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/BuildId
+  get:
+    summary: Get a build log
+    operationId: getBuildLog
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/builds/{buildId}/retry:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/BuildId
+  post:
+    summary: Retry a build
+    operationId: retryBuild
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/deployments:
+  get:
+    summary: List deployments
+    operationId: listDeployments
+    responses:
+      "200":
+        description: Deployments.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../openapi.yaml#/components/schemas/Deployment
+  post:
+    summary: Create a deployment
+    operationId: createDeployment
+    requestBody:
+      $ref: ../openapi.yaml#/components/requestBodies/JsonObject
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+/deployments/{deploymentId}:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/DeploymentId
+  get:
+    summary: Get a deployment
+    operationId: getDeployment
+    responses:
+      "200":
+        description: Deployment.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Deployment
+  delete:
+    summary: Delete a deployment
+    operationId: deleteDeployment
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/deployments/{deploymentId}/rollback:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/DeploymentId
+  post:
+    summary: Roll back a deployment
+    operationId: rollbackDeployment
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/deployments/{deploymentId}/retry:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/DeploymentId
+  post:
+    summary: Retry a deployment
+    operationId: retryDeployment
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/deployments/{deploymentId}/log:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/DeploymentId
+  get:
+    summary: Get deployment workflow logs
+    operationId: getDeploymentLog
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/deployments/{deploymentId}/container-log:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/DeploymentId
+  get:
+    summary: Get deployment container logs
+    operationId: getDeploymentContainerLog
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/pipelines:
+  get:
+    summary: List build and deployment pipelines
+    operationId: listPipelines
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonArray
+  post:
+    summary: Create a build and deployment pipeline
+    operationId: createPipeline
+    requestBody:
+      $ref: ../openapi.yaml#/components/requestBodies/JsonObject
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+/pipelines/{pipelineId}:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/PipelineId
+  get:
+    summary: Get a pipeline
+    operationId: getPipeline
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
+/pipelines/{pipelineId}/retry:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/PipelineId
+  post:
+    summary: Retry a pipeline
+    operationId: retryPipeline
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject

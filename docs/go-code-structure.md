@@ -1,0 +1,180 @@
+# Go 代码结构与重构边界
+
+Go 是当前实现，TypeScript 旧实现仅作为外部行为参考。以下说明当前代码组织，不代表所有模块已经完成标准化。
+
+## 共享契约与 MCP SDK
+
+| 模块 | 职责 |
+|---|---|
+| `go-contracts` | 平台 DTO、任务持久化与转发视图、资源归属和历史数据适配。旧 MCP 校验入口委托给 SDK，不维护第二份协议规则。 |
+| `go-mcp-protocol` | 通用扩展声明检查、JSON Schema 校验基础设施和 JSON 安全整数规则。不能依赖平台契约或服务。 |
+| `go-mcp-tasks` | Tasks V1/V2 的协议类型、schema、能力判断与 Tasks API。官方状态只接受 `cancelled`；平台旧拼写适配放在 `go-contracts`。 |
+| `go-mcp-apps` | MCP Apps 的协议类型、schema、元数据检查和服务端辅助函数。 |
+| `go-mcp-conformance` | 独立的一致性场景、测试断言和运行器。完整度与已知差异见 [SDK 审查记录](mcp-sdk-review.md)。 |
+
+依赖从服务指向平台契约和 SDK；`go-contracts` 的兼容入口可以依赖 SDK，SDK 不得反向依赖平台。
+Tasks 的 schema 在 `go-mcp-tasks/internal/taskwire` 中，Apps 的 schema 在 Apps 包中；两者共用协议基础设施。
+`scripts/check-go.mjs` 检查 SDK 的完整模块依赖图，阻止直接或间接引入 `contracts`、`gateway`、`manager`。
+
+平台的 `AppResourceURIs` / `AppBaseURI` 处理旧元数据、资源路由和缓存 URI；它们与 Apps 契约检查承担不同职责，保留在 `go-contracts`。
+
+## Manager
+
+- `cmd/manager/main.go`：日志初始化、命令分发、系统信号和退出码。
+- `internal/app`：应用组装根。`app.go` 连接各组件，`runtime.go` 管理运行时组装与后台任务，`adapters.go` 适配构建和部署端口，`dbcheck.go` 提供数据库检查。业务包不能反向依赖 app。
+- `internal/server/server.go`：HTTP 服务依赖、监听及生命周期；`routing.go`、`middleware.go` 管理路由分发、鉴权与请求记录，`snapshots.go`、`registry.go`、`learned_resources.go` 分别处理快照、内部注册与资源归属接口。保留 SSE Flush、请求大小限制和内部服务凭据规则。
+- `internal/catalog/catalog_service.go`：目录服务配置与初始化；`catalog_document.go` 管理持久化文档及旧数据兼容，`catalog_readers.go` 提供读模型，`catalog_operations.go` 负责注册、同步和删除。
+- catalog 包的 `scan.go`、`scan_walk.go`、`scan_entry.go`、`scan_endpoints.go`：扫描入口、目录遍历、清单投影与端点解析；保留清单优先级、构建上下文及 SourceRevision 规则。
+- `internal/bootstrap/config.go`：配置类型；`config_load.go` 负责 env 文件加载、默认值和组装，`config_environment.go` 适配环境变量解析库，`config_policy.go` 保留端口/路径、Token、别名和其他业务策略。
+- `internal/build/manager.go`、`ports.go`：构建管理器配置、初始化及目录查询/构建执行端口。
+- build 包的 `jobs.go`、`queue.go`：任务读写、重试/排队取消，以及"哪个排队任务值得执行"的判定与阶段持久化；后台构建仍独立于触发请求上下文。
+- build 包的 `execution.go`、`recovery.go`、`logs.go`：仓库同步与构建参数组装、持久化文档与中断恢复、日志读取及写入错误记录。并发回归验证槽位上限、排队取消和请求结束后继续执行，未改变执行器或凭据规则。
+- `internal/platform/job_queue.go`：`JobQueue` 统一持有排队 id、活跃 drain 计数与并发上限（一把锁），并提供"取槽 → 逐条弹出 → 在空队列判定同一把锁下释放槽位"的 drain 循环；构建管理器与流水线管理器各自只提供"这条 id 该不该跑"的 handler，两者不再各有一份记账实现。
+- `internal/control/control_api_repositories.go`：仓库与仓库 SSH 密钥 HTTP 接口。
+- `internal/control/control_api_builds.go`：构建与构建日志 HTTP 接口。
+- `internal/control/control_api_deployments.go`：部署操作与部署日志 HTTP 接口。
+- `internal/control/control_api_pipeline.go`：流水线 HTTP 接口。
+- `internal/control/combo_manager.go`：构建/部署流水线配置、初始化及依赖端口。
+- `combo_jobs.go`、`combo_recovery.go`、`combo_queue.go`：流水线任务操作、文档修复与中断恢复；后台队列调度与构建管理器共用 `internal/platform` 的 `JobQueue`，`combo_queue.go` 只保留流水线的排队判定。
+- `combo_execution.go`：构建等待、部署执行及成功/失败收尾；保留已记录镜像标签的重试恢复点和收尾失败记录。超时回归验证流水线记录失败并执行收尾，不进入部署。
+- `internal/control/control_plane.go`：控制平面配置、组件访问器和发布版本读模型。
+- `control_plane_lifecycle.go`、`control_plane_servers.go`：启动恢复与关闭，以及服务读写、重载；恢复顺序和锁语义保持一致。
+- `control_plane_publication.go`：路由发布、副本刷新和协调入口；保留来源优先级、凭据覆盖与发布确认语义。
+- `control_plane_catalog.go`：多来源服务目录协调、期望/观察状态及能力摘要。这批仅在 control 包内拆分文件，未改变协调策略。
+- `internal/control/ssh_key_store.go`：SSH 密钥存储配置、路径及仓库 ID 校验。
+- `ssh_key_platform.go`、`ssh_key_repositories.go`：平台密钥与仓库部署密钥的读取、创建和再生成；并发创建仍复用同一个密钥身份。
+- `ssh_key_persistence.go`、`ssh_key_files.go`：数据库权威存储与文件镜像、OpenSSH 格式生成/旧格式迁移及文件权限处理；保留镜像失败和独占创建的处理语义。
+- `internal/control/control_api_servers.go`：服务列表、注册/更新/删除及 Console 视图。
+- `control_api_settings.go`、`control_api_access.go`：管理身份、平台设置、访问授权和审计查询。
+- `control_api_inventory.go`：外部服务及服务目录查询、平台当前用户工具的独立模拟用户代理；该代理仍使用 Playground 凭据，不使用管理身份。
+- `control_api_server_auth.go`、`control_api_server_checks.go`：下游服务凭据管理，以及重载、检查和协议一致性诊断。
+- `control_api_server_runtime.go`：服务来源、容器日志和本地运行时配置。这批仅在原 control 包内搬移声明，路由、方法校验、能力限制和错误响应保持一致。
+- `control_api_plane.go` 保留配置投影与发布入口；`control_api_plane_deployments.go`、`control_api_plane_resources.go` 管理部署派生状态和资源校验，`control_api_plane_capabilities.go`、`control_api_plane_audit.go`、`control_api_plane_gateway.go` 分别管理能力门禁、身份审计及 Gateway 配置。
+- `gateway_registry.go` 负责 Registry 配置和通知；`gateway_registry_snapshots.go`、`gateway_registry_lifecycle.go` 管理能力快照与连接生命周期，`gateway_registry_clients.go`、`gateway_registry_revision.go`、`gateway_registry_reconnect.go` 分别处理用户客户端、版本确认和重连。保留模拟用户凭据隔离及快照脱敏。
+- `runtime_control_server.go` 负责运行时控制服务入口；`runtime_control_operations.go`、`runtime_control_protocol.go`、`runtime_control_stream.go` 分别处理操作、协议校验和流式结果。
+- `tool_publications.go` 负责发布记录存储；`tool_publications_operations.go`、`tool_publications_resolution.go`、`tool_publications_validation.go`、`tool_publications_cloning.go` 分别处理修改、绑定和 MCP App 元数据解析、校验及复制。版本摘要与资源授权键保持一致。
+- `internal/runtime/deployment_manager.go`：部署管理器配置、状态读模型、端点解析和操作锁。
+- `deployment_operations.go`、`deployment_removal.go`：部署/重试/回滚与停止/删除；驱动失败和持久化错误保持原有处理语义。
+- `deployment_recovery.go`、`deployment_reconcile.go`：启动恢复、状态协调和副本刷新；恢复并发上限、刷新节流与拓扑比较规则保持一致。
+- `deployment_spec.go`、`deployment_logs.go`：资源/环境覆盖、密钥解析、配置摘要及部署日志。
+- `internal/runtime/k8s_driver.go`：Kubernetes driver 配置、client-go 客户端构造和部署/移除协调。
+- `k8s_objects.go`、`k8s_apply.go`：Deployment/Service/PVC 对象构造和创建/更新；更新保留现有资源版本及 Service 地址分配。
+- `k8s_observation.go`、`k8s_logs.go`：状态/副本观察、rollout 等待、拓扑读取失败记录和 Pod 日志读取。
+- `k8s_autoscaling.go`、`k8s_resources.go`：HPA 策略与平台默认值，以及 CPU/内存/存储量转换。继续使用 typed client-go，在原包内拆分，未增加运行时依赖。
+- `internal/runtime/local_process_provider.go`：本地进程监督器配置、进程记录与服务操作锁。
+- `local_process_lifecycle.go`、`local_process_reconcile.go`：进程启动/停止、健康等待和期望服务集合协调；保留关闭与启动交错时的清理行为。
+- `local_process_launch.go`、`local_process_environment.go`：启动命令、Python/Node 依赖准备，以及环境变量合并；运行时端口仍拥有最高优先级。
+- `local_process_state.go`、`local_process_logs.go`：进程状态持久化与读模型，以及日志分块解析和环形保留。日志回归覆盖 CRLF 跨写入、末尾未完成行、容量限制、返回数据隔离和超长未换行输出；环形缓冲区的性能基准见 [测量记录](go-performance.md)。
+- `internal/runtime/docker_driver.go`、`docker_deploy.go`、`docker_observation.go`、`docker_support.go`：Docker 配置、部署、状态/日志观察及命令和健康检查；保留端口映射、资源覆盖及失败语义。
+- `build_executor.go`、`build_executor_builder.go`、`build_executor_results.go`、`build_executor_logs.go`：构建执行、BuildKit 状态、推送结果/失败分类及命令日志；保持重试和凭据传递规则。
+
+HTTP API 暂时仍在 control 包中，这一步只按功能整理文件，不宣称已完成 HTTP 与控制面协调的跨包隔离。
+
+## Gateway
+
+- `internal/store/learned_resource.go` 保留本地资源归属缓存及公共端口；`learned_resource_layered.go`、`learned_resource_postgres.go`、`learned_resource_remote.go` 分别实现本地/远端组合、PostgreSQL 与 Manager HTTP 存储。保留本地写入优先、远端失败降级、TTL 和容量规则。
+- `internal/node/node.go`：Node 状态、依赖组装、启动和关闭。
+- `dependencies.go`、`identity.go`：基础设施依赖与身份认证器构造。
+- `http.go`：路由注册、请求鉴权、限流及 MCP 分发。
+- `snapshot.go`：应用身份/权限快照，调用拓扑协调，记录孤立任务宽限期。
+- `route_reconciler.go`：独立的拓扑协调组件，仅通过消费方接口更新路由和清理离线副本任务；不依赖 Node、HTTP 或进程生命周期。
+- `admission.go`：并发准入、副本选择、任务负载缓存。
+- `diagnostics.go`：健康检查、控制状态和指标端点。
+- `task_handler.go`、`orphan_sweep.go`：任务生命周期请求与后台孤立任务清理。
+- `internal/registry/registry.go`：注册表状态和拓扑更新；`types.go` 放公开描述类型，`connections.go` 处理副本连接选择与负载。
+- Registry 的 `capabilities.go` 负责握手诊断和能力发现，`request.go` 负责业务请求封装/凭据，`sdk_transport.go` 对接官方 SDK 传输。
+- `internal/gateway/handler.go`：Handler 组装与业务方法分发；`sdk_server.go` 负责官方 SDK 入站传输适配。
+- `tools.go`、`resources.go`、`prompts.go`：工具、资源和提示词业务；资源归属及动态资源学习仍在资源模块中。
+- `authorization.go`：发现/调用授权与工具归属；`tasks.go`：任务能力判断、签发与记录；`downloads.go`：下载链接改写。
+- `responses.go`、`audit.go`：业务 JSON-RPC 响应和审计记录。模块拆分在原包内完成，未改变公开接口或跨包依赖。
+
+测试按路径、诊断、身份、HTTP 路由、快照/任务、下载和准入拆分；共享测试夹具保留在 `node_test.go`。
+
+## 演进规则
+
+- 优先按职责与依赖边界拆分，不以行数作为唯一依据，不给每个函数建立文件。
+- 普通生产文件以 200–400 行作为检查参考，超过 500 行复核职责；这不是 Go 的硬性规范。测试和生成代码单独判断。
+- 小接口定义在消费方；只有确实存在独立职责时才新增类型或包。
+- 平台管理账号与 Playground 模拟用户保持独立，不能因结构调整合并权限和身份语义。
+- 每批重构保持外部 API 与契约不变，并通过全量测试、`go vet` 和竞态检测。
+
+Manager 部署管理与 Gateway handler 已按职责整理文件。后续仍需评估 Manager 控制面协调及 Gateway 授权/协议职责的跨包隔离；当前拆分不代表这些边界已完全独立。Registry 已按连接、能力、请求和传输整理文件，但尚未完成这些职责的跨包隔离。
+
+## 成熟方案替换评估
+
+重构前先判断代码是在实现平台业务规则，还是重复实现通用协议和基础设施能力。以下为候选决策，不等于已经引入或完成迁移。
+
+| 范围 | 当前实现 | 决策与迁移门槛 |
+|---|---|---|
+| MCP 客户端与传输 | Manager mcpclient 与 Gateway registry 各自处理握手、JSON-RPC、HTTP/SSE 与能力数据 | 优先评估官方 [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk)。先建立客户端端口和适配器，再验证旧协议版本、Session、请求头身份注入、Tasks 扩展、自定义方法、原始结果透传、超时和取消；验证通过后逐段替换，不先整体切换 Gateway 服务端。 |
+| Kubernetes API | 已使用 typed client-go；driver 已按对象构造、资源应用、状态/副本观察、日志、HPA 策略及资源转换拆分 | 保留 [client-go](https://github.com/kubernetes/client-go)。若需要 watch/workqueue，再评估其现成组件；不为了文件较长引入整套 operator 框架。 |
+| 环境配置 | 两端各自读取并转换环境变量 | 评估 [caarlos0/env](https://github.com/caarlos0/env) 处理字段映射和基础类型转换。业务默认值、生产环境密钥限制、跨字段校验仍由项目负责；迁移前固定空值、非法值、毫秒单位、旧变量别名和 env 文件优先级的行为测试。 |
+| Docker 运行时 | **已迁移**：`github.com/moby/moby/client`（`client.FromEnv`，与 docker CLI 同一套 DOCKER_HOST/TLS 语义）负责容器创建、状态查询、日志与卷移除；错误按 `containerd/errdefs` 哨兵分类，不再解析 CLI 文本与退出码 | 保留 moby client。继续用 `cerrdefs.IsNotFound`/`IsConflict` 判定，禁止回退到字符串匹配；`--memory` 这类人类可读串在这里解析成字节（`docker/go-units`）。 |
+| 镜像构建 | **已迁移**：`github.com/moby/buildkit/client` 直连 `BUILDKIT_ADDRESS`，用内置 `dockerfile.v0` 前端 + image exporter（`push: "true"`），digest 取自 `ExporterResponse["containerimage.digest"]` | 保留 gateway 客户端。`client.New` 不建连，务必保留 `Wait`/`Info` 的可达性检查；不再有 buildx builder 对象，`IMAGE_BUILDER` 只是展示名。若要客户端侧 LLB，注意本版本没有 `llb.Dockerfile`（走 `FrontendInputs`/前端）。 |
+| Git 同步 | **已迁移**：`github.com/go-git/go-git/v5`（clone/fetch/resolve/物化）+ `golang.org/x/crypto/ssh` 解析部署私钥，镜像里没有 git/ssh 二进制 | 保留 go-git。稀疏检出是自实现的 cone 语义（根文件恒保留 + 选中顶层目录）：go-git 的 `SparseCheckoutDirectories` 用字符串前缀过滤，会漏掉根文件，不要换回去。 |
+| 数据访问与迁移 | pgx、账号查询 sqlc、版本迁移 tern | 继续使用已有方案，不再引入另一套 ORM 或迁移工具。后续评估让手写查询逐步采用类型化查询。 |
+| HTTP 路由 | 标准库 net/http 与 ServeMux | 保留标准库。大 handler 的问题先靠职责分离解决，不默认替换为 Web 框架。 |
+
+### 配置解析迁移进度
+
+Gateway 已引入固定版本 `github.com/caarlos0/env/v11 v11.3.1`，通过 Config 的 `env` 标签解析 19 个常规字符串、整数、浮点数和时长字段。
+`config.go` 保留类型及校验，`load.go` 负责 env 文件加载、默认值及策略组装，`environment.go` 负责库适配，
+`environment_compat.go` 与 `policy.go` 保留项目兼容和业务规则。
+
+兼容规则：空值沿用默认值；非法数值保留初始化默认值；时长同时接受毫秒数字和 Go 时长字符串。
+只允许数值转换错误回退，解析 Schema 或不支持类型等错误仍会阻止加载。日志不输出传入值。
+`DEV_AUTH` 严格匹配、布尔开关语义、变量别名、Token 优先级、身份及表名校验仍由项目负责。
+Manager 同样引入固定版本 `v11.3.1`，迁移 8 个常规整数/时长字段，移除旧的 `envInt`/`envDuration`。
+Manager 保留数值两侧空白清理（Gateway 不清理）、构建并发下限 1，以及端口优先级、路径、生产 Token 和业务开关策略。
+兼容测试通过公开的 Load 入口覆盖 6 个时长与 2 个整数字段，并验证 env 文件与显式环境变量的优先级。
+两端目前只迁移常规字段，特殊业务配置仍由项目解析，不能视为全部配置实现已完成替换。
+
+### MCP SDK 迁移进度
+
+Manager `internal/mcpclient` 已引入官方 `github.com/modelcontextprotocol/go-sdk v1.8.0`。
+使用 `mcp.StreamableClientTransport` 和 `jsonrpc` 的公开接口替换手写 HTTP/SSE 消息解析与 Session 处理，不是第三方 `mcp-go`。
+
+- `client.go`：握手结果、能力查询、业务调用与原始结果转换。
+- `sdk_transport.go`：SDK Connection 适配、并发响应分发、取消与关闭；`RawRequest` 接收标准或扩展方法，不过滤结果字段。
+- `http_transport.go`：Manager 特有的身份请求头、HTTP 错误类型及响应大小限制；HTTPClient 和 Headers 不直接修改调用方对象。
+- `lists.go`：分页与项目缓存提示；`errors.go` 保留调用方依赖的错误类型与 HTTP 工具函数。
+
+第一阶段是传输层迁移，不宣称已整体切换到高层 `mcp.Client` 或 `mcp.Server`。
+握手仍保留项目既有协议版本和原始 capabilities，避免强类型转换丢失未知扩展。
+调用结果保留完整 JSON，包括 Apps 的 UI 资源、CSP 元数据、未知内容类型和 Tasks V2 的 `resultType/taskId/ttlMs`。
+Playground 的 tool/resource/prompt 请求现在转发调用方 `_meta`；管理账号凭据不参与模拟用户调用。
+工具列表同时保留完整原始描述符，包括未知扩展、可选字段的缺省/空值及 Apps 元数据；发布摘要计算源描述符的哈希，别名只影响对外描述符。资源和提示的类型化列表仍是业务视图，需要未知描述字段时使用原始请求接口。
+
+默认不宣称 Apps Host、Tasks、sampling 或 elicitation 能力；显式 capabilities 只应由实现相应能力的调用方提供。
+当前客户端不启动独立 GET SSE 订阅，忽略通知，不实现服务端反向请求处理器，收到反向请求会返回 MethodNotFound。
+这不是完整 Apps 沙箱/消息桥，也不是 Tasks 的新实现。Gateway 原有任务所有权、副本亲和和 App 资源授权保持不变。
+
+Gateway Registry 同样引入官方 `v1.8.0`，握手、能力发现和原始调用使用 SDK Streamable HTTP / JSON-RPC 接口。
+手写 SSE/响应匹配解析已移除；SSE 在收到匹配响应帧后立即返回，不再等待整个流结束。
+握手记录下游 Session ID，能力发现和业务调用会复用它；原始扩展能力和调用结果保留，RPC 错误保留 Data。
+请求封装会合并未知 client capabilities / extensions，且不修改调用方元数据；Tasks 声明仍以平台路由决策为准。
+
+Gateway 每次 exchange 使用独立 SDK 逻辑连接，共享原有 HTTP/2 连接池。原因是不同上游客户端的 JSON-RPC ID 可能冲突，
+现有代理契约要求原样转发 ID，不能使用 Manager 那种跨请求共享的 ID 分发表。
+每副本 Session 由 Registry 持有，临时 SDK 连接不接管它，也不会在单次调用结束时 DELETE 共享 Session。
+`sessions.go` 管理副本 Session 生命周期：未变化副本及 ready→draining 状态切换复用连接，
+地址、凭据或能力版本变化时替换连接；移除、禁用、替换与关闭时使用旧配置凭据发送 Session DELETE。
+清理行为遵循 [Streamable HTTP Session Management](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#session-management)，
+下游返回 404（已过期）或 405（不支持终止）按正常清理处理，其他失败记录警告，不回滚拓扑。
+退役连接拒绝新请求，在途 exchange 最多等待 5 秒，超时取消本地请求；DELETE 最多 5 秒，关闭时另受调用方 deadline 限制。
+此计数与负载均衡 inFlight 独立，包含握手、探测和直接原始请求。Node 先关闭入站 HTTP，再释放 Registry 与任务存储。
+终止本地 HTTP 请求不等于取消下游异步 Task；移除副本后的 Task 仍由原有孤立任务机制处理。
+目前不自动恢复下游主动过期的 Session，也不实现完整 SDK 高层 Session/通知生命周期。
+不启用独立 GET SSE、自动重试或扩展 Host 回调，也未替换 Gateway 入站服务端和 MCP OAuth 身份层。
+JSON 握手仍限制为 1 MiB，普通 JSON/单个 SSE 事件限制为 32 MiB；事件验证遵循 SDK，不承诺容忍任意非 MCP 帧。
+
+Registry 生产文件按职责拆为约 130–270 行，测试按生命周期、请求、负载选择和并发拆分，共享夹具集中在 registry_test.go。
+
+`auth`/`oauthex` 面向 MCP OAuth Bearer 验证与受保护资源元数据，不负责管理账号登录。
+Gateway 现有身份模式还包含 trusted-gateway、内网身份、GoodCrew 元数据和部门映射，不能直接套用 RequireBearerToken 替换全部鉴权；
+后续接入时应在 OAuth 端口适配现有身份验证器，明确资源地址、授权服务器与 scope 后再发布受保护资源元数据。
+
+回归覆盖 JSON/SSE、并发请求、分页、HTTP/RPC 错误、Session 复用及 DELETE 释放、
+原始扩展请求/结果、握手上下文分离和取消/超时/关闭。SDK 升级时需重跑这些兼容测试。
+
+选择替代方案时记录：重复代码减少量、兼容性差异、维护状态与许可证、依赖规模、性能、错误/取消语义，以及可回退路径。MCP 范围控制、平台账号授权、任务副本亲和与部署期望状态属于平台业务，不能交由通用库自行决定。

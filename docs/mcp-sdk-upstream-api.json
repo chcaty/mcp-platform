@@ -1,0 +1,1324 @@
+{
+  "tasks": {
+    "commit": "899c1bbc869567670093face3591b39c28ce3219",
+    "modules": {
+      "core": [
+        {
+          "name": "isJsonValue",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "JsonValue",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "JsonValueCodec",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "ProtocolDecodeError",
+          "kind": "ClassDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "ProtocolDecodeErrorDetails",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "RuntimeCodec",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "runtimeCodecFromStandardSchema",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "RuntimeDecodeResult",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "StandardSchemaIssue",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "StandardSchemaPathSegment",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "SynchronousStandardSchema",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "TaskGeneration",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "taskId",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "TaskId",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "TaskSnapshot",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        },
+        {
+          "name": "toJsonValue",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/index.ts"
+        }
+      ],
+      "core/v1": [
+        {
+          "name": "CallToolAsTaskRequestV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "CallToolAsTaskRequestV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "callToolAsTaskV1",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/negotiation.ts"
+        },
+        {
+          "name": "CallToolRequestV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "CallToolRequestV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "CallToolResultV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "CallToolResultV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "CancelTaskRequestV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "CancelTaskRequestV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "CancelTaskResultV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "CancelTaskResultV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ContentBlockV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ContentBlockV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "CreateTaskResultV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "CreateTaskResultV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "GetTaskRequestV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "GetTaskRequestV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "GetTaskResultRequestV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "GetTaskResultRequestV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "GetTaskResultV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "GetTaskResultV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "hasTaskCancelCapabilityV1",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/negotiation.ts"
+        },
+        {
+          "name": "hasTaskListCapabilityV1",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/negotiation.ts"
+        },
+        {
+          "name": "hasTaskToolCallCapabilityV1",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/negotiation.ts"
+        },
+        {
+          "name": "isTaskEligibleMethodV1",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/negotiation.ts"
+        },
+        {
+          "name": "JsonRpcRequestIdV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "JsonRpcRequestIdV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ListTasksRequestV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ListTasksRequestV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ListTasksResultV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ListTasksResultV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ServerCapabilitiesV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ServerCapabilitiesV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ServerTaskCapabilitiesV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ServerTaskCapabilitiesV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "shouldCallToolAsTaskV1",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/negotiation.ts"
+        },
+        {
+          "name": "TaskEligibleMethodV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskEligibleMethodV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskMetadataV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskMetadataV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskResultV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskResultV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskStatusesV1",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskStatusNotificationV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskStatusNotificationV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskStatusV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskStatusV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskSupportV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskSupportV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "TaskV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ToolExecutionV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ToolExecutionV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ToolV1",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        },
+        {
+          "name": "ToolV1Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v1/schemas.ts"
+        }
+      ],
+      "core/v2": [
+        {
+          "name": "CallToolResultV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CallToolResultV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CancelledTaskV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CancelledTaskV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CancelTaskRequestV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CancelTaskRequestV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CancelTaskResultV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CancelTaskResultV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CLIENT_CAPABILITIES_META_KEY_V2",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ClientTaskCapabilityEnvelopeV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ClientTaskCapabilityEnvelopeV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CompletedTaskV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CompletedTaskV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ContentBlockV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ContentBlockV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "contributeTaskFilterV2",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "CreateMessageRequestV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CreateMessageRequestV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CreateMessageResultV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CreateMessageResultV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CreateTaskResultV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "CreateTaskResultV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "DetailedTaskV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "DetailedTaskV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ElicitRequestV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ElicitRequestV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ElicitResultV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ElicitResultV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ErrorV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ErrorV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "FailedTaskV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "FailedTaskV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "GetTaskRequestV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "GetTaskRequestV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "GetTaskResultV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "GetTaskResultV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "hasTaskClientCapabilityV2",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "hasTaskServerCapabilityV2",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "InputRequestsV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "InputRequestsV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "InputRequestV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "InputRequestV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "InputRequiredCallToolResultV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "InputRequiredCallToolResultV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "InputRequiredTaskV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "InputRequiredTaskV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "InputResponsesV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "InputResponsesV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "InputResponseV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "InputResponseV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "isCancelTaskRequestV2",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "isCreateTaskResultV2",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "isDetailedTaskV2",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "isGetTaskRequestV2",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "isTaskStatusNotificationV2",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "isTaskV2",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "isToolCallTaskResultV2",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "isUpdateTaskRequestV2",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "ListRootsRequestV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ListRootsRequestV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ListRootsResultV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ListRootsResultV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "readAcceptedTaskIdsV2",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "RequestIdV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "RequestIdV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ServerTaskCapabilityEnvelopeV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ServerTaskCapabilityEnvelopeV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskEligibleMethodV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskEligibleMethodV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TASKS_EXTENSION_ID_V2",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TasksExtensionCapabilityV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TasksExtensionCapabilityV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskStatusNotificationParamsV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskStatusNotificationParamsV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskStatusNotificationV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskStatusNotificationV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskStatusV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskStatusV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskSubscriptionAcknowledgedNotificationsV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskSubscriptionAcknowledgedNotificationsV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskSubscriptionNotificationsV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskSubscriptionNotificationsV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ToolV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "ToolV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "UpdateTaskRequestV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "UpdateTaskRequestV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "UpdateTaskResultV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "UpdateTaskResultV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "withTaskCapabilityV2",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/integration.ts"
+        },
+        {
+          "name": "WorkingTaskV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "WorkingTaskV2Schema",
+          "kind": "VariableDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        }
+      ],
+      "client": [
+        {
+          "name": "ApplicationCreateMessageResult",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ApplicationElicitContentValue",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ApplicationElicitResult",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ApplicationInputCallbacks",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ApplicationInputHandler",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ApplicationInputRequest",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ApplicationInputResult",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ApplicationListRootsResult",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ApplicationRoot",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ApplicationSamplingContentBlock",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ClientSessionPortOptions",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/sdk-client-adapter.ts"
+        },
+        {
+          "name": "ConnectedMcpSessionPort",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/port.ts"
+        },
+        {
+          "name": "createApplicationInputHandler",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/client/input-routing.ts"
+        },
+        {
+          "name": "createSessionPortFromClient",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/client/sdk-client-adapter.ts"
+        },
+        {
+          "name": "createTaskSessionEndpointId",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "createTaskSessionFromClient",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/client/sdk-client-adapter.ts"
+        },
+        {
+          "name": "CreateTaskSessionFromClientOptions",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/sdk-client-adapter.ts"
+        },
+        {
+          "name": "DispatchContext",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/port.ts"
+        },
+        {
+          "name": "DispatchError",
+          "kind": "ClassDeclaration",
+          "source": "packages/ext-tasks/src/client/port.ts"
+        },
+        {
+          "name": "DispatchOptions",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/port.ts"
+        },
+        {
+          "name": "IncomingServerRequest",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/port.ts"
+        },
+        {
+          "name": "InputCorrelationCandidate",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "InputCorrelationError",
+          "kind": "ClassDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "InputCorrelationFailureReason",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "JsonRpcResponse",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/port.ts"
+        },
+        {
+          "name": "JsonRpcResponseError",
+          "kind": "ClassDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "RawClientDispatch",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/sdk-client-adapter.ts"
+        },
+        {
+          "name": "ResolvedInputExchangeContext",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "resultFromTaskOutcome",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "SerializedTaskReference",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "SessionTaskCapabilities",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/port.ts"
+        },
+        {
+          "name": "TaskCancellationUnsupportedError",
+          "kind": "ClassDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskCancelledError",
+          "kind": "ClassDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskCapabilities",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskController",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskControllerOptions",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskEligibleMethodV2",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/core/v2/schemas.ts"
+        },
+        {
+          "name": "TaskEnabledSession",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskExecutionClosedError",
+          "kind": "ClassDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskExecutionEvent",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskFailedError",
+          "kind": "ClassDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskHandle",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskInputUpdateUnsupportedError",
+          "kind": "ClassDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskListPage",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskOptions",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskOutcome",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskPreference",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskRecoveryOptions",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskRecoveryOwnershipError",
+          "kind": "ClassDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskResultOptions",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskRetentionPolicy",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskRetentionUnsupportedError",
+          "kind": "ClassDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskSessionEndpointId",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskState",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskUpdatesAlreadyAcquiredError",
+          "kind": "ClassDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "TaskView",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "taskViewFromExecutionEvent",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ToolCallOptions",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "toolDeclaration",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ToolDeclaration",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "toolDeclarationFromMcpTool",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/client/sdk-client-adapter.ts"
+        },
+        {
+          "name": "ToolDeclarationProvider",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ToolExecution",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ToolExecutionCommon",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ToolExecutionSettlement",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "ToolExecutionSettleOptions",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "V2RequestFraming",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/sdk-client-adapter.ts"
+        },
+        {
+          "name": "withRelatedTaskMetadata",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        },
+        {
+          "name": "withTasks",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/client/session.ts"
+        },
+        {
+          "name": "WithTasksOptions",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/client/api.ts"
+        }
+      ],
+      "receiver": [
+        {
+          "name": "bindTaskReceiver",
+          "kind": "FunctionDeclaration",
+          "source": "packages/ext-tasks/src/receiver/index.ts"
+        },
+        {
+          "name": "TaskReceiverBinding",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/receiver/index.ts"
+        },
+        {
+          "name": "TaskReceiverCallback",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/receiver/index.ts"
+        },
+        {
+          "name": "TaskReceiverCallbackContext",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/receiver/index.ts"
+        },
+        {
+          "name": "TaskReceiverCapabilities",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/receiver/index.ts"
+        },
+        {
+          "name": "TaskReceiverErrorContext",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/receiver/index.ts"
+        },
+        {
+          "name": "TaskReceiverMethod",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/receiver/index.ts"
+        },
+        {
+          "name": "TaskReceiverOptions",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/receiver/index.ts"
+        },
+        {
+          "name": "TaskReceiverProtocolMethod",
+          "kind": "TypeAliasDeclaration",
+          "source": "packages/ext-tasks/src/receiver/index.ts"
+        },
+        {
+          "name": "TaskReceiverRequest",
+          "kind": "InterfaceDeclaration",
+          "source": "packages/ext-tasks/src/receiver/index.ts"
+        }
+      ]
+    }
+  },
+  "apps": {
+    "commit": "82221c0c8ce7661efa6771c9d461511b1650495f",
+    "modules": {
+      "server": [
+        {
+          "name": "EXTENSION_ID",
+          "kind": "VariableDeclaration",
+          "source": "src/server/index.ts"
+        },
+        {
+          "name": "getUiCapability",
+          "kind": "FunctionDeclaration",
+          "source": "src/server/index.ts"
+        },
+        {
+          "name": "LegacyToolCallback",
+          "kind": "TypeAliasDeclaration",
+          "source": "src/server/index.ts"
+        },
+        {
+          "name": "McpUiAppResourceConfig",
+          "kind": "InterfaceDeclaration",
+          "source": "src/server/index.ts"
+        },
+        {
+          "name": "McpUiAppToolConfig",
+          "kind": "InterfaceDeclaration",
+          "source": "src/server/index.ts"
+        },
+        {
+          "name": "McpUiReadResourceCallback",
+          "kind": "TypeAliasDeclaration",
+          "source": "src/server/index.ts"
+        },
+        {
+          "name": "McpUiReadResourceResult",
+          "kind": "TypeAliasDeclaration",
+          "source": "src/server/index.ts"
+        },
+        {
+          "name": "ReadResourceCallback",
+          "kind": "TypeAliasDeclaration",
+          "source": "src/server/index.ts"
+        },
+        {
+          "name": "registerAppResource",
+          "kind": "FunctionDeclaration",
+          "source": "src/server/index.ts"
+        },
+        {
+          "name": "registerAppTool",
+          "kind": "FunctionDeclaration",
+          "source": "src/server/index.ts"
+        },
+        {
+          "name": "RESOURCE_MIME_TYPE",
+          "kind": "VariableDeclaration",
+          "source": "src/constants.ts"
+        },
+        {
+          "name": "RESOURCE_URI_META_KEY",
+          "kind": "VariableDeclaration",
+          "source": "src/constants.ts"
+        },
+        {
+          "name": "ResourceMetadata",
+          "kind": "TypeAliasDeclaration",
+          "source": "node_modules/@modelcontextprotocol/server/dist/createMcpHandler-CLhGwQTn.d.mts"
+        },
+        {
+          "name": "ToolCallback",
+          "kind": "TypeAliasDeclaration",
+          "source": "node_modules/@modelcontextprotocol/server/dist/createMcpHandler-CLhGwQTn.d.mts"
+        },
+        {
+          "name": "ToolConfig",
+          "kind": "InterfaceDeclaration",
+          "source": "src/server/index.ts"
+        },
+        {
+          "name": "ZodRawShape",
+          "kind": "TypeAliasDeclaration",
+          "source": "src/server/index.ts"
+        }
+      ]
+    }
+  }
+}
