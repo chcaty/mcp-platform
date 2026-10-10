@@ -5,14 +5,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
+
+	"github.com/mcp-platform/manager/internal/logreader"
 )
 
 // LogSlice is one page of a job log.
-type LogSlice struct {
-	Lines []string `json:"lines"`
-	Total int      `json:"total"`
-}
+type LogSlice = logreader.Slice
 
 // ReadLog returns the last lines lines of a job log.
 func (m *Manager) ReadLog(ctx context.Context, id string, lines int) ([]string, error) {
@@ -31,47 +29,12 @@ func (m *Manager) ReadLog(ctx context.Context, id string, lines int) ([]string, 
 // (offset is ignored). Empty lines are filtered out. A missing log file is an
 // empty page, not an error.
 func (m *Manager) ReadLogSlice(ctx context.Context, id string, count int, mode string, offset int) (LogSlice, error) {
-	content, err := os.ReadFile(filepath.Join(m.logDirectory, id+".log"))
-	if err != nil {
-		return LogSlice{Lines: []string{}, Total: 0}, nil
-	}
-	normalized := strings.ReplaceAll(string(content), "\r\n", "\n")
-	parts := strings.Split(normalized, "\n")
-	lines := make([]string, 0, len(parts))
-	for _, line := range parts {
-		if line != "" {
-			lines = append(lines, line)
-		}
-	}
-	total := len(lines)
+	return logreader.Default.ReadSlice(ctx, filepath.Join(m.logDirectory, id+".log"), count, mode == "tail", offset)
+}
 
-	if mode == "tail" {
-		size := count
-		if size < 1 {
-			size = 1
-		}
-		start := len(lines) - size
-		if start < 0 {
-			start = 0
-		}
-		return LogSlice{Lines: lines[start:], Total: total}, nil
-	}
-
-	start := offset
-	if start < 0 {
-		start = 0
-	}
-	if start > len(lines) {
-		start = len(lines)
-	}
-	end := start + count
-	if end < start {
-		end = start
-	}
-	if end > len(lines) {
-		end = len(lines)
-	}
-	return LogSlice{Lines: lines[start:end], Total: total}, nil
+// ReadLogCursor reads a bounded byte page, including rotation and continuation metadata.
+func (m *Manager) ReadLogCursor(ctx context.Context, id string, count int, cursor logreader.Cursor) (logreader.Page, error) {
+	return logreader.Default.ReadCursor(ctx, filepath.Join(m.logDirectory, id+".log"), count, cursor)
 }
 
 // appendLog appends text to the job's log file. A build that runs but cannot

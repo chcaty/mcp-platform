@@ -170,6 +170,13 @@ func (api *ControlAPI) apiPipelineRetry(w http.ResponseWriter, r *http.Request) 
 	if !api.requireMCP(w, r, existing.McpID) {
 		return
 	}
+	targetID := existing.DeployID
+	if targetID == "" {
+		targetID = existing.McpID
+	}
+	if !api.requireDeploymentSecretScope(w, r, existing.RepoID, existing.McpID, targetID, existing.EnvOverrides) {
+		return
+	}
 	pipeline, err := manager.Retry(ctx, r.PathValue("id"))
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())

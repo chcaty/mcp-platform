@@ -1382,9 +1382,44 @@ export interface components {
             updatedAt?: string;
             error?: string;
             previousImage?: string;
+            /** @description Commit used for the runtime manifest; not an assertion of mutable image-tag provenance. */
+            manifestCommit?: string;
+            previousRevision?: components["schemas"]["DeploymentRevision"];
             runtime?: components["schemas"]["McpRuntimeSpec"];
             envOverrides?: components["schemas"]["DeploymentEnvOverrides"];
             endpoints?: components["schemas"]["McpEndpoint"][];
+        };
+        DeploymentRevision: {
+            repoId: string;
+            mcpId: string;
+            image: string;
+            digest?: string;
+            manifestCommit?: string;
+            runtime?: components["schemas"]["McpRuntimeSpec"];
+            envOverrides?: components["schemas"]["DeploymentEnvOverrides"];
+            endpoints?: components["schemas"]["McpEndpoint"][];
+        };
+        LogCursor: {
+            generation: string;
+            /** Format: int64 */
+            byteOffset: number;
+            lineOffset: number;
+        };
+        LogCursorPage: {
+            lines: string[];
+            cursor: components["schemas"]["LogCursor"];
+            hasMore: boolean;
+            reset?: boolean;
+            /** @description Join the first returned fragment to the preceding page's final line. */
+            continued?: boolean;
+            /** @description Trim exactly one trailing carriage return retained from the preceding partial line before joining this page. */
+            trimPreviousCR?: boolean;
+            /** @description The final line is incomplete and can continue on a later page. */
+            partial?: boolean;
+        };
+        LegacyLogPage: {
+            lines: string[];
+            total?: number;
         };
         ToolPublicationDraftBinding: {
             exposedName: components["schemas"]["Identifier"];
@@ -2353,7 +2388,12 @@ export interface operations {
     };
     listBuilds: {
         parameters: {
-            query?: never;
+            query?: {
+                repoId?: string;
+                mcpId?: string;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2408,7 +2448,15 @@ export interface operations {
     };
     getBuildLog: {
         parameters: {
-            query?: never;
+            query?: {
+                lines?: number;
+                /** @description Legacy nonempty-line offset; omit when using a byte cursor. */
+                offset?: number;
+                /** @description Selects bounded byte-cursor paging; start at zero without a generation. */
+                byteOffset?: number;
+                lineOffset?: number;
+                generation?: string;
+            };
             header?: never;
             path: {
                 buildId: components["parameters"]["BuildId"];
@@ -2417,7 +2465,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description Legacy lines or bounded byte-cursor page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyLogPage"] | components["schemas"]["LogCursorPage"];
+                };
+            };
+            400: components["responses"]["Error"];
         };
     };
     retryBuild: {
@@ -2436,7 +2493,14 @@ export interface operations {
     };
     listDeployments: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Requires repoId and mcpId; returns at most one newest non-stopped instance, falling back to the newest instance. */
+                current?: boolean;
+                repoId?: string;
+                mcpId?: string;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2533,7 +2597,15 @@ export interface operations {
     };
     getDeploymentLog: {
         parameters: {
-            query?: never;
+            query?: {
+                lines?: number;
+                /** @description Legacy nonempty-line offset; omit when using a byte cursor. */
+                offset?: number;
+                /** @description Selects bounded byte-cursor paging; start at zero without a generation. */
+                byteOffset?: number;
+                lineOffset?: number;
+                generation?: string;
+            };
             header?: never;
             path: {
                 deploymentId: components["parameters"]["DeploymentId"];
@@ -2542,7 +2614,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description Legacy lines or bounded byte-cursor page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyLogPage"] | components["schemas"]["LogCursorPage"];
+                };
+            };
+            400: components["responses"]["Error"];
         };
     };
     getDeploymentContainerLog: {

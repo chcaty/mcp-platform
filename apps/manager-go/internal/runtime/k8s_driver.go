@@ -188,13 +188,13 @@ func (d *KubernetesDriver) Deploy(ctx context.Context, input DeployInput) (Deplo
 		if err != nil && !apierrors.IsNotFound(err) {
 			return DeployResult{}, fmt.Errorf("reading deployment %s for resume: %w", name, err)
 		}
-		if err == nil && len(existing.Spec.Template.Spec.Containers) > 0 &&
-			existing.Spec.Template.Spec.Containers[0].Image == input.Image &&
+		if err == nil && deploymentMcpImage(existing) != "" &&
 			(input.ConfigRevision == "" || existing.Spec.Template.Annotations[configRevisionAnnotation] == input.ConfigRevision) &&
-			rolloutComplete(existing) && rolloutFailure(existing) == nil {
+			rolloutComplete(existing) && rolloutFailure(existing) == nil &&
+			d.resumeImageMatches(ctx, clientset, namespace, deploymentMcpImage(existing), input) {
 			url := k8sInternalURL(name, namespace, input.Runtime)
 			log(fmt.Sprintf("[deploy] resume: deployment/%s rollout complete, skipping re-apply", name))
-			return DeployResult{InternalURL: url}, nil
+			return DeployResult{InternalURL: url, Digest: d.deployedImageDigest(ctx, clientset, namespace, input)}, nil
 		}
 		log("[deploy] resume: rollout incomplete or changed, re-applying (idempotent)…")
 	}
@@ -229,7 +229,11 @@ func (d *KubernetesDriver) Deploy(ctx context.Context, input DeployInput) (Deplo
 		return DeployResult{}, err
 	}
 	log("[deploy] rollout complete, healthy at " + objects.internalURL)
-	return DeployResult{InternalURL: objects.internalURL}, nil
+	digest := d.deployedImageDigest(ctx, clientset, namespace, input)
+	if digest == "" {
+		log("[deploy] replicas did not report one registry manifest digest; future recovery uses the recorded image tag")
+	}
+	return DeployResult{InternalURL: objects.internalURL, Digest: digest}, nil
 }
 
 // Remove deletes the Deployment, Service and HorizontalPodAutoscaler of an

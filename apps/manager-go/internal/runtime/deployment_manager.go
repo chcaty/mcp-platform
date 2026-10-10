@@ -48,6 +48,9 @@ func NormalizeDeploymentsDocument(value DeploymentsDocument) DeploymentsDocument
 	if value.Deployments == nil {
 		value.Deployments = map[string]contracts.Deployment{}
 	}
+	for id, deployment := range value.Deployments {
+		value.Deployments[id] = sanitizeDeploymentRevision(deployment)
+	}
 	value.Version = 1
 	return value
 }
@@ -196,32 +199,30 @@ func deploymentServerURL(internalURL string, candidate deploymentServerCandidate
 
 // List returns every deployment, most recently updated first.
 func (m *DeploymentManager) List(ctx context.Context) ([]contracts.Deployment, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	deployments, err := database.ReadProjection(ctx, m.store, func(document DeploymentsDocument) []contracts.Deployment {
+		deployments := make([]contracts.Deployment, 0, len(document.Deployments))
+		for _, deployment := range document.Deployments {
+			deployments = append(deployments, sanitizeDeploymentRevision(deployment))
+		}
+		return deployments
+	})
+	if err != nil {
 		return nil, err
 	}
-	document := m.store.Get()
-	ids := sortedDeploymentIDs(document)
-	deployments := make([]contracts.Deployment, 0, len(ids))
-	for _, id := range ids {
-		deployments = append(deployments, document.Deployments[id])
-	}
-	sort.SliceStable(deployments, func(left, right int) bool {
-		return deploymentSortKey(deployments[left]) > deploymentSortKey(deployments[right])
-	})
+	sort.Slice(deployments, func(left, right int) bool { return newerDeployment(deployments[left], deployments[right]) })
 	return deployments, nil
 }
 
 // Get returns one deployment, or nil when it is unknown.
 func (m *DeploymentManager) Get(ctx context.Context, id string) (*contracts.Deployment, error) {
-	if _, err := m.store.Load(ctx); err != nil {
-		return nil, err
-	}
-	deployment, ok := m.store.Get().Deployments[id]
-	if !ok {
-		return nil, nil
-	}
-	result := deployment
-	return &result, nil
+	return database.ReadProjection(ctx, m.store, func(document DeploymentsDocument) *contracts.Deployment {
+		deployment, ok := document.Deployments[id]
+		if !ok {
+			return nil
+		}
+		deployment = sanitizeDeploymentRevision(deployment)
+		return &deployment
+	})
 }
 
 // FindByServerID resolves a gateway server id to its deployment, taking
@@ -235,12 +236,12 @@ func (m *DeploymentManager) FindByServerID(ctx context.Context, serverID string)
 	for _, id := range sortedDeploymentIDs(document) {
 		deployment := document.Deployments[id]
 		if deployment.ID == serverID {
-			result := deployment
+			result := sanitizeDeploymentRevision(deployment)
 			return &result, nil
 		}
 		for _, candidate := range deploymentServerCandidates(&deployment) {
 			if candidate.id == serverID {
-				result := deployment
+				result := sanitizeDeploymentRevision(deployment)
 				return &result, nil
 			}
 		}

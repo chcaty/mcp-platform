@@ -27,17 +27,20 @@ func (m *DeploymentManager) invalidateObservations(id string) uint64 {
 	return m.observationEpoch[id]
 }
 
-func (m *DeploymentManager) beginObservation(id string) (contracts.Deployment, uint64, bool) {
+func (m *DeploymentManager) beginObservation(ctx context.Context, id string) (contracts.Deployment, uint64, bool, error) {
 	m.observationMu.Lock()
 	defer m.observationMu.Unlock()
 	if m.activeOperations[id] {
-		return contracts.Deployment{}, 0, false
+		return contracts.Deployment{}, 0, false, nil
 	}
-	deployment, ok := m.store.Get().Deployments[id]
-	if !ok || deployment.State == contracts.DeploymentStopped {
-		return deployment, 0, false
+	deployment, err := m.Get(ctx, id)
+	if err != nil {
+		return contracts.Deployment{}, 0, false, err
 	}
-	return deployment, m.invalidateObservations(id), true
+	if deployment == nil || deployment.State == contracts.DeploymentStopped {
+		return contracts.Deployment{}, 0, false, nil
+	}
+	return *deployment, m.invalidateObservations(id), true, nil
 }
 
 // commitObservation never lets an observation started before a deploy, retry,
@@ -74,7 +77,10 @@ func (m *DeploymentManager) Reconcile(ctx context.Context) error {
 	}
 	var failures []error
 	for _, id := range sortedDeploymentIDs(m.store.Get()) {
-		deployment, epoch, ok := m.beginObservation(id)
+		deployment, epoch, ok, readErr := m.beginObservation(ctx, id)
+		if readErr != nil {
+			return readErr
+		}
 		if !ok {
 			continue
 		}
@@ -164,7 +170,10 @@ func (m *DeploymentManager) refreshPods(ctx context.Context, force bool, minInte
 
 	changed := false
 	for _, id := range sortedDeploymentIDs(m.store.Get()) {
-		deployment, epoch, ok := m.beginObservation(id)
+		deployment, epoch, ok, readErr := m.beginObservation(ctx, id)
+		if readErr != nil {
+			return false, readErr
+		}
 		if !ok {
 			continue
 		}

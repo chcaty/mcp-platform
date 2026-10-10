@@ -200,13 +200,13 @@ func TestObservationsSkipActiveOperations(t *testing.T) {
 
 func TestNewerObservationWins(t *testing.T) {
 	m := observeTestManager(t, &dmFakeDriver{deployResult: DeployResult{InternalURL: "http://live/mcp"}})
-	_, old, ok := m.beginObservation("weather")
-	if !ok {
-		t.Fatal("no old observation")
+	_, old, ok, err := m.beginObservation(t.Context(), "weather")
+	if err != nil || !ok {
+		t.Fatal("no old observation", err)
 	}
-	_, newer, ok := m.beginObservation("weather")
-	if !ok {
-		t.Fatal("no new observation")
+	_, newer, ok, err := m.beginObservation(t.Context(), "weather")
+	if err != nil || !ok {
+		t.Fatal("no new observation", err)
 	}
 	if applied, err := m.commitObservation(t.Context(), "weather", newer, func(d *contracts.Deployment) { d.InternalURL = "http://new/mcp" }); err != nil || !applied {
 		t.Fatalf("newer = %t, %v", applied, err)

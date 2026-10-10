@@ -67,6 +67,9 @@ func (api *ControlAPI) requireDeploymentSecretScope(w http.ResponseWriter, r *ht
 			apiError(w, http.StatusInternalServerError, err.Error())
 			return false
 		}
+		if previous != nil && !api.requireMCP(w, r, previous.McpID) {
+			return false
+		}
 		if previous != nil && previous.RepoID == repoID && previous.McpID == mcpID {
 			approved = previous.EnvOverrides
 		}

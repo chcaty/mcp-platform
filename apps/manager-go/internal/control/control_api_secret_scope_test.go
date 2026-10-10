@@ -12,6 +12,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/runtime"
 )
 
 func scopedSecretRequest(api *ControlAPI, role accounts.Role, method, path, body string) *httptest.ResponseRecorder {
@@ -117,5 +118,87 @@ func TestProjectEnvironmentBindingsRemainServiceAndNameScoped(t *testing.T) {
 	}
 	if !api.allowEnvSecrets(r, contracts.DeploymentEnvOverrides{"TOKEN": {Kind: "literal", Value: "project-value"}}, approved) {
 		t.Fatal("literal project setting rejected")
+	}
+}
+
+func TestPipelineRetryRevalidatesTargetAndHistoricalSecrets(t *testing.T) {
+	for _, foreign := range []bool{false, true} {
+		t.Run(map[bool]string{false: "removed secret", true: "reused target"}[foreign], func(t *testing.T) {
+			f := newAPIFixture(t, false)
+			f.api.accounts = &accounts.Service{}
+			manager := f.plane.Pipelines()
+			if _, err := manager.store.Load(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			mcp := "svc-1"
+			if foreign {
+				mcp = "demo"
+			}
+			_, err := manager.store.Mutate(context.Background(), func(doc *PipelinesDocument) error {
+				p := doc.Pipelines["pipe-1"]
+				p.McpID = mcp
+				p.DeployID = "dep-1"
+				p.RepoID = "repo-1"
+				p.Phase = contracts.PipelineFailed
+				if !foreign {
+					p.EnvOverrides = contracts.DeploymentEnvOverrides{"TOKEN": {Kind: "secret", SecretRef: "env:REVOKED"}}
+				}
+				doc.Pipelines["pipe-1"] = p
+				return nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := httptest.NewRequest("POST", "/api/pipelines/pipe-1/retry", nil)
+			r = r.WithContext(context.WithValue(r.Context(), accountContextKey{}, &accounts.Account{Role: accounts.RoleProject, MCPIDs: []string{mcp}}))
+			w := httptest.NewRecorder()
+			f.api.route.ServeHTTP(w, r)
+			if w.Code != http.StatusForbidden {
+				t.Fatalf("retry got%d %s", w.Code, w.Body.String())
+			}
+			items, err := manager.List(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(items) != 1 {
+				t.Fatal("rejected retry queued a new pipeline")
+			}
+		})
+	}
+}
+
+func TestCrossServiceRevisionIsPrivateAcrossHTTPViews(t *testing.T) {
+	f := newAPIFixture(t, false)
+	f.api.accounts = &accounts.Service{}
+	record := seededDeployment()
+	record.PreviousImage = "private-project-a:old"
+	record.PreviousRevision = &contracts.DeploymentRevision{RepoID: "private-project-a", McpID: "other-service", Image: record.PreviousImage, EnvOverrides: contracts.DeploymentEnvOverrides{"TOKEN": {Kind: "secret", SecretRef: "env:OTHER_PROJECT"}}}
+	path := filepath.Join(t.TempDir(), "deployments.json")
+	writeDocument(t, path, runtime.DeploymentsDocument{Version: 1, Deployments: map[string]contracts.Deployment{record.ID: record}})
+	f.plane.options.Deployments = runtime.NewDeploymentManager(runtime.DeploymentManagerOptions{Store: database.NewFileDocStore(path, runtime.CreateDefaultDeployments, runtime.NormalizeDeploymentsDocument), Driver: fakeDriver{}, Catalog: fakeCatalog{}, LogDirectory: t.TempDir()})
+	for _, path := range []string{"/api/deployments/dep-1", "/api/deployments", "/api/deployments?repoId=repo-1&limit=1", "/api/deployments?repoId=repo-1&mcpId=svc-1&current=true"} {
+		w := scopedSecretRequest(f.api, accounts.RoleProject, "GET", path, "")
+		if w.Code != 200 || !strings.Contains(w.Body.String(), "dep-1") {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
+		}
+		for _, private := range []string{"private-project-a", "OTHER_PROJECT", "other-service"} {
+			if strings.Contains(w.Body.String(), private) {
+				t.Fatalf("%s exposed %s", path, private)
+			}
+		}
+	}
+}
+
+func TestProjectRollbackCannotReviveRemovedSecretBinding(t *testing.T) {
+	f := newAPIFixture(t, false)
+	f.api.accounts = &accounts.Service{}
+	record := seededDeployment()
+	record.PreviousRevision = &contracts.DeploymentRevision{RepoID: record.RepoID, McpID: record.McpID, Image: record.PreviousImage, EnvOverrides: contracts.DeploymentEnvOverrides{"TOKEN": {Kind: "secret", SecretRef: "env:REVOKED"}}}
+	path := filepath.Join(t.TempDir(), "deployments.json")
+	writeDocument(t, path, runtime.DeploymentsDocument{Version: 1, Deployments: map[string]contracts.Deployment{record.ID: record}})
+	f.plane.options.Deployments = runtime.NewDeploymentManager(runtime.DeploymentManagerOptions{Store: database.NewFileDocStore(path, runtime.CreateDefaultDeployments, runtime.NormalizeDeploymentsDocument), Driver: fakeDriver{}, Catalog: fakeCatalog{}, LogDirectory: t.TempDir()})
+	w := scopedSecretRequest(f.api, accounts.RoleProject, "POST", "/api/deployments/dep-1/rollback", "")
+	if w.Code != 403 {
+		t.Fatalf("rollback: %d %s", w.Code, w.Body.String())
 	}
 }

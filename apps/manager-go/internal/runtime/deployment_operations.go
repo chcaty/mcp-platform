@@ -75,20 +75,30 @@ func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (
 	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
 		previous, ok := document.Deployments[id]
 		deployment := contracts.Deployment{
-			ID:         id,
-			RepoID:     options.RepoID,
-			McpID:      options.McpID,
-			Image:      image,
-			Driver:     m.driver.Kind(),
-			Namespace:  namespace,
-			State:      contracts.DeploymentStarting,
-			Runtime:    &runtimeSpec,
-			DeployedAt: now,
-			UpdatedAt:  now,
+			ID:             id,
+			RepoID:         options.RepoID,
+			McpID:          options.McpID,
+			Image:          image,
+			ManifestCommit: entry.Commit,
+			Driver:         m.driver.Kind(),
+			Namespace:      namespace,
+			State:          contracts.DeploymentStarting,
+			Runtime:        &runtimeSpec,
+			DeployedAt:     now,
+			UpdatedAt:      now,
 		}
 		if ok {
 			deployment.DeployedAt = platform.FirstNonEmpty(previous.DeployedAt, now)
-			deployment.PreviousImage = previous.Image
+			// A custom instance ID can be reassigned by an administrator. Do not
+			// expose or retain the other service's configuration or image history.
+			if previous.RepoID == deployment.RepoID && previous.McpID == deployment.McpID {
+				previous = sanitizeDeploymentRevision(previous)
+				deployment.PreviousRevision = rollbackRevisionFor(previous)
+				deployment.PreviousImage = previous.Image
+				if deployment.PreviousRevision != nil {
+					deployment.PreviousImage = deployment.PreviousRevision.Image
+				}
+			}
 		}
 		if len(options.EnvOverrides) > 0 {
 			deployment.EnvOverrides = cloneDeploymentEnvOverrides(options.EnvOverrides)
@@ -125,9 +135,11 @@ func (m *DeploymentManager) deployRecorded(
 	if err != nil {
 		return m.failDeployment(ctx, id, err)
 	}
+	recorded := m.store.Get().Deployments[id]
+	runtimeImage := imageWithDigest(image, recorded.Digest)
 	result, deployErr := m.driver.Deploy(ctx, DeployInput{
 		ID:             id,
-		Image:          image,
+		Image:          runtimeImage,
 		Runtime:        resolvedRuntime,
 		Network:        m.network,
 		Namespace:      m.driverNamespace,
@@ -144,6 +156,9 @@ func (m *DeploymentManager) deployRecorded(
 			return nil
 		}
 		current.State = contracts.DeploymentHealthy
+		if validManifestDigest(result.Digest) {
+			current.Digest = result.Digest
+		}
 		current.InternalURL = result.InternalURL
 		current.ContainerID = result.ContainerID
 		current.UpdatedAt = deploymentTimestamp()
@@ -157,7 +172,7 @@ func (m *DeploymentManager) deployRecorded(
 	return m.getOrThrow(ctx, id)
 }
 
-// Rollback redeploys the previous image of an existing deployment. It is a
+// Rollback restores the previous image and unresolved runtime revision. It is a
 // no-op (returning the current record) when there is nothing to roll back to.
 func (m *DeploymentManager) Rollback(ctx context.Context, id string) (*contracts.Deployment, error) {
 	var deployment *contracts.Deployment
@@ -174,10 +189,28 @@ func (m *DeploymentManager) rollback(ctx context.Context, id string) (*contracts
 	if err != nil {
 		return nil, err
 	}
-	if deployment == nil || deployment.PreviousImage == "" {
+	if deployment == nil {
+		return nil, nil
+	}
+	if previous := deployment.PreviousRevision; previous != nil {
+		// The API authorizes the current service. A reused custom deployment ID
+		// must not turn rollback into permission to operate on a different MCP.
+		if previous.RepoID != deployment.RepoID || previous.McpID != deployment.McpID {
+			return nil, fmt.Errorf("deployment %s previous revision belongs to a different repository or MCP", id)
+		}
+		if previous.Runtime == nil {
+			return nil, fmt.Errorf("deployment %s previous revision has no runtime spec", id)
+		}
+		return m.deployImage(ctx, id, previous.Image, previous.Runtime, deployment.Image, false, previous.EnvOverrides, previous)
+	}
+	if deployment.PreviousImage == "" {
 		return deployment, nil
 	}
-	return m.deployImage(ctx, id, deployment.PreviousImage, deployment.Runtime, deployment.PreviousImage, false, deployment.EnvOverrides)
+	// Records from before revision persistence cannot reconstruct older runtime
+	// configuration or a missing image digest. Preserve the legacy behavior,
+	// and disclose the reduced guarantee in the operation log.
+	m.appendOperationLog(id, "[deploy] legacy rollback: previous runtime revision and digest are unavailable; using current runtime configuration and the recorded image tag")
+	return m.deployImage(ctx, id, deployment.PreviousImage, deployment.Runtime, deployment.PreviousImage, false, deployment.EnvOverrides, nil)
 }
 
 // Retry re-runs a failed deploy from where it stopped, using resume semantics
@@ -205,7 +238,7 @@ func (m *DeploymentManager) retry(ctx context.Context, id string) (*contracts.De
 	if previousImage == "" {
 		previousImage = deployment.Image
 	}
-	return m.deployImage(ctx, id, deployment.Image, deployment.Runtime, previousImage, true, deployment.EnvOverrides)
+	return m.deployImage(ctx, id, deployment.Image, deployment.Runtime, previousImage, true, deployment.EnvOverrides, revisionFor(*deployment))
 }
 
 // deployImage redeploys a recorded image for an existing deployment, preserving
@@ -219,6 +252,7 @@ func (m *DeploymentManager) deployImage(
 	previousImage string,
 	resume bool,
 	envOverrides contracts.DeploymentEnvOverrides,
+	revision *contracts.DeploymentRevision,
 ) (*contracts.Deployment, error) {
 	if _, err := m.store.Load(ctx); err != nil {
 		return nil, err
@@ -259,6 +293,20 @@ func (m *DeploymentManager) deployImage(
 		deployment.DeployedAt = platform.FirstNonEmpty(previous.DeployedAt, now)
 		if len(previous.Endpoints) > 0 {
 			deployment.Endpoints = cloneDeploymentEndpoints(previous.Endpoints)
+		}
+	}
+	if revision != nil {
+		deployment.RepoID = revision.RepoID
+		deployment.McpID = revision.McpID
+		deployment.Digest = revision.Digest
+		deployment.ManifestCommit = revision.ManifestCommit
+		deployment.Endpoints = cloneDeploymentEndpoints(revision.Endpoints)
+	}
+	if previous != nil {
+		if resume {
+			deployment.PreviousRevision = previous.PreviousRevision
+		} else {
+			deployment.PreviousRevision = revisionFor(*previous)
 		}
 	}
 	if deployment.McpID == "" {

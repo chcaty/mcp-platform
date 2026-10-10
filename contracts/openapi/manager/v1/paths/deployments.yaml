@@ -2,6 +2,19 @@
   get:
     summary: List builds
     operationId: listBuilds
+    parameters:
+      - in: query
+        name: repoId
+        schema: {type: string, maxLength: 256}
+      - in: query
+        name: mcpId
+        schema: {type: string, maxLength: 256}
+      - in: query
+        name: limit
+        schema: {type: integer, minimum: 1, maximum: 1000, default: 100}
+      - in: query
+        name: offset
+        schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
     responses:
       "200":
         description: Build jobs.
@@ -40,9 +53,35 @@
   get:
     summary: Get a build log
     operationId: getBuildLog
+    parameters:
+      - in: query
+        name: lines
+        schema: {type: integer, minimum: 1, maximum: 1000, default: 200}
+      - in: query
+        name: offset
+        description: Legacy nonempty-line offset; omit when using a byte cursor.
+        schema: {type: integer, minimum: 0}
+      - in: query
+        name: byteOffset
+        description: Selects bounded byte-cursor paging; start at zero without a generation.
+        schema: {type: integer, format: int64, minimum: 0}
+      - in: query
+        name: lineOffset
+        schema: {type: integer, minimum: 0, default: 0}
+      - in: query
+        name: generation
+        schema: {type: string, maxLength: 128}
     responses:
       "200":
-        $ref: ../openapi.yaml#/components/responses/JsonObject
+        description: Legacy lines or bounded byte-cursor page.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: ../openapi.yaml#/components/schemas/LegacyLogPage
+                - $ref: ../openapi.yaml#/components/schemas/LogCursorPage
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
 /builds/{buildId}/retry:
   parameters:
     - $ref: ../openapi.yaml#/components/parameters/BuildId
@@ -56,6 +95,23 @@
   get:
     summary: List deployments
     operationId: listDeployments
+    parameters:
+      - in: query
+        name: current
+        description: Requires repoId and mcpId; returns at most one newest non-stopped instance, falling back to the newest instance.
+        schema: {type: boolean, default: false}
+      - in: query
+        name: repoId
+        schema: {type: string, maxLength: 256}
+      - in: query
+        name: mcpId
+        schema: {type: string, maxLength: 256}
+      - in: query
+        name: limit
+        schema: {type: integer, minimum: 1, maximum: 1000, default: 100}
+      - in: query
+        name: offset
+        schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
     responses:
       "200":
         description: Deployments.
@@ -118,9 +174,35 @@
   get:
     summary: Get deployment workflow logs
     operationId: getDeploymentLog
+    parameters:
+      - in: query
+        name: lines
+        schema: {type: integer, minimum: 1, maximum: 1000, default: 200}
+      - in: query
+        name: offset
+        description: Legacy nonempty-line offset; omit when using a byte cursor.
+        schema: {type: integer, minimum: 0}
+      - in: query
+        name: byteOffset
+        description: Selects bounded byte-cursor paging; start at zero without a generation.
+        schema: {type: integer, format: int64, minimum: 0}
+      - in: query
+        name: lineOffset
+        schema: {type: integer, minimum: 0, default: 0}
+      - in: query
+        name: generation
+        schema: {type: string, maxLength: 128}
     responses:
       "200":
-        $ref: ../openapi.yaml#/components/responses/JsonObject
+        description: Legacy lines or bounded byte-cursor page.
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: ../openapi.yaml#/components/schemas/LegacyLogPage
+                - $ref: ../openapi.yaml#/components/schemas/LogCursorPage
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
 /deployments/{deploymentId}/container-log:
   parameters:
     - $ref: ../openapi.yaml#/components/parameters/DeploymentId

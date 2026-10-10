@@ -28,6 +28,24 @@ func (api *ControlAPI) apiBuilds(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	if r.Method == http.MethodGet {
+		query, err := parseHistoryQuery(r.URL.Query())
+		if err != nil {
+			apiError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if query.current {
+			apiError(w, http.StatusBadRequest, "current lookup is only available for deployments")
+			return
+		}
+		if query.paged {
+			items, err := manager.ListPage(ctx, query.repoID, query.mcpID, query.limit, query.offset, func(mcpID string) bool { return api.allowsMCP(r, mcpID) })
+			if err != nil {
+				apiError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			apiWriteJSON(w, http.StatusOK, items)
+			return
+		}
 		jobs, err := manager.List(ctx)
 		if err != nil {
 			apiError(w, http.StatusInternalServerError, err.Error())
@@ -123,6 +141,19 @@ func (api *ControlAPI) apiBuildLog(w http.ResponseWriter, r *http.Request) {
 	}
 	values := r.URL.Query()
 	lines := apiQueryLines(values, "lines", 200, 0)
+	if cursor, present, err := parseLogCursor(values); present {
+		if err != nil {
+			apiError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		page, err := manager.ReadLogCursor(ctx, id, lines, cursor)
+		if err != nil {
+			apiError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		apiWriteJSON(w, http.StatusOK, page)
+		return
+	}
 	if offset, present := apiQueryOffset(values); present {
 		slice, err := manager.ReadLogSlice(ctx, id, lines, "offset", offset)
 		if err != nil {

@@ -1,19 +1,25 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import { BookOpen, Boxes, Hammer, RefreshCw, Rocket, Settings2 } from "lucide-react";
-import { useApi } from "../../api";
+import { apiErrorMessage, useApi } from "../../api";
+import { createSelectionRequests } from "../../selection-requests";
 import { primaryTabClass, primaryTabCountClass, primaryTabListClass } from "../../components/common";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
 import type { BuildJob, CatalogMcp, Deployment, DeploymentEnvOverrides, Pipeline, RepositoryView } from "../../model";
 import { BuildsPanel } from "./builds-panel";
+import { createDeploymentWatch } from "./deployment-watch";
 import { DeploymentsPanel } from "./deployments-panel";
-import type { LogSlice } from "./log-tailing";
+import { logQuery, type ByteLogCursor, type LogSlice } from "./log-tailing";
+import { HistoryPagination } from "./history-pagination";
 import { McpPublishDialog } from "./mcp-publish-dialog";
 import { McpWorkspace } from "./mcp-workspace";
 import { RepositorySpecDialog } from "./repository-spec-dialog";
 import { sourceRevisionState } from "./source-revision";
 import { TaskDialog, type WatchTask } from "./task-dialog";
+
+const BUILD_PAGE_SIZE = 50;
+const DEPLOYMENT_PAGE_SIZE = 100;
 
 const MEMORY_PATTERN = /^\d+(\.\d+)?[kmg]$/i;
 
@@ -93,6 +99,21 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   const api = useApi();
   const [builds, setBuilds] = useState<BuildJob[]>([]);
   const [deployments, setDeployments] = useState<Deployment[]>([]);
+  const [buildHistory, setBuildHistory] = useState<BuildJob[]>([]);
+  const [deploymentHistory, setDeploymentHistory] = useState<Deployment[]>([]);
+  const [buildPaging, setBuildPaging] = useState({ repoId, page: 0 });
+  const [deploymentPaging, setDeploymentPaging] = useState({ repoId, page: 0 });
+  const buildPage = buildPaging.repoId === repoId ? buildPaging.page : 0;
+  const deploymentPage = deploymentPaging.repoId === repoId ? deploymentPaging.page : 0;
+  const [runtimeBusy, setRuntimeBusy] = useState(false);
+  const [runtimeError, setRuntimeError] = useState<string>();
+  const [runtimeRepo, setRuntimeRepo] = useState<string>();
+  const runtimeRequests = useRef(createSelectionRequests());
+  const runtimeRequest = useRef<{ key: string; controller: AbortController; promise: Promise<void> } | undefined>(undefined);
+  const runtimeKey = `${repoId ?? ""}:${buildPage}:${deploymentPage}`;
+  runtimeRequests.current.select(runtimeKey);
+  const currentRuntimeKey = useRef(runtimeKey);
+  currentRuntimeKey.current = runtimeKey;
 
   // MCP master-detail state within the "mcps" tab.
   const [selectedMcpId, setSelectedMcpId] = useState<string>();
@@ -100,6 +121,9 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   // The publish panel is a modal (same 880×620 box as the log dialogs) rather
   // than an inline expansion under the roster.
   const [publishOpen, setPublishOpen] = useState(false);
+  const [publishLoading, setPublishLoading] = useState(false);
+  const publishRequests = useRef(createSelectionRequests());
+  const publishController = useRef<AbortController | undefined>(undefined);
 
   const [deployTag, setDeployTag] = useState("");
   const [deployCpus, setDeployCpus] = useState("");
@@ -117,36 +141,75 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   // even when it watches the same instance id.
   const [taskSeq, setTaskSeq] = useState(0);
 
-  const loadRuntime = useCallback(async () => {
-    try {
-      const [jobs, instances] = await Promise.all([
-        api<BuildJob[]>("/api/builds"),
-        api<Deployment[]>("/api/deployments"),
-      ]);
-      setBuilds(jobs);
-      setDeployments(instances);
-      setError(undefined);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    }
-  }, [api]);
+  const loadRuntime = useCallback((): Promise<void> => {
+    if (!repoId || currentRuntimeKey.current !== runtimeKey) return Promise.resolve();
+    if (runtimeRequest.current?.key === runtimeKey) return runtimeRequest.current.promise;
+    runtimeRequest.current?.controller.abort();
+    const controller = new AbortController();
+    const isCurrent = runtimeRequests.current.begin();
+    setRuntimeBusy(true);
+    const promise = (async () => {
+      try {
+        const query = (limit: number, page: number) => `repoId=${encodeURIComponent(repoId)}&limit=${limit}&offset=${page * limit}`;
+        // Overview always uses the newest bounded window. Browsing an older
+        // history page must not replace the service's known current detail.
+        const newestBuilds = api<BuildJob[]>(`/api/builds?${query(BUILD_PAGE_SIZE, 0)}`, { signal: controller.signal });
+        const newestDeployments = api<Deployment[]>(`/api/deployments?${query(DEPLOYMENT_PAGE_SIZE, 0)}`, { signal: controller.signal });
+        const [jobs, instances, jobPage, instancePage] = await Promise.all([
+          newestBuilds, newestDeployments,
+          buildPage === 0 ? newestBuilds : api<BuildJob[]>(`/api/builds?${query(BUILD_PAGE_SIZE, buildPage)}`, { signal: controller.signal }),
+          deploymentPage === 0 ? newestDeployments : api<Deployment[]>(`/api/deployments?${query(DEPLOYMENT_PAGE_SIZE, deploymentPage)}`, { signal: controller.signal }),
+        ]);
+        if (!isCurrent()) return;
+        setBuilds(jobs);
+        setDeployments(instances);
+        setBuildHistory(jobPage);
+        setDeploymentHistory(instancePage);
+        setRuntimeRepo(repoId);
+        setRuntimeError(undefined);
+      } catch (reason) {
+        if (isCurrent()) setRuntimeError(apiErrorMessage(reason));
+      } finally {
+        if (isCurrent()) setRuntimeBusy(false);
+        if (runtimeRequest.current?.controller === controller) runtimeRequest.current = undefined;
+      }
+    })();
+    runtimeRequest.current = { key: runtimeKey, controller, promise };
+    return promise;
+  }, [api, repoId, buildPage, deploymentPage, runtimeKey]);
 
   const hasActiveRuntime = builds.some((job) => ["queued", "building", "pushing"].includes(job.phase)) || deployments.some((item) => item.state === "starting");
+  const runtimePollMs = useRef(12_000);
+  runtimePollMs.current = hasActiveRuntime ? 2_500 : 12_000;
 
   useEffect(() => {
-    void loadRuntime();
-    const interval = hasActiveRuntime ? 2_500 : 12_000;
-    const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void loadRuntime();
-    }, interval);
-    return () => clearInterval(timer);
-  }, [hasActiveRuntime, loadRuntime]);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async (initial = false) => {
+      if (initial || document.visibilityState === "visible") await loadRuntime();
+      if (!cancelled) timer = setTimeout(() => void tick(), runtimePollMs.current);
+    };
+    void tick(true);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      runtimeRequests.current.invalidate();
+      runtimeRequest.current?.controller.abort();
+      runtimeRequest.current = undefined;
+    };
+  }, [loadRuntime]);
 
   const selected = repos.find((entry) => entry.spec.id === repoId);
 
   const repoMcps: CatalogMcp[] = useMemo(() => selected?.checkout?.mcps ?? [], [selected]);
+  const currentCatalog = useRef(repoMcps);
+  currentCatalog.current = repoMcps;
   const repoBuilds = useMemo(() => builds.filter((job) => job.repoId === repoId).slice(0, 50), [builds, repoId]);
   const repoDeployments = useMemo(() => deployments.filter((item) => item.repoId === repoId), [deployments, repoId]);
+  const visibleBuilds = buildHistory.filter((item) => item.repoId === repoId);
+  const visibleDeployments = deploymentHistory.filter((item) => item.repoId === repoId);
+  const buildsComplete = runtimeRepo === repoId && !runtimeError && repoBuilds.length < BUILD_PAGE_SIZE;
+  const deploymentsComplete = runtimeRepo === repoId && !runtimeError && repoDeployments.length < DEPLOYMENT_PAGE_SIZE;
   const currentCommit = selected?.checkout?.commit;
   const mcpById = useMemo(() => new Map(repoMcps.map((mcp) => [mcp.id, mcp])), [repoMcps]);
   const completedCurrentBuilds = useMemo(() => repoBuilds.filter((job) => sourceRevisionState(mcpById.get(job.mcpId), job) === "current"), [repoBuilds, mcpById]);
@@ -166,17 +229,35 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   // The edited deploy id: fall back to the yml-derived MCP id when cleared/changed-back.
   const activeDeployId = mcpIdDraft.trim() || selectedMcp?.id || "";
 
-  const openPublish = (mcp: CatalogMcp) => {
-    const previous = repoDeployments.find((item) => item.mcpId === mcp.id && item.state !== "stopped")
-      ?? repoDeployments.find((item) => item.mcpId === mcp.id);
+  const openPublish = async (mcp: CatalogMcp, tag?: string) => {
+    if (!repoId) return;
+    publishController.current?.abort();
+    const controller = new AbortController();
+    publishController.current = controller;
+    publishRequests.current.select(`${repoId}:${mcp.id}`);
+    const isCurrent = publishRequests.current.begin();
     setSelectedMcpId(mcp.id);
-    setMcpIdDraft(previous?.id ?? mcp.id);
-    setDeployCpus(previous?.runtime?.docker?.resources?.cpus ? String(previous.runtime.docker.resources.cpus) : "");
-    setDeployMemory(previous?.runtime?.docker?.resources?.memory ?? "");
-    setDeployVolumeSizes(deployedVolumeSizes(previous?.runtime?.docker?.volumes));
-    setDeployEnvOverrides(structuredClone(previous?.envOverrides ?? {}));
-    setDeployTag(repoBuilds.find((job) => job.mcpId === mcp.id && sourceRevisionState(mcp, job) === "current")?.tag ?? "");
-    setPublishOpen(true);
+    setPublishLoading(true);
+    setError(undefined);
+    try {
+      // A bounded history page cannot prove that no older/custom-ID instance
+      // exists. Resolve this service before prefilling resource/env settings.
+      const instances = await api<Deployment[]>(`/api/deployments?repoId=${encodeURIComponent(repoId)}&mcpId=${encodeURIComponent(mcp.id)}&current=true`, { signal: controller.signal });
+      if (!isCurrent() || !currentCatalog.current.some((item) => item.id === mcp.id && item.repoId === repoId)) return;
+      if (instances.some((item) => item.repoId !== repoId || item.mcpId !== mcp.id)) throw new Error("部署配置查询返回了其他服务的记录，请刷新后重试。");
+      const previous = instances[0];
+      setMcpIdDraft(previous?.id ?? mcp.id);
+      setDeployCpus(previous?.runtime?.docker?.resources?.cpus ? String(previous.runtime.docker.resources.cpus) : "");
+      setDeployMemory(previous?.runtime?.docker?.resources?.memory ?? "");
+      setDeployVolumeSizes(deployedVolumeSizes(previous?.runtime?.docker?.volumes));
+      setDeployEnvOverrides(structuredClone(previous?.envOverrides ?? {}));
+      setDeployTag(tag ?? repoBuilds.find((job) => job.mcpId === mcp.id && sourceRevisionState(mcp, job) === "current")?.tag ?? "");
+      setPublishOpen(true);
+    } catch (reason) {
+      if (isCurrent()) setError(`无法读取现有部署配置：${apiErrorMessage(reason)}`);
+    } finally {
+      if (isCurrent()) setPublishLoading(false);
+    }
   };
 
   // Keep the MCP roster selection valid when the repository (or its scan) changes.
@@ -201,7 +282,17 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   const dismissSyncNotice = useCallback(() => setSyncNotice(undefined), []);
   // Switching repositories (or losing the selected MCP from the scan) must not
   // leave a publish dialog pointing at another repository's service.
-  useEffect(() => setPublishOpen(false), [repoId]);
+  useEffect(() => {
+    setPublishOpen(false);
+    setPublishLoading(false);
+    return () => {
+      publishRequests.current.invalidate();
+      publishController.current?.abort();
+    };
+  }, [repoId]);
+  useEffect(() => {
+    if (publishOpen && !repoMcps.some((mcp) => mcp.id === selectedMcpId)) setPublishOpen(false);
+  }, [publishOpen, repoMcps, selectedMcpId]);
 
   const withError = async (action: () => Promise<void>) => {
     setBusy(true); setError(undefined);
@@ -250,7 +341,23 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
     }
   };
 
-  const fail = (reason: unknown): string => reason instanceof Error ? reason.message : String(reason);
+  const fail = apiErrorMessage;
+  const deploymentRequest = useRef(0);
+
+  // The synchronous POST owns completion. GET can still expose the previous
+  // run during Git sync, so every deploy/rollback/retry carries its own gate.
+  const startDeployment = (id: string, title: string, path: string, options: RequestInit = {}) => {
+    const request = ++deploymentRequest.current;
+    setBusy(true); setError(undefined);
+    const completion = api<Deployment>(path, { ...options, method: "POST" });
+    setTask(createDeploymentWatch(id, title, completion));
+    void completion.catch((reason) => {
+      if (request === deploymentRequest.current) setError(fail(reason));
+    }).finally(() => {
+      if (request === deploymentRequest.current) setBusy(false);
+      void loadRuntime();
+    });
+  };
 
   /**
    * Reject a deploy whose declared volume size cannot be parsed. The dialog
@@ -286,12 +393,9 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
     const watchId = id ?? selectedMcp.id;
     const resources = parseResources(deployCpus, deployMemory);
     const volumeSizes = parsedVolumeSizes.sizes;
-    setBusy(true); setError(undefined);
-    setTask({ kind: "deploy", id: watchId, title: `部署 ${selectedMcp.displayName ?? selectedMcp.id} @ ${deployTag.trim()}` });
-    void api<Deployment>("/api/deployments", {
+    startDeployment(watchId, `部署 ${selectedMcp.displayName ?? selectedMcp.id} @ ${deployTag.trim()}`, "/api/deployments", {
       method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id, tag: deployTag.trim(), ...(id ? { id } : {}), ...(resources ? { resources } : {}), ...(volumeSizes ? { volumeSizes } : {}), ...(Object.keys(deployEnvOverrides).length ? { envOverrides: deployEnvOverrides } : {}) }),
-    }).catch((reason) => { setError(fail(reason)); setTask(undefined); })
-      .finally(() => { setBusy(false); void loadRuntime(); });
+    });
   };
 
   const pipelineMcp = () => {
@@ -317,8 +421,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   const deployBuild = (job: BuildJob) => {
     const mcp = repoMcps.find((item) => item.id === job.mcpId);
     if (!mcp) { setError(`当前仓库中找不到 MCP “${job.mcpId}”，无法配置部署。`); return; }
-    openPublish(mcp);
-    setDeployTag(job.tag);
+    void openPublish(mcp, job.tag);
   };
 
   /**
@@ -326,17 +429,12 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
    * it asks for the lines *after* the ones it already has; the reply carries the
    * file's total line count so a replaced log can be detected.
    */
-  const readBuildLog = (jobId: string, offset: number): Promise<LogSlice> =>
-    api<{ lines?: string[]; total?: number }>(`/api/builds/${encodeURIComponent(jobId)}/log?lines=400&offset=${offset}`)
-      .then((value) => ({ lines: Array.isArray(value.lines) ? value.lines : [], total: value.total ?? 0 }));
+  const readBuildLog = (jobId: string, offset: number, cursor?: ByteLogCursor, signal?: AbortSignal): Promise<LogSlice> =>
+    api<LogSlice>(`/api/builds/${encodeURIComponent(jobId)}/log?${logQuery(offset, cursor, 400)}`, { signal });
 
   const act = (action: "rollback" | "remove", id: string) => {
     if (action === "rollback") {
-      setBusy(true); setError(undefined);
-      setTask({ kind: "deploy", id, title: `回滚 ${id}` });
-      void api(`/api/deployments/${encodeURIComponent(id)}/rollback`, { method: "POST" })
-        .catch((reason) => { setError(fail(reason)); setTask(undefined); })
-        .finally(() => { setBusy(false); void loadRuntime(); });
+      startDeployment(id, `回滚 ${id}`, `/api/deployments/${encodeURIComponent(id)}/rollback`);
       return;
     }
     return withError(async () => {
@@ -348,15 +446,15 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   /** “重试” from a failed run dialog, resuming from the failure point. */
   const retryTask = () => {
     if (!task) return;
+    if (task.kind === "deploy") {
+      startDeployment(task.id, task.title, `/api/deployments/${encodeURIComponent(task.id)}/retry`);
+      return;
+    }
     setBusy(true); setError(undefined);
     const run = async (): Promise<WatchTask> => {
       if (task.kind === "build") {
         const job = await api<BuildJob>(`/api/builds/${encodeURIComponent(task.id)}/retry`, { method: "POST" });
         return { kind: "build", id: job.id, title: task.title };
-      }
-      if (task.kind === "deploy") {
-        await api<Deployment>(`/api/deployments/${encodeURIComponent(task.id)}/retry`, { method: "POST" });
-        return { ...task };
       }
       const pipeline = await api<Pipeline>(`/api/pipelines/${encodeURIComponent(task.id)}/retry`, { method: "POST" });
       return { kind: "pipeline", id: pipeline.id, title: task.title };
@@ -382,16 +480,11 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
 
   /** Retry a failed deployment from where it stopped (container kept if it runs the same image). */
   const retryDeployment = (item: Deployment) => {
-    setBusy(true); setError(undefined);
-    setTask({ kind: "deploy", id: item.id, title: `重试部署 ${item.id}` });
-    setTaskSeq((seq) => seq + 1);
-    void api<Deployment>(`/api/deployments/${encodeURIComponent(item.id)}/retry`, { method: "POST" })
-      .catch((reason) => { setError(fail(reason)); setTask(undefined); })
-      .finally(() => { setBusy(false); void loadRuntime(); });
+    startDeployment(item.id, `重试部署 ${item.id}`, `/api/deployments/${encodeURIComponent(item.id)}/retry`);
   };
 
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-[1024px]:overflow-visible">
-    {error && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
+    {(error || runtimeError) && <InlineNotice className="mb-4" tone="danger">{error || runtimeError}</InlineNotice>}
     {!selected ? <div className="flex min-h-72 flex-col items-center justify-center p-8 text-center text-copy [&>strong]:text-sm [&>strong]:font-medium [&>strong]:text-ink [&>p]:mt-2 [&>p]:max-w-[520px] [&>p]:text-[13px]"><strong>还没有可访问的仓库</strong><p>{isAdmin ? "先在平台设置中注册 Git 仓库，之后这里会列出扫描到的 MCP。" : "请让平台管理员为当前账号分配仓库中的 MCP。"}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{isAdmin && <button className="primary-button" onClick={onOpenSettings}>前往平台设置</button>}<button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button></div></div> : <>
       <PageIntro
         className="border-b border-border-subtle pb-4"
@@ -410,22 +503,23 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
         {unknownDeploymentMcpIds.size > 0 && <span className="rounded-full bg-warning-soft px-2 py-0.5 font-medium text-warning">{unknownDeploymentMcpIds.size} 个版本来源未知</span>}
         <span className="ml-auto whitespace-nowrap text-muted max-sm:ml-0">{selected.checkout?.syncedAt ? `同步于 ${new Date(selected.checkout.syncedAt).toLocaleString()}` : `跟踪 ${selected.spec.ref}`}</span>
       </section>
+      <p className="mt-2 text-xs text-muted">概览基于最近 {BUILD_PAGE_SIZE} 条构建和 {DEPLOYMENT_PAGE_SIZE} 条部署记录；未出现在这些记录中的服务状态待确认。历史可在下方分页查看。</p>
       {syncNotice && <InlineNotice className="mt-3" tone={syncNotice.tone} onDismiss={dismissSyncNotice} autoDismissMs={syncNotice.tone === "success" ? 4_000 : undefined}>{syncNotice.text}</InlineNotice>}
 
       <TabGroup className="flex min-h-0 flex-1 flex-col">
         <TabList className={`my-4 ${primaryTabListClass}`} aria-label="仓库内容">
           <Tab className={primaryTabClass}><Boxes size={15} />服务<span className={primaryTabCountClass}>{repoMcps.length}</span></Tab>
-          <Tab className={primaryTabClass}><Hammer size={15} />构建<span className={primaryTabCountClass}>{repoBuilds.length}</span></Tab>
-          <Tab className={primaryTabClass}><Rocket size={15} />部署<span className={primaryTabCountClass}>{repoDeployments.length}</span></Tab>
+          <Tab className={primaryTabClass}><Hammer size={15} />构建<span className={primaryTabCountClass}>{repoBuilds.length}{!buildsComplete ? "+" : ""}</span></Tab>
+          <Tab className={primaryTabClass}><Rocket size={15} />部署<span className={primaryTabCountClass}>{repoDeployments.length}{!deploymentsComplete ? "+" : ""}</span></Tab>
           <Tab className={primaryTabClass}><Settings2 size={15} />仓库设置</Tab>
         </TabList>
 
         <TabPanels className="min-h-0 flex-1">
-          <TabPanel className="h-full overflow-auto outline-none"><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} selectedMcpId={selectedMcp?.id} onSelect={openPublish} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} /></TabPanel>
+          <TabPanel className="h-full overflow-auto outline-none"><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} selectedMcpId={selectedMcp?.id} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} /></TabPanel>
           <TabPanel className="h-full overflow-auto outline-none">
-            <section><div className="mb-3 flex items-end justify-between gap-3"><div><span className="section-kicker">镜像构建</span><h2 className="mt-1 text-base font-semibold text-ink">构建记录</h2></div><span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">{repoBuilds.length}</span></div><BuildsPanel jobs={repoBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} readLog={readBuildLog} /></section>
+            <section><div className="mb-3 flex items-end justify-between gap-3"><div><span className="section-kicker">镜像构建</span><h2 className="mt-1 text-base font-semibold text-ink">构建记录</h2></div><span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span></div><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} readLog={readBuildLog} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={(page) => setBuildPaging({ repoId, page })} /></section>
           </TabPanel>
-          <TabPanel className="h-full overflow-auto outline-none"><DeploymentsPanel deployments={repoDeployments} builds={repoBuilds} mcps={repoMcps} busy={busy} act={act} onRetry={retryDeployment} /></TabPanel>
+          <TabPanel className="h-full overflow-auto outline-none"><DeploymentsPanel deployments={visibleDeployments} builds={repoBuilds} mcps={repoMcps} busy={busy} act={act} onRetry={retryDeployment} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={(page) => setDeploymentPaging({ repoId, page })} /></TabPanel>
           <TabPanel className="h-full overflow-auto outline-none">
             <section className="rounded-card border border-border bg-surface shadow-card">
               <div className="border-b border-border-subtle px-6 py-5 max-sm:px-4"><span className="section-kicker">仓库设置</span><h2 className="mt-1 text-lg font-semibold text-ink">仓库连接与同步</h2></div>
@@ -439,6 +533,6 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
 
     {specOpen && <RepositorySpecDialog onClose={() => setSpecOpen(false)} />}
     {publishOpen && selectedMcp && <McpPublishDialog mcp={selectedMcp} mcpIdDraft={mcpIdDraft} setMcpIdDraft={setMcpIdDraft} deployTag={deployTag} setDeployTag={setDeployTag} deployCpus={deployCpus} setDeployCpus={setDeployCpus} deployMemory={deployMemory} setDeployMemory={setDeployMemory} deployVolumeSizes={deployVolumeSizes} setDeployVolumeSizes={setDeployVolumeSizes} invalidVolumeSizeNames={invalidVolumeSizes(deployVolumeSizes)} envOverrides={deployEnvOverrides} setEnvOverrides={setDeployEnvOverrides} build={buildMcp} deploy={deployMcp} oneClick={pipelineMcp} busy={busy} syncedAt={selected?.checkout?.syncedAt} onClose={() => setPublishOpen(false)} />}
-    {task && <TaskDialog key={`${task.kind}:${task.id}:${taskSeq}`} api={api} task={task} onClose={() => { setTask(undefined); void loadRuntime(); }} onRetry={retryTask} />}
+    {task && <TaskDialog key={`${task.kind}:${task.kind === "deploy" ? task.operation.id : task.id}:${taskSeq}`} api={api} task={task} onClose={() => { setTask(undefined); void loadRuntime(); }} onRetry={retryTask} />}
   </div>;
 }

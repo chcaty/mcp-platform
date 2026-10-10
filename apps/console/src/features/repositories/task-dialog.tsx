@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import { RefreshCw, X } from "lucide-react";
+import { ApiError, apiErrorMessage } from "../../api";
 import type { ApiClient, BuildJob, Deployment, Pipeline } from "../../model";
 import { cx } from "../../components/common";
 import { LOG_DIALOG_PANEL_CLASS } from "../../components/log-dialog";
-import { readLogPages } from "./log-tailing";
+import { type DeploymentWatch, isAcceptedDeploymentVersion } from "./deployment-watch";
+import { appendLogWindow, logQuery, LOG_WINDOW_NOTICE, readLogPages, type ByteLogCursor, type LogSlice } from "./log-tailing";
 import { PHASE_LABELS, PIPELINE_LABELS, STATE_LABELS, statusPillClass } from "./repository-status";
 
-export type WatchTask = { kind: "build" | "deploy" | "pipeline"; id: string; title: string };
+export type WatchTask = { kind: "build" | "pipeline"; id: string; title: string } | DeploymentWatch;
+type DeploymentOutcome = { operationId: string } & ({ result: Deployment } | { error: unknown });
 
 /** Which underlying log stream the dialog should tail right now. */
 interface LogSource { kind: "build" | "deploy"; id: string }
@@ -16,10 +19,10 @@ const TERMINAL_BUILD_PHASES: ReadonlySet<string> = new Set(["done", "failed", "c
 const TERMINAL_PIPELINE_PHASES: ReadonlySet<string> = new Set(["done", "failed"]);
 const TERMINAL_DEPLOYMENT_STATES: ReadonlySet<string> = new Set(["healthy", "error", "stopped"]);
 
-function logSourceUrl(source: LogSource, offset: number): string {
+function logSourceUrl(source: LogSource, offset: number, cursor?: ByteLogCursor): string {
   return source.kind === "build"
-    ? `/api/builds/${encodeURIComponent(source.id)}/log?lines=300&offset=${offset}`
-    : `/api/deployments/${encodeURIComponent(source.id)}/log?lines=300&offset=${offset}`;
+    ? `/api/builds/${encodeURIComponent(source.id)}/log?${logQuery(offset, cursor)}`
+    : `/api/deployments/${encodeURIComponent(source.id)}/log?${logQuery(offset, cursor)}`;
 }
 
 /**
@@ -67,7 +70,31 @@ export function TaskDialog({ api, task, onClose, onRetry }: {
   const [retrying, setRetrying] = useState(false);
   const logRef = useRef<HTMLPreElement>(null);
   const offsetRef = useRef(0);
+  const cursorRef = useRef<ByteLogCursor | undefined>(undefined);
   const sourceRef = useRef<string>("");
+  const [deploymentOutcome, setDeploymentOutcome] = useState<DeploymentOutcome>();
+  const operation = task.kind === "deploy" ? task.operation : undefined;
+  const outcome = deploymentOutcome?.operationId === operation?.id ? deploymentOutcome : undefined;
+
+  useEffect(() => {
+    if (!operation) return;
+    let active = true;
+    void operation.completion.then(
+      (result) => { if (active) setDeploymentOutcome({ operationId: operation.id, result }); },
+      (error: unknown) => { if (active) setDeploymentOutcome({ operationId: operation.id, error }); },
+    );
+    return () => { active = false; };
+  }, [operation]);
+
+  useEffect(() => {
+    sourceRef.current = "";
+    offsetRef.current = 0;
+    cursorRef.current = undefined;
+    setLines([]);
+    setStatusText("排队中…");
+    setPhaseState("run");
+    setErrorText(undefined);
+  }, [task.kind, task.id, operation?.id]);
 
   // Keep the log pane pinned to the newest output while streaming.
   useEffect(() => {
@@ -77,82 +104,109 @@ export function TaskDialog({ api, task, onClose, onRetry }: {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let acceptedObserved = false;
 
     const resetSource = (key: string) => {
       if (sourceRef.current !== key) {
         sourceRef.current = key;
         offsetRef.current = 0;
+        cursorRef.current = undefined;
         setLines([]);
       }
     };
 
-    const appendSource = async (source: LogSource): Promise<void> => {
+    const appendSource = async (source: LogSource): Promise<boolean> => {
       resetSource(`${source.kind}:${source.id}`);
-      await readLogPages(offsetRef.current, async (offset) => {
-        const body = await api<{ lines?: string[]; total?: number }>(logSourceUrl(source, offset));
-        return { lines: Array.isArray(body.lines) ? body.lines : [], total: body.total ?? 0 };
+      const progress = await readLogPages(offsetRef.current, async (offset, cursor) => {
+        return api<LogSlice>(logSourceUrl(source, offset, cursor), { signal: controller.signal });
       }, (slice, cursor) => {
         offsetRef.current = cursor.offset;
-        // A replaced log takes over the pane; otherwise append each page.
-        if (cursor.replaced) setLines(slice.lines);
-        else if (slice.lines.length) setLines((previous) => [...previous, ...slice.lines]);
-      }, () => cancelled);
+        cursorRef.current = cursor.cursor;
+        setLines((previous) => appendLogWindow(cursor.replaced ? [] : previous, slice.lines, slice.continued, slice.trimPreviousCR));
+      }, () => cancelled, { cursor: cursorRef.current });
+      return progress.complete;
     };
 
     const tick = async (): Promise<void> => {
       if (cancelled) return;
       let terminal = false;
+      let logsComplete = true;
       try {
         if (task.kind === "build") {
-          const job = await api<BuildJob>(`/api/builds/${encodeURIComponent(task.id)}`);
+          const job = await api<BuildJob>(`/api/builds/${encodeURIComponent(task.id)}`, { signal: controller.signal });
+          if (cancelled) return;
           setStatusText(PHASE_LABELS[job.phase] ?? job.phase);
           setErrorText(job.error);
           setPhaseState(job.phase === "done" ? "ok" : TERMINAL_BUILD_PHASES.has(job.phase) ? "bad" : "run");
           terminal = TERMINAL_BUILD_PHASES.has(job.phase);
-          await appendSource({ kind: "build", id: job.id });
+          logsComplete = await appendSource({ kind: "build", id: job.id });
         } else if (task.kind === "deploy") {
-          let deployment: Deployment | undefined;
-          try {
-            deployment = await api<Deployment>(`/api/deployments/${encodeURIComponent(task.id)}`);
-          } catch {
-            // The record is written server-side just before the docker driver
-            // starts; a short 404 window simply means "not started yet".
+          if (outcome && "error" in outcome) {
+            setStatusText("请求失败");
+            setPhaseState("bad");
+            setErrorText(apiErrorMessage(outcome.error));
+            return;
           }
-          if (deployment) {
+          const accepted = outcome && "result" in outcome ? outcome.result : undefined;
+          let deployment: Deployment | undefined;
+          if (accepted && (!acceptedObserved || TERMINAL_DEPLOYMENT_STATES.has(accepted.state))) {
+            // A synchronous POST's own result is authoritative. Never let a
+            // delayed GET of the previous run replace it.
+            deployment = accepted;
+            acceptedObserved = true;
+          } else {
+            try {
+              deployment = await api<Deployment>(`/api/deployments/${encodeURIComponent(task.id)}`, { signal: controller.signal });
+            } catch (reason) {
+              if (!(reason instanceof ApiError && reason.status === 404 && !accepted)) throw reason;
+            }
+          }
+          if (cancelled) return;
+          if (accepted && deployment && !isAcceptedDeploymentVersion(deployment, accepted)) deployment = undefined;
+          const current = deployment && (accepted || !TERMINAL_DEPLOYMENT_STATES.has(deployment.state));
+          if (current && deployment) {
             setStatusText(STATE_LABELS[deployment.state] ?? deployment.state);
             setErrorText(deployment.error);
-            setPhaseState(deployment.state === "healthy" ? "ok" : TERMINAL_DEPLOYMENT_STATES.has(deployment.state) ? "bad" : "run");
-            terminal = TERMINAL_DEPLOYMENT_STATES.has(deployment.state);
-            await appendSource({ kind: "deploy", id: deployment.id });
+            terminal = Boolean(accepted && TERMINAL_DEPLOYMENT_STATES.has(deployment.state));
+            setPhaseState(terminal ? deployment.state === "healthy" ? "ok" : "bad" : "run");
+            logsComplete = await appendSource({ kind: "deploy", id: deployment.id });
           } else {
-            setStatusText("任务启动中…");
-            terminal = false;
+            // healthy/error/stopped may belong to the previous deployment
+            // while this request is still syncing Git. Keep waiting for POST.
+            setStatusText(accepted ? "等待本次部署状态…" : "部署请求处理中…");
+            setPhaseState("run");
+            setErrorText(undefined);
           }
         } else {
-          const pipeline = await api<Pipeline>(`/api/pipelines/${encodeURIComponent(task.id)}`);
+          const pipeline = await api<Pipeline>(`/api/pipelines/${encodeURIComponent(task.id)}`, { signal: controller.signal });
+          if (cancelled) return;
           setStatusText(PIPELINE_LABELS[pipeline.phase] ?? pipeline.phase);
           setErrorText(pipeline.error);
           setPhaseState(pipeline.phase === "done" ? "ok" : TERMINAL_PIPELINE_PHASES.has(pipeline.phase) ? "bad" : "run");
           terminal = TERMINAL_PIPELINE_PHASES.has(pipeline.phase);
-          // Tail the log stream of whichever pipeline stage actually ran.
           const source = pipelineLogSource(pipeline);
-          if (source) await appendSource(source);
+          if (source) logsComplete = await appendSource(source);
         }
       } catch (reason) {
-        if (!cancelled) setErrorText(reason instanceof Error ? reason.message : String(reason));
+        if (cancelled) return;
+        setErrorText(apiErrorMessage(reason));
+        // A failed log read must not be mistaken for a fully drained log.
+        logsComplete = false;
+        if (reason instanceof ApiError && [401, 403].includes(reason.status)) return;
       }
-      if (cancelled || terminal) return;
+      if (cancelled || (terminal && logsComplete)) return;
       timer = setTimeout(() => void tick(), 1_200);
     };
 
     void tick();
     return () => {
       cancelled = true;
+      controller.abort();
       if (timer) clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [task.kind, task.id, api]);
+  }, [task.kind, task.id, operation?.id, outcome, api]);
 
   const running = phaseState === "run";
   const failed = !running && phaseState === "bad";
@@ -186,9 +240,10 @@ export function TaskDialog({ api, task, onClose, onRetry }: {
         </div>
         <button className="icon-button compact" onClick={onClose} aria-label="关闭任务日志" title="关闭（任务继续在后台运行）"><X size={16} /></button>
       </div>
-      <pre ref={logRef} className="m-0 min-h-[200px] flex-1 overflow-auto whitespace-pre-wrap break-all border-0 bg-surface-muted px-4 py-3 font-mono text-xs leading-5 text-ink [tab-size:2] max-sm:min-h-40">{logContent}</pre>
+      <pre ref={logRef} data-testid="task-log-pane" className="m-0 min-h-[200px] flex-1 overflow-auto whitespace-pre-wrap break-all border-0 bg-surface-muted px-4 py-3 font-mono text-xs leading-5 text-ink [tab-size:2] max-sm:min-h-40">{logContent}</pre>
       <div className="flex flex-wrap items-center gap-3 border-t border-border-subtle bg-surface-subtle px-5 py-2.5 max-sm:p-3">
-        <span className="flex-none text-xs text-muted">{running ? "任务进行中…" : phaseState === "ok" ? "✓ 已完成" : "✗ 执行失败"}</span>
+        <span className="flex-none text-xs text-muted" title={LOG_WINDOW_NOTICE}>{running ? "任务进行中…" : phaseState === "ok" ? "✓ 已完成" : "✗ 执行失败"}</span>
+        <span className="text-xs text-muted">{LOG_WINDOW_NOTICE}</span>
         {errorText && <span className="min-w-0 flex-1 truncate font-mono text-xs text-danger hover:whitespace-normal hover:break-all">{errorText}</span>}
         {failed && onRetry && (
           <button className="secondary-button" onClick={() => void retry()} disabled={retrying} title="从失败的地方继续：已推好的镜像不会重新构建，部署中会保留已运行的同镜像容器只续等健康检查">

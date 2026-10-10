@@ -286,6 +286,14 @@ components:
       $ref: ./schemas/runtime.yaml#/DeploymentState
     Deployment:
       $ref: ./schemas/runtime.yaml#/Deployment
+    DeploymentRevision:
+      $ref: ./schemas/runtime.yaml#/DeploymentRevision
+    LogCursor:
+      $ref: ./schemas/runtime.yaml#/LogCursor
+    LogCursorPage:
+      $ref: ./schemas/runtime.yaml#/LogCursorPage
+    LegacyLogPage:
+      $ref: ./schemas/runtime.yaml#/LegacyLogPage
     ToolPublicationDraftBinding:
       $ref: ./schemas/publications.yaml#/ToolPublicationDraftBinding
     ToolPublicationInput:

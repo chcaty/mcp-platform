@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -23,6 +24,18 @@ func applyObjects(ctx context.Context, clientset kubernetes.Interface, objects *
 			return fmt.Errorf("reading persistentvolumeclaim %s: %w", claim.Name, err)
 		}
 		claim.ResourceVersion = existing.ResourceVersion
+		// A revision rollback cannot shrink allocated storage or replace the bound
+		// volume. Keep the live allocation; the recorded runtime retains its original
+		// requested size so history remains an accurate configuration snapshot.
+		claim.Spec.VolumeName = existing.Spec.VolumeName
+		allocated := existing.Spec.Resources.Requests[corev1.ResourceStorage]
+		requested := claim.Spec.Resources.Requests[corev1.ResourceStorage]
+		if allocated.Cmp(requested) > 0 {
+			if claim.Spec.Resources.Requests == nil {
+				claim.Spec.Resources.Requests = corev1.ResourceList{}
+			}
+			claim.Spec.Resources.Requests[corev1.ResourceStorage] = allocated.DeepCopy()
+		}
 		if _, err := clientset.CoreV1().PersistentVolumeClaims(claim.Namespace).Update(ctx, claim, metav1.UpdateOptions{}); err != nil {
 			return fmt.Errorf("updating persistentvolumeclaim %s: %w", claim.Name, err)
 		}

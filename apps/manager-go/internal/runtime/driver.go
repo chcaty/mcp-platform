@@ -39,6 +39,9 @@ type DeployInput struct {
 type DeployResult struct {
 	ContainerID string
 	InternalURL string
+	// Digest is a verified registry manifest digest, never a Docker config ID.
+	// It is optional for older runtimes and heterogeneous unpinned replicas.
+	Digest string
 }
 
 // RuntimeObservation is a coherent read of an instance. A non-nil error means
