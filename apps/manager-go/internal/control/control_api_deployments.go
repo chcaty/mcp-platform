@@ -93,6 +93,9 @@ func (api *ControlAPI) apiDeployments(w http.ResponseWriter, r *http.Request) {
 	if previous != nil && !api.requireMCP(w, r, previous.McpID) {
 		return
 	}
+	if !api.requireDeploymentSecretScope(w, r, repoID, mcpID, targetID, envOverrides) {
+		return
+	}
 	deployment, err := manager.Deploy(ctx, runtime.DeployOptions{
 		RepoID:       repoID,
 		McpID:        mcpID,

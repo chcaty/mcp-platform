@@ -84,6 +84,8 @@ func (api *ControlAPI) apiServer(w http.ResponseWriter, r *http.Request) {
 // apiServerPut registers or replaces one HTTP MCP server, then reloads it
 // through the Gateway so the live capability view matches the new config.
 func (api *ControlAPI) apiServerPut(w http.ResponseWriter, r *http.Request) {
+	api.secretMutationMu.Lock()
+	defer api.secretMutationMu.Unlock()
 	ctx := r.Context()
 	id := r.PathValue("id")
 	store := api.plane.Config()
@@ -108,6 +110,10 @@ func (api *ControlAPI) apiServerPut(w http.ResponseWriter, r *http.Request) {
 	config, _ := platform.ValidateServerConfig(body)
 	if config == nil {
 		apiError(w, http.StatusBadRequest, "Invalid MCP server configuration")
+		return
+	}
+	if !api.allowServerSecretMutation(r, id, config) {
+		apiError(w, http.StatusForbidden, secretScopeError)
 		return
 	}
 	_, existed := api.apiPlatformConfig().MCPServers[id]
@@ -143,6 +149,8 @@ func (api *ControlAPI) apiServerPut(w http.ResponseWriter, r *http.Request) {
 // (PVCs / named volumes). It stays opt-in: the default delete keeps the volumes,
 // so a redeploy of the same id comes back with its data.
 func (api *ControlAPI) apiServerDelete(w http.ResponseWriter, r *http.Request) {
+	api.secretMutationMu.Lock()
+	defer api.secretMutationMu.Unlock()
 	ctx := r.Context()
 	id := r.PathValue("id")
 	purgeStorage := apiQueryBool(r.URL.Query(), "purgeStorage", false)

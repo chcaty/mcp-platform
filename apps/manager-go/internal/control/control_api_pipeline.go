@@ -93,6 +93,9 @@ func (api *ControlAPI) apiPipelines(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, volumeError)
 		return
 	}
+	if !api.requireDeploymentSecretScope(w, r, repoID, mcpID, targetID, envOverrides) {
+		return
+	}
 	pipeline, err := manager.Trigger(ctx, TriggerOptions{
 		RepoID:       repoID,
 		McpID:        mcpID,
