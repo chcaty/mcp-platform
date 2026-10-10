@@ -15,19 +15,29 @@ func (n *Node) applySnapshot(doc *contracts.RoutesDocument) error {
 }
 
 func (n *Node) applySnapshotContext(ctx context.Context, doc *contracts.RoutesDocument) error {
+	n.snapshotMu.Lock()
+	defer n.snapshotMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	n.mu.Lock()
-	// A rejected claim mapping must not silently become the default: the
-	// previous authenticator stays in place, so a Manager publishing a broken
-	// mapping degrades to the last known-good identity rules instead of to
-	// "authenticated with no groups and no roles".
-	if err := n.buildAuthenticator(&doc.ClaimMapping); err != nil {
-		n.mu.Unlock()
+	n.applyingSnapshot = true
+	n.mu.Unlock()
+	defer func() { n.mu.Lock(); n.applyingSnapshot = false; n.mu.Unlock() }()
+	// Validate a candidate without exposing new identity rules before the route
+	// reconciliation finishes. This uses exactly the existing identity builder.
+	candidate := &Node{cfg: n.cfg, jwks: n.jwks}
+	if err := candidate.buildAuthenticator(&doc.ClaimMapping); err != nil {
 		return fmt.Errorf("snapshot claim mapping is unusable: %w", err)
 	}
+	n.reconciler().reconcile(ctx, doc.Servers)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	n.mu.Lock()
 	n.document = doc
+	n.authenticator = candidate.authenticator
 	n.mu.Unlock()
-
-	routeReconciler{registry: n.reg, tasks: n.tasks, onMissing: n.markTaskOrphan}.reconcile(ctx, doc.Servers)
 
 	// A multi-replica MCP whose task ownership is not shared cannot route a poll
 	// back to the owning replica. Report it here, where the replica counts are
@@ -37,10 +47,12 @@ func (n *Node) applySnapshotContext(ctx context.Context, doc *contracts.RoutesDo
 	// Refresh the cached task backlog after the topology settled: admission reads
 	// it per call, and one count per snapshot is affordable where one per request
 	// is not.
-	n.refreshTaskLoads(ctx)
+	loadCtx, cancelLoads := context.WithTimeout(ctx, maintenanceBudget)
+	defer cancelLoads()
+	n.refreshTaskLoads(loadCtx)
 	// Same cadence, different consumer: admission sizes against the per-server
 	// backlog, while replica selection spreads against the per-replica one.
-	n.refreshPodLoads(ctx)
+	n.refreshPodLoads(loadCtx)
 
 	// A new snapshot can add replicas (an HPA just scaled out) or change a
 	// server's autoscaling target, either of which opens capacity for callers that
@@ -87,4 +99,12 @@ func (n *Node) markTaskOrphan(serverID string) {
 	if _, exists := n.taskOrphans[serverID]; !exists {
 		n.taskOrphans[serverID] = time.Now()
 	}
+}
+
+func (n *Node) reconciler() routeReconciler {
+	timeout := n.cfg.ConnectTimeout
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
+	return routeReconciler{registry: n.reg, tasks: n.tasks, onMissing: n.markTaskOrphan, concurrency: 4, routeTimeout: timeout + 30*time.Second}
 }

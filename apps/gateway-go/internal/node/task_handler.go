@@ -297,6 +297,7 @@ func (n *Node) recordTaskStatus(ctx context.Context, ts store.TaskStore, route r
 		return
 	}
 	n.refreshPodLoads(ctx)
+	n.signalTaskChange()
 }
 
 // cancelledTaskResult preserves the historical platform response for callers

@@ -87,6 +87,7 @@ func newLearnedResourceStore(cfg *config.Config) store.LearnedResourceStore {
 func (n *Node) buildGatewayHandler() *gateway.Handler {
 	return gateway.New(n.reg, n.auditWriter, n.getGrants, gateway.WithTasks(gateway.TaskOptions{
 		Tokens:               n.taskTokens,
+		OnChange:             n.signalTaskChange,
 		Store:                n.tasks,
 		TTL:                  n.cfg.TaskTTL,
 		SelectPod:            n.selectPod,

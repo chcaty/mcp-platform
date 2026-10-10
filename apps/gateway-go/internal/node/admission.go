@@ -3,6 +3,7 @@ package node
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/mcp-platform/gateway/internal/admission"
 )
@@ -87,16 +88,23 @@ func (n *Node) releasePod(serverID, podID string) {
 // all-zero would admit a burst of calls into a server that is already saturated,
 // which is the exact failure admission exists to prevent.
 func (n *Node) refreshTaskLoads(ctx context.Context) {
+	n.loadMu.Lock()
+	defer n.loadMu.Unlock()
 	if n.tasks == nil {
 		return
 	}
 	counts, err := n.tasks.CountActiveByServer(ctx)
 	if err != nil {
+		n.mu.Lock()
+		n.taskLoadError = err.Error()
+		n.mu.Unlock()
 		slog.Warn("admission: task backlog read failed; keeping the previous counts", "error", err)
 		return
 	}
 	n.mu.Lock()
 	n.serverLoads = counts
+	n.taskLoadUpdatedAt = time.Now()
+	n.taskLoadError = ""
 	n.mu.Unlock()
 
 	// The shared counts just moved, which is exactly when a waiting caller may now
@@ -126,6 +134,8 @@ func (n *Node) taskLoadFor(serverID string) int {
 // already carries, so counting it again would double-count without adding
 // information.
 func (n *Node) refreshPodLoads(ctx context.Context) {
+	n.podLoadMu.Lock()
+	defer n.podLoadMu.Unlock()
 	if n.tasks == nil || !n.tasks.Shared() {
 		return
 	}

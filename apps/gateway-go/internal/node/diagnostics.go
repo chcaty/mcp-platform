@@ -40,7 +40,30 @@ func (n *Node) serveControlStatus(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, 200, map[string]any{"revision": n.controlClient.CurrentRevision()})
+	n.mu.RLock()
+	applying, updated, loadError := n.applyingSnapshot, n.taskLoadUpdatedAt, n.taskLoadError
+	cleanup := map[string]any{"backlog": n.taskCleanupBacklog, "error": n.taskCleanupError}
+	if !n.taskCleanupUpdatedAt.IsZero() {
+		cleanup["lastSuccess"] = n.taskCleanupUpdatedAt.Format(time.RFC3339Nano)
+	}
+	n.mu.RUnlock()
+	routes := make(map[string]any)
+	for _, route := range n.reg.List() {
+		routes[route.ID] = map[string]any{"status": route.Status, "error": route.Error}
+	}
+	state := map[string]any{"revision": n.controlClient.CurrentRevision(), "appliedRevision": n.controlClient.CurrentRevision(), "desiredRevision": n.controlClient.DesiredRevision(), "applying": applying, "routes": routes}
+	if contact := n.controlClient.LastSuccessfulContact(); !contact.IsZero() {
+		state["lastSuccessfulContact"] = contact.Format(time.RFC3339Nano)
+	}
+	if n.tasks != nil {
+		load := map[string]any{"error": loadError, "available": !updated.IsZero()}
+		if !updated.IsZero() {
+			load["ageSeconds"] = max(0, time.Since(updated).Seconds())
+		}
+		state["taskLoad"] = load
+		state["taskCleanup"] = cleanup
+	}
+	writeJSON(w, 200, state)
 }
 
 // serveMetricsEndpoint serves the Prometheus exposition, but only when metrics
@@ -132,4 +155,17 @@ func (n *Node) serveMetrics(ctx context.Context, w http.ResponseWriter) {
 
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	fmt.Fprint(w, metrics.Render(input))
+	if tasks != nil {
+		n.mu.RLock()
+		updated, loadError := n.taskLoadUpdatedAt, n.taskLoadError
+		n.mu.RUnlock()
+		stale := 0
+		if updated.IsZero() || time.Since(updated) > 6*time.Second || loadError != "" {
+			stale = 1
+		}
+		fmt.Fprintf(w, "# HELP mcp_gateway_task_load_stale Cached task load is unavailable, failed, or older than six seconds.\n# TYPE mcp_gateway_task_load_stale gauge\nmcp_gateway_task_load_stale %d\n", stale)
+		if !updated.IsZero() {
+			fmt.Fprintf(w, "# HELP mcp_gateway_task_load_age_seconds Age of last successful admission load refresh.\n# TYPE mcp_gateway_task_load_age_seconds gauge\nmcp_gateway_task_load_age_seconds %g\n", max(0, time.Since(updated).Seconds()))
+		}
+	}
 }

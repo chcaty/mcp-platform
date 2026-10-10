@@ -33,7 +33,11 @@ type Client struct {
 	pollInterval     time.Duration // fallback polling interval
 	sseRetryInterval time.Duration
 
-	revision atomic.Int64
+	revision         atomic.Int64
+	desiredRevision  atomic.Int64
+	lastContact      atomic.Int64
+	sseHeaderTimeout time.Duration
+	sseIdleTimeout   time.Duration
 
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -59,6 +63,8 @@ func NewClient(address, lkgPath, instanceID, token string, pollInterval time.Dur
 		pollInterval:     pollInterval,
 		sseRetryInterval: 30 * time.Second,
 		done:             make(chan struct{}),
+		sseHeaderTimeout: 10 * time.Second,
+		sseIdleTimeout:   45 * time.Second,
 	}
 }
 
@@ -68,6 +74,7 @@ func (c *Client) Start(ctx context.Context, onSnapshot func(doc *contracts.Route
 
 	// Load LKG first so we have routes before the first update.
 	if lkg, err := c.loadLKG(); err == nil && lkg != nil {
+		c.desiredRevision.Store(lkg.Revision)
 		if err := onSnapshot(&lkg.Document); err != nil {
 			slog.Warn("failed to apply LKG snapshot", "error", err)
 		} else {
@@ -145,6 +152,10 @@ func (c *Client) subscribeLoop(ctx context.Context, onSnapshot func(*contracts.R
 // streamSSE connects to the Manager's SSE endpoint and processes events.
 // Returns when the stream ends (server closed, network error, etc.).
 func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.RoutesDocument) error) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	watchdog := time.AfterFunc(c.sseHeaderTimeout, cancel)
+	defer watchdog.Stop()
 	since := c.revision.Load()
 	url := fmt.Sprintf("%s/internal/snapshot/stream?since=%d&instance=%s",
 		c.baseURL, since, c.instanceID)
@@ -159,6 +170,7 @@ func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.Route
 	}
 
 	resp, err := http.DefaultClient.Do(req)
+	watchdog.Stop()
 	if err != nil {
 		return fmt.Errorf("SSE connect: %w", err)
 	}
@@ -182,7 +194,16 @@ func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.Route
 	scanner.Buffer(make([]byte, 0, 1<<20), 16<<20) // up to 16MB per event
 
 	var eventType string
-	for scanner.Scan() {
+	for {
+		// Only waiting for wire data counts as idle; a slow apply callback does
+		// not consume the heartbeat budget. Cancellation unblocks Body.Read.
+		watchdog.Reset(c.sseIdleTimeout)
+		scanned := scanner.Scan()
+		watchdog.Stop()
+		if !scanned {
+			break
+		}
+		c.lastContact.Store(time.Now().UnixNano())
 		line := scanner.Text()
 
 		if line == "" {
@@ -233,6 +254,8 @@ func (c *Client) handleSnapshotData(data string, onSnapshot func(*contracts.Rout
 		return fmt.Errorf("invalid snapshot: %w", err)
 	}
 
+	c.lastContact.Store(time.Now().UnixNano())
+	c.desiredRevision.Store(max(c.desiredRevision.Load(), snap.Revision))
 	current := c.revision.Load()
 	if snap.Revision <= current {
 		return nil
@@ -276,6 +299,7 @@ func (c *Client) pollOnce(ctx context.Context, onSnapshot func(*contracts.Routes
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotModified {
+		c.lastContact.Store(time.Now().UnixNano())
 		return nil
 	}
 	if resp.StatusCode != http.StatusOK {

@@ -30,6 +30,9 @@ type PostgresLearnedResourceStore struct {
 	pruneInterval   time.Duration
 	lastPrune       time.Time
 	pruneMu         sync.Mutex
+	pruneBacklog    bool
+	pruneCancel     context.CancelFunc
+	pruneDone       chan struct{}
 	schemaMu        sync.Mutex
 	schemaReady     bool
 	schemaError     error
@@ -91,6 +94,7 @@ func NewPostgresLearnedResourceStore(ctx context.Context, options PostgresLearne
 		pruneInterval:   pruneInterval,
 		insertChunkSize: contracts.LearnedResourceMaxPush,
 	}
+	store.startPruneMaintenance()
 	return store, nil
 }
 
@@ -154,7 +158,6 @@ func (s *PostgresLearnedResourceStore) Remember(ctx context.Context, entries []c
 			return err
 		}
 	}
-	s.pruneIfDue(ctx, now)
 	return nil
 }
 
@@ -189,6 +192,10 @@ func (s *PostgresLearnedResourceStore) Owners(ctx context.Context, key string) (
 
 // Close releases the pool.
 func (s *PostgresLearnedResourceStore) Close() error {
+	if s.pruneCancel != nil {
+		s.pruneCancel()
+		<-s.pruneDone
+	}
 	if s.pool != nil {
 		s.pool.Close()
 	}
@@ -249,11 +256,27 @@ func (s *PostgresLearnedResourceStore) ensureReady(ctx context.Context) error {
 func (s *PostgresLearnedResourceStore) pruneIfDue(ctx context.Context, now time.Time) {
 	s.pruneMu.Lock()
 	defer s.pruneMu.Unlock()
-	if now.Sub(s.lastPrune) < s.pruneInterval {
+	interval := s.pruneInterval
+	if s.pruneBacklog {
+		interval = min(interval, time.Second)
+	}
+	if now.Sub(s.lastPrune) < interval {
 		return
 	}
 	s.lastPrune = now
-	if _, err := s.pool.Exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE ctid IN (SELECT ctid FROM %s WHERE expires_at < now() ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED)`, s.table, s.table)); err != nil {
-		slog.Warn("learned-resource prune failed", "error", err)
+	wasBehind := s.pruneBacklog
+	for range 8 {
+		tag, err := s.pool.Exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE ctid IN (SELECT ctid FROM %s WHERE expires_at < now() ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED)`, s.table, s.table))
+		if err != nil {
+			slog.Warn("learned-resource prune failed", "error", err)
+			return
+		}
+		s.pruneBacklog = tag.RowsAffected() >= 500
+		if !s.pruneBacklog || ctx.Err() != nil {
+			break
+		}
+	}
+	if s.pruneBacklog && !wasBehind {
+		slog.Warn("learned-resource retention has a backlog; continuing bounded batches")
 	}
 }

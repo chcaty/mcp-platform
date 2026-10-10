@@ -35,21 +35,32 @@ type Node struct {
 	auditWriter    *audit.Writer
 	limiter        *ratelimit.Limiter
 	admissionCtrl  *admission.Controller
-	// serverLoads caches each server's task backlog for admission, refreshed when
-	// the route snapshot changes rather than per request.
+	// serverLoads caches each server's task backlog for admission. A background
+	// worker refreshes it independently of snapshots, never per request.
 	serverLoads   map[string]int
 	downloadProxy *routing.DownloadProxy
 	tasks         store.TaskStore
 	taskTokens    *routing.TokenCodec
 	learned       store.LearnedResourceStore
 
-	mu          sync.RWMutex
-	document    *contracts.RoutesDocument
-	taskOrphans map[string]time.Time // serverID → first-seen-missing time
-	// replicaRiskSignature is the last set of servers warned about for having
-	// multiple replicas without a shared task store, so an unchanged snapshot
-	// does not repeat the warning.
+	snapshotMu           sync.Mutex
+	loadMu               sync.Mutex
+	podLoadMu            sync.Mutex
+	taskChanges          chan struct{}
+	maintenanceCancel    context.CancelFunc
+	maintenanceDone      <-chan struct{}
+	taskLoadUpdatedAt    time.Time
+	taskLoadError        string
+	mu                   sync.RWMutex
+	document             *contracts.RoutesDocument
+	taskOrphans          map[string]time.Time // serverID → first-seen-missing time
+	taskCleanupBacklog   bool
+	taskCleanupError     string
+	taskCleanupUpdatedAt time.Time
+	controlCancel        context.CancelFunc
+	// replicaRiskSignature suppresses repeated unchanged replica-risk warnings.
 	replicaRiskSignature string
+	applyingSnapshot     bool
 
 	server       *http.Server
 	serveErr     chan error
@@ -97,6 +108,7 @@ func New(cfg *config.Config) (*Node, error) {
 		taskTokens:    routing.NewTokenCodec(cfg.TaskKeys()),
 		taskOrphans:   make(map[string]time.Time),
 		serverLoads:   make(map[string]int),
+		taskChanges:   make(chan struct{}, 1),
 	}
 
 	// Initialize task store.
@@ -158,7 +170,10 @@ func (n *Node) Start(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("listen for Gateway: %w", err)
 	}
-	if err := n.controlClient.Start(ctx, func(doc *contracts.RoutesDocument) error { return n.applySnapshotContext(ctx, doc) }); err != nil {
+	controlCtx, controlCancel := context.WithCancel(ctx)
+	n.controlCancel = controlCancel
+	if err := n.controlClient.Start(controlCtx, func(doc *contracts.RoutesDocument) error { return n.applySnapshotContext(controlCtx, doc) }); err != nil {
+		controlCancel()
 		_ = listener.Close()
 		return fmt.Errorf("start control client: %w", err)
 	}
@@ -177,12 +192,7 @@ func (n *Node) Start(ctx context.Context) error {
 
 	n.startOrphanSweep(ctx)
 
-	// Startup TTL cleanup.
-	if n.tasks != nil {
-		if removed, err := n.tasks.Cleanup(ctx); err == nil && removed > 0 {
-			slog.Info("task store: removed expired records", "count", removed)
-		}
-	}
+	n.startMaintenance(ctx)
 
 	slog.Info("MCP gateway listening", "addr", addr, "control", n.cfg.ControlAddress)
 
@@ -201,6 +211,12 @@ func (n *Node) ServeErrors() <-chan error { return n.serveErr }
 
 // Close gracefully shuts down the node.
 func (n *Node) Close(ctx context.Context) error {
+	if n.controlCancel != nil {
+		n.controlCancel()
+	}
+	if err := n.stopMaintenance(ctx); err != nil {
+		return err
+	}
 	if err := n.stopOrphanSweep(ctx); err != nil {
 		return err
 	}

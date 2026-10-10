@@ -43,6 +43,8 @@ type Handler struct {
 
 // TaskOptions wires the platform-owned Tasks V2 flow.
 type TaskOptions struct {
+	// OnChange coalesces a background load refresh after a successful task write.
+	OnChange func()
 	// Tokens issues the caller-facing, owner-bound task id.
 	Tokens *routing.TokenCodec
 	// Store persists the task so another replica can resolve a follow-up poll.
