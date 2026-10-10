@@ -25,6 +25,9 @@ func NewPostgresTaskStore(ctx context.Context, connString, table string, ensureS
 	if table == "" {
 		table = taskRecordDefaultTable
 	}
+	if _, err := contracts.TaskRecordStatements(table); err != nil {
+		return nil, fmt.Errorf("invalid task store table: %w", err)
+	}
 
 	cfg, err := pgxpool.ParseConfig(connString)
 	if err != nil {
@@ -39,11 +42,28 @@ func NewPostgresTaskStore(ctx context.Context, connString, table string, ensureS
 	}
 
 	s := &PostgresTaskStore{pool: pool, table: table}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("connect to task store: %w", err)
+	}
 
 	if ensureSchema {
 		if err := s.ensureTable(ctx); err != nil {
-			slog.Warn("task table schema check failed", "error", err)
+			pool.Close()
+			return nil, fmt.Errorf("ensure task store schema: %w", err)
 		}
+	}
+	// The Manager normally owns migrations. Check the relation and read grant
+	// now rather than advertising Tasks and failing the first request.
+	rows, err := pool.Query(ctx, fmt.Sprintf("SELECT task_id FROM %s LIMIT 0", table))
+	if err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("check task store table: %w", err)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("check task store table: %w", err)
 	}
 
 	return s, nil

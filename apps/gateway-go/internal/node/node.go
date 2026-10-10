@@ -52,6 +52,7 @@ type Node struct {
 	replicaRiskSignature string
 
 	server       *http.Server
+	serveErr     chan error
 	orphanCancel context.CancelFunc
 	orphanDone   <-chan struct{}
 }
@@ -100,13 +101,19 @@ func New(cfg *config.Config) (*Node, error) {
 
 	// Initialize task store.
 	if cfg.TaskStoreEnabled && cfg.DatabaseURL != "" {
-		ts, err := store.NewPostgresTaskStore(context.Background(), cfg.DatabaseURL, cfg.TaskTable, cfg.TaskEnsureSchema)
-		if err != nil {
-			slog.Warn("task store init failed, tasks disabled", "error", err)
-		} else {
-			n.tasks = ts
-			slog.Info("task state shared through PostgreSQL", "ttl", cfg.TaskTTL)
+		connectTimeout := cfg.ConnectTimeout
+		if connectTimeout <= 0 {
+			connectTimeout = 5 * time.Second
 		}
+		initCtx, cancel := context.WithTimeout(context.Background(), connectTimeout)
+		ts, err := store.NewPostgresTaskStore(initCtx, cfg.DatabaseURL, cfg.TaskTable, cfg.TaskEnsureSchema)
+		cancel()
+		if err != nil {
+			_ = auditWriter.Close()
+			return nil, fmt.Errorf("init task store: %w", err)
+		}
+		n.tasks = ts
+		slog.Info("task state shared through PostgreSQL", "ttl", cfg.TaskTTL)
 	} else if cfg.TaskStoreEnabled {
 		n.tasks = store.NewMemoryTaskStore()
 		slog.Warn("task store is in-memory: legacy task tokens need the original Gateway's record and task counts are not shared across Gateways")
@@ -166,6 +173,7 @@ func (n *Node) Start(ctx context.Context) error {
 		IdleTimeout:  120 * time.Second,
 		BaseContext:  func(_ net.Listener) context.Context { return ctx },
 	}
+	n.serveErr = make(chan error, 1)
 
 	n.startOrphanSweep(ctx)
 
@@ -181,11 +189,15 @@ func (n *Node) Start(ctx context.Context) error {
 	go func() {
 		if err := n.server.Serve(listener); err != http.ErrServerClosed {
 			slog.Error("HTTP server error", "error", err)
+			n.serveErr <- err
 		}
 	}()
 
 	return nil
 }
+
+// ServeErrors reports an unexpected listener failure to the process loop.
+func (n *Node) ServeErrors() <-chan error { return n.serveErr }
 
 // Close gracefully shuts down the node.
 func (n *Node) Close(ctx context.Context) error {

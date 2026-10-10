@@ -8,9 +8,9 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-// Init loads persisted state and registers the configured servers. A subsystem
-// that fails to load is logged and left empty rather than aborting startup, so
-// one corrupt store cannot take the Manager down.
+// Init loads persisted state and registers the configured servers. A failed
+// state load must abort startup: publishing routes from empty state could revoke
+// access or hide healthy services while the Manager still appears ready.
 func (p *ControlPlane) Init(ctx context.Context) error {
 	if p.options.Config != nil {
 		if _, err := p.options.Config.Load(ctx); err != nil {
@@ -54,7 +54,7 @@ func (p *ControlPlane) Init(ctx context.Context) error {
 	}
 	for _, step := range steps {
 		if err := step.run(ctx); err != nil {
-			slog.Error("control plane subsystem failed to load", "subsystem", step.name, "error", err)
+			return fmt.Errorf("load %s: %w", step.name, err)
 		}
 	}
 
@@ -67,7 +67,7 @@ func (p *ControlPlane) Init(ctx context.Context) error {
 	}
 	if p.options.Deployments != nil {
 		if err := p.options.Deployments.PrepareRecovery(ctx); err != nil {
-			slog.Warn("deployment recovery failed", "error", err)
+			return fmt.Errorf("prepare deployment recovery: %w", err)
 		}
 		// PrepareRecovery only marks interrupted records; the desired state is
 		// restored by retrying each of them. Without this pass a restart leaves
@@ -79,12 +79,12 @@ func (p *ControlPlane) Init(ctx context.Context) error {
 	}
 	if p.options.Builds != nil {
 		if err := p.options.Builds.PrepareRecovery(ctx); err != nil {
-			slog.Warn("build recovery failed", "error", err)
+			return fmt.Errorf("prepare build recovery: %w", err)
 		}
 	}
 	if p.options.Pipelines != nil {
 		if err := p.options.Pipelines.PrepareRecovery(ctx); err != nil {
-			slog.Warn("pipeline recovery failed", "error", err)
+			return fmt.Errorf("prepare pipeline recovery: %w", err)
 		}
 	}
 	if p.options.Registry != nil {

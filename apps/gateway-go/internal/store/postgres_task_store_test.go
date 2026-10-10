@@ -149,30 +149,14 @@ func TestNewPostgresTaskStoreRejectsBadConnString(t *testing.T) {
 	}
 }
 
-// TestNewPostgresTaskStoreLazyPool constructs a pool against an unreachable
-// address. pgxpool creates no connection until first use (MinConns defaults to
-// 0), so this stays fully offline; we only pin the constructor contract.
-func TestNewPostgresTaskStoreLazyPool(t *testing.T) {
+// An enabled task store must be reachable before the Gateway starts serving.
+func TestNewPostgresTaskStoreRejectsUnreachableDatabase(t *testing.T) {
 	t.Parallel()
-	s, err := NewPostgresTaskStore(context.Background(),
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	store, err := NewPostgresTaskStore(ctx,
 		"postgres://user:pass@127.0.0.1:1/unreachable?connect_timeout=1", "", false)
-	if err != nil {
-		t.Fatalf("constructor must not dial: %v", err)
-	}
-	if s.table != taskRecordDefaultTable {
-		t.Fatalf("default table = %q, want %q", s.table, taskRecordDefaultTable)
-	}
-	if err := s.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
-	}
-
-	custom, err := NewPostgresTaskStore(context.Background(),
-		"postgres://user:pass@127.0.0.1:1/unreachable?connect_timeout=1", "my.tasks", false)
-	if err != nil {
-		t.Fatalf("constructor: %v", err)
-	}
-	defer custom.Close()
-	if custom.table != "my.tasks" {
-		t.Fatalf("custom table = %q, want my.tasks", custom.table)
+	if store != nil || err == nil || !strings.Contains(err.Error(), "connect to task store") {
+		t.Fatalf("constructor = (%v, %v), want connection error", store, err)
 	}
 }

@@ -320,8 +320,13 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	// the port is published for it (best-effort: see bootstrap.PublishBoundPort).
 	bootstrap.PublishBoundPort(config.DataDir, config.Port, logger)
 
-	<-ctx.Done()
-	logger.Info("shutdown signal received", "reason", ctx.Err())
+	var runErr error
+	select {
+	case <-ctx.Done():
+		logger.Info("shutdown signal received", "reason", ctx.Err())
+	case err := <-httpServer.ServeErrors():
+		runErr = fmt.Errorf("manager HTTP server stopped: %w", err)
+	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
@@ -334,5 +339,5 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	}
 	state.Close()
 	logger.Info("manager stopped")
-	return nil
+	return runErr
 }

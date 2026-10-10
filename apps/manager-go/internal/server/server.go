@@ -90,8 +90,9 @@ type Server struct {
 
 	handler http.Handler
 
-	mu     sync.Mutex
-	server *http.Server
+	mu       sync.Mutex
+	server   *http.Server
+	serveErr chan error
 }
 
 // New creates a Manager server from the composed pieces.
@@ -143,16 +144,21 @@ func (s *Server) Start(ctx context.Context) error {
 
 	s.mu.Lock()
 	s.server = httpServer
+	s.serveErr = make(chan error, 1)
 	s.mu.Unlock()
 
 	s.logger.Info("Manager listening", "addr", address, "baseUrl", s.config.BaseURL)
 	go func() {
 		if err := httpServer.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			s.logger.Error("HTTP server error", "error", err)
+			s.serveErr <- err
 		}
 	}()
 	return nil
 }
+
+// ServeErrors reports an unexpected listener failure to the application loop.
+func (s *Server) ServeErrors() <-chan error { return s.serveErr }
 
 // Close gracefully shuts the listener down, bounded by ctx.
 func (s *Server) Close(ctx context.Context) error {

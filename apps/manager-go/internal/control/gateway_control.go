@@ -4,9 +4,9 @@ package control
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"sync"
-	"sync/atomic"
 
 	"github.com/mcp-platform/contracts"
 )
@@ -14,7 +14,7 @@ import (
 // GatewayControl builds and publishes route snapshots for the data plane.
 type GatewayControl struct {
 	mu       sync.RWMutex
-	revision atomic.Int64
+	revision int64
 	current  *contracts.GatewaySnapshot
 
 	// Notifies SSE streamers when a new snapshot is available.
@@ -50,12 +50,18 @@ func (gc *GatewayControl) Init(ctx context.Context) error {
 	}
 	snap, err := gc.store.Load(ctx)
 	if err != nil {
-		slog.Warn("failed to load persisted snapshot", "error", err)
-		return nil // non-fatal
+		return fmt.Errorf("load persisted gateway snapshot: %w", err)
 	}
 	if snap != nil {
-		gc.revision.Store(snap.Revision)
+		validate := contracts.ValidateReceivedSnapshot
+		if snap.APIVersion == "" && snap.Kind == "" {
+			validate = contracts.ValidateLegacySnapshot
+		}
+		if err := validate(snap); err != nil {
+			return fmt.Errorf("validate persisted gateway snapshot: %w", err)
+		}
 		gc.mu.Lock()
+		gc.revision = snap.Revision
 		gc.current = snap
 		gc.mu.Unlock()
 		slog.Info("restored gateway snapshot", "revision", snap.Revision)
@@ -88,7 +94,9 @@ func (gc *GatewayControl) SnapshotAndWatch() (*contracts.GatewaySnapshot, <-chan
 
 // Publish builds and publishes a new route snapshot.
 func (gc *GatewayControl) Publish(ctx context.Context, doc *contracts.RoutesDocument) error {
-	newRevision := gc.revision.Add(1)
+	gc.mu.Lock()
+	defer gc.mu.Unlock()
+	newRevision := gc.revision + 1
 	checksum := contracts.RoutesChecksum(doc)
 
 	snap := &contracts.GatewaySnapshot{
@@ -99,23 +107,20 @@ func (gc *GatewayControl) Publish(ctx context.Context, doc *contracts.RoutesDocu
 		ChecksumSHA256: checksum,
 	}
 
-	gc.mu.Lock()
-	gc.current = snap
-	gc.mu.Unlock()
-
-	// Persist for revision continuity.
+	// Persist before exposing the revision to Gateway subscribers. A failed write
+	// must leave the current snapshot and revision unchanged so retry is safe.
 	if gc.store != nil {
 		if err := gc.store.Save(ctx, snap); err != nil {
-			slog.Error("failed to persist snapshot", "error", err, "revision", newRevision)
+			return fmt.Errorf("persist gateway snapshot revision %d: %w", newRevision, err)
 		}
 	}
+	gc.revision = newRevision
+	gc.current = snap
 
 	// Notify every SSE streamer: closing the channel wakes all of them, and the
 	// replacement gives the next publish a fresh one to close.
-	gc.mu.Lock()
 	close(gc.changed)
 	gc.changed = make(chan struct{})
-	gc.mu.Unlock()
 
 	slog.Info("published gateway snapshot",
 		"revision", newRevision,

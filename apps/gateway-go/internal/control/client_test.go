@@ -441,27 +441,20 @@ func TestSSEDuplicateAndStaleSnapshotsIgnored(t *testing.T) {
 	}
 }
 
-// TestPinnedNoSSEReconnect pins a behavioural gap found while writing the
-// reconnect tests: after the FIRST SSE failure, subscribeLoop drops into its
-// polling fallback loop (control/client.go:108-125) and never returns to
-// streamSSE — contradicting its own comment "poll until SSE works again".
-// Continuity is preserved (the poll path carries the same `since` resume), but
-// the SSE channel itself is never re-established. This test documents that
-// exact behaviour so a future fix (retrying SSE) is a conscious decision.
-func TestPinnedNoSSEReconnect(t *testing.T) {
+func TestSSEReconnectsAfterPollingFallback(t *testing.T) {
 	mgr := newFakeManager(t)
 	mgr.publish(snapshotFor(t, 1, "srv-a"))
 	mgr.scriptStream(1) // drop immediately after the first event
 
 	log := &appliedLog{}
 	c := newTestClient(t, mgr.srv.URL, filepath.Join(t.TempDir(), "lkg.json"), 10*time.Millisecond)
+	c.sseRetryInterval = 50 * time.Millisecond
 	if err := c.Start(context.Background(), log.onSnapshot); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	waitFor(t, func() bool { return c.CurrentRevision() == 1 })
 
-	// Let the client cycle through several fallback polls.
-	time.Sleep(100 * time.Millisecond)
+	waitFor(t, func() bool { return mgr.streamConnections() >= 2 })
 
 	polls := 0
 	for _, req := range mgr.requestLog() {
@@ -471,10 +464,6 @@ func TestPinnedNoSSEReconnect(t *testing.T) {
 	}
 	if polls == 0 {
 		t.Fatal("client did not fall back to polling after the SSE drop")
-	}
-	if got := mgr.streamConnections(); got != 1 {
-		t.Fatalf("pinned gap: expected exactly 1 SSE attempt (no reconnect), got %d; "+
-			"if this fails the client now retries SSE — update this pin and the report", got)
 	}
 }
 

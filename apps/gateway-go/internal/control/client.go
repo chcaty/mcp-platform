@@ -26,11 +26,12 @@ import (
 
 // Client subscribes to route snapshot updates from the Manager.
 type Client struct {
-	baseURL      string
-	token        string
-	lkgPath      string
-	instanceID   string
-	pollInterval time.Duration // fallback polling interval
+	baseURL          string
+	token            string
+	lkgPath          string
+	instanceID       string
+	pollInterval     time.Duration // fallback polling interval
+	sseRetryInterval time.Duration
 
 	revision atomic.Int64
 
@@ -47,13 +48,17 @@ func NewClient(address, lkgPath, instanceID, token string, pollInterval time.Dur
 	if instanceID == "" {
 		instanceID = generateInstanceID()
 	}
+	if pollInterval <= 0 {
+		pollInterval = 5 * time.Second
+	}
 	return &Client{
-		baseURL:      normalizeBaseURL(address),
-		token:        token,
-		lkgPath:      lkgPath,
-		instanceID:   instanceID,
-		pollInterval: pollInterval,
-		done:         make(chan struct{}),
+		baseURL:          normalizeBaseURL(address),
+		token:            token,
+		lkgPath:          lkgPath,
+		instanceID:       instanceID,
+		pollInterval:     pollInterval,
+		sseRetryInterval: 30 * time.Second,
+		done:             make(chan struct{}),
 	}
 }
 
@@ -112,7 +117,8 @@ func (c *Client) subscribeLoop(ctx context.Context, onSnapshot func(*contracts.R
 			slog.Warn("SSE stream failed, falling back to polling", "error", err)
 		}
 
-		// Fallback: poll until SSE works again or context cancelled.
+		// Keep routes current through polling, then retry the push connection.
+		retryAt := time.Now().Add(c.sseRetryInterval)
 		for {
 			select {
 			case <-ctx.Done():
@@ -123,11 +129,14 @@ func (c *Client) subscribeLoop(ctx context.Context, onSnapshot func(*contracts.R
 			if err := c.pollOnce(ctx, onSnapshot); err != nil {
 				slog.Error("snapshot poll failed", "error", err)
 			}
+			if remaining := time.Until(retryAt); remaining <= 0 {
+				break
+			}
 
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(c.pollInterval):
+			case <-time.After(min(c.pollInterval, time.Until(retryAt))):
 			}
 		}
 	}

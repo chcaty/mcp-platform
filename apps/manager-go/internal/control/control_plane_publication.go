@@ -2,10 +2,11 @@ package control
 
 import (
 	"context"
-	"github.com/mcp-platform/manager/internal/platform"
+	"fmt"
 	"log/slog"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/platform"
 )
 
 // --- Routes --------------------------------------------------------------
@@ -82,10 +83,9 @@ func (p *ControlPlane) publishRoutes(ctx context.Context, wait bool) error {
 		}
 		loaded, err := p.options.Deployments.List(ctx)
 		if err != nil {
-			slog.Warn("listing deployments for route publication failed", "error", err)
-		} else {
-			deployments = loaded
+			return fmt.Errorf("list deployments for route publication: %w", err)
 		}
+		deployments = loaded
 	}
 
 	// Precedence, lowest to highest: a supervised local source, the platform

@@ -1,5 +1,8 @@
 {{- $managerDatabase := or .Values.manager.database.existingSecret .Values.manager.database.url }}
 {{- $gatewayDatabase := or .Values.gateway.database.existingSecret .Values.gateway.database.url $managerDatabase }}
+{{- if and .Values.gateway.taskStore.enabled (not $gatewayDatabase) (or (gt (int .Values.gateway.replicas) 1) (and .Values.gateway.autoscaling.enabled (gt (int .Values.gateway.autoscaling.maxReplicas) 1))) }}
+{{- fail "gateway.taskStore.enabled with multiple Gateway replicas requires gateway.database.* or manager.database.* for shared task state" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

@@ -304,6 +304,13 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 
 func (s *Service) Login(ctx context.Context, username, password string) (*Account, string, error) {
 	username = strings.ToLower(strings.TrimSpace(username))
+	stored, err := s.repository.AccountByUsername(ctx, username)
+	if err != nil {
+		return nil, "", err
+	}
+	if stored == nil || !stored.Enabled || bcrypt.CompareHashAndPassword([]byte(stored.PasswordHash), []byte(password)) != nil {
+		return nil, "", ErrCredentials
+	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return nil, "", err
@@ -311,24 +318,26 @@ func (s *Service) Login(ctx context.Context, username, password string) (*Accoun
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	now := s.now().UTC()
 	var account Account
-	err := s.repository.Transact(ctx, func(store Store) error {
-		stored, err := store.AccountByUsername(ctx, username)
+	err = s.repository.Transact(ctx, func(store Store) error {
+		current, err := store.AccountByUsername(ctx, username)
 		if err != nil {
 			return err
 		}
-		if stored == nil || !stored.Enabled || bcrypt.CompareHashAndPassword([]byte(stored.PasswordHash), []byte(password)) != nil {
+		// Recheck after the password comparison: an administrator may have
+		// disabled the account or changed its password in the meantime.
+		if current == nil || !current.Enabled || current.ID != stored.ID || current.PasswordHash != stored.PasswordHash {
 			return ErrCredentials
 		}
 		if err := store.DeleteExpiredSessions(ctx, now); err != nil {
 			return err
 		}
 		if err := store.InsertSession(ctx, storedSession{
-			TokenHash: tokenHash(token), AccountID: stored.ID,
+			TokenHash: tokenHash(token), AccountID: current.ID,
 			ExpiresAt: now.Add(8 * time.Hour), CreatedAt: now,
 		}); err != nil {
 			return err
 		}
-		account = stored.Account
+		account = current.Account
 		return nil
 	})
 	if err != nil {

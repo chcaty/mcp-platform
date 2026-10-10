@@ -43,8 +43,13 @@ func main() {
 	// Wait for shutdown signal.
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-	sig := <-sigCh
-	slog.Info("received signal, shutting down", "signal", sig)
+	var serveErr error
+	select {
+	case sig := <-sigCh:
+		slog.Info("received signal, shutting down", "signal", sig)
+	case serveErr = <-n.ServeErrors():
+		slog.Error("gateway HTTP server stopped", "error", serveErr)
+	}
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30_000_000_000) // 30s
 	defer shutdownCancel()
@@ -55,4 +60,7 @@ func main() {
 	}
 
 	slog.Info("gateway stopped")
+	if serveErr != nil {
+		os.Exit(1)
+	}
 }

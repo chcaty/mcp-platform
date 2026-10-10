@@ -3,8 +3,10 @@ package control
 import (
 	"context"
 	"encoding/json"
-	"log/slog"
+	"errors"
+	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mcp-platform/contracts"
 )
@@ -37,8 +39,10 @@ func (s *PGSnapshotStore) Load(ctx context.Context) (*contracts.GatewaySnapshot,
 	}
 	err = s.pool.QueryRow(ctx, readSQL).Scan(&revision, &checksum, &docJSON)
 	if err != nil {
-		// No row yet.
-		return nil, nil
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("read gateway snapshot: %w", err)
 	}
 
 	// Verify the checksum over the stored document bytes rather than the decoded
@@ -48,18 +52,15 @@ func (s *PGSnapshotStore) Load(ctx context.Context) (*contracts.GatewaySnapshot,
 	// rebased onto the typed document, so the snapshot this process serves
 	// describes one value and a Gateway can verify it.
 	if revision <= 0 {
-		slog.Warn("ignoring persisted snapshot with an invalid revision", "revision", revision)
-		return nil, nil
+		return nil, fmt.Errorf("invalid persisted gateway snapshot revision %d", revision)
 	}
 	if err := contracts.ValidateSnapshotDocument(checksum, docJSON); err != nil {
-		slog.Warn("ignoring corrupted persisted snapshot", "error", err)
-		return nil, nil
+		return nil, fmt.Errorf("validate persisted gateway snapshot: %w", err)
 	}
 
 	var doc contracts.RoutesDocument
 	if err := json.Unmarshal(docJSON, &doc); err != nil {
-		slog.Warn("ignoring invalid persisted snapshot", "error", err)
-		return nil, nil
+		return nil, fmt.Errorf("decode persisted gateway snapshot: %w", err)
 	}
 
 	snap := &contracts.GatewaySnapshot{

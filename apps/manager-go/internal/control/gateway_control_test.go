@@ -2,11 +2,77 @@ package control
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/mcp-platform/contracts"
 )
+
+type failingSnapshotStore struct {
+	snapshot *contracts.GatewaySnapshot
+	loadErr  error
+	saveErr  error
+}
+
+func (s *failingSnapshotStore) Load(context.Context) (*contracts.GatewaySnapshot, error) {
+	return s.snapshot, s.loadErr
+}
+
+func TestLegacySnapshotRestoresRevision(t *testing.T) {
+	document := CreateRoutesDocument(nil, contracts.ClaimMapping{}, nil, nil)
+	store := &failingSnapshotStore{snapshot: &contracts.GatewaySnapshot{
+		Revision: 7, Document: *document, ChecksumSHA256: contracts.RoutesChecksum(document),
+	}}
+	control := NewGatewayControl(store)
+	if err := control.Init(context.Background()); err != nil {
+		t.Fatalf("Init legacy snapshot: %v", err)
+	}
+	if err := control.Publish(context.Background(), document); err != nil {
+		t.Fatalf("Publish after restore: %v", err)
+	}
+	if current := control.Current(); current == nil || current.Revision != 8 {
+		t.Fatalf("revision after restore = %+v, want 8", current)
+	}
+}
+
+func (s *failingSnapshotStore) Save(context.Context, *contracts.GatewaySnapshot) error {
+	return s.saveErr
+}
+
+func TestSnapshotLoadFailureStopsInitialization(t *testing.T) {
+	want := errors.New("snapshot database unavailable")
+	control := NewGatewayControl(&failingSnapshotStore{loadErr: want})
+	if err := control.Init(context.Background()); !errors.Is(err, want) {
+		t.Fatalf("Init() error = %v, want %v", err, want)
+	}
+}
+
+func TestFailedSnapshotSaveDoesNotPublish(t *testing.T) {
+	want := errors.New("snapshot database unavailable")
+	store := &failingSnapshotStore{saveErr: want}
+	control := NewGatewayControl(store)
+	_, changed := control.SnapshotAndWatch()
+	if err := control.Publish(context.Background(), &contracts.RoutesDocument{Version: 1}); !errors.Is(err, want) {
+		t.Fatalf("Publish() error = %v, want %v", err, want)
+	}
+	if current := control.Current(); current != nil {
+		t.Fatalf("failed publish became current: %+v", current)
+	}
+	select {
+	case <-changed:
+		t.Fatal("failed publish woke snapshot subscribers")
+	default:
+	}
+
+	store.saveErr = nil
+	if err := control.Publish(context.Background(), &contracts.RoutesDocument{Version: 1}); err != nil {
+		t.Fatalf("retry Publish(): %v", err)
+	}
+	if current := control.Current(); current == nil || current.Revision != 1 {
+		t.Fatalf("retry revision = %+v, want 1", current)
+	}
+}
 
 // TestPublishWakesEveryStreamer pins the snapshot notification as a broadcast.
 //

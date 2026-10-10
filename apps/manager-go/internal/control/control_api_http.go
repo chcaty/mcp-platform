@@ -46,7 +46,7 @@ func (api *ControlAPI) apiRecover(next http.Handler) http.Handler {
 			}
 			api.logger.Error("control API handler failed",
 				"method", r.Method, "path", r.URL.Path, "error", fmt.Sprint(recovered))
-			apiError(w, http.StatusInternalServerError, fmt.Sprint(recovered))
+			apiError(w, http.StatusInternalServerError, "Internal server error")
 		}()
 		next.ServeHTTP(w, r)
 	})
