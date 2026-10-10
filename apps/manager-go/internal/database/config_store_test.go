@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -1068,6 +1069,13 @@ func concurrentSetServerBurst(t *testing.T) {
 	if !json.Valid(fake.storedConfig()) {
 		t.Errorf("persisted payload is not valid JSON: %s", fake.storedConfig())
 	}
+	var persisted contracts.PlatformConfig
+	if err := json.Unmarshal(fake.storedConfig(), &persisted); err != nil {
+		t.Fatalf("decode persisted configuration: %v", err)
+	}
+	if !reflect.DeepEqual(persisted.MCPServers, config.MCPServers) {
+		t.Fatal("concurrent writes diverged between persisted and live servers")
+	}
 }
 
 // TestConfigStoreGetIsADeepCopy matches the TypeScript contract:
@@ -1101,8 +1109,7 @@ func TestConfigStoreGetIsADeepCopy(t *testing.T) {
 }
 
 // TestConfigStoreSaveErrorIsPropagated checks that a database failure surfaces
-// to the caller (and that the in-memory value keeps the mutation, which is what
-// the TypeScript store does too: it mutates then persists).
+// to the caller without changing the last committed in-memory value.
 func TestConfigStoreSaveErrorIsPropagated(t *testing.T) {
 	store, fake := newFakeConfigStore(t)
 	mustLoadConfig(t, store)
@@ -1119,10 +1126,9 @@ func TestConfigStoreSaveErrorIsPropagated(t *testing.T) {
 		t.Errorf("unexpected error: %v", err)
 	}
 
-	// The in-memory document still holds the write: memory and the database have
-	// diverged, so the next successful save is what repairs the row.
-	if _, present := store.Get().MCPServers["weather"]; !present {
-		t.Error("the in-memory mutation was rolled back")
+	// Persistence failure must not expose the rejected configuration.
+	if _, present := store.Get().MCPServers["weather"]; present {
+		t.Error("failed mutation became visible in memory")
 	}
 }
 
