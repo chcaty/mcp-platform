@@ -238,8 +238,8 @@ func knownHostsFiles() []string {
 
 // knownHostsWritePath is the file a newly accepted key is appended to: the
 // Manager's own state file when a state directory can be resolved, otherwise the
-// first existing candidate, otherwise the ssh default. It returns "" only when
-// none of those can be resolved.
+// user's ssh default. System-wide trust files are read-only inputs, never a
+// fallback write target. It returns "" when neither writable location resolves.
 //
 // The write target is also one of the read candidates, so a key recorded here is
 // verified on the next connection — a key appended to a file nothing reads would
@@ -247,9 +247,6 @@ func knownHostsFiles() []string {
 func knownHostsWritePath() string {
 	if path := managerKnownHostsFile(); path != "" {
 		return path
-	}
-	if files := knownHostsFiles(); len(files) > 0 {
-		return files[0]
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		return filepath.Join(home, ".ssh", "known_hosts")
