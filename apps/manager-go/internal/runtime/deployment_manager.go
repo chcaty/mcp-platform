@@ -229,7 +229,7 @@ func (m *DeploymentManager) Get(ctx context.Context, id string) (*contracts.Depl
 // multi-endpoint deployments into account (an endpoint id is not the
 // deployment id). Returns nil when no deployment owns the id.
 func (m *DeploymentManager) FindByServerID(ctx context.Context, serverID string) (*contracts.Deployment, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	document := m.store.Get()

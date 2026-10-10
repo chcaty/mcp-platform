@@ -42,7 +42,7 @@ func (m *Manager) Job(ctx context.Context, id string) (*contracts.BuildJob, erro
 // repository's configured ref. It returns the queued job; execution continues
 // in the background.
 func (m *Manager) Trigger(ctx context.Context, repoID, mcpID, ref string) (*contracts.BuildJob, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	// `ref` is recorded verbatim, empty by default. The TypeScript trigger
@@ -57,9 +57,8 @@ func (m *Manager) Trigger(ctx context.Context, repoID, mcpID, ref string) (*cont
 		Phase:     contracts.BuildQueued,
 		CreatedAt: nowISO(),
 	}
-	if _, err := m.store.Mutate(ctx, func(document *BuildsDocument) error {
-		document.Jobs[job.ID] = job
-		return nil
+	if _, err := m.mutateJob(ctx, job.ID, func(*contracts.BuildJob) (*contracts.BuildJob, error) {
+		return &job, nil
 	}); err != nil {
 		return nil, err
 	}

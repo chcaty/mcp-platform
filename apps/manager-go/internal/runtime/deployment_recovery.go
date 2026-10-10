@@ -8,12 +8,13 @@ import (
 	"sync"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/database"
 )
 
 // PrepareRecovery marks deployments whose process died mid-operation as
 // starting before asynchronous startup recovery runs.
 func (m *DeploymentManager) PrepareRecovery(ctx context.Context) error {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return err
 	}
 	m.observationMu.Lock()
@@ -52,7 +53,7 @@ func (m *DeploymentManager) PrepareRecovery(ctx context.Context) error {
 // failure is recorded on its own record by retry(), so the Console shows which
 // one failed while the rest come back.
 func (m *DeploymentManager) RestoreDesiredState(ctx context.Context) error {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return err
 	}
 	document := m.store.Get()

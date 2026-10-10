@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/platform"
 )
 
 // defaultPodsRefreshInterval throttles opportunistic replica reads.
@@ -52,19 +54,17 @@ func (m *DeploymentManager) commitObservation(ctx context.Context, id string, ep
 		return false, nil
 	}
 	changed := false
-	_, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-		current, ok := document.Deployments[id]
-		if !ok || current.State == contracts.DeploymentStopped {
-			return nil
+	_, err := m.mutateDeployment(ctx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
+		if current == nil || current.State == contracts.DeploymentStopped {
+			return current, nil
 		}
-		previous := current
-		update(&current)
-		if reflect.DeepEqual(previous, current) {
-			return nil
+		previous, cloneErr := platform.DeepClone(*current)
+		if cloneErr != nil {
+			return nil, cloneErr
 		}
-		document.Deployments[id] = current
-		changed = true
-		return nil
+		update(current)
+		changed = !reflect.DeepEqual(previous, *current)
+		return current, nil
 	})
 	return changed && err == nil, err
 }
@@ -72,7 +72,7 @@ func (m *DeploymentManager) commitObservation(ctx context.Context, id string, ep
 // Reconcile preserves last-known-good routing when the runtime API is unknown.
 // Only a successful observation can replace its status, addresses, and replicas.
 func (m *DeploymentManager) Reconcile(ctx context.Context) error {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return err
 	}
 	var failures []error
@@ -156,7 +156,7 @@ func (m *DeploymentManager) RefreshPodsForced(ctx context.Context) (bool, error)
 // only when a deployment's replica list actually changed, so a periodic caller
 // can republish only on real topology movement. `force` bypasses the throttle.
 func (m *DeploymentManager) refreshPods(ctx context.Context, force bool, minInterval time.Duration) (bool, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return false, err
 	}
 	now := time.Now()

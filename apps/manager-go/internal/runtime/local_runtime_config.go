@@ -45,8 +45,7 @@ func NewLocalRuntimeConfigStore(store database.StateStore[LocalRuntimeConfigDocu
 
 // Load reads the persisted document once. It must run before Get or Set.
 func (s *LocalRuntimeConfigStore) Load(ctx context.Context) error {
-	_, err := s.store.Load(ctx)
-	return err
+	return database.EnsureLoaded(ctx, s.store)
 }
 
 // Get returns the env overrides of one service, or nil when none are stored.

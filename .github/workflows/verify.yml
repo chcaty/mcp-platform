@@ -41,3 +41,4 @@ jobs:
         env:
           GOTOOLCHAIN: local
           GATEWAY_TEST_POSTGRES_DSN: postgres://mcp_test:ephemeral-ci-only@127.0.0.1:5432/mcp_test?sslmode=disable
+          MANAGER_TEST_POSTGRES_DSN: postgres://mcp_test:ephemeral-ci-only@127.0.0.1:5432/mcp_test?sslmode=disable

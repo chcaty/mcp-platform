@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/database"
 )
 
 // PipelinesDocument is the persisted pipeline state.
@@ -49,7 +50,7 @@ var pipelineTerminalPhases = map[contracts.PipelinePhase]bool{
 // re-enqueued; pipelines that were mid-flight are closed out as failed, which
 // the retry path then resumes from the recorded tag where possible.
 func (m *ComboManager) PrepareRecovery(ctx context.Context) error {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return err
 	}
 	var resumable []string

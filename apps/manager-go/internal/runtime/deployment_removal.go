@@ -33,17 +33,15 @@ func removeOptionsFor(deployment contracts.Deployment, purgeStorage bool) Remove
 // not look like desired state or the next Manager start would recreate the
 // instance the operator just deleted.
 func (m *DeploymentManager) markStopped(ctx context.Context, id string) error {
-	_, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-		current, ok := document.Deployments[id]
-		if !ok {
-			return nil
+	_, err := m.mutateDeployment(ctx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
+		if current == nil {
+			return nil, nil
 		}
 		current.State = contracts.DeploymentStopped
 		current.InternalURL = ""
 		current.ContainerID = ""
 		current.UpdatedAt = deploymentTimestamp()
-		document.Deployments[id] = current
-		return nil
+		return current, nil
 	})
 	return err
 }
@@ -143,9 +141,8 @@ func (m *DeploymentManager) forget(ctx context.Context, id string, purgeStorage 
 		m.appendOperationLog(id, "[deploy] purge failed, record kept as stopped for a retry: "+teardownErr.Error())
 		return deployment, teardownErr
 	}
-	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-		delete(document.Deployments, id)
-		return nil
+	if _, err := m.mutateDeployment(ctx, id, func(*contracts.Deployment) (*contracts.Deployment, error) {
+		return nil, nil
 	}); err != nil {
 		return nil, err
 	}

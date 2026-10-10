@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/platform"
 )
 
@@ -31,7 +32,7 @@ func (m *DeploymentManager) Deploy(ctx context.Context, options DeployOptions) (
 }
 
 func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (*contracts.Deployment, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	// Sync before resolving the entry: the scan may predate the commit the
@@ -72,8 +73,7 @@ func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (
 		namespace = m.driverNamespace
 	}
 
-	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-		previous, ok := document.Deployments[id]
+	if _, err := m.mutateDeployment(ctx, id, func(previous *contracts.Deployment) (*contracts.Deployment, error) {
 		deployment := contracts.Deployment{
 			ID:             id,
 			RepoID:         options.RepoID,
@@ -87,13 +87,14 @@ func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (
 			DeployedAt:     now,
 			UpdatedAt:      now,
 		}
-		if ok {
+		if previous != nil {
 			deployment.DeployedAt = platform.FirstNonEmpty(previous.DeployedAt, now)
 			// A custom instance ID can be reassigned by an administrator. Do not
 			// expose or retain the other service's configuration or image history.
 			if previous.RepoID == deployment.RepoID && previous.McpID == deployment.McpID {
-				previous = sanitizeDeploymentRevision(previous)
-				deployment.PreviousRevision = rollbackRevisionFor(previous)
+				sanitized := sanitizeDeploymentRevision(*previous)
+				previous = &sanitized
+				deployment.PreviousRevision = rollbackRevisionFor(*previous)
 				deployment.PreviousImage = previous.Image
 				if deployment.PreviousRevision != nil {
 					deployment.PreviousImage = deployment.PreviousRevision.Image
@@ -106,8 +107,7 @@ func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (
 		if endpoints != nil {
 			deployment.Endpoints = endpoints
 		}
-		document.Deployments[id] = deployment
-		return nil
+		return &deployment, nil
 	}); err != nil {
 		return nil, err
 	}
@@ -135,7 +135,10 @@ func (m *DeploymentManager) deployRecorded(
 	if err != nil {
 		return m.failDeployment(ctx, id, err)
 	}
-	recorded := m.store.Get().Deployments[id]
+	recorded, err := m.getOrThrow(ctx, id)
+	if err != nil {
+		return nil, err
+	}
 	runtimeImage := imageWithDigest(image, recorded.Digest)
 	result, deployErr := m.driver.Deploy(ctx, DeployInput{
 		ID:             id,
@@ -150,10 +153,9 @@ func (m *DeploymentManager) deployRecorded(
 	if deployErr != nil {
 		return m.failDeployment(ctx, id, deployErr)
 	}
-	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-		current, ok := document.Deployments[id]
-		if !ok {
-			return nil
+	if _, err := m.mutateDeployment(ctx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
+		if current == nil {
+			return nil, nil
 		}
 		current.State = contracts.DeploymentHealthy
 		if validManifestDigest(result.Digest) {
@@ -163,8 +165,7 @@ func (m *DeploymentManager) deployRecorded(
 		current.ContainerID = result.ContainerID
 		current.UpdatedAt = deploymentTimestamp()
 		current.Error = ""
-		document.Deployments[id] = current
-		return nil
+		return current, nil
 	}); err != nil {
 		return nil, err
 	}
@@ -254,7 +255,7 @@ func (m *DeploymentManager) deployImage(
 	envOverrides contracts.DeploymentEnvOverrides,
 	revision *contracts.DeploymentRevision,
 ) (*contracts.Deployment, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	previous, err := m.Get(ctx, id)
@@ -320,9 +321,8 @@ func (m *DeploymentManager) deployImage(
 		deployment.PreviousImage = previous.Image
 	}
 
-	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-		document.Deployments[id] = deployment
-		return nil
+	if _, err := m.mutateDeployment(ctx, id, func(*contracts.Deployment) (*contracts.Deployment, error) {
+		return &deployment, nil
 	}); err != nil {
 		return nil, err
 	}
@@ -336,16 +336,14 @@ func (m *DeploymentManager) deployImage(
 // only propagated when the record itself cannot be persisted.
 func (m *DeploymentManager) failDeployment(ctx context.Context, id string, cause error) (*contracts.Deployment, error) {
 	m.appendOperationLog(id, "[deploy] failed: "+cause.Error())
-	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-		current, ok := document.Deployments[id]
-		if !ok {
-			return nil
+	if _, err := m.mutateDeployment(ctx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
+		if current == nil {
+			return nil, nil
 		}
 		current.State = contracts.DeploymentError
 		current.Error = cause.Error()
 		current.UpdatedAt = deploymentTimestamp()
-		document.Deployments[id] = current
-		return nil
+		return current, nil
 	}); err != nil {
 		return nil, err
 	}

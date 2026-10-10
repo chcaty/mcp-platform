@@ -6,11 +6,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/database"
 )
 
 // List returns every pipeline, newest first.
 func (m *ComboManager) List(ctx context.Context) ([]contracts.Pipeline, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	document := m.store.Get()
@@ -31,7 +32,7 @@ func (m *ComboManager) List(ctx context.Context) ([]contracts.Pipeline, error) {
 
 // Get returns one pipeline, or nil when it is unknown.
 func (m *ComboManager) Get(ctx context.Context, id string) (*contracts.Pipeline, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	pipeline, ok := m.store.Get().Pipelines[id]
@@ -44,7 +45,7 @@ func (m *ComboManager) Get(ctx context.Context, id string) (*contracts.Pipeline,
 
 // Trigger starts a build→deploy pipeline and returns the queued record.
 func (m *ComboManager) Trigger(ctx context.Context, options TriggerOptions) (*contracts.Pipeline, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	pipeline := contracts.Pipeline{
@@ -77,7 +78,7 @@ func (m *ComboManager) Trigger(ctx context.Context, options TriggerOptions) (*co
 // checkout make that cheap. A pipeline that is not failed is returned as-is,
 // and an unknown id returns nil.
 func (m *ComboManager) Retry(ctx context.Context, id string) (*contracts.Pipeline, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	previous, ok := m.store.Get().Pipelines[id]

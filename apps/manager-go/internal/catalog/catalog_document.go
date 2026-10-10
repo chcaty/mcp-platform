@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/database"
 )
 
 // catalogDocumentVersion is the schema version of the persisted catalog.
@@ -95,7 +96,7 @@ func (s *Service) mutate(ctx context.Context, mutator func(*CatalogDocument) err
 	if s.store == nil {
 		return CatalogDocument{}, errors.New("catalog: no state store configured")
 	}
-	if _, err := s.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, s.store); err != nil {
 		return CatalogDocument{}, err
 	}
 	document, err := s.store.Mutate(ctx, func(document *CatalogDocument) error {
