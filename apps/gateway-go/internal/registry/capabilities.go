@@ -222,26 +222,8 @@ func (r *Registry) discoverCapabilities(ctx context.Context, serverID string, co
 // is tolerated because "method not found" is a conformant answer for a capability
 // that was never claimed.
 func (r *Registry) listMethod(ctx context.Context, conn *podConn, config RouteConfig, method, key string, advertised bool) ([]any, error) {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	raw, err := r.exchange(ctx, conn, config, method, map[string]any{}, 2)
-	if err != nil {
-		if advertised {
-			return nil, fmt.Errorf("%s: %w", method, err)
-		}
-		slog.Warn("cannot discover unadvertised downstream capability",
-			"server", serverIDOf(config), "method", method, "error", err)
-		return nil, nil
-	}
-	var result map[string]any
-	if err := json.Unmarshal(raw, &result); err != nil {
-		if advertised {
-			return nil, fmt.Errorf("%s: %w", method, err)
-		}
-		return nil, nil
-	}
-	items, _ := result[key].([]any)
-	return items, nil
+	return r.listPages(ctx, conn, config, method, key, advertised)
+
 }
 
 // advertisedCapabilities reports the capability groups the downstream declared in
