@@ -29,11 +29,11 @@
   },
   "dependencies": {
     "@modelcontextprotocol/conformance": "^0.1.16",
-    "pg": "^8.23.0"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@redocly/cli": "^2.52.1",
-    "vite": "^8.3.0"
+    "@redocly/cli": "^2.62.1",
+    "vite": "^8.3.4"
   },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
