@@ -22,6 +22,7 @@ Tasks 的 schema 在 `go-mcp-tasks/internal/taskwire` 中，Apps 的 schema 在 
 
 - `cmd/manager/main.go`：日志初始化、命令分发、系统信号和退出码。
 - `internal/app`：应用组装根。`app.go` 连接各组件，`runtime.go` 管理运行时组装与后台任务，`adapters.go` 适配构建和部署端口，`dbcheck.go` 提供数据库检查。业务包不能反向依赖 app。
+- `internal/accounts/login_limiter.go`：管理登录和首次设置的来源、账号、并发与容量限制；零值可用。control 包只把拒绝结果转换为 HTTP 429 和 `Retry-After`。
 - `internal/server/server.go`：HTTP 服务依赖、监听及生命周期；`routing.go`、`middleware.go` 管理路由分发、鉴权与请求记录，`snapshots.go`、`registry.go`、`learned_resources.go` 分别处理快照、内部注册与资源归属接口。保留 SSE Flush、请求大小限制和内部服务凭据规则。
 - `internal/catalog/catalog_service.go`：目录服务配置与初始化；`catalog_document.go` 管理持久化文档及旧数据兼容，`catalog_readers.go` 提供读模型，`catalog_operations.go` 负责注册、同步和删除。
 - catalog 包的 `scan.go`、`scan_walk.go`、`scan_entry.go`、`scan_endpoints.go`：扫描入口、目录遍历、清单投影与端点解析；保留清单优先级、构建上下文及 SourceRevision 规则。
@@ -33,6 +34,7 @@ Tasks 的 schema 在 `go-mcp-tasks/internal/taskwire` 中，Apps 的 schema 在 
 - build 包的 `execution.go`、`recovery.go`、`logs.go`：仓库同步与构建参数组装、持久化文档与中断恢复、日志读取及写入错误记录。并发回归验证槽位上限、排队取消和请求结束后继续执行，未改变执行器或凭据规则。
 - `internal/platform/job_queue.go`：`JobQueue` 统一持有排队 id、活跃 drain 计数与并发上限（一把锁），并提供"取槽 → 逐条弹出 → 在空队列判定同一把锁下释放槽位"的 drain 循环；构建管理器与流水线管理器各自只提供"这条 id 该不该跑"的 handler，两者不再各有一份记账实现。
 - `internal/control/control_api_repositories.go`：仓库与仓库 SSH 密钥 HTTP 接口。
+- `control_api_auth_middleware.go` 负责管理会话鉴权、角色与服务范围；`control_api_auth.go` 负责登录、首次设置、登出和 Cookie；`control_api_accounts.go` 负责账号 CRUD。认证策略与 HTTP 响应的边界由账号域限流器和控制 API 适配函数连接。
 - `control_api_http.go` 负责 JSON 响应、方法校验和恢复处理；`control_api_request.go` 负责请求体限制、JSON 解码、查询参数和请求标识。Console 接口的 400/413 行为仍与内部控制接口分开。
 - `internal/control/control_api_builds.go`：构建与构建日志 HTTP 接口。
 - `internal/control/control_api_deployments.go`：部署操作与部署日志 HTTP 接口。

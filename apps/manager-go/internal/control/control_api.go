@@ -35,7 +35,7 @@ type ControlAPI struct {
 	version  string
 	// Serialize credential binding checks with server mutation and deletion.
 	secretMutationMu sync.Mutex
-	loginLimit       loginLimiter
+	loginLimit       accounts.LoginLimiter
 	route            *http.ServeMux
 }
 
