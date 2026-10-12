@@ -371,6 +371,48 @@ func gitCommand(t *testing.T, directory string, args ...string) string {
 	return strings.TrimSpace(string(output))
 }
 
+// An explicit build ref must not replace the registered catalog snapshot.
+func TestResolveMcpAtRefKeepsRegisteredSnapshot(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	origin := t.TempDir()
+	gitCommand(t, origin, "init", "--quiet", "--initial-branch=main")
+	writeFixture(t, origin, "svc/Dockerfile", "FROM scratch\n")
+	writeFixture(t, origin, "svc/mcp.yaml", "id: svc\nruntime:\n  port: 8080\n")
+	gitCommand(t, origin, "add", "-A")
+	gitCommand(t, origin, "commit", "--quiet", "-m", "main")
+	mainCommit := gitCommand(t, origin, "rev-parse", "HEAD")
+	gitCommand(t, origin, "checkout", "--quiet", "-b", "release")
+	writeFixture(t, origin, "svc/mcp.yaml", "id: svc\nruntime:\n  port: 9090\n")
+	gitCommand(t, origin, "add", "-A")
+	gitCommand(t, origin, "commit", "--quiet", "-m", "release")
+	releaseCommit := gitCommand(t, origin, "rev-parse", "HEAD")
+	gitCommand(t, origin, "checkout", "--quiet", "main")
+
+	root := t.TempDir()
+	store := database.NewFileDocStore[CatalogDocument](filepath.Join(root, "catalog.json"), NewCatalogDocument, NormalizeCatalogDocument)
+	service := New(Options{Root: filepath.Join(root, "repositories"), Store: store})
+	ctx := context.Background()
+	if _, err := service.Put(ctx, contracts.RepositorySpec{ID: "demo", URL: origin, Auth: contracts.RepositoryAuthHTTPSToken, Ref: "main", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := service.ResolveMcpAtRef(ctx, "demo", "svc", "release")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved.Commit != releaseCommit || resolved.Runtime.Port != 9090 {
+		t.Fatalf("resolved explicit ref to %+v, want release commit %s", resolved, releaseCommit)
+	}
+	view, err := service.Get(ctx, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Spec.Ref != "main" || view.Checkout.Commit != mainCommit {
+		t.Fatalf("explicit ref changed registered snapshot: %+v", view)
+	}
+}
+
 // Service syncs a real local repository: clone, fetch, ref resolution and scan.
 func TestServiceSyncsLocalRepository(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {

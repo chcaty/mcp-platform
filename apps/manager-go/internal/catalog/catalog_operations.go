@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"sort"
@@ -126,4 +127,36 @@ func (s *Service) Sync(ctx context.Context, ids []string) error {
 		}
 	}
 	return nil
+}
+
+// ResolveMcpAtRef resolves a one-off build ref without changing the repository
+// definition or its published catalog entry. The checkout lock also prevents a
+// concurrent sync from changing the working tree while it is scanned.
+func (s *Service) ResolveMcpAtRef(ctx context.Context, repoID, mcpID, ref string) (*contracts.CatalogMcp, error) {
+	var resolved *contracts.CatalogMcp
+	err := s.locks.RunContext(ctx, s.CheckoutDirectory(repoID), func() error {
+		document, err := s.document(ctx)
+		if err != nil {
+			return err
+		}
+		spec, ok := document.Repositories[repoID]
+		if !ok || !spec.Enabled {
+			return fmt.Errorf("repository %q is not registered or enabled", repoID)
+		}
+		spec.Ref = ref
+		entry := s.syncCheckout(ctx, spec)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if entry.Error != "" {
+			return fmt.Errorf("sync repository %q at ref %q: %s", repoID, ref, entry.Error)
+		}
+		mcp, ok := entry.Mcps[mcpID]
+		if !ok {
+			return fmt.Errorf("MCP %q was not found in repository %q at ref %q", mcpID, repoID, ref)
+		}
+		resolved = &mcp
+		return nil
+	})
+	return resolved, err
 }
