@@ -96,8 +96,11 @@ export default function App() {
 
   const api = useApi();
   const playgroundApi = useMemo(() => createApiClient(simulationToken, fetch, "/api", PLAYGROUND_AUTHORIZATION_HEADER), [simulationToken]);
+  const connectionRequests = useMemo(createSelectionRequests, []);
+  const repositoryRequests = useMemo(createSelectionRequests, []);
 
-  const connect = async () => {
+  const connect = useCallback(async () => {
+    const current = connectionRequests.begin();
     setConnecting(true);
     setConnectionError(undefined);
     try {
@@ -106,18 +109,22 @@ export default function App() {
         api<PlatformMode>("/api/settings/mode"),
         api<ServiceCatalogEntry[]>("/api/service-catalog"),
       ]);
+      if (!current()) return;
       setServers(list);
       setCatalogEntries(catalog);
       setPlatformMode(mode);
       setSelectedId((current) => list.some((item) => item.id === current) || catalog.some((item) => item.id === current) ? current : list[0]?.id ?? catalog[0]?.id);
     } catch (reason) {
-      setConnectionError(reason instanceof Error ? reason.message : String(reason));
+      if (current()) setConnectionError(reason instanceof Error ? reason.message : String(reason));
     } finally {
-      setConnecting(false);
+      if (current()) setConnecting(false);
     }
-  };
+  }, [api, connectionRequests]);
 
-  useEffect(() => { void connect(); }, [api]);
+  useEffect(() => {
+    void connect();
+    return () => connectionRequests.invalidate();
+  }, [connect, connectionRequests]);
 
   useEffect(() => {
     let active = true;
@@ -132,6 +139,7 @@ export default function App() {
   }, [playgroundApi]);
 
   const loadRepos = useCallback(async () => {
+    const current = repositoryRequests.begin();
     if (!platformMode?.capabilities.repositories) {
       setRepos([]);
       setSelectedRepoId(undefined);
@@ -139,12 +147,12 @@ export default function App() {
     }
     try {
       const list = await api<RepositoryView[]>("/api/repositories");
+      if (!current()) return;
       setRepos(list);
       setSelectedRepoId((current) => list.some((entry) => entry.spec.id === current) ? current : list[0]?.spec.id);
       setError(undefined);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
-  }, [api, platformMode?.capabilities.repositories]);
-  useEffect(() => { void loadRepos(); }, [loadRepos]);
+    } catch (reason) { if (current()) setError(reason instanceof Error ? reason.message : String(reason)); }
+  }, [api, platformMode?.capabilities.repositories, repositoryRequests]);
 
   useEffect(() => {
     if (platformMode && !platformMode.capabilities.repositories && section === "repositories") setSection("servers");
@@ -162,7 +170,9 @@ export default function App() {
   // The current list stays on screen until the new one arrives.
   useEffect(() => {
     if (section === "repositories") void loadRepos();
-  }, [section, loadRepos]);
+    else if (!platformMode?.capabilities.repositories) void loadRepos();
+    return () => repositoryRequests.invalidate();
+  }, [section, loadRepos, platformMode?.capabilities.repositories, repositoryRequests]);
 
   const selected = servers.find((item) => item.id === selectedId);
   const selectedCatalog = catalogEntries.find((item) => item.id === selectedId);
