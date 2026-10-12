@@ -11,6 +11,7 @@ import { SectionHeading } from "../../components/section-heading";
 import type { BuildJob, CatalogMcp, Deployment, DeploymentEnvOverrides, Pipeline, RepositoryView } from "../../model";
 import { BuildsPanel } from "./builds-panel";
 import { createDeploymentWatch } from "./deployment-watch";
+import { deployedVolumeSizes, deploymentOverrides, invalidVolumeSizes } from "./deployment-inputs";
 import { DeploymentsPanel } from "./deployments-panel";
 import { logQuery, type ByteLogCursor, type LogSlice } from "./log-tailing";
 import { HistoryPagination } from "./history-pagination";
@@ -23,69 +24,6 @@ import { TaskDialog, type WatchTask } from "./task-dialog";
 const BUILD_PAGE_SIZE = 50;
 const DEPLOYMENT_PAGE_SIZE = 100;
 
-const MEMORY_PATTERN = /^\d+(\.\d+)?[kmg]$/i;
-
-/**
- * Parse deploy-time resource inputs into a resources override object. Returns
- * undefined when both fields are blank (no override, mcp.yaml/defaults apply).
- * Invalid memory is coerced to undefined with the caller responsible for UI.
- */
-function parseResources(cpus: string, memory: string): { cpus?: number; memory?: string } | undefined {
-  const cpuNumber = cpus.trim() ? Number(cpus.trim()) : NaN;
-  const mem = memory.trim().toLowerCase();
-  const hasCpus = Number.isFinite(cpuNumber) && cpuNumber > 0;
-  const hasMemory = mem.length > 0 && MEMORY_PATTERN.test(mem);
-  if (!hasCpus && !hasMemory) return undefined;
-  const resources: { cpus?: number; memory?: string } = {};
-  if (hasCpus) resources.cpus = cpuNumber;
-  if (hasMemory) resources.memory = mem;
-  return resources;
-}
-
-/** Kubernetes storage quantity accepted for a per-volume size override. */
-const STORAGE_PATTERN = /^\d+(\.\d+)?(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)?$/;
-
-/**
- * Parse per-volume size inputs into a deploy-time override. Blank fields are
- * dropped (the declared size or the platform default applies); an invalid value
- * is dropped as well, but its volume is listed in `invalid` so the caller can
- * refuse to deploy on a silent fallback to the default.
- */
-export function parseVolumeSizes(values: Record<string, string>): { sizes?: Record<string, string>; invalid: string[] } {
-  const volumeSizes: Record<string, string> = {};
-  const invalid: string[] = [];
-  for (const [name, value] of Object.entries(values)) {
-    const size = value.trim();
-    if (!size) continue;
-    if (STORAGE_PATTERN.test(size)) volumeSizes[name] = size;
-    else invalid.push(name);
-  }
-  return { sizes: Object.keys(volumeSizes).length ? volumeSizes : undefined, invalid };
-}
-
-/** Names whose entered size is not a Kubernetes storage quantity. */
-export function invalidVolumeSizes(values: Record<string, string>): string[] {
-  return parseVolumeSizes(values).invalid;
-}
-
-/**
- * Seed the size inputs from an already deployed runtime spec. A volume is either
- * a bare mount path (legacy) or {path, size}, so only the sized form contributes
- * a prefill; the rest keep the platform default as their placeholder.
- */
-function deployedVolumeSizes(volumes: Record<string, string | { path: string; size?: string }> | undefined): Record<string, string> {
-  const sizes: Record<string, string> = {};
-  for (const [name, spec] of Object.entries(volumes ?? {})) {
-    if (typeof spec !== "string" && spec.size) sizes[name] = spec.size;
-  }
-  return sizes;
-}
-
-/**
- * Authoring spec for MCP code repositories: how a repository must be laid out
- * and how its per-MCP `Dockerfile` + `mcp.yaml` files are written so the
- * platform scan accepts them. Keep in sync with docs/mcp-directory-spec.md.
- */
 /**
  * Detail view for a single selected repository. The repository registry lives
  * in the left sidebar (managed by the shell); this component renders the
@@ -384,36 +322,25 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   const deployMcp = () => {
     if (!repoId || !selectedMcp) { setError("请选择要部署的 MCP。"); return; }
     if (!deployTag.trim()) { setError("请填写镜像 tag（默认使用构建生成的时间戳 tag）。"); return; }
-    const parsedVolumeSizes = parseVolumeSizes(deployVolumeSizes);
-    const invalidSizes = volumeSizeError(parsedVolumeSizes.invalid);
+    const options = deploymentOverrides({ mcp: selectedMcp, activeDeployId, cpus: deployCpus, memory: deployMemory, volumeSizes: deployVolumeSizes, envOverrides: deployEnvOverrides });
+    const invalidSizes = volumeSizeError(options.invalidVolumeSizes);
     if (invalidSizes) { setError(invalidSizes); return; }
     setPublishOpen(false);
-    // Multi-endpoint MCPs register one server per declared endpoint; their
-    // server ids come from the manifest, so a custom deploy id is not allowed.
-    const overridable = !selectedMcp.endpoints?.length;
-    const id = overridable && activeDeployId !== selectedMcp.id ? activeDeployId : undefined;
-    const watchId = id ?? selectedMcp.id;
-    const resources = parseResources(deployCpus, deployMemory);
-    const volumeSizes = parsedVolumeSizes.sizes;
+    const watchId = options.overrides.id ?? selectedMcp.id;
     startDeployment(watchId, `部署 ${selectedMcp.displayName ?? selectedMcp.id} @ ${deployTag.trim()}`, "/api/deployments", {
-      method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id, tag: deployTag.trim(), ...(id ? { id } : {}), ...(resources ? { resources } : {}), ...(volumeSizes ? { volumeSizes } : {}), ...(Object.keys(deployEnvOverrides).length ? { envOverrides: deployEnvOverrides } : {}) }),
+      method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id, tag: deployTag.trim(), ...options.overrides }),
     });
   };
 
   const pipelineMcp = () => {
     if (!repoId || !selectedMcp) { setError("请选择要发布的 MCP。"); return; }
-    const parsedVolumeSizes = parseVolumeSizes(deployVolumeSizes);
-    const invalidSizes = volumeSizeError(parsedVolumeSizes.invalid);
+    const options = deploymentOverrides({ mcp: selectedMcp, activeDeployId, cpus: deployCpus, memory: deployMemory, volumeSizes: deployVolumeSizes, envOverrides: deployEnvOverrides });
+    const invalidSizes = volumeSizeError(options.invalidVolumeSizes);
     if (invalidSizes) { setError(invalidSizes); return; }
     setPublishOpen(false);
-    // See deployMcp: custom deploy ids are not supported for multi-endpoint MCPs.
-    const overridable = !selectedMcp.endpoints?.length;
-    const id = overridable && activeDeployId !== selectedMcp.id ? activeDeployId : undefined;
-    const resources = parseResources(deployCpus, deployMemory);
-    const volumeSizes = parsedVolumeSizes.sizes;
     setBusy(true); setError(undefined);
     void api<Pipeline>("/api/pipelines", {
-      method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id, ...(id ? { id } : {}), ...(resources ? { resources } : {}), ...(volumeSizes ? { volumeSizes } : {}), ...(Object.keys(deployEnvOverrides).length ? { envOverrides: deployEnvOverrides } : {}) }),
+      method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id, ...options.overrides }),
     }).then((pipeline) => setTask({ kind: "pipeline", id: pipeline.id, title: `一键部署 ${selectedMcp.displayName ?? selectedMcp.id}` }))
       .catch((reason) => setError(fail(reason)))
       .finally(() => { setBusy(false); void loadRuntime(); });

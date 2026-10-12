@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { invalidVolumeSizes, parseVolumeSizes } from "../src/features/repositories/index";
+import { deploymentOverrides, invalidVolumeSizes, parseVolumeSizes } from "../src/features/repositories/deployment-inputs";
 
 const source = (relative: string) => readFileSync(new URL(relative, import.meta.url), "utf8");
 
@@ -43,11 +43,17 @@ describe("publish form volume sizes", () => {
     }
   });
 
-  it("refuses to submit a deploy whose size is invalid", () => {
-    const view = source("../src/features/repositories/index.tsx");
-    // Both deploy paths run the same guard before they hand the screen to the
-    // task dialog: "部署已有镜像" and "构建并部署".
-    expect(view.match(/const invalidSizes = volumeSizeError\(parsedVolumeSizes\.invalid\);/g)).toHaveLength(2);
-    expect(view.match(/if \(invalidSizes\) \{ setError\(invalidSizes\); return; \}/g)).toHaveLength(2);
+  it("builds the same overrides for deploy and pipeline requests", () => {
+    const input = { mcp: { id: "demo" }, activeDeployId: "alias", cpus: "0.5", memory: "512m", volumeSizes: { data: " 5Gi " }, envOverrides: {} };
+    expect(deploymentOverrides(input)).toEqual({
+      invalidVolumeSizes: [],
+      overrides: { id: "alias", resources: { cpus: 0.5, memory: "512m" }, volumeSizes: { data: "5Gi" } },
+    });
+    expect(deploymentOverrides({ ...input, mcp: { id: "demo", endpoints: [{ id: "web", displayName: "Web", path: "/mcp" }] } }).overrides)
+      .not.toHaveProperty("id");
+    expect(deploymentOverrides({ ...input, volumeSizes: { data: "10 GB" } })).toEqual({
+      invalidVolumeSizes: ["data"],
+      overrides: { id: "alias", resources: { cpus: 0.5, memory: "512m" } },
+    });
   });
 });

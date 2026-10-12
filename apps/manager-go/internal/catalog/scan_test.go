@@ -798,10 +798,9 @@ func TestCredentialEnvironmentPrefersTheRepositoryKey(t *testing.T) {
 	if got := sshAuthFingerprint(t, credentials.auth); got != repositoryKey.fingerprint {
 		t.Fatalf("signed with %s, want the repository key %s", got, repositoryKey.fingerprint)
 	}
-	// The managed file is read, not copied, so cleanup must leave it alone.
-	credentials.cleanup()
+	// The managed file is read directly, so loading credentials must leave it alone.
 	if _, err := os.Stat(repositoryKey.path); err != nil {
-		t.Fatalf("the managed key file must survive cleanup: %v", err)
+		t.Fatalf("the managed key file must remain in place: %v", err)
 	}
 
 	// The operator secret wins over the platform-managed key.

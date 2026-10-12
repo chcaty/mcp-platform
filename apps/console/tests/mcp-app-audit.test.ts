@@ -3,7 +3,7 @@ import type { CallToolResult, ReadResourceResult } from "@modelcontextprotocol/c
 import type { Resource, Tool } from "../src/model";
 import { auditMcpApp } from "../src/mcp-app-audit";
 import { MCP_APP_MIME } from "../src/mcp-capabilities";
-import { cspPolicy, injectCsp, isToolCallableByApp } from "../src/components/mcp-app-frame";
+import { cspPolicy, injectCsp, isToolCallableByApp } from "../src/components/mcp-app-host";
 
 const uri = "ui://test/review.html?build=2";
 const tool: Tool = {

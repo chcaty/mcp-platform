@@ -25,6 +25,8 @@ Tasks 的 schema 在 `go-mcp-tasks/internal/taskwire` 中，Apps 的 schema 在 
 - `internal/server/server.go`：HTTP 服务依赖、监听及生命周期；`routing.go`、`middleware.go` 管理路由分发、鉴权与请求记录，`snapshots.go`、`registry.go`、`learned_resources.go` 分别处理快照、内部注册与资源归属接口。保留 SSE Flush、请求大小限制和内部服务凭据规则。
 - `internal/catalog/catalog_service.go`：目录服务配置与初始化；`catalog_document.go` 管理持久化文档及旧数据兼容，`catalog_readers.go` 提供读模型，`catalog_operations.go` 负责注册、同步和删除。
 - catalog 包的 `scan.go`、`scan_walk.go`、`scan_entry.go`、`scan_endpoints.go`：扫描入口、目录遍历、清单投影与端点解析；保留清单优先级、构建上下文及 SourceRevision 规则。
+- catalog 包的 `git_catalog.go` 负责提交解析和检出同步，`git_credentials.go` 负责 HTTPS/SSH 认证，`git_known_hosts.go` 负责主机密钥验证与记录；凭据直接交给 go-git，不再保留空的临时文件清理钩子。
+- `internal/mcpclient/client.go` 保存连接生命周期与能力状态；`operations.go` 提供工具、资源和提示词调用，`request_decode.go` 解码原始结果，`sdk_transport.go` 负责 SDK 传输。
 - `internal/bootstrap/config.go`：配置类型；`config_load.go` 负责 env 文件加载、默认值和组装，`config_environment.go` 适配环境变量解析库，`config_policy.go` 保留端口/路径、Token、别名和其他业务策略。
 - `internal/build/manager.go`、`ports.go`：构建管理器配置、初始化及目录查询/构建执行端口。
 - build 包的 `jobs.go`、`queue.go`：任务读写、重试/排队取消，以及"哪个排队任务值得执行"的判定与阶段持久化；后台构建仍独立于触发请求上下文。
@@ -50,7 +52,7 @@ Tasks 的 schema 在 `go-mcp-tasks/internal/taskwire` 中，Apps 的 schema 在 
 - `control_api_server_auth.go`、`control_api_server_checks.go`：下游服务凭据管理，以及重载、检查和协议一致性诊断。
 - `control_api_server_runtime.go`：服务来源、容器日志和本地运行时配置。这批仅在原 control 包内搬移声明，路由、方法校验、能力限制和错误响应保持一致。
 - `control_api_plane.go` 保留配置投影与发布入口；`control_api_plane_deployments.go`、`control_api_plane_resources.go` 管理部署派生状态和资源校验，`control_api_plane_capabilities.go`、`control_api_plane_audit.go`、`control_api_plane_gateway.go` 分别管理能力门禁、身份审计及 Gateway 配置。
-- `gateway_registry.go` 负责 Registry 配置和通知；`gateway_registry_snapshots.go`、`gateway_registry_lifecycle.go` 管理能力快照与连接生命周期，`gateway_registry_clients.go`、`gateway_registry_revision.go`、`gateway_registry_reconnect.go` 分别处理用户客户端、版本确认和重连。保留模拟用户凭据隔离及快照脱敏。
+- `gateway_registry.go` 负责 Registry 配置和通知；`gateway_registry_snapshots.go`、`gateway_registry_diagnostics.go`、`gateway_registry_lifecycle.go` 分别管理安全快照、协议诊断与连接生命周期，`gateway_registry_clients.go`、`gateway_registry_revision.go`、`gateway_registry_reconnect.go` 分别处理用户客户端、版本确认和重连。保留模拟用户凭据隔离及快照脱敏。
 - `runtime_control_server.go` 负责运行时控制服务入口；`runtime_control_operations.go`、`runtime_control_protocol.go`、`runtime_control_stream.go` 分别处理操作、协议校验和流式结果。
 - `tool_publications.go` 负责发布记录存储；`tool_publications_operations.go`、`tool_publications_resolution.go`、`tool_publications_validation.go`、`tool_publications_cloning.go` 分别处理修改、绑定和 MCP App 元数据解析、校验及复制。版本摘要与资源授权键保持一致。
 - `internal/runtime/deployment_manager.go`：部署管理器配置、状态读模型、端点解析和操作锁。
@@ -80,9 +82,9 @@ HTTP API 暂时仍在 control 包中，这一步只按功能整理文件，不�
 - `route_reconciler.go`：独立的拓扑协调组件，仅通过消费方接口更新路由和清理离线副本任务；不依赖 Node、HTTP 或进程生命周期。
 - `admission.go`：并发准入、副本选择、任务负载缓存。
 - `diagnostics.go`：健康检查、控制状态和指标端点。
-- `task_handler.go`、`orphan_sweep.go`：任务生命周期请求与后台孤立任务清理。
+- `task_handler.go` 处理任务请求；`task_status.go` 管理状态记录、旧版取消结果与孤立任务收尾，`task_rpc.go` 负责审计与 JSON-RPC 响应，`orphan_sweep.go` 运行后台清理。
 - `internal/registry/registry.go`：注册表状态和拓扑更新；`types.go` 放公开描述类型，`connections.go` 处理副本连接选择与负载。
-- Registry 的 `capabilities.go` 负责握手诊断和能力发现，`request.go` 负责业务请求封装/凭据，`sdk_transport.go` 对接官方 SDK 传输。
+- Registry 的 `capabilities.go` 负责握手诊断和能力发现；`request.go` 负责原始请求入口，`request_framing.go`、`request_headers.go`、`request_ids.go` 分别处理协议帧与头、下游凭据及 JSON-RPC ID，`sdk_transport.go` 对接官方 SDK 传输。
 - `internal/gateway/handler.go`：Handler 组装与业务方法分发；`sdk_server.go` 负责官方 SDK 入站传输适配。
 - `tools.go`、`resources.go`、`prompts.go`：工具、资源和提示词业务；资源归属及动态资源学习仍在资源模块中。
 - `authorization.go`：发现/调用授权与工具归属；`tasks.go`：任务能力判断、签发与记录；`downloads.go`：下载链接改写。
@@ -106,7 +108,7 @@ Manager 部署管理与 Gateway handler 已按职责整理文件。后续仍需�
 
 | 范围 | 当前实现 | 决策与迁移门槛 |
 |---|---|---|
-| MCP 客户端与传输 | Manager mcpclient 与 Gateway registry 各自处理握手、JSON-RPC、HTTP/SSE 与能力数据 | 优先评估官方 [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk)。先建立客户端端口和适配器，再验证旧协议版本、Session、请求头身份注入、Tasks 扩展、自定义方法、原始结果透传、超时和取消；验证通过后逐段替换，不先整体切换 Gateway 服务端。 |
+| MCP 客户端与传输 | Manager mcpclient 与 Gateway registry 已使用官方 [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk) 的 Streamable HTTP 和 JSON-RPC 接口；平台仍负责路由、身份、原始扩展字段与副本 Session | 保留 SDK 传输。继续核对新增协议方法与 SDK 支持范围，只在平台边界保留必要适配，并通过原始结果、超时、取消和 Session 回归测试验证。 |
 | Kubernetes API | 已使用 typed client-go；driver 已按对象构造、资源应用、状态/副本观察、日志、HPA 策略及资源转换拆分 | 保留 [client-go](https://github.com/kubernetes/client-go)。若需要 watch/workqueue，再评估其现成组件；不为了文件较长引入整套 operator 框架。 |
 | 环境配置 | 两端各自读取并转换环境变量 | 评估 [caarlos0/env](https://github.com/caarlos0/env) 处理字段映射和基础类型转换。业务默认值、生产环境密钥限制、跨字段校验仍由项目负责；迁移前固定空值、非法值、毫秒单位、旧变量别名和 env 文件优先级的行为测试。 |
 | Docker 运行时 | **已迁移**：`github.com/moby/moby/client`（`client.FromEnv`，与 docker CLI 同一套 DOCKER_HOST/TLS 语义）负责容器创建、状态查询、日志与卷移除；错误按 `containerd/errdefs` 哨兵分类，不再解析 CLI 文本与退出码 | 保留 moby client。继续用 `cerrdefs.IsNotFound`/`IsConflict` 判定，禁止回退到字符串匹配；`--memory` 这类人类可读串在这里解析成字节（`docker/go-units`）。 |
@@ -134,7 +136,7 @@ Manager 保留数值两侧空白清理（Gateway 不清理）、构建并发下�
 Manager `internal/mcpclient` 已引入官方 `github.com/modelcontextprotocol/go-sdk v1.8.0`。
 使用 `mcp.StreamableClientTransport` 和 `jsonrpc` 的公开接口替换手写 HTTP/SSE 消息解析与 Session 处理，不是第三方 `mcp-go`。
 
-- `client.go`：握手结果、能力查询、业务调用与原始结果转换。
+- `client.go`：连接生命周期、握手结果与能力查询；`operations.go`：业务调用；`request_decode.go`：原始结果解码。
 - `sdk_transport.go`：SDK Connection 适配、并发响应分发、取消与关闭；`RawRequest` 接收标准或扩展方法，不过滤结果字段。
 - `http_transport.go`：Manager 特有的身份请求头、HTTP 错误类型及响应大小限制；HTTPClient 和 Headers 不直接修改调用方对象。
 - `lists.go`：分页与项目缓存提示；`errors.go` 保留调用方依赖的错误类型与 HTTP 工具函数。
