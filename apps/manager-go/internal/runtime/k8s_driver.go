@@ -184,13 +184,19 @@ func (d *KubernetesDriver) Deploy(ctx context.Context, input DeployInput) (Deplo
 	// Resume-from-failure: applying is already idempotent, so the only work
 	// worth skipping on a retry is the rollout wait when it already passed.
 	if input.Resume {
-		available, revision := d.deploymentAvailable(ctx, clientset, namespace, name)
-		if available && (input.ConfigRevision == "" || revision == input.ConfigRevision) {
-			url := k8sInternalURL(name, namespace, input.Runtime)
-			log(fmt.Sprintf("[deploy] resume: deployment/%s already Available, skipping re-apply", name))
-			return DeployResult{InternalURL: url}, nil
+		existing, err := clientset.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil && !apierrors.IsNotFound(err) {
+			return DeployResult{}, fmt.Errorf("reading deployment %s for resume: %w", name, err)
 		}
-		log("[deploy] resume: rollout not Available yet, re-applying (idempotent)…")
+		if err == nil && deploymentMcpImage(existing) != "" &&
+			(input.ConfigRevision == "" || existing.Spec.Template.Annotations[configRevisionAnnotation] == input.ConfigRevision) &&
+			rolloutComplete(existing) && rolloutFailure(existing) == nil &&
+			d.resumeImageMatches(ctx, clientset, namespace, deploymentMcpImage(existing), input) {
+			url := k8sInternalURL(name, namespace, input.Runtime)
+			log(fmt.Sprintf("[deploy] resume: deployment/%s rollout complete, skipping re-apply", name))
+			return DeployResult{InternalURL: url, Digest: d.deployedImageDigest(ctx, clientset, namespace, input)}, nil
+		}
+		log("[deploy] resume: rollout incomplete or changed, re-applying (idempotent)…")
 	}
 
 	objects, err := d.buildObjects(input, namespace)
@@ -219,11 +225,15 @@ func (d *KubernetesDriver) Deploy(ctx context.Context, input DeployInput) (Deplo
 		}
 	}
 
-	if err := d.waitForRollout(ctx, clientset, namespace, name, log); err != nil {
+	if err := d.waitForRollout(ctx, clientset, objects.deployment, log); err != nil {
 		return DeployResult{}, err
 	}
 	log("[deploy] rollout complete, healthy at " + objects.internalURL)
-	return DeployResult{InternalURL: objects.internalURL}, nil
+	digest := d.deployedImageDigest(ctx, clientset, namespace, input)
+	if digest == "" {
+		log("[deploy] replicas did not report one registry manifest digest; future recovery uses the recorded image tag")
+	}
+	return DeployResult{InternalURL: objects.internalURL, Digest: digest}, nil
 }
 
 // Remove deletes the Deployment, Service and HorizontalPodAutoscaler of an

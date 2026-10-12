@@ -3,6 +3,9 @@ package node
 import (
 	"context"
 	"log/slog"
+	"reflect"
+	"sync"
+	"time"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/registry"
@@ -23,35 +26,44 @@ type departedTaskStore interface {
 // routeReconciler owns topology changes and departed-replica task cleanup.
 // It does not know about HTTP, identity, process startup, or Node's locks.
 type routeReconciler struct {
-	registry  routeRegistry
-	tasks     departedTaskStore
-	onMissing func(string)
+	registry     routeRegistry
+	tasks        departedTaskStore
+	onMissing    func(string)
+	concurrency  int
+	routeTimeout time.Duration
 }
 
 func (r routeReconciler) reconcile(ctx context.Context, servers map[string]contracts.RouteServerEntry) {
+	if ctx.Err() != nil {
+		return
+	}
 	// Reconcile servers.
 	nextIDs := make(map[string]bool)
-	for id, entry := range servers {
+	for id := range servers {
 		nextIDs[id] = true
-		routeCfg := registry.RouteConfig{
-			DisplayName:        entry.DisplayName,
-			URL:                entry.URL,
-			Pods:               entry.Pods,
-			Transport:          entry.Transport,
-			Expose:             entry.Expose,
-			Headers:            entry.Headers,
-			Authentication:     entry.Authentication,
-			CapabilityRevision: entry.CapabilityRevision,
-			Autoscaling:        entry.Autoscaling,
-			Enabled:            true,
+	}
+	workers := max(1, min(r.concurrency, len(servers)))
+	jobs := make(chan string)
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Go(func() {
+			for id := range jobs {
+				r.reconcileRoute(ctx, id, servers[id])
+			}
+		})
+	}
+dispatch:
+	for id := range servers {
+		select {
+		case jobs <- id:
+		case <-ctx.Done():
+			break dispatch
 		}
-		// Remember which replicas existed before the reload: a replica that left
-		// takes its tasks with it, because a task lives in that process's memory.
-		previousPods := podIDs(r.registry.Get(id))
-		if err := r.registry.Reload(ctx, id, routeCfg); err != nil {
-			slog.Warn("failed to reload server", "server", id, "error", err)
-		}
-		r.failTasksOnDepartedPods(ctx, id, previousPods, podIDs(r.registry.Get(id)))
+	}
+	close(jobs)
+	wg.Wait()
+	if ctx.Err() != nil {
+		return
 	}
 
 	// Remove servers no longer in the snapshot.
@@ -60,9 +72,55 @@ func (r routeReconciler) reconcile(ctx context.Context, servers map[string]contr
 			if r.onMissing != nil {
 				r.onMissing(snap.ID)
 			}
-			r.registry.Remove(snap.ID)
+			if remover, ok := r.registry.(interface{ RemoveContext(context.Context, string) }); ok {
+				remover.RemoveContext(ctx, snap.ID)
+			} else {
+				r.registry.Remove(snap.ID)
+			}
 		}
 	}
+}
+
+func (r routeReconciler) reconcileRoute(ctx context.Context, id string, entry contracts.RouteServerEntry) {
+	if r.routeTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, r.routeTimeout)
+		defer cancel()
+	}
+	routeCfg := registry.RouteConfig{
+		DisplayName:        entry.DisplayName,
+		URL:                entry.URL,
+		Pods:               entry.Pods,
+		Transport:          entry.Transport,
+		Expose:             entry.Expose,
+		Headers:            entry.Headers,
+		Authentication:     entry.Authentication,
+		CapabilityRevision: entry.CapabilityRevision,
+		Autoscaling:        entry.Autoscaling,
+		Enabled:            true,
+	}
+	// A stable, fully connected route needs no repeated discovery. Failed
+	// routes or replicas are retried even when the document revision is unchanged.
+	previous := r.registry.Get(id)
+	if previous != nil && previous.Status == registry.StatusConnected && reflect.DeepEqual(previous.Config, routeCfg) {
+		healthy := true
+		for _, pod := range previous.Pods {
+			if !pod.Status.Alive() {
+				healthy = false
+				break
+			}
+		}
+		if healthy {
+			return
+		}
+	}
+	// Remember which replicas existed before the reload: a replica that left
+	// takes its tasks with it, because a task lives in that process's memory.
+	previousPods := podIDs(r.registry.Get(id))
+	if err := r.registry.Reload(ctx, id, routeCfg); err != nil {
+		slog.Warn("failed to reload server", "server", id, "error", err)
+	}
+	r.failTasksOnDepartedPods(ctx, id, previousPods, podIDs(r.registry.Get(id)))
 }
 
 // podIDs lists the replica ids a snapshot publishes.

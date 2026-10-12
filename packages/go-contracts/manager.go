@@ -143,26 +143,42 @@ type DeploymentPod struct {
 	Status McpPodStatus `json:"status"`
 }
 
+// DeploymentRevision is the unresolved runtime configuration of an earlier
+// deployment. It has no recursive history and never contains resolved secrets.
+// ManifestCommit identifies the manifest checkout, not a mutable tag's build.
+type DeploymentRevision struct {
+	RepoID         string                 `json:"repoId"`
+	McpID          string                 `json:"mcpId"`
+	Image          string                 `json:"image"`
+	Digest         string                 `json:"digest,omitempty"`
+	ManifestCommit string                 `json:"manifestCommit,omitempty"`
+	Runtime        *McpRuntimeSpec        `json:"runtime,omitempty"`
+	EnvOverrides   DeploymentEnvOverrides `json:"envOverrides,omitempty"`
+	Endpoints      []McpEndpoint          `json:"endpoints,omitempty"`
+}
+
 // Deployment mirrors the TS Deployment record.
 type Deployment struct {
-	ID            string                 `json:"id"`
-	RepoID        string                 `json:"repoId"`
-	McpID         string                 `json:"mcpId"`
-	Image         string                 `json:"image"`
-	Digest        string                 `json:"digest,omitempty"`
-	Driver        string                 `json:"driver"` // "docker" | "kubernetes"
-	Namespace     string                 `json:"namespace,omitempty"`
-	State         DeploymentState        `json:"state"`
-	InternalURL   string                 `json:"internalUrl,omitempty"`
-	ContainerID   string                 `json:"containerId,omitempty"`
-	DeployedAt    string                 `json:"deployedAt,omitempty"`
-	UpdatedAt     string                 `json:"updatedAt,omitempty"`
-	Error         string                 `json:"error,omitempty"`
-	PreviousImage string                 `json:"previousImage,omitempty"`
-	Runtime       *McpRuntimeSpec        `json:"runtime,omitempty"`
-	EnvOverrides  DeploymentEnvOverrides `json:"envOverrides,omitempty"`
-	Endpoints     []McpEndpoint          `json:"endpoints,omitempty"`
-	Pods          []DeploymentPod        `json:"pods,omitempty"`
+	ID               string                 `json:"id"`
+	RepoID           string                 `json:"repoId"`
+	McpID            string                 `json:"mcpId"`
+	Image            string                 `json:"image"`
+	Digest           string                 `json:"digest,omitempty"`
+	ManifestCommit   string                 `json:"manifestCommit,omitempty"`
+	PreviousRevision *DeploymentRevision    `json:"previousRevision,omitempty"`
+	Driver           string                 `json:"driver"` // "docker" | "kubernetes"
+	Namespace        string                 `json:"namespace,omitempty"`
+	State            DeploymentState        `json:"state"`
+	InternalURL      string                 `json:"internalUrl,omitempty"`
+	ContainerID      string                 `json:"containerId,omitempty"`
+	DeployedAt       string                 `json:"deployedAt,omitempty"`
+	UpdatedAt        string                 `json:"updatedAt,omitempty"`
+	Error            string                 `json:"error,omitempty"`
+	PreviousImage    string                 `json:"previousImage,omitempty"`
+	Runtime          *McpRuntimeSpec        `json:"runtime,omitempty"`
+	EnvOverrides     DeploymentEnvOverrides `json:"envOverrides,omitempty"`
+	Endpoints        []McpEndpoint          `json:"endpoints,omitempty"`
+	Pods             []DeploymentPod        `json:"pods,omitempty"`
 }
 
 // SharedEndpoints reports whether the deployment backs several gateway servers.

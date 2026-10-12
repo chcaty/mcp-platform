@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/platform"
 )
 
@@ -31,7 +32,7 @@ func (m *DeploymentManager) Deploy(ctx context.Context, options DeployOptions) (
 }
 
 func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (*contracts.Deployment, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	// Sync before resolving the entry: the scan may predate the commit the
@@ -72,23 +73,33 @@ func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (
 		namespace = m.driverNamespace
 	}
 
-	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-		previous, ok := document.Deployments[id]
+	if _, err := m.mutateDeployment(ctx, id, func(previous *contracts.Deployment) (*contracts.Deployment, error) {
 		deployment := contracts.Deployment{
-			ID:         id,
-			RepoID:     options.RepoID,
-			McpID:      options.McpID,
-			Image:      image,
-			Driver:     m.driver.Kind(),
-			Namespace:  namespace,
-			State:      contracts.DeploymentStarting,
-			Runtime:    &runtimeSpec,
-			DeployedAt: now,
-			UpdatedAt:  now,
+			ID:             id,
+			RepoID:         options.RepoID,
+			McpID:          options.McpID,
+			Image:          image,
+			ManifestCommit: entry.Commit,
+			Driver:         m.driver.Kind(),
+			Namespace:      namespace,
+			State:          contracts.DeploymentStarting,
+			Runtime:        &runtimeSpec,
+			DeployedAt:     now,
+			UpdatedAt:      now,
 		}
-		if ok {
+		if previous != nil {
 			deployment.DeployedAt = platform.FirstNonEmpty(previous.DeployedAt, now)
-			deployment.PreviousImage = previous.Image
+			// A custom instance ID can be reassigned by an administrator. Do not
+			// expose or retain the other service's configuration or image history.
+			if previous.RepoID == deployment.RepoID && previous.McpID == deployment.McpID {
+				sanitized := sanitizeDeploymentRevision(*previous)
+				previous = &sanitized
+				deployment.PreviousRevision = rollbackRevisionFor(*previous)
+				deployment.PreviousImage = previous.Image
+				if deployment.PreviousRevision != nil {
+					deployment.PreviousImage = deployment.PreviousRevision.Image
+				}
+			}
 		}
 		if len(options.EnvOverrides) > 0 {
 			deployment.EnvOverrides = cloneDeploymentEnvOverrides(options.EnvOverrides)
@@ -96,8 +107,7 @@ func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (
 		if endpoints != nil {
 			deployment.Endpoints = endpoints
 		}
-		document.Deployments[id] = deployment
-		return nil
+		return &deployment, nil
 	}); err != nil {
 		return nil, err
 	}
@@ -125,9 +135,14 @@ func (m *DeploymentManager) deployRecorded(
 	if err != nil {
 		return m.failDeployment(ctx, id, err)
 	}
+	recorded, err := m.getOrThrow(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	runtimeImage := imageWithDigest(image, recorded.Digest)
 	result, deployErr := m.driver.Deploy(ctx, DeployInput{
 		ID:             id,
-		Image:          image,
+		Image:          runtimeImage,
 		Runtime:        resolvedRuntime,
 		Network:        m.network,
 		Namespace:      m.driverNamespace,
@@ -138,18 +153,19 @@ func (m *DeploymentManager) deployRecorded(
 	if deployErr != nil {
 		return m.failDeployment(ctx, id, deployErr)
 	}
-	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-		current, ok := document.Deployments[id]
-		if !ok {
-			return nil
+	if _, err := m.mutateDeployment(ctx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
+		if current == nil {
+			return nil, nil
 		}
 		current.State = contracts.DeploymentHealthy
+		if validManifestDigest(result.Digest) {
+			current.Digest = result.Digest
+		}
 		current.InternalURL = result.InternalURL
 		current.ContainerID = result.ContainerID
 		current.UpdatedAt = deploymentTimestamp()
 		current.Error = ""
-		document.Deployments[id] = current
-		return nil
+		return current, nil
 	}); err != nil {
 		return nil, err
 	}
@@ -157,7 +173,7 @@ func (m *DeploymentManager) deployRecorded(
 	return m.getOrThrow(ctx, id)
 }
 
-// Rollback redeploys the previous image of an existing deployment. It is a
+// Rollback restores the previous image and unresolved runtime revision. It is a
 // no-op (returning the current record) when there is nothing to roll back to.
 func (m *DeploymentManager) Rollback(ctx context.Context, id string) (*contracts.Deployment, error) {
 	var deployment *contracts.Deployment
@@ -174,10 +190,28 @@ func (m *DeploymentManager) rollback(ctx context.Context, id string) (*contracts
 	if err != nil {
 		return nil, err
 	}
-	if deployment == nil || deployment.PreviousImage == "" {
+	if deployment == nil {
+		return nil, nil
+	}
+	if previous := deployment.PreviousRevision; previous != nil {
+		// The API authorizes the current service. A reused custom deployment ID
+		// must not turn rollback into permission to operate on a different MCP.
+		if previous.RepoID != deployment.RepoID || previous.McpID != deployment.McpID {
+			return nil, fmt.Errorf("deployment %s previous revision belongs to a different repository or MCP", id)
+		}
+		if previous.Runtime == nil {
+			return nil, fmt.Errorf("deployment %s previous revision has no runtime spec", id)
+		}
+		return m.deployImage(ctx, id, previous.Image, previous.Runtime, deployment.Image, false, previous.EnvOverrides, previous)
+	}
+	if deployment.PreviousImage == "" {
 		return deployment, nil
 	}
-	return m.deployImage(ctx, id, deployment.PreviousImage, deployment.Runtime, deployment.PreviousImage, false, deployment.EnvOverrides)
+	// Records from before revision persistence cannot reconstruct older runtime
+	// configuration or a missing image digest. Preserve the legacy behavior,
+	// and disclose the reduced guarantee in the operation log.
+	m.appendOperationLog(id, "[deploy] legacy rollback: previous runtime revision and digest are unavailable; using current runtime configuration and the recorded image tag")
+	return m.deployImage(ctx, id, deployment.PreviousImage, deployment.Runtime, deployment.PreviousImage, false, deployment.EnvOverrides, nil)
 }
 
 // Retry re-runs a failed deploy from where it stopped, using resume semantics
@@ -205,7 +239,7 @@ func (m *DeploymentManager) retry(ctx context.Context, id string) (*contracts.De
 	if previousImage == "" {
 		previousImage = deployment.Image
 	}
-	return m.deployImage(ctx, id, deployment.Image, deployment.Runtime, previousImage, true, deployment.EnvOverrides)
+	return m.deployImage(ctx, id, deployment.Image, deployment.Runtime, previousImage, true, deployment.EnvOverrides, revisionFor(*deployment))
 }
 
 // deployImage redeploys a recorded image for an existing deployment, preserving
@@ -219,8 +253,9 @@ func (m *DeploymentManager) deployImage(
 	previousImage string,
 	resume bool,
 	envOverrides contracts.DeploymentEnvOverrides,
+	revision *contracts.DeploymentRevision,
 ) (*contracts.Deployment, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	previous, err := m.Get(ctx, id)
@@ -261,6 +296,20 @@ func (m *DeploymentManager) deployImage(
 			deployment.Endpoints = cloneDeploymentEndpoints(previous.Endpoints)
 		}
 	}
+	if revision != nil {
+		deployment.RepoID = revision.RepoID
+		deployment.McpID = revision.McpID
+		deployment.Digest = revision.Digest
+		deployment.ManifestCommit = revision.ManifestCommit
+		deployment.Endpoints = cloneDeploymentEndpoints(revision.Endpoints)
+	}
+	if previous != nil {
+		if resume {
+			deployment.PreviousRevision = previous.PreviousRevision
+		} else {
+			deployment.PreviousRevision = revisionFor(*previous)
+		}
+	}
 	if deployment.McpID == "" {
 		deployment.McpID = id
 	}
@@ -272,9 +321,8 @@ func (m *DeploymentManager) deployImage(
 		deployment.PreviousImage = previous.Image
 	}
 
-	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-		document.Deployments[id] = deployment
-		return nil
+	if _, err := m.mutateDeployment(ctx, id, func(*contracts.Deployment) (*contracts.Deployment, error) {
+		return &deployment, nil
 	}); err != nil {
 		return nil, err
 	}
@@ -288,16 +336,14 @@ func (m *DeploymentManager) deployImage(
 // only propagated when the record itself cannot be persisted.
 func (m *DeploymentManager) failDeployment(ctx context.Context, id string, cause error) (*contracts.Deployment, error) {
 	m.appendOperationLog(id, "[deploy] failed: "+cause.Error())
-	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-		current, ok := document.Deployments[id]
-		if !ok {
-			return nil
+	if _, err := m.mutateDeployment(ctx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
+		if current == nil {
+			return nil, nil
 		}
 		current.State = contracts.DeploymentError
 		current.Error = cause.Error()
 		current.UpdatedAt = deploymentTimestamp()
-		document.Deployments[id] = current
-		return nil
+		return current, nil
 	}); err != nil {
 		return nil, err
 	}

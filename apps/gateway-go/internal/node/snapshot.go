@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/registry"
 	"github.com/mcp-platform/gateway/internal/routing"
 	"github.com/mcp-platform/gateway/internal/store"
 )
@@ -15,19 +16,41 @@ func (n *Node) applySnapshot(doc *contracts.RoutesDocument) error {
 }
 
 func (n *Node) applySnapshotContext(ctx context.Context, doc *contracts.RoutesDocument) error {
+	n.snapshotMu.Lock()
+	defer n.snapshotMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	n.mu.Lock()
-	// A rejected claim mapping must not silently become the default: the
-	// previous authenticator stays in place, so a Manager publishing a broken
-	// mapping degrades to the last known-good identity rules instead of to
-	// "authenticated with no groups and no roles".
-	if err := n.buildAuthenticator(&doc.ClaimMapping); err != nil {
-		n.mu.Unlock()
+	n.applyingSnapshot = true
+	n.mu.Unlock()
+	defer func() { n.mu.Lock(); n.applyingSnapshot = false; n.mu.Unlock() }()
+	detached, err := cloneDocument(doc)
+	if err != nil {
+		return fmt.Errorf("clone route document: %w", err)
+	}
+	candidate := &Node{cfg: n.cfg, jwks: n.jwks}
+	if err := candidate.buildAuthenticator(&detached.ClaimMapping); err != nil {
 		return fmt.Errorf("snapshot claim mapping is unusable: %w", err)
 	}
-	n.document = doc
-	n.mu.Unlock()
-
-	routeReconciler{registry: n.reg, tasks: n.tasks, onMissing: n.markTaskOrphan}.reconcile(ctx, doc.Servers)
+	staged := n.reg.Fork()
+	published := false
+	defer func() {
+		if !published {
+			n.discardCandidate(staged)
+		}
+	}()
+	previous := n.reg.List()
+	n.reconcilerFor(staged).reconcile(ctx, detached.Servers)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := n.publishGeneration(n.newGeneration(staged, detached, candidate.authenticator)); err != nil {
+		return err
+	}
+	published = true
+	n.applyTopologyEffects(ctx, previous, detached)
+	doc = detached
 
 	// A multi-replica MCP whose task ownership is not shared cannot route a poll
 	// back to the owning replica. Report it here, where the replica counts are
@@ -37,10 +60,12 @@ func (n *Node) applySnapshotContext(ctx context.Context, doc *contracts.RoutesDo
 	// Refresh the cached task backlog after the topology settled: admission reads
 	// it per call, and one count per snapshot is affordable where one per request
 	// is not.
-	n.refreshTaskLoads(ctx)
+	loadCtx, cancelLoads := context.WithTimeout(ctx, maintenanceBudget)
+	defer cancelLoads()
+	n.refreshTaskLoads(loadCtx)
 	// Same cadence, different consumer: admission sizes against the per-server
 	// backlog, while replica selection spreads against the per-replica one.
-	n.refreshPodLoads(ctx)
+	n.refreshPodLoads(loadCtx)
 
 	// A new snapshot can add replicas (an HPA just scaled out) or change a
 	// server's autoscaling target, either of which opens capacity for callers that
@@ -86,5 +111,24 @@ func (n *Node) markTaskOrphan(serverID string) {
 	defer n.mu.Unlock()
 	if _, exists := n.taskOrphans[serverID]; !exists {
 		n.taskOrphans[serverID] = time.Now()
+	}
+}
+
+func (n *Node) reconcilerFor(reg *registry.Registry) routeReconciler {
+	timeout := n.cfg.ConnectTimeout
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
+	// Task/orphan writes occur only after publication, never during preparation.
+	return routeReconciler{registry: reg, concurrency: 4, routeTimeout: timeout + 30*time.Second}
+}
+func (n *Node) applyTopologyEffects(ctx context.Context, previous []registry.ServerSnapshot, doc *contracts.RoutesDocument) {
+	effects := routeReconciler{registry: n.reg, tasks: n.tasks, onMissing: n.markTaskOrphan}
+	for _, old := range previous {
+		if _, present := doc.Servers[old.ID]; !present {
+			n.markTaskOrphan(old.ID)
+			continue
+		}
+		effects.failTasksOnDepartedPods(ctx, old.ID, podIDs(&old), podIDs(n.reg.Get(old.ID)))
 	}
 }

@@ -14,7 +14,7 @@
     "dev:all": "node scripts/run-dev-all.mjs",
     "dev": "node scripts/run-dev-all.mjs",
     "dev:source": "npm run dev:all",
-    "contracts:lint": "redocly lint contracts/openapi/manager/v1/openapi.yaml --extends=minimal",
+    "contracts:lint": "node scripts/lint-contracts.mjs",
     "contracts:generated": "node scripts/check-generated-api.mjs",
     "contracts:check": "npm run contracts:lint && npm run contracts:generated",
     "go:check": "node scripts/check-go.mjs",
@@ -36,6 +36,6 @@
     "vite": "^8.3.0"
   },
   "engines": {
-    "node": ">=22.7.5"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   }
 }

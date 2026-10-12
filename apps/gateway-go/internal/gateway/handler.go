@@ -43,6 +43,8 @@ type Handler struct {
 
 // TaskOptions wires the platform-owned Tasks V2 flow.
 type TaskOptions struct {
+	// OnChange coalesces a background load refresh after a successful task write.
+	OnChange func()
 	// Tokens issues the caller-facing, owner-bound task id.
 	Tokens *routing.TokenCodec
 	// Store persists the task so another replica can resolve a follow-up poll.
@@ -54,6 +56,12 @@ type TaskOptions struct {
 	SelectPod func(serverID string) string
 	// ReleasePod returns a reserved slot.
 	ReleasePod func(serverID, podID string)
+	// AcquireListen limits long-lived task streams across routing generations.
+	AcquireListen func() (release func(), ok bool)
+	// ListenStop ends streams before HTTP shutdown drains active requests.
+	ListenStop <-chan struct{}
+	// PolicyStop ends streams when their pinned authorization view is replaced.
+	PolicyStop <-chan struct{}
 	// SpreadStatelessCalls distributes non-task calls across the replicas of a
 	// multi-replica server instead of always using the first connection.
 	SpreadStatelessCalls bool

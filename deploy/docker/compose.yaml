@@ -300,7 +300,7 @@ services:
   # manager-go 镜像**不含任何 CLI**：Docker 驱动走 moby client、镜像构建走
   # buildkit/client（网关协议）、catalog 同步走 go-git、Kubernetes 驱动与网关
   # 节点发现走 client-go 直接读挂载的 service account（见
-  # docs/go-rewrite-roadmap.md §7）。基础镜像是 distroless/static，没有 shell、
+  # docs/archive/go-rewrite-roadmap.md §7）。基础镜像是 distroless/static，没有 shell、
   # 没有包管理器，也没有 curl —— 健康检查用镜像自带的子命令。
   manager-go:
     image: "${IMAGE_PREFIX:-mcp-platform}/manager-go:${IMAGE_TAG:-latest}"
@@ -308,7 +308,7 @@ services:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.manager-go
       args:
-        # 默认 proxy.golang.org 在部分内网不可达；与仓库 .goenv.sh 保持一致的
+        # 默认 proxy.golang.org 在部分内网不可达；Compose 使用
         # 内网可用镜像。
         GOPROXY: ${GOPROXY:-https://goproxy.cn,direct}
     environment:

@@ -679,8 +679,8 @@ type uncloneableDoc struct {
 // because the StateStore contract gives Get no error channel.
 func TestDocStoreCloneFailureNeverReturnsTheLiveDocument(t *testing.T) {
 	create := func() uncloneableDoc { return uncloneableDoc{Version: 1} }
-	// An empty path keeps the file backend out of the way, so the mutation is
-	// published and only the final copy can fail.
+	// An empty path keeps the file backend out of the way; the detached
+	// publication copy must still validate the candidate before it becomes live.
 	store := NewFileDocStore[uncloneableDoc]("", create, nil)
 	if _, err := store.Load(context.Background()); err != nil {
 		t.Fatalf("Load: %v", err)
@@ -694,14 +694,14 @@ func TestDocStoreCloneFailureNeverReturnsTheLiveDocument(t *testing.T) {
 		return nil
 	})
 	if err == nil {
-		t.Fatal("Mutate() = nil error, want the failed published copy to be reported")
+		t.Fatal("Mutate() = nil error, want the failed candidate copy to be reported")
 	}
 	if value.Broken != nil || value.Version != 0 {
 		t.Fatalf("Mutate() returned %+v, want the zero value rather than the live document", value)
 	}
 
-	// The mutation itself was published; what must not leak is the live value.
-	if got := store.Get(); got.Broken != nil || got.Version != 0 {
-		t.Fatalf("Get() returned %+v, want the zero value rather than the live document", got)
+	// Copy failure must leave the previous valid state published.
+	if got := store.Get(); got.Broken != nil || got.Version != 1 {
+		t.Fatalf("Get() returned %+v, want the unchanged valid document", got)
 	}
 }

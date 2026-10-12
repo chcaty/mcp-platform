@@ -184,12 +184,18 @@ func (s *MemoryTaskStore) FailTasksForServer(_ context.Context, sourceServerID, 
 	return failed, nil
 }
 
-func (s *MemoryTaskStore) Cleanup(_ context.Context) (int, error) {
+func (s *MemoryTaskStore) Cleanup(ctx context.Context) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
 	removed := 0
 	for key, r := range s.records {
+		if err := ctx.Err(); err != nil {
+			return removed, err
+		}
+		if removed >= 500 {
+			break
+		}
 		exp, err := time.Parse(time.RFC3339Nano, r.ExpiresAt)
 		if err != nil || exp.Before(now) {
 			delete(s.records, key)

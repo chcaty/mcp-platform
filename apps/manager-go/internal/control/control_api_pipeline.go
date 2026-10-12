@@ -93,6 +93,9 @@ func (api *ControlAPI) apiPipelines(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, volumeError)
 		return
 	}
+	if !api.requireDeploymentSecretScope(w, r, repoID, mcpID, targetID, envOverrides) {
+		return
+	}
 	pipeline, err := manager.Trigger(ctx, TriggerOptions{
 		RepoID:       repoID,
 		McpID:        mcpID,
@@ -165,6 +168,13 @@ func (api *ControlAPI) apiPipelineRetry(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if !api.requireMCP(w, r, existing.McpID) {
+		return
+	}
+	targetID := existing.DeployID
+	if targetID == "" {
+		targetID = existing.McpID
+	}
+	if !api.requireDeploymentSecretScope(w, r, existing.RepoID, existing.McpID, targetID, existing.EnvOverrides) {
 		return
 	}
 	pipeline, err := manager.Retry(ctx, r.PathValue("id"))

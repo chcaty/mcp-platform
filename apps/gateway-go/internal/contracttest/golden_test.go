@@ -561,7 +561,7 @@ func TestGoldenHTMLEscapesAndExplicitNullVerify(t *testing.T) {
 //
 // GAP-3's vectors below are ASCII-only, which is the shape JSON keys take in
 // practice and the collation where root order and localeCompare agree. Two
-// residual differences stay registered in docs/go-rewrite-roadmap.md §7 rather
+// residual differences stay registered in docs/archive/go-rewrite-roadmap.md §7 rather
 // than being asserted here: a Node process under a CJK default locale orders Han
 // keys differently (checksum not reproducible), and Go cannot canonicalise an
 // unpaired surrogate the way JSON.stringify does.

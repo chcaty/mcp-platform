@@ -238,8 +238,8 @@ func knownHostsFiles() []string {
 
 // knownHostsWritePath is the file a newly accepted key is appended to: the
 // Manager's own state file when a state directory can be resolved, otherwise the
-// first existing candidate, otherwise the ssh default. It returns "" only when
-// none of those can be resolved.
+// user's ssh default. System-wide trust files are read-only inputs, never a
+// fallback write target. It returns "" when neither writable location resolves.
 //
 // The write target is also one of the read candidates, so a key recorded here is
 // verified on the next connection — a key appended to a file nothing reads would
@@ -247,9 +247,6 @@ func knownHostsFiles() []string {
 func knownHostsWritePath() string {
 	if path := managerKnownHostsFile(); path != "" {
 		return path
-	}
-	if files := knownHostsFiles(); len(files) > 0 {
-		return files[0]
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		return filepath.Join(home, ".ssh", "known_hosts")
@@ -379,6 +376,43 @@ func resolveCommit(repository gitrepo.Repository, ref string) (string, error) {
 	return "", fmt.Errorf("ref %q could not be resolved in the repository", ref)
 }
 
+// cloneCheckout selects filtered transfer when the opener supports it.
+func (s *Service) cloneCheckout(ctx context.Context, url, directory, ref string, selection []string, auth transport.AuthMethod) (gitrepo.Repository, error) {
+	if selected, ok := s.git.(interface {
+		CloneSelected(context.Context, string, string, string, []string, transport.AuthMethod) (gitrepo.Repository, error)
+	}); ok {
+		return selected.CloneSelected(ctx, url, directory, ref, selection, auth)
+	}
+	return s.git.Clone(ctx, url, directory, ref, auth)
+}
+
+// HydrateBuildContext makes the pinned commit's build directory available even
+// when the catalog originally selected another directory or only root files.
+func (s *Service) HydrateBuildContext(ctx context.Context, spec contracts.RepositorySpec, commit plumbing.Hash, selection []string) error {
+	directory := s.CheckoutDirectory(spec.ID)
+	return s.locks.RunContext(ctx, directory, func() error {
+		repository, err := s.git.Open(directory)
+		if err != nil {
+			return err
+		}
+		partial, ok := repository.(interface {
+			HydrateSelected(context.Context, plumbing.Hash, []string, transport.AuthMethod) error
+		})
+		if !ok {
+			return nil
+		}
+		if state, ok := repository.(interface{ IsPartial() bool }); ok && !state.IsPartial() {
+			return nil
+		}
+		credentials, err := s.credentialEnvironment(ctx, spec)
+		if err != nil {
+			return err
+		}
+		defer credentials.cleanup()
+		return partial.HydrateSelected(ctx, commit, selection, credentials.auth)
+	})
+}
+
 // syncCheckout performs the clone/fetch/materialize/scan sequence for one
 // repository. The caller must hold the checkout's keyed lock.
 func (s *Service) syncCheckout(ctx context.Context, spec contracts.RepositorySpec) CatalogEntry {
@@ -406,7 +440,7 @@ func (s *Service) syncCheckout(ctx context.Context, spec contracts.RepositorySpe
 		if err := os.RemoveAll(directory); err != nil {
 			return fail(err.Error())
 		}
-		repository, err = s.git.Clone(ctx, spec.URL, directory, credentials.auth)
+		repository, err = s.cloneCheckout(ctx, spec.URL, directory, spec.Ref, selection.IDs(), credentials.auth)
 		if err != nil {
 			return fail(fmt.Sprintf("git clone failed: %s", err))
 		}
@@ -415,13 +449,33 @@ func (s *Service) syncCheckout(ctx context.Context, spec contracts.RepositorySpe
 		if err != nil {
 			return fail(fmt.Sprintf("git open failed: %s", err))
 		}
+		remoteURL, err := repository.RemoteURL()
+		if err != nil {
+			return fail(fmt.Sprintf("git origin failed: %s", err))
+		}
+		if !gitrepo.SameRemoteURL(remoteURL, spec.URL) {
+			if err := os.RemoveAll(directory); err != nil {
+				return fail(err.Error())
+			}
+			repository, err = s.cloneCheckout(ctx, spec.URL, directory, spec.Ref, selection.IDs(), credentials.auth)
+			if err != nil {
+				return fail(fmt.Sprintf("git clone failed: %s", err))
+			}
+		}
 	}
-	if err := repository.Fetch(ctx, credentials.auth); err != nil {
+	if err := repository.Fetch(ctx, spec.Ref, credentials.auth); err != nil {
 		return fail(fmt.Sprintf("git fetch failed: %s", err))
 	}
 	commit, err := resolveCommit(repository, spec.Ref)
 	if err != nil {
 		return fail(err.Error())
+	}
+	if partial, ok := repository.(interface {
+		HydrateSelected(context.Context, plumbing.Hash, []string, transport.AuthMethod) error
+	}); ok {
+		if err := partial.HydrateSelected(ctx, plumbing.NewHash(commit), selection.IDs(), credentials.auth); err != nil {
+			return fail(fmt.Sprintf("git blob fetch failed: %s", err))
+		}
 	}
 	// Materialize is where the old `sparse-checkout init --cone` /
 	// `set --skip-checks` / `checkout --force --detach` / `clean -fdx` sequence

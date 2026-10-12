@@ -40,6 +40,8 @@ type Options struct {
 	// it nil and use gitrepo.Native, which drives go-git in process; a test can
 	// substitute a fake so a sync needs no remote.
 	Git gitrepo.Opener
+	// Declared locks repository definitions to an operator-owned file.
+	Declared bool
 }
 
 // SSHKeyProvider resolves the SSH private keys the catalog pulls with.
@@ -61,6 +63,7 @@ type Service struct {
 	imageNamespace string
 	sshKeys        SSHKeyProvider
 	git            gitrepo.Opener
+	declared       bool
 	// locks serializes each repository's configuration, checkout and state
 	// publication as one operation.
 	locks *platform.KeyedLock
@@ -88,8 +91,12 @@ func New(options Options) *Service {
 		imageNamespace: namespace,
 		locks:          platform.NewKeyedLock(),
 		git:            git,
+		declared:       options.Declared,
 	}
 }
+
+// Declared reports whether repository definitions are file-managed.
+func (s *Service) Declared() bool { return s.declared }
 
 // Load reads the persisted catalog.
 func (s *Service) Load(ctx context.Context) error {

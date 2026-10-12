@@ -212,7 +212,7 @@ func (s *PostgresTaskStore) FailTasksForServer(ctx context.Context, sourceServer
 }
 
 func (s *PostgresTaskStore) Cleanup(ctx context.Context) (int, error) {
-	tag, err := s.pool.Exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE expires_at < now()`, s.table))
+	tag, err := s.pool.Exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE ctid IN (SELECT ctid FROM %s WHERE expires_at < now() ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED)`, s.table, s.table))
 	if err != nil {
 		return 0, err
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sruntime "k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
@@ -115,6 +116,34 @@ func TestKubernetesApplyPropagatesReadFailure(t *testing.T) {
 				if action.GetResource().Resource == resource && action.GetVerb() != "get" {
 					t.Fatalf("wrote resource after read failure: %s", action.GetVerb())
 				}
+			}
+		})
+	}
+}
+
+func TestKubernetesApplyPreservesLargerBoundVolumeDuringRollback(t *testing.T) {
+	for _, desiredSize := range []string{"1Gi", "8Gi"} {
+		t.Run(desiredSize, func(t *testing.T) {
+			live := kubernetesApplyFixture(t, "image:new")
+			live.pvcs[0].Spec.VolumeName = "persistent-data-volume"
+			live.pvcs[0].Spec.Resources.Requests[corev1.ResourceStorage] = resource.MustParse("5Gi")
+			client := fake.NewClientset(live.deployment, live.service, live.hpa, live.pvcs[0])
+			desired := kubernetesApplyFixture(t, "image:old")
+			desired.pvcs[0].Spec.Resources.Requests[corev1.ResourceStorage] = resource.MustParse(desiredSize)
+			if err := applyObjects(t.Context(), client, desired); err != nil {
+				t.Fatal(err)
+			}
+			actual, err := client.CoreV1().PersistentVolumeClaims(live.namespace).Get(t.Context(), live.pvcs[0].Name, metav1.GetOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			expected := desiredSize
+			if desiredSize == "1Gi" {
+				expected = "5Gi"
+			}
+			size := actual.Spec.Resources.Requests[corev1.ResourceStorage]
+			if size.Cmp(resource.MustParse(expected)) != 0 || actual.Spec.VolumeName != "persistent-data-volume" {
+				t.Fatalf("lost PVC allocation: %+v", actual.Spec)
 			}
 		})
 	}

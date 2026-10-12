@@ -49,9 +49,10 @@ Manager 管理的状态包括：
 可能漂移的独立列。
 
 Gateway 控制快照是 Manager 私有持久状态（PostgreSQL 后端下即 `mcp_platform.gateway_snapshot`
-单行，仅 Manager 读写；Gateway 本地的 last-known-good 文件仍属节点私有）。Gateway 通过 Manager
-主 HTTP 端口上的 `GET /internal/snapshot?since=<revision>` 轮询快照（校验 checksum、revision
-单调），不直接查询这些表或文件。
+单行，仅 Manager 读写；Gateway 本地的 last-known-good 文件仍属节点私有）。Gateway 优先通过 Manager
+主 HTTP 端口上的 `GET /internal/snapshot/stream` 接收 SSE 更新；失败时回退到
+`GET /internal/snapshot?since=<revision>` 轮询。Gateway 校验 checksum 和 revision 单调性，
+不直接查询这些表或文件。
 
 工具发布集由 Manager 独占写入：JSON 后端使用 `${MCP_DATA_DIR}/tool-publications.json`，PostgreSQL
 后端使用 `mcp_platform.tool_publications`。Gateway 不直接读取该表或文件，只消费控制快照内由当前
@@ -59,7 +60,7 @@ Gateway 控制快照是 Manager 私有持久状态（PostgreSQL 后端下即 `mc
 
 ## Gateway 共享状态
 
-Gateway 的请求路径本身无状态（每请求构造 MCP server，无会话），但动态 `resource_link` 的归属
+Gateway 维护节点本地的下游连接与路由代；动态 `resource_link` 的归属
 必须跨副本一致：聚合入口的一次 `tools/call` 会让某个副本学到"该 URI 属于哪个 server"，随后落到
 任意副本的 `resources/read` 都要能解析。共享方式按环境变量选择：
 

@@ -96,14 +96,15 @@ func taskStatusNode(t *testing.T, user *contracts.UserContext) (*Node, *fakeDown
 	n := newTestNode(t, nil)
 	downstream := newFakeDownstream(t)
 	registerServerWithGrants(t, n, "srv-1", downstream, allAccess())
+	now := time.Now().UTC()
 	n.tasks = &recordingTaskStore{record: &contracts.TaskRecord{
 		TaskID:         "down-1",
 		SourceServerID: "srv-1",
 		OwnerHash:      routing.TaskOwnerHash(user),
 		Status:         contracts.TaskStatusWorking,
-		CreatedAt:      time.Now().UTC().Format(time.RFC3339Nano),
-		UpdatedAt:      time.Now().UTC().Format(time.RFC3339Nano),
-		ExpiresAt:      time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano),
+		CreatedAt:      now.Format(time.RFC3339Nano),
+		UpdatedAt:      now.Format(time.RFC3339Nano),
+		ExpiresAt:      now.Add(time.Hour).Format(time.RFC3339Nano),
 	}}
 	return n, downstream, n.tasks.(*recordingTaskStore)
 }

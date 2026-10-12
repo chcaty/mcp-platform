@@ -53,6 +53,10 @@ func Load() (*Config, error) {
 	auditPath := resolvePath(root, platform.FirstNonEmpty(os.Getenv("AUDIT_LOG_PATH"), filepath.Join(root, "data", "audit.jsonl")))
 	dataDir := resolveDataDir(root)
 	sourcesDir := resolvePath(root, platform.FirstNonEmpty(os.Getenv("MCP_SOURCES_DIR"), filepath.Join(root, "mcp-services")))
+	repositoriesFile := strings.TrimSpace(os.Getenv("MCP_REPOSITORIES_FILE"))
+	if repositoriesFile != "" {
+		repositoriesFile = resolvePath(root, repositoriesFile)
+	}
 
 	// CONSOLE_DIST_DIR wins; WEB_APP_ROOT is the same Go-era alias as above.
 	webAppRoot := platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("CONSOLE_DIST_DIR")), strings.TrimSpace(os.Getenv("WEB_APP_ROOT")))
@@ -116,6 +120,7 @@ func Load() (*Config, error) {
 		AuditRetentionDays:       resolveAuditRetentionDays(os.Getenv("AUDIT_RETENTION_DAYS")),
 		SchemaStrict:             envBool("MCP_SCHEMA_STRICT"),
 		McpSourcesDir:            sourcesDir,
+		RepositoriesFile:         repositoriesFile,
 		LocalProcessStartTimeout: 120 * time.Second,
 		DataDir:                  dataDir,
 		WebAppRoot:               webAppRoot,

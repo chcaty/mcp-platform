@@ -511,7 +511,7 @@ kubectl -n mcp exec -it deploy/mcp-postgres -- psql -U mcp -d mcp -c '\dt mcp_pl
 
 # 3) Pod 状态：Manager 1/1，Gateway 全部 Ready
 kubectl -n mcp get pods
-# Gateway /health/ready 在拿到有效快照前返回 503，首启要等一次快照轮询。
+# Gateway /health/ready 在拿到有效快照前返回 503，首启需等待 SSE 推送或轮询回退取得快照。
 
 # 4) 端到端：打开管理 UI
 #    https://mcp.example.com/ → 注册 Git 仓库 → 触发构建 → 部署 → 经 Gateway 调用

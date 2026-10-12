@@ -48,6 +48,9 @@ func NormalizeDeploymentsDocument(value DeploymentsDocument) DeploymentsDocument
 	if value.Deployments == nil {
 		value.Deployments = map[string]contracts.Deployment{}
 	}
+	for id, deployment := range value.Deployments {
+		value.Deployments[id] = sanitizeDeploymentRevision(deployment)
+	}
 	value.Version = 1
 	return value
 }
@@ -97,6 +100,11 @@ type DeploymentManager struct {
 	// ops serialises state-changing operations per deployment id, so two
 	// concurrent deploys of one instance cannot interleave their persistence.
 	ops *platform.KeyedLock
+	// observationMu guards epochs across observations and state-changing work.
+	// Runtime calls run outside this mutex; only current observations may commit.
+	observationMu    sync.Mutex
+	observationEpoch map[string]uint64
+	activeOperations map[string]bool
 	// podsRefreshedAt is the last opportunistic replica read; podsMu guards it.
 	podsRefreshedAt time.Time
 	podsMu          sync.Mutex
@@ -191,51 +199,49 @@ func deploymentServerURL(internalURL string, candidate deploymentServerCandidate
 
 // List returns every deployment, most recently updated first.
 func (m *DeploymentManager) List(ctx context.Context) ([]contracts.Deployment, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	deployments, err := database.ReadProjection(ctx, m.store, func(document DeploymentsDocument) []contracts.Deployment {
+		deployments := make([]contracts.Deployment, 0, len(document.Deployments))
+		for _, deployment := range document.Deployments {
+			deployments = append(deployments, sanitizeDeploymentRevision(deployment))
+		}
+		return deployments
+	})
+	if err != nil {
 		return nil, err
 	}
-	document := m.store.Get()
-	ids := sortedDeploymentIDs(document)
-	deployments := make([]contracts.Deployment, 0, len(ids))
-	for _, id := range ids {
-		deployments = append(deployments, document.Deployments[id])
-	}
-	sort.SliceStable(deployments, func(left, right int) bool {
-		return deploymentSortKey(deployments[left]) > deploymentSortKey(deployments[right])
-	})
+	sort.Slice(deployments, func(left, right int) bool { return newerDeployment(deployments[left], deployments[right]) })
 	return deployments, nil
 }
 
 // Get returns one deployment, or nil when it is unknown.
 func (m *DeploymentManager) Get(ctx context.Context, id string) (*contracts.Deployment, error) {
-	if _, err := m.store.Load(ctx); err != nil {
-		return nil, err
-	}
-	deployment, ok := m.store.Get().Deployments[id]
-	if !ok {
-		return nil, nil
-	}
-	result := deployment
-	return &result, nil
+	return database.ReadProjection(ctx, m.store, func(document DeploymentsDocument) *contracts.Deployment {
+		deployment, ok := document.Deployments[id]
+		if !ok {
+			return nil
+		}
+		deployment = sanitizeDeploymentRevision(deployment)
+		return &deployment
+	})
 }
 
 // FindByServerID resolves a gateway server id to its deployment, taking
 // multi-endpoint deployments into account (an endpoint id is not the
 // deployment id). Returns nil when no deployment owns the id.
 func (m *DeploymentManager) FindByServerID(ctx context.Context, serverID string) (*contracts.Deployment, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	document := m.store.Get()
 	for _, id := range sortedDeploymentIDs(document) {
 		deployment := document.Deployments[id]
 		if deployment.ID == serverID {
-			result := deployment
+			result := sanitizeDeploymentRevision(deployment)
 			return &result, nil
 		}
 		for _, candidate := range deploymentServerCandidates(&deployment) {
 			if candidate.id == serverID {
-				result := deployment
+				result := sanitizeDeploymentRevision(deployment)
 				return &result, nil
 			}
 		}
@@ -256,10 +262,23 @@ func (m *DeploymentManager) getOrThrow(ctx context.Context, id string) (*contrac
 
 // runExclusive serialises an operation against one deployment id.
 func (m *DeploymentManager) runExclusive(key string, operation func() error) error {
-	if m.ops == nil {
+	guarded := func() error {
+		m.observationMu.Lock()
+		m.invalidateObservations(key)
+		m.activeOperations[key] = true
+		m.observationMu.Unlock()
+		defer func() {
+			m.observationMu.Lock()
+			m.invalidateObservations(key)
+			delete(m.activeOperations, key)
+			m.observationMu.Unlock()
+		}()
 		return operation()
 	}
-	return m.ops.Run(key, operation)
+	if m.ops == nil {
+		return guarded()
+	}
+	return m.ops.Run(key, guarded)
 }
 
 // sortedDeploymentIDs returns the document's deployment ids in a stable order.

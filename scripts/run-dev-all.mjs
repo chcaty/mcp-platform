@@ -11,8 +11,7 @@
 // is exactly what scripts/check-go.mjs uses:
 //
 //   1. GO_BIN, an explicit path to a `go` binary;
-//   2. the vendored toolchain in `.go-sdk/<version>/bin`, highest version first
-//      (see `.goenv.sh`);
+//   2. the vendored toolchain in `.go-sdk/<version>/bin`, highest version first;
 //   3. `go` on PATH.
 //
 // The environment the helper returns (GOTOOLCHAIN=local plus the in-checkout

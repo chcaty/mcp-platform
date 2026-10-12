@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
@@ -76,6 +77,21 @@ func (n *Node) rejectAuthentication(w http.ResponseWriter, r *http.Request, requ
 // download proxy and otherwise authenticates, rate-limits, audits and dispatches
 // the request to the downstream MCP server.
 func (n *Node) serveMCP(w http.ResponseWriter, r *http.Request) {
+	view, release := n.pinGeneration()
+	defer release()
+	if view == nil {
+		writeJSON(w, 503, map[string]string{"error": "Gateway is shutting down"})
+		return
+	}
+	if (isMCPPath(r.URL.Path) || isDownloadPath(r.URL.Path) != "") && view.authorizationStale(time.Now()) {
+		w.Header().Set("Retry-After", "1")
+		writeJSON(w, 503, map[string]string{"error": "Applied authorization policy is stale"})
+		return
+	}
+	view.serveGenerationMCP(w, r)
+}
+
+func (n *Node) serveGenerationMCP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 
 	// Download proxy endpoint (before the MCP path check — it has its own

@@ -111,6 +111,8 @@ export type PlatformMode = {
   detectedBy: "auto" | "explicit";
   localSourcesEnabled: boolean;
   runtimeControlEnabled: boolean;
+  /** Repository definitions are owned by MCP_REPOSITORIES_FILE. */
+  repositoriesManaged?: boolean;
   capabilities: {
     localSupervisor: boolean;
     sourceDiscovery: boolean;

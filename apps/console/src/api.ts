@@ -5,6 +5,20 @@ import type { paths } from "./generated/manager-api";
 /** Header used only by Manager playground routes to simulate an MCP caller. */
 export const PLAYGROUND_AUTHORIZATION_HEADER = "x-mcp-playground-authorization";
 
+/** Preserve transport diagnostics so callers can distinguish missing from denied/failed. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly code?: string, readonly requestId?: string) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export function apiErrorMessage(reason: unknown): string {
+  if (!(reason instanceof ApiError)) return reason instanceof Error ? reason.message : String(reason);
+  const details = [`HTTP ${reason.status}`, reason.code, reason.requestId && `requestId: ${reason.requestId}`].filter(Boolean);
+  return `${reason.message}（${details.join(" · ")}）`;
+}
+
 /** Lightweight JSON API client, optionally bound to one explicit auth header. */
 export function createApiClient(token = "", fetchImpl: typeof fetch = fetch, baseUrl = "/api",
   authorizationHeader = "authorization") {
@@ -25,8 +39,9 @@ export function createApiClient(token = "", fetchImpl: typeof fetch = fetch, bas
       if (result.response.status === 401 && typeof window !== "undefined") {
         window.dispatchEvent(new Event("mcp-platform-auth-changed"));
       }
-      const error = result.error as { error?: string } | undefined;
-      throw new Error(error?.error ?? `请求失败（${result.response.status}）`);
+      const error = result.error as { error?: string; code?: string; requestId?: string } | undefined;
+      throw new ApiError(error?.error ?? `请求失败（${result.response.status}）`, result.response.status,
+        error?.code, error?.requestId ?? result.response.headers.get("x-request-id") ?? undefined);
     }
     return result.data as T;
   };

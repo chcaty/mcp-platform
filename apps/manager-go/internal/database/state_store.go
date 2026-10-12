@@ -19,15 +19,15 @@ import (
 // Mirrors the TS StateStore<T> in the removed apps/manager/src/state-store.ts: a
 // whole-document in-memory value, a serialised mutate that persists the result.
 type StateStore[T any] interface {
-	// Load reads the document once; returns the normalised value.
+	// Load reads the document once and returns a detached, normalized snapshot.
 	Load(ctx context.Context) (T, error)
 	// Get returns a deep copy of the current value; Load must have been called.
 	Get() T
 	// Mutate applies a mutation to the in-memory document and persists it.
 	// Mutations to a given store run serially, so concurrent callers cannot
-	// interleave writes. The returned document is a deep copy; when that copy
-	// cannot be made the zero value and a wrapped error are returned, because the
-	// mutation itself has already been applied.
+	// interleave writes. Callback inputs and results are detached from live state.
+	// Clone/persistence failure leaves the published document unchanged and
+	// returns the zero value; no error path exposes the live document.
 	Mutate(ctx context.Context, mutator func(*T) error) (T, error)
 	// Loaded reports whether Load has completed.
 	Loaded() bool
@@ -91,7 +91,7 @@ func (s *DocStore[T]) Load(ctx context.Context) (T, error) {
 	if s.loaded {
 		value := s.value
 		s.mu.RUnlock()
-		return value, nil
+		return deepClone(value)
 	}
 	s.mu.RUnlock()
 
@@ -103,7 +103,7 @@ func (s *DocStore[T]) Load(ctx context.Context) (T, error) {
 	if s.loaded {
 		value := s.value
 		s.mu.RUnlock()
-		return value, nil
+		return deepClone(value)
 	}
 	s.mu.RUnlock()
 
@@ -122,14 +122,17 @@ func (s *DocStore[T]) Load(ctx context.Context) (T, error) {
 		document = loaded
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.loaded {
-		return s.value, nil
+	normalized := s.normalize(document)
+	// create/normalize can retain their input; publish a separate snapshot.
+	published, err := deepClone(normalized)
+	if err != nil {
+		return document, fmt.Errorf("copy loaded document: %w", err)
 	}
-	s.value = s.normalize(document)
+	s.mu.Lock()
+	s.value = published
 	s.loaded = true
-	return s.value, nil
+	s.mu.Unlock()
+	return normalized, nil
 }
 
 func (s *DocStore[T]) loadFromFile() (T, error) {
@@ -247,51 +250,48 @@ func (s *DocStore[T]) Loaded() bool {
 func (s *DocStore[T]) Mutate(ctx context.Context, mutator func(*T) error) (T, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-
+	var zero T
+	if err := ctx.Err(); err != nil {
+		return zero, err
+	}
 	s.mu.RLock()
-	current := s.value
-	loaded := s.loaded
+	current, loaded := s.value, s.loaded
 	s.mu.RUnlock()
 	if !loaded {
-		return current, fmt.Errorf("DocStore.Load() must be called before Mutate()")
+		return zero, fmt.Errorf("DocStore.Load() must be called before Mutate()")
 	}
-
 	snapshot, err := deepClone(current)
 	if err != nil {
-		return current, err
+		return zero, err
 	}
 	if err := mutator(&snapshot); err != nil {
-		return current, err
+		return zero, err
 	}
-
+	// The second clone used to happen after publication. Prepare it first so a
+	// callback retaining snapshot cannot later modify live state, and a clone
+	// failure cannot leave an unrepresentable candidate published.
+	published, err := deepClone(snapshot)
+	if err != nil {
+		return zero, fmt.Errorf("copy candidate document: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return zero, err
+	}
 	if s.pool != nil {
 		previous, err := s.collections(any(&current))
 		if err != nil {
-			return current, err
+			return zero, err
 		}
-		if err := s.persistDocument(ctx, any(&snapshot), previous); err != nil {
-			return current, err
+		if err := s.persistDocument(ctx, any(&published), previous); err != nil {
+			return zero, err
 		}
-	} else if err := s.writeFile(snapshot); err != nil {
-		return current, err
+	} else if err := s.writeFile(published); err != nil {
+		return zero, err
 	}
-
 	s.mu.Lock()
-	s.value = snapshot
+	s.value = published
 	s.mu.Unlock()
-	// The caller gets a copy, as the TypeScript store did
-	// (`result = structuredClone(snapshot)`): the published document must have no
-	// aliases outside the store, or a caller editing the result would edit live
-	// state behind the next reader's back.
-	clone, err := deepClone(snapshot)
-	if err != nil {
-		// The mutation was applied and persisted; what failed is the copy handed
-		// back. Returning the live snapshot would alias the published value, so
-		// the zero value and the error are returned instead.
-		var zero T
-		return zero, fmt.Errorf("deep copy the published document: %w", err)
-	}
-	return clone, nil
+	return snapshot, nil
 }
 
 func (s *DocStore[T]) writeFile(value T) error {

@@ -141,7 +141,7 @@ func (c *ServiceCatalog) Get(id string) *contracts.McpServiceCatalogEntry {
 // Gateway route with no configured source must be passed as a candidate too
 // (with an "unknown" origin) or it will not appear in the catalog.
 func (c *ServiceCatalog) Reconcile(ctx context.Context, candidates []CatalogCandidate) error {
-	if _, err := c.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, c.store); err != nil {
 		return err
 	}
 	now := serviceCatalogTimestamp()
@@ -180,7 +180,7 @@ func (c *ServiceCatalog) Remove(ctx context.Context, id string) error {
 	if serviceID == "" {
 		return errors.New("id is required")
 	}
-	if _, err := c.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, c.store); err != nil {
 		return err
 	}
 	_, err := c.store.Mutate(ctx, func(document *ServiceCatalogDocument) error {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER } from "../src/api";
+import { ApiError, createApiClient, PLAYGROUND_AUTHORIZATION_HEADER } from "../src/api";
 
 describe("generated Manager API transport", () => {
   it("targets the OpenAPI base path and attaches the bearer token", async () => {
@@ -33,4 +33,20 @@ describe("generated Manager API transport", () => {
     }));
     await expect(createApiClient("", fetchImpl as typeof fetch, "http://localhost/api")("/api/me")).rejects.toThrow("denied");
   });
+  it.each([403, 500])("preserves HTTP %i structured diagnostics", async (status) => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ error: "denied", code: "operation_failed", requestId: "body-request" }), {
+      status, headers: { "content-type": "application/json", "x-request-id": "header-request" },
+    }));
+    const failure = await createApiClient("", fetchImpl as typeof fetch, "http://localhost/api")("/api/me").catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ message: "denied", status, code: "operation_failed", requestId: "body-request" });
+  });
+
+  it("keeps the response request ID when an older error body has no diagnostics", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ error: "failed" }), {
+      status: 500, headers: { "content-type": "application/json", "x-request-id": "header-request" },
+    }));
+    await expect(createApiClient("", fetchImpl as typeof fetch, "http://localhost/api")("/api/me")).rejects.toMatchObject({ status: 500, requestId: "header-request" });
+  });
+
 });

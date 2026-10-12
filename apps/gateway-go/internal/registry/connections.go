@@ -33,11 +33,11 @@ func (r *Registry) RoutablePods(serverID string) []PodConnection {
 		if conn.podID == "" {
 			continue
 		}
-		if conn.status.Routable() {
+		if entry.connectionStatus(conn).Routable() {
 			result = append(result, PodConnection{
 				PodID:  conn.podID,
 				URL:    conn.url,
-				Status: conn.status,
+				Status: entry.connectionStatus(conn),
 			})
 		}
 	}
@@ -77,7 +77,7 @@ func (r *Registry) SelectPod(serverID string) string {
 		if conn.podID == "" {
 			continue
 		}
-		if conn.status.Routable() {
+		if entry.connectionStatus(conn).Routable() {
 			pods = append(pods, conn)
 		}
 	}
@@ -189,7 +189,7 @@ func (e *serverEntry) HasRoutableReplicas() bool {
 		if conn.podID == "" {
 			continue
 		}
-		if conn.status.Routable() {
+		if e.connectionStatus(conn).Routable() {
 			return true
 		}
 	}
@@ -246,7 +246,7 @@ func (r *Registry) Connected(serverID string) bool {
 		return false
 	}
 	for _, conn := range entry.connections {
-		if conn.status.Routable() {
+		if entry.connectionStatus(conn).Routable() {
 			return true
 		}
 	}

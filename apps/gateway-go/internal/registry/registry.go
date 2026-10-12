@@ -33,9 +33,11 @@ import (
 // block readers briefly. This replaces the Node.js topologyQueue which
 // serialized ALL operations including reads.
 type Registry struct {
-	// topologyMu serializes mutations, without blocking request-path readers
-	// during handshakes or session draining.
-	topologyMu sync.Mutex
+	// topologyMu gates all mutation during shutdown; route locks serialize only
+	// same-route changes without blocking readers or unrelated handshakes.
+	topologyMu sync.RWMutex
+	routeMu    sync.Mutex
+	routeLocks map[string]*routeMutation
 	mu         sync.RWMutex
 	servers    map[string]*serverEntry
 
@@ -139,6 +141,7 @@ type podConn struct {
 
 	// In-flight counter for P2C load balancing. Updated atomically.
 	inFlight atomic.Int64
+	owners   atomic.Int64
 
 	// sharedLoad is the cluster-wide number of tasks this replica is working on,
 	// as last read from the shared task store. It is what makes P2C see work
@@ -190,8 +193,13 @@ func New(options ...Option) *Registry {
 // Takes the write lock only during the final map update; connection
 // establishment happens outside the lock.
 func (r *Registry) Reload(ctx context.Context, id string, config RouteConfig) error {
-	r.topologyMu.Lock()
-	defer r.topologyMu.Unlock()
+	r.topologyMu.RLock()
+	defer r.topologyMu.RUnlock()
+	unlock, err := r.lockRoute(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	r.mu.RLock()
 	old := r.servers[id]
 	r.mu.RUnlock()
@@ -231,18 +239,22 @@ func (r *Registry) Reload(ctx context.Context, id string, config RouteConfig) er
 		}
 	}
 
+	// Cancellation before publication leaves the old route intact and retires
+	// only connections newly established by this abandoned reload.
+	if err := ctx.Err(); err != nil {
+		var retained map[string]*podConn
+		if old != nil {
+			retained = old.connections
+		}
+		cleanup, cancel := context.WithTimeout(context.Background(), 2*sessionCleanupTimeout)
+		r.retireConnections(cleanup, &serverEntry{snapshot: ServerSnapshot{Config: config}, connections: newConns}, retained)
+		cancel()
+		return err
+	}
 	// Now take the write lock to swap in the new state.
 	r.mu.Lock()
 	entry := &serverEntry{}
 	r.servers[id] = entry
-	for _, pod := range config.Pods {
-		if conn := newConns[pod.PodID]; conn != nil && conn.status.Alive() {
-			conn.status = ConnectionStatus(pod.Status)
-			if conn.status == "" {
-				conn.status = ConnectionReady
-			}
-		}
-	}
 
 	entry.snapshot.ID = id
 	entry.snapshot.Config = config
@@ -294,12 +306,12 @@ func (r *Registry) Reload(ctx context.Context, id string, config RouteConfig) er
 		entry.snapshot.Pods = append(entry.snapshot.Pods, PodConnection{
 			PodID:  conn.podID,
 			URL:    conn.url,
-			Status: conn.status,
+			Status: entry.connectionStatus(conn),
 		})
 	}
 
 	r.mu.Unlock()
-	cleanupCtx, cancelCleanup := context.WithTimeout(context.Background(), 2*sessionCleanupTimeout)
+	cleanupCtx, cancelCleanup := context.WithTimeout(ctx, 2*sessionCleanupTimeout)
 	r.retireConnections(cleanupCtx, old, newConns)
 	cancelCleanup()
 
@@ -313,14 +325,24 @@ func (r *Registry) Reload(ctx context.Context, id string, config RouteConfig) er
 
 // Remove disconnects and removes a server.
 func (r *Registry) Remove(id string) {
-	r.topologyMu.Lock()
-	defer r.topologyMu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*sessionCleanupTimeout)
+	defer cancel()
+	r.RemoveContext(ctx, id)
+}
+
+// RemoveContext bounds retirement by the caller lifecycle.
+func (r *Registry) RemoveContext(ctx context.Context, id string) {
+	r.topologyMu.RLock()
+	defer r.topologyMu.RUnlock()
+	unlock, err := r.lockRoute(ctx, id)
+	if err != nil {
+		return
+	}
+	defer unlock()
 	r.mu.Lock()
 	old := r.servers[id]
 	delete(r.servers, id)
 	r.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*sessionCleanupTimeout)
-	defer cancel()
 	r.retireConnections(ctx, old, nil)
 }
 

@@ -137,8 +137,8 @@ Adapter relist + HPA 15s 同步，实测约 20–40s）和 Pod 就绪时间，�
 | Service | 保留，仅作运维入口，不影响任务路由 |
 | Docker 驱动 | 本来就用容器 IP，因此只有一个副本，行为不变 |
 
-刷新间隔的取舍：缩短它能让缩容/故障被更快看到，代价是更频繁的 `kubectl` 调用。Gateway 自己的轮询
-间隔（`deploy/helm/mcp-platform` 的 Manager 快照轮询）仍然是发现变更的基础节奏。
+Manager 的 Pod 刷新间隔决定其发现缩容或故障的速度；缩短间隔会增加 Kubernetes API 调用。
+Manager 发布新快照后 Gateway 优先经 SSE 接收，SSE 不可用时才轮询。Gateway 的连接重试间隔也会影响故障恢复时间。
 
 ## 4. 任务路由与优雅排空
 

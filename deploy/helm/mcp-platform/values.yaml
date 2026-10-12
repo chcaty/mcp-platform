@@ -73,6 +73,12 @@ auth:
   anonymousRoles: mcp-admin
 
 git:
+  # Existing ConfigMap with a repositories.json key. When set, this file is
+  # authoritative and repository edits through the API/Console are disabled.
+  repositoriesExistingConfigMap: ""
+  # Optional Secret with key "token" for HTTPS repositories whose secretRef is
+  # env:MCP_GIT_TOKEN. SSH repositories use existingSecret/deploy keys below.
+  httpsTokenExistingSecret: ""
   # Optional Secret for Manager catalog sync and image builds.
   # It must contain an unencrypted OpenSSH private key under "private-key".
   # This is the platform-wide *fallback* key: only repositories that have no
@@ -111,7 +117,7 @@ imageBuilder: mcp-builder
 # management UI bundle is embedded in the image and served from the same port.
 # The Manager image carries no CLI at all: the Kubernetes runtime driver and the
 # Gateway node discovery go through client-go and read the mounted service
-# account directly (see docs/go-rewrite-roadmap.md §7), the Docker driver goes
+# account directly (see docs/archive/go-rewrite-roadmap.md §7), the Docker driver goes
 # through the Engine API, image builds go through the BuildKit gateway API
 # (github.com/moby/buildkit/client), and catalog synchronization goes through
 # go-git with SSH keys parsed in process. It does need manager.serviceAccount

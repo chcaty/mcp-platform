@@ -109,6 +109,8 @@ func (h *Handler) issueTask(entry *registry.ServerSnapshot, task *contracts.Crea
 		if err := h.tasks.Store.Set(recordCtx, record); err != nil {
 			// Bookkeeping must not fail a call that succeeded.
 			slog.Warn("task record write failed", "server", entry.ID, "task", task.TaskID, "error", err)
+		} else if h.tasks.OnChange != nil {
+			h.tasks.OnChange()
 		}
 	}
 

@@ -1,4 +1,3 @@
-import type { ElementType, ReactNode } from "react";
 import { Description, Field, Label, Listbox, ListboxButton, ListboxOption, ListboxOptions, Switch } from "@headlessui/react";
 import { Check, ChevronDown } from "lucide-react";
 import type { ServerSnapshot } from "../model";
@@ -94,10 +93,6 @@ export function StatusBadge({ status }: { status: ServerSnapshot["status"] }) {
   const colors = status === "error" ? "text-danger" : status === "disabled" ? "text-muted" : "text-copy";
   const dot = status === "connected" ? "bg-success" : status === "error" ? "bg-danger" : "bg-disabled";
   return <span className={`inline-flex items-center gap-2 text-xs font-medium ${colors}`}><span className={`size-2 flex-none rounded-full ${dot}`} />{labels[status]}</span>;
-}
-
-export function EmptyState({ icon: Icon, title, text, action }: { icon: ElementType; title: string; text: string; action?: ReactNode }) {
-  return <div className="flex min-h-72 flex-col items-center justify-center rounded-card border border-border bg-surface p-8 text-center text-copy shadow-card [&_.secondary-button]:mt-4"><span className="mb-4 grid size-12 flex-none place-items-center rounded-ui border border-border-subtle bg-surface-muted text-copy"><Icon aria-hidden="true" size={22} /></span><strong className="text-sm font-medium text-ink">{title}</strong><p className="mt-2 max-w-[520px] text-[13px] leading-5">{text}</p>{action}</div>;
 }
 
 export function SelectBox<T extends { name?: string; uri?: string; title?: string }>({ value, options, onChange, placeholder }:

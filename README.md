@@ -41,7 +41,7 @@ Git repository ──► Manager (Control + Execution Plane)
                          │
                          └─────────► Docker / Kubernetes MCP
                                              │
-Manager ── HTTP snapshot poll ──────────► Gateway × N
+Manager ── SSE snapshot / poll fallback ─► Gateway × N
                                              │
 External HTTP MCP ────────────────────────────┤
                                              ▼
@@ -68,8 +68,8 @@ Manager 持有控制面和执行面，Gateway 是 MCP 数据入口。
 
 ## 环境要求
 
-- Go `1.26`（`go.mod` 声明）——Manager 与 Gateway 都是 Go 服务；仓库内可用
-  `source ./.goenv.sh` 使用已下载的 `.go-sdk/` 工具链，无需系统安装
+- Go `1.26.8` 或更新版本（以各 `go.mod` 为准）——Manager 与 Gateway 都是 Go 服务；
+  npm 脚本按 `GO_BIN` → 仓库内 `.go-sdk/` → PATH 查找工具链
 - Node.js `>= 22.7.5` 与 npm——只用于 Console 前端、契约检查与仓库脚本
 - Git
 - Docker Desktop 或 Docker Engine（仅在构建、部署镜像时需要）
@@ -129,7 +129,6 @@ npm run dev
 只运行 Manager（仅用于定向调试；Gateway 需另行启动）：
 
 ```bash
-source ./.goenv.sh
 cd apps/manager-go && go run ./cmd/manager
 ```
 
@@ -140,7 +139,6 @@ cd apps/manager-go && go run ./cmd/manager
 npm run console:build
 
 # Go 服务（产出各自的 dist/）
-source ./.goenv.sh
 cd apps/manager-go && make build
 cd ../gateway-go && make build
 ```
@@ -161,7 +159,7 @@ Docker/Kubernetes、BuildKit 与 `IMAGE_NAMESPACE`；local 模式会校验源码
 本地源码服务可在“连接与运行 → 运行环境”中覆盖单个变量、引用 Secret 或移除变量；配置保存在
 `MCP_DATA_DIR/local-runtime-configs.json`，不会改写源码，保存后仅协调重启对应 MCP。`PORT` 与
 `MCP_PORT` 由本地进程监督器保留，不能覆盖。
-旧实例默认保留 20 秒，覆盖 Gateway 的快照轮询和能力重建窗口，可通过
+旧实例默认保留 20 秒，覆盖 Gateway 的快照同步和能力重建窗口，可通过
 `LOCAL_MCP_DRAIN_MS` 调整。
 Manager 发布路由后会等待 Gateway 完成能力重建，再更新 Console 清单；等待上限可通过
 `GATEWAY_APPLY_TIMEOUT_MS` 调整（默认 15 秒）。“同步能力”也会强制发布新快照，因此即使
@@ -220,6 +218,8 @@ node scripts/run-build-infra.mjs up
 ```
 
 然后在 Console 中注册仓库、同步扫描、构建并部署。目录识别、字段默认值和 Dockerfile 示例见 [MCP Git 仓库目录规范](docs/mcp-directory-spec.md)。
+
+生产环境也可通过 `MCP_REPOSITORIES_FILE` 声明仓库并将 Console 仓库配置改为只读；Compose 和 Kubernetes 的挂载示例、浅克隆与部分克隆的传输边界见 [Git 仓库配置与同步](docs/git-repositories.md)。
 
 不要把 Token、密码或私钥写入 `mcp.yaml`。仓库认证和下游认证使用 Secret 引用；业务容器的敏感运行参数应由仓库外的部署机制注入。
 
@@ -330,8 +330,10 @@ Gateway 支持 MCP 2026-07-28 的官方 Tasks 扩展（`io.modelcontextprotocol/
 仍由 Gateway 转发，并在每次请求重新校验用户与 `call` 权限。平台返回的 task ID 是带签名的路由令牌，
 绑定调用用户、来源服务和发布集授权范围，因此可跨 Gateway 副本使用且不能被调用方改写。建议单独配置
 `GATEWAY_TASK_SECRET`；未配置时依次复用下载签名密钥和 Gateway 控制密钥。轮换时先设置
-`GATEWAY_TASK_SECRET_PREVIOUS`，待旧 task 的 TTL 结束后再移除。当前支持轮询生命周期，不转发可选的
-`notifications/tasks` 订阅通知。
+`GATEWAY_TASK_SECRET_PREVIOUS`，待旧 task 的 TTL 结束后再移除。客户端还可以通过
+`subscriptions/listen` 订阅任务状态，Gateway 在同一 SSE 流发送 `notifications/tasks`；断线后继续用
+`tasks/get` 补齐状态。操作方式见 [Tasks V2 指南](docs/mcp-tasks-v2-guide.md)。两种生产拓扑的
+推送验收仍按[需求基线](docs/requirements.md)执行。
 
 入口请求头不会整体透传到下游。Platform 会终止并校验入口 `Authorization`，不会转发 Cookie 等用户凭据。下游固定请求头由服务配置提供；协议请求头会按协商后的 MCP 版本生成。工具参数 Schema 中合法的 `x-mcp-header` 声明会映射为对应的 MCP 参数请求头。
 
@@ -493,18 +495,17 @@ MCP 协议没有统一的工具文件参数类型。需要在测试台选择本�
 > 仓库曾经同时存在一套 Node/TypeScript 实现（`apps/manager`、`apps/gateway` 与
 > `packages/contracts`、`packages/keycloak-identity`、`packages/mcp-yaml`、
 > `packages/mcp-user-context` 等）。它已被删除，现在只有 Go 实现；历史与决策见
-> `docs/go-rewrite-roadmap.md`。Go 源码里的注释仍会提到那些被删掉的 TS 文件，那是移植
+> [Go 重写阶段记录](docs/archive/go-rewrite-roadmap.md)。Go 源码里的注释仍会提到那些被删掉的 TS 文件，那是移植
 > 溯源（"该文件移植自 X"），不是仍然存在的路径。
 
 ### 构建与校验
 
 ```bash
-source ./.goenv.sh                 # 使用仓库内的 Go 1.26 工具链（无需系统安装）
-cd apps/manager-go && make build   # 产出 dist/manager（-ldflags "-s -w"，约省 30%）
-cd apps/gateway-go && make build   # 产出 dist/gateway
+(cd apps/manager-go && make build)  # 产出 dist/manager
+(cd apps/gateway-go && make build)  # 产出 dist/gateway
 # 需要可读栈时用 make build-debug（保留符号）
 
-npm run go:check                   # 六个 module 的 gofmt / build / vet / test / -race
+npm run go:check                   # 七个 module 的 gofmt / build / vet / test / -race
 npm run go:check:fast              # 同上，跳过 -race
 ```
 
@@ -553,9 +554,10 @@ Go 网关接受四个命令行参数（`--port` / `--control` / `--lkg` / `--aud
 端口值非法时**直接报错退出**（不再静默回落到默认端口），字符串参数给空值时忽略、仍用环境
 变量；与网关无关的参数不会影响配置。
 
-### 尚未完成
+### 当前实现与需求基线
 
-对齐进度与未完成清单见 `docs/go-rewrite-roadmap.md`。本地源码托管（`mcp.yaml`
+历史迁移记录见[Go 重写阶段记录](docs/archive/go-rewrite-roadmap.md)；它的待办状态不代表当前进度。
+已确认的产品范围和初始服务目标见[需求基线](docs/requirements.md)。本地源码托管（`mcp.yaml`
 源发现与本地进程托管）已接线：local 模式且启用源发现（`--source-mcp` 或
 `ENABLE_SOURCE_MCP=true`）时，`/api/settings/mode` 的 `localSupervisor` 与
 `sourceDiscovery` 会如实报 `true`。
@@ -595,7 +597,7 @@ Token 已配置/未配置，不输出 Token 内容。使用 `-DryRun` 可以只�
 
 | 构建参数 | 默认值 | 用途 |
 |---|---|---|
-| `GOPROXY` | `https://goproxy.cn,direct` | Go module 代理。`proxy.golang.org` 在部分内网不可达，仓库 `.goenv.sh` 与 compose 构建参数都回落到这个镜像 |
+| `GOPROXY` | Dockerfile 默认 `https://proxy.golang.org,direct`；Compose 默认 `https://goproxy.cn,direct` | Go module 代理；受限网络可覆盖构建参数 |
 
 这些变量既可用 `--build-arg` 传入，也可写进 `deploy/docker/.env`（compose 会自动读取）。
 
@@ -710,7 +712,7 @@ npm run migrate:state
 | `npm run docker:down` | 停止并删除 Compose 栈 |
 | `npm run docker:config` | 渲染并校验 Compose 配置 |
 | `npm run migrate:state` | 将 JSON 状态导入 PostgreSQL |
-| `npm run go:check` | 校验六个 Go module：gofmt、build、vet、test、`-race` |
+| `npm run go:check` | 校验七个 Go module：gofmt、build、vet、test、`-race` |
 | `npm run go:check:fast` | 同上，跳过 `-race`（快速本地循环） |
 
 ## 常见问题
@@ -841,8 +843,8 @@ mcp-platform/
 
 `apps/console` 与 `packages/ui-tokens` 由根目录 npm workspaces 和唯一的根 `package-lock.json`
 统一安装；Console 通过 `@mcp-platform/ui-tokens` 的公开 exports 使用设计 token，不直接引用
-`packages/*/src`。Go 侧是三个 module（`packages/go-contracts`、`apps/gateway-go`、
-`apps/manager-go`），两个服务通过 `replace` 引用共享契约，所以它们的 Docker 构建上下文必须是
+`packages/*/src`。`npm run go:check` 覆盖七个 Go module（五个共享包和两个服务）；
+`apps/manager-go/tools` 还有一个工具模块。两个服务通过 `replace` 引用共享包，所以它们的 Docker 构建上下文必须是
 仓库根。
 
 目录边界约定：`apps/` 只放可部署角色，目录名与角色名一致；`packages/` 只放可复用的代码
@@ -850,12 +852,12 @@ mcp-platform/
 JSON Schema。Go 服务的单元测试与源码同属一个应用（`*_test.go` 紧邻被测代码）。
 
 Console 的构建产物内嵌进 `manager-go` 镜像，由 Manager 在同一端口上同时提供 Console 与管理
-API。管理 API 通过启动时生成的 `MANAGER_CONSOLE_TOKEN` 要求请求带有 Console 准入凭据。
+API。管理 API 使用平台账号 Session；配置 `MANAGER_CONSOLE_TOKEN` 时还要求 Console 准入凭据。
 
 ## 延伸阅读
 
 - [Console、Manager、Gateway 功能与定位](docs/platform-components.md)
-- [架构：Console / Manager / Gateway 边界](docs/architecture.md)
+- [系统架构](docs/architecture.md)
 - [Kubernetes + PostgreSQL 部署指南](docs/k8s-postgres-deployment.md)（必填配置项与失败方式）
 - [MCP 下游用户身份接入指南](docs/mcp-user-identity-guide.md)
 - [MCP 接入指南](docs/mcp-integration-guide.md)（端到端：接入方式选型、清单、部署、验证、检查表）

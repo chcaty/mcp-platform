@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"sort"
@@ -9,11 +10,17 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
+// ErrDeclaredRepositories means repository definitions are owned by a file.
+var ErrDeclaredRepositories = errors.New("repositories are managed by MCP_REPOSITORIES_FILE")
+
 // Put registers or updates a repository and syncs it. A git failure is recorded
 // in the returned entry's Error field; only an invalid specification or a store
 // failure or context cancellation is returned as an error. Cancellation after
 // registration keeps the new specification but does not publish a failed sync.
 func (s *Service) Put(ctx context.Context, spec contracts.RepositorySpec) (*contracts.CatalogEntryView, error) {
+	if s.declared {
+		return nil, ErrDeclaredRepositories
+	}
 	normalized, _, err := s.normalizeRepositorySpec(spec)
 	if err != nil {
 		return nil, err
@@ -57,6 +64,9 @@ func (s *Service) syncAndStore(ctx context.Context, spec contracts.RepositorySpe
 
 // Remove deregisters a repository and forgets its checkout.
 func (s *Service) Remove(ctx context.Context, repoID string) error {
+	if s.declared {
+		return ErrDeclaredRepositories
+	}
 	directory, err := s.removalDirectory(repoID)
 	if err != nil {
 		return err

@@ -116,8 +116,9 @@ func (c *Controller) Counters() Counters {
 }
 
 type waiter struct {
-	ch     chan struct{}
+	ch     chan func()
 	cancel context.CancelFunc
+	probe  func() (int, int)
 }
 
 // New creates an admission controller.
@@ -173,6 +174,11 @@ func Capacity(ceilingPerReplica, replicaCount int) int {
 // capacity, it waits up to SyncWait using a goroutine + channel pattern
 // instead of Node.js Promise + setTimeout.
 func (c *Controller) Admit(ctx context.Context, serverID string, kind Kind, capacity, inFlight int) *Verdict {
+	return c.AdmitWithProbe(ctx, serverID, kind, capacity, inFlight, nil)
+}
+
+// AdmitWithProbe pins queued decisions to the caller routing generation.
+func (c *Controller) AdmitWithProbe(ctx context.Context, serverID string, kind Kind, capacity, inFlight int, probe func() (int, int)) *Verdict {
 	c.mu.Lock()
 
 	if !c.Enabled() || capacity <= 0 || c.closed {
@@ -235,8 +241,9 @@ func (c *Controller) Admit(ctx context.Context, serverID string, kind Kind, capa
 	// Create a waiter with context-based timeout.
 	waitCtx, waitCancel := context.WithTimeout(ctx, c.config.SyncWait)
 	w := waiter{
-		ch:     make(chan struct{}, 1),
+		ch:     make(chan func(), 1),
 		cancel: waitCancel,
+		probe:  probe,
 	}
 	c.waiters[serverID] = append(queue, w)
 	c.waiting++
@@ -244,11 +251,8 @@ func (c *Controller) Admit(ctx context.Context, serverID string, kind Kind, capa
 
 	// Wait for a slot or timeout.
 	select {
-	case <-w.ch:
-		// Got a slot. Take a reservation.
-		c.mu.Lock()
-		release := c.grant(serverID)
-		c.mu.Unlock()
+	case release := <-w.ch:
+		// Pump reserved globally before signaling; never take a second reservation.
 		waitCancel()
 		return &Verdict{
 			Allowed:  true,
@@ -262,6 +266,14 @@ func (c *Controller) Admit(ctx context.Context, serverID string, kind Kind, capa
 		c.removeWaiter(serverID, w.ch)
 		c.rejected[serverID]++
 		c.mu.Unlock()
+		// A concurrent Pump may have reserved immediately before cancellation.
+		select {
+		case release := <-w.ch:
+			if release != nil {
+				release()
+			}
+		default:
+		}
 		waitCancel()
 		return &Verdict{
 			Allowed:      false,
@@ -294,37 +306,39 @@ func (c *Controller) Pump(probeFn func(serverID string) (capacity, inFlight int)
 	c.mu.Unlock()
 
 	for _, serverID := range serverIDs {
-		capacity, inFlight := probeFn(serverID)
-		if capacity <= 0 {
-			continue
-		}
-
+		// Snapshot waiters before running their generation-bound probes. Never call
+		// into registry/node locks while holding the admission mutex.
 		c.mu.Lock()
-		if c.closed {
-			c.mu.Unlock()
-			return
-		}
-		queue := c.waiters[serverID]
-		free := capacity - inFlight - c.granted[serverID]
-		for free > 0 && len(queue) > 0 {
-			w := queue[0]
-			queue = queue[1:]
-			select {
-			case w.ch <- struct{}{}:
-				free--
-				c.waiting--
-			default:
-				// Waiter already timed out; skip.
-			}
-		}
-
-		if len(queue) == 0 {
-			delete(c.waiters, serverID)
-		} else {
-			c.waiters[serverID] = queue
-		}
+		queue := append([]waiter(nil), c.waiters[serverID]...)
 		c.mu.Unlock()
+		for _, w := range queue {
+			var capacity, inFlight int
+			if w.probe != nil {
+				capacity, inFlight = w.probe()
+			} else {
+				capacity, inFlight = probeFn(serverID)
+			}
+			c.mu.Lock()
+			if c.closed {
+				c.mu.Unlock()
+				return
+			}
+			current := c.waiters[serverID]
+			// Preserve FIFO and ignore a waiter that timed out while its probe ran.
+			if len(current) == 0 || current[0].ch != w.ch {
+				c.mu.Unlock()
+				continue
+			}
+			if capacity <= 0 || capacity-inFlight-c.granted[serverID] <= 0 {
+				c.mu.Unlock()
+				break
+			}
+			c.removeWaiter(serverID, w.ch)
+			w.ch <- c.grant(serverID)
+			c.mu.Unlock()
+		}
 	}
+
 }
 
 // Close releases all waiting callers and stops accepting new ones.
@@ -346,22 +360,21 @@ func (c *Controller) Close() {
 // grant takes one unit of capacity; the returned function gives it back exactly once.
 func (c *Controller) grant(serverID string) func() {
 	c.granted[serverID]++
-	var released bool
+	var once sync.Once
 	return func() {
-		if released {
-			return
-		}
-		released = true
-		c.mu.Lock()
-		c.granted[serverID]--
-		if c.granted[serverID] <= 0 {
-			delete(c.granted, serverID)
-		}
-		c.mu.Unlock()
+		once.Do(func() {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			c.granted[serverID]--
+			if c.granted[serverID] <= 0 {
+				delete(c.granted, serverID)
+			}
+		})
 	}
+
 }
 
-func (c *Controller) removeWaiter(serverID string, ch chan struct{}) {
+func (c *Controller) removeWaiter(serverID string, ch chan func()) {
 	queue := c.waiters[serverID]
 	for i, w := range queue {
 		if w.ch == ch {

@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Tab, TabGroup, TabList } from "@headlessui/react";
 import { Check, CircleAlert, Code2, FileCheck2, Info, Search, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import type { DeclarationStatus, ToolDeclarationAudit, ToolDeclarationReport } from "../../tool-declaration-audit";
+import { EmptyState } from "../../components/empty-state";
 
 type Filter = "all" | DeclarationStatus;
 
@@ -13,16 +14,16 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
 ];
 
 const STATUS_LABEL = { error: "不合规", warning: "可完善", complete: "声明完整" } as const;
-const STATUS_STYLE: Record<DeclarationStatus, { card: string; icon: string; badge: string }> = {
-  error: { card: "border-l-4 border-l-danger", icon: "bg-danger-soft text-danger", badge: "bg-danger-soft text-danger" },
-  warning: { card: "border-l-4 border-l-warning", icon: "bg-warning-soft text-warning", badge: "bg-warning-soft text-warning" },
-  complete: { card: "border-l-4 border-l-success", icon: "bg-success-soft text-success", badge: "bg-success-soft text-success" },
+const STATUS_STYLE: Record<DeclarationStatus, { icon: string; badge: string }> = {
+  error: { icon: "bg-danger-soft text-danger", badge: "bg-danger-soft text-danger" },
+  warning: { icon: "bg-warning-soft text-warning", badge: "bg-warning-soft text-warning" },
+  complete: { icon: "bg-success-soft text-success", badge: "bg-success-soft text-success" },
 };
 
 function ToolAuditCard({ audit }: { audit: ToolDeclarationAudit }) {
   const { tool } = audit;
   const style = STATUS_STYLE[audit.status];
-  return <article className={`min-w-0 rounded-card border border-border bg-surface p-4 shadow-card ${style.card}`}>
+  return <article className="min-w-0 rounded-card border border-border bg-surface p-4">
     <header className="flex min-w-0 items-center gap-3">
       <span className={`grid size-8 shrink-0 place-items-center rounded-ui ${style.icon}`}>
         {audit.status === "complete" ? <Check size={16} /> : audit.status === "error" ? <CircleAlert size={16} /> : <Info size={16} />}
@@ -65,7 +66,7 @@ export function ToolDeclarationsView({ report, serviceCheck }: { report: ToolDec
     });
   }, [filter, query, report.tools]);
 
-  if (!report.total) return <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 pb-8">{serviceCheck}<div className="flex min-h-72 flex-col items-center justify-center rounded-card border border-border bg-surface p-8 text-center shadow-card"><span className="mb-4 grid size-12 place-items-center rounded-ui bg-surface-muted text-copy"><Code2 size={22} /></span><strong className="text-sm font-medium text-ink">没有可检查的工具</strong></div></div>;
+  if (!report.total) return <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 pb-8">{serviceCheck}<EmptyState icon={Code2} title="没有可检查的工具" text="服务提供工具后，可在这里查看声明完整性。" /></div>;
 
   const callout = report.errorCount
     ? { style: "border-danger-border bg-danger-soft text-danger", icon: <CircleAlert size={17} />, title: `${report.errorCount} 个协议问题需要修复`, text: "这些声明可能导致 Host 无法发现、校验或正确调用工具。" }
@@ -105,7 +106,7 @@ export function ToolDeclarationsView({ report, serviceCheck }: { report: ToolDec
 
     <div className="grid grid-cols-2 items-start gap-3 max-lg:grid-cols-1">
       {filtered.map((entry, index) => <ToolAuditCard key={`${entry.tool.name}-${index}`} audit={entry} />)}
-      {!filtered.length && <div className="col-span-full rounded-card border border-dashed border-border p-12 text-center text-[13px] text-muted">没有符合当前筛选条件的工具。</div>}
+      {!filtered.length && <div className="col-span-full"><EmptyState icon={Search} title="没有符合条件的工具" text="试试其他筛选条件或搜索词。" /></div>}
     </div>
   </div>;
 }

@@ -30,7 +30,13 @@ func (d *DockerDriver) Deploy(ctx context.Context, input DeployInput) (DeployRes
 	if input.Resume {
 		existing := d.inspectInstance(ctx, name)
 		sameRevision := input.ConfigRevision == "" || existing.configRevision == input.ConfigRevision
-		if existing.running && existing.image == input.Image && sameRevision {
+		sameImage := existing.image == input.Image
+		if !sameImage && existing.running && sameRevision {
+			if pinned := pinnedImageDigest(input.Image); pinned != "" {
+				sameImage = d.deployedImageDigest(ctx, existing.containerID, existing.image) == pinned
+			}
+		}
+		if existing.running && sameImage && sameRevision {
 			log(fmt.Sprintf("[deploy] resume: %s already running %s, skipping pull/restart and re-checking health", name, input.Image))
 			return d.finishDeployment(ctx, input, name, existing.containerID, log)
 		}
@@ -84,7 +90,11 @@ func (d *DockerDriver) finishDeployment(ctx context.Context, input DeployInput, 
 
 	url := internalURL(fmt.Sprintf("http://%s:%d", address, input.Runtime.Port), input.Runtime)
 	log("[deploy] healthy at " + url)
-	return DeployResult{ContainerID: containerID, InternalURL: url}, nil
+	digest := d.deployedImageDigest(ctx, containerID, input.Image)
+	if digest == "" {
+		log("[deploy] runtime did not report a registry manifest digest; future recovery uses the recorded image tag")
+	}
+	return DeployResult{ContainerID: containerID, InternalURL: url, Digest: digest}, nil
 }
 
 // removeContainer force-removes a container, treating "already gone" as success:

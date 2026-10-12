@@ -73,6 +73,9 @@ func (r *Registry) retireConnections(ctx context.Context, old *serverEntry, reta
 		if retained[id] == conn {
 			continue
 		}
+		if conn.owners.Add(-1) > 0 {
+			continue
+		}
 		group.Add(1)
 		go func() {
 			defer group.Done()

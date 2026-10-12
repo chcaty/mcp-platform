@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mcp-platform/contracts"
 )
@@ -21,17 +23,29 @@ import (
 // one table is touched, so a restricted Gateway role needs no DDL rights — the
 // Manager, as the single migration owner, creates it.
 type PostgresLearnedResourceStore struct {
-	pool            *pgxpool.Pool
+	pool            learnedResourceDB
 	table           string
 	ensureSchema    bool
 	clock           func() time.Time
 	pruneInterval   time.Duration
 	lastPrune       time.Time
+	pruneMu         sync.Mutex
+	pruneBacklog    bool
+	pruneCancel     context.CancelFunc
+	pruneDone       chan struct{}
 	schemaMu        sync.Mutex
 	schemaReady     bool
 	schemaError     error
-	insert          string
+	schemaRetryAt   time.Time
 	insertChunkSize int
+}
+
+// learnedResourceDB keeps the store testable at the actual SQL boundary.
+type learnedResourceDB interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+	Close()
 }
 
 // PostgresLearnedResourceStoreOptions configures the shared table store.
@@ -80,9 +94,7 @@ func NewPostgresLearnedResourceStore(ctx context.Context, options PostgresLearne
 		pruneInterval:   pruneInterval,
 		insertChunkSize: contracts.LearnedResourceMaxPush,
 	}
-	store.insert = fmt.Sprintf(`INSERT INTO %s (resource_key, server_id, expires_at)
-		VALUES ($1, $2, $3)
-		ON CONFLICT (resource_key, server_id) DO UPDATE SET expires_at = EXCLUDED.expires_at`, table)
+	store.startPruneMaintenance()
 	return store, nil
 }
 
@@ -113,20 +125,39 @@ func (s *PostgresLearnedResourceStore) Remember(ctx context.Context, entries []c
 	}
 
 	now := s.clock()
-	for start := 0; start < len(order); start += s.insertChunkSize {
-		end := min(start+s.insertChunkSize, len(order))
-		for _, id := range order[start:end] {
+	// Validate all keys before the first write. Chunking bounds parameters and
+	// round trips, while each INSERT atomically upserts one deduplicated batch.
+	keys := make(map[string][]byte, len(order))
+	for _, id := range order {
+		key, err := hex.DecodeString(pending[id].Key)
+		if err != nil {
+			return fmt.Errorf("learned resource key must be hex: %w", err)
+		}
+		keys[id] = key
+	}
+	chunkSize := s.insertChunkSize
+	if chunkSize <= 0 {
+		chunkSize = contracts.LearnedResourceMaxPush
+	}
+	for start := 0; start < len(order); start += chunkSize {
+		end := min(start+chunkSize, len(order))
+		var statement strings.Builder
+		fmt.Fprintf(&statement, "INSERT INTO %s (resource_key, server_id, expires_at) VALUES ", s.table)
+		args := make([]any, 0, (end-start)*3)
+		for index, id := range order[start:end] {
+			if index > 0 {
+				statement.WriteByte(',')
+			}
+			base := index*3 + 1
+			fmt.Fprintf(&statement, "($%d,$%d,$%d)", base, base+1, base+2)
 			entry := pending[id]
-			key, err := hex.DecodeString(entry.Key)
-			if err != nil {
-				return fmt.Errorf("learned resource key must be hex: %w", err)
-			}
-			if _, err := s.pool.Exec(ctx, s.insert, key, entry.ServerID, now.Add(learnedResourceTTL(entry.TTLMS))); err != nil {
-				return err
-			}
+			args = append(args, keys[id], entry.ServerID, now.Add(learnedResourceTTL(entry.TTLMS)))
+		}
+		statement.WriteString(" ON CONFLICT (resource_key, server_id) DO UPDATE SET expires_at = GREATEST(" + s.table + ".expires_at, EXCLUDED.expires_at)")
+		if _, err := s.pool.Exec(ctx, statement.String(), args...); err != nil {
+			return err
 		}
 	}
-	s.pruneIfDue(ctx, now)
 	return nil
 }
 
@@ -161,6 +192,10 @@ func (s *PostgresLearnedResourceStore) Owners(ctx context.Context, key string) (
 
 // Close releases the pool.
 func (s *PostgresLearnedResourceStore) Close() error {
+	if s.pruneCancel != nil {
+		s.pruneCancel()
+		<-s.pruneDone
+	}
 	if s.pool != nil {
 		s.pool.Close()
 	}
@@ -182,13 +217,15 @@ func (s *PostgresLearnedResourceStore) ensureReady(ctx context.Context) error {
 	if s.schemaReady {
 		return nil
 	}
-	if s.schemaError != nil {
+	if s.schemaError != nil && s.clock().Before(s.schemaRetryAt) {
 		return s.schemaError
 	}
+	s.schemaError = nil
 
 	var present *string
 	if err := s.pool.QueryRow(ctx, "SELECT to_regclass($1)::text", s.table).Scan(&present); err != nil {
 		s.schemaError = err
+		s.schemaRetryAt = s.clock().Add(time.Second)
 		return err
 	}
 	if present != nil && *present != "" {
@@ -199,11 +236,13 @@ func (s *PostgresLearnedResourceStore) ensureReady(ctx context.Context) error {
 	statements, err := contracts.LearnedResourceStatements(s.table)
 	if err != nil {
 		s.schemaError = err
+		s.schemaRetryAt = s.clock().Add(time.Second)
 		return err
 	}
 	for _, statement := range statements {
 		if _, err := s.pool.Exec(ctx, statement); err != nil {
 			s.schemaError = err
+			s.schemaRetryAt = s.clock().Add(time.Second)
 			return err
 		}
 	}
@@ -215,11 +254,29 @@ func (s *PostgresLearnedResourceStore) ensureReady(ctx context.Context) error {
 // pruneIfDue removes expired rows. They are already invisible to reads; this
 // only stops unbounded growth.
 func (s *PostgresLearnedResourceStore) pruneIfDue(ctx context.Context, now time.Time) {
-	if now.Sub(s.lastPrune) < s.pruneInterval {
+	s.pruneMu.Lock()
+	defer s.pruneMu.Unlock()
+	interval := s.pruneInterval
+	if s.pruneBacklog {
+		interval = min(interval, time.Second)
+	}
+	if now.Sub(s.lastPrune) < interval {
 		return
 	}
 	s.lastPrune = now
-	if _, err := s.pool.Exec(ctx, fmt.Sprintf("DELETE FROM %s WHERE expires_at < now()", s.table)); err != nil {
-		slog.Warn("learned-resource prune failed", "error", err)
+	wasBehind := s.pruneBacklog
+	for range 8 {
+		tag, err := s.pool.Exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE ctid IN (SELECT ctid FROM %s WHERE expires_at < now() ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED)`, s.table, s.table))
+		if err != nil {
+			slog.Warn("learned-resource prune failed", "error", err)
+			return
+		}
+		s.pruneBacklog = tag.RowsAffected() >= 500
+		if !s.pruneBacklog || ctx.Err() != nil {
+			break
+		}
+	}
+	if s.pruneBacklog && !wasBehind {
+		slog.Warn("learned-resource retention has a backlog; continuing bounded batches")
 	}
 }

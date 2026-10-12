@@ -136,6 +136,17 @@ spec:
                   key: internal-service-token
             - name: IMAGE_NAMESPACE
               value: {{ .Values.imageNamespace | quote }}
+            {{- if .Values.git.repositoriesExistingConfigMap }}
+            - name: MCP_REPOSITORIES_FILE
+              value: /etc/mcp/repositories/repositories.json
+            {{- end }}
+            {{- if .Values.git.httpsTokenExistingSecret }}
+            - name: MCP_GIT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.git.httpsTokenExistingSecret | quote }}
+                  key: token
+            {{- end }}
             {{- if .Values.git.sshKeyDir }}
             # Where the platform key and each repository's own key pair live.
             # Unset keeps the platform default <MCP_DATA_DIR>/ssh.
@@ -266,6 +277,11 @@ spec:
             initialDelaySeconds: 15
             periodSeconds: 20
           volumeMounts:
+            {{- if .Values.git.repositoriesExistingConfigMap }}
+            - name: git-repositories
+              mountPath: /etc/mcp/repositories
+              readOnly: true
+            {{- end }}
             {{- if .Values.state.enabled }}
             - name: state
               mountPath: /app/state
@@ -298,6 +314,14 @@ spec:
               readOnly: true
             {{- end }}
       volumes:
+        {{- if .Values.git.repositoriesExistingConfigMap }}
+        - name: git-repositories
+          configMap:
+            name: {{ .Values.git.repositoriesExistingConfigMap | quote }}
+            items:
+              - key: repositories.json
+                path: repositories.json
+        {{- end }}
         {{- if .Values.state.enabled }}
         - name: state
           persistentVolumeClaim:

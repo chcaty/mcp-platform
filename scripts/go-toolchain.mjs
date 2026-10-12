@@ -6,7 +6,7 @@
 // Lookup order, identical for both callers:
 //
 //   1. GO_BIN, an explicit path to a `go` binary;
-//   2. the vendored toolchain in `<root>/.go-sdk/<version>/bin` (see `.goenv.sh`),
+//   2. the vendored toolchain in `<root>/.go-sdk/<version>/bin`,
 //      highest version first;
 //   3. `go` on PATH.
 //

@@ -177,6 +177,11 @@ func (api *ControlAPI) apiAuthSetup(w http.ResponseWriter, r *http.Request) {
 	if !api.decodeAccountBody(w, r, &in) {
 		return
 	}
+	release, allowed := api.acquireLogin(w, r, in.Username)
+	if !allowed {
+		return
+	}
+	defer release()
 	if _, err := api.accounts.Setup(r.Context(), accounts.CreateInput{Username: in.Username, Password: in.Password, DisplayName: in.DisplayName}); err != nil {
 		accountError(w, err)
 		return
@@ -201,6 +206,11 @@ func (api *ControlAPI) apiAuthLogin(w http.ResponseWriter, r *http.Request) {
 	if !api.decodeAccountBody(w, r, &in) {
 		return
 	}
+	release, allowed := api.acquireLogin(w, r, in.Username)
+	if !allowed {
+		return
+	}
+	defer release()
 	a, t, err := api.accounts.Login(r.Context(), in.Username, in.Password)
 	if err != nil {
 		accountError(w, err)

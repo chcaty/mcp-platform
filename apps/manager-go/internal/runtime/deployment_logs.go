@@ -5,14 +5,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
+
+	"github.com/mcp-platform/manager/internal/logreader"
 )
 
 // LogSlice is one page of a deployment operation log.
-type LogSlice struct {
-	Lines []string `json:"lines"`
-	Total int      `json:"total"`
-}
+type LogSlice = logreader.Slice
 
 // ReadLog returns the last `lines` lines of a deployment's operation log. A
 // missing log is an empty result, not an error.
@@ -37,35 +35,12 @@ func (m *DeploymentManager) ReadLogSlice(ctx context.Context, id string, lines, 
 	if lines == 0 {
 		lines = defaultReadLogLines
 	}
-	if offset < 0 {
-		offset = 0
-	}
-	data, err := os.ReadFile(filepath.Join(m.logDirectory, id+".log"))
-	if err != nil {
-		return LogSlice{Lines: []string{}, Total: 0}, nil
-	}
-	raw := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
-	all := make([]string, 0, len(raw))
-	for _, line := range raw {
-		if line != "" {
-			all = append(all, line)
-		}
-	}
-	total := len(all)
-	start := offset
-	if start > total {
-		start = total
-	}
-	end := start + lines
-	if end < start {
-		end = start
-	}
-	if end > total {
-		end = total
-	}
-	window := make([]string, 0, end-start)
-	window = append(window, all[start:end]...)
-	return LogSlice{Lines: window, Total: total}, nil
+	return logreader.Default.ReadSlice(ctx, filepath.Join(m.logDirectory, id+".log"), lines, false, offset)
+}
+
+// ReadLogCursor reads a bounded byte page, including rotation and continuation metadata.
+func (m *DeploymentManager) ReadLogCursor(ctx context.Context, id string, count int, cursor logreader.Cursor) (logreader.Page, error) {
+	return logreader.Default.ReadCursor(ctx, filepath.Join(m.logDirectory, id+".log"), count, cursor)
 }
 
 // ContainerLogs is the runtime's own container log output.

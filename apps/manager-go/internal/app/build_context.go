@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/catalog/gitrepo"
@@ -78,6 +79,12 @@ func prepareBuildContext(ctx context.Context, service *catalog.Service, reposito
 	}
 	cleanup = func() { _ = os.RemoveAll(snapshotRoot) }
 	snapshot := filepath.Join(snapshotRoot, "checkout")
+	directory := filepath.Join(snapshot, filepath.FromSlash(subdirectory), contextPath)
+	relative, err := filepath.Rel(snapshot, directory)
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		cleanup()
+		return "", func() {}, fmt.Errorf("build context escapes the repository")
+	}
 	// The content is read out of the catalog checkout's object database, keyed by
 	// commit, rather than cloned and then checked out. The objects of the pinned
 	// commit stay in that database even after another sync moves HEAD, so the
@@ -86,18 +93,36 @@ func prepareBuildContext(ctx context.Context, service *catalog.Service, reposito
 	//
 	// This replaces `git clone --no-hardlinks --no-checkout` + `git checkout
 	// --detach`, which needed the git binary the image no longer ships.
-	if err := gitrepo.ExportTree(service.CheckoutDirectory(repository.Spec.ID), commit, snapshot); err != nil {
+	// Export only the top-level directory containing the build context. This
+	// avoids reading blobs deliberately omitted by a partial clone.
+	var exportSelection []string
+	if relative != "." {
+		exportSelection = []string{strings.Split(relative, string(filepath.Separator))[0]}
+	}
+	if err := service.HydrateBuildContext(ctx, repository.Spec, plumbing.NewHash(commit), exportSelection); err != nil {
+		cleanup()
+		return "", func() {}, fmt.Errorf("hydrate committed build source: %w", err)
+	}
+	if err := gitrepo.ExportTreeSelected(service.CheckoutDirectory(repository.Spec.ID), commit, snapshot, exportSelection); err != nil {
 		cleanup()
 		return "", func() {}, fmt.Errorf("prepare committed build source: %w", err)
 	}
-	directory := filepath.Join(snapshot, filepath.FromSlash(subdirectory), contextPath)
-	relative, err := filepath.Rel(snapshot, directory)
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		cleanup()
-		return "", func() {}, fmt.Errorf("build context escapes the repository")
-	}
 	// A committed symlink must not make Docker send files outside the snapshot.
 	resolved, err := filepath.EvalSymlinks(directory)
+	if err != nil && len(exportSelection) > 0 && buildPathHasSymlink(snapshot, relative) {
+		// The context can point through a committed symlink into another
+		// top-level directory. Hydrate that target on demand, then retain the
+		// existing containment check below.
+		if hydrateErr := service.HydrateBuildContext(ctx, repository.Spec, plumbing.NewHash(commit), nil); hydrateErr != nil {
+			cleanup()
+			return "", func() {}, fmt.Errorf("hydrate symlinked build context: %w", hydrateErr)
+		}
+		if exportErr := gitrepo.ExportTree(service.CheckoutDirectory(repository.Spec.ID), commit, snapshot); exportErr != nil {
+			cleanup()
+			return "", func() {}, fmt.Errorf("prepare symlinked build context: %w", exportErr)
+		}
+		resolved, err = filepath.EvalSymlinks(directory)
+	}
 	if err != nil {
 		cleanup()
 		return "", func() {}, fmt.Errorf("resolve build context: %w", err)
@@ -108,4 +133,19 @@ func prepareBuildContext(ctx context.Context, service *catalog.Service, reposito
 		return "", func() {}, fmt.Errorf("build context symlink escapes the repository")
 	}
 	return directory, cleanup, nil
+}
+
+func buildPathHasSymlink(root, relative string) bool {
+	path := root
+	for _, component := range strings.Split(relative, string(filepath.Separator)) {
+		path = filepath.Join(path, component)
+		info, err := os.Lstat(path)
+		if err != nil {
+			return false
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return true
+		}
+	}
+	return false
 }

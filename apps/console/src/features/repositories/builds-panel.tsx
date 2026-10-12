@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { RefreshCw, Rocket, ScrollText } from "lucide-react";
+import { Hammer, RefreshCw, Rocket, ScrollText } from "lucide-react";
 import type { BuildJob } from "../../model";
 import { cx } from "../../components/common";
 import { LogDialog } from "../../components/log-dialog";
-import { readLogPages, type LogSlice } from "./log-tailing";
+import { EmptyState } from "../../components/empty-state";
+import { appendLogWindow, LOG_WINDOW_NOTICE, readLogPages, type ByteLogCursor, type LogSlice } from "./log-tailing";
 import { PHASE_LABELS, statusPillClass } from "./repository-status";
 
 const TERMINAL_BUILD_PHASES: ReadonlySet<string> = new Set(["done", "failed", "canceled"]);
@@ -17,7 +18,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog }: {
   onDeploy: (job: BuildJob) => void;
   onRetry?: (job: BuildJob) => void;
   /** Reads the log lines after `offset`, so the popup can be tailed. */
-  readLog: (jobId: string, offset: number) => Promise<LogSlice>;
+  readLog: (jobId: string, offset: number, cursor?: ByteLogCursor, signal?: AbortSignal) => Promise<LogSlice>;
 }) {
   // One dialog for the whole list: the log lives in a fixed-size popup, so an
   // opened log never pushes the record cards around.
@@ -25,6 +26,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog }: {
   const [logLines, setLogLines] = useState<string[]>([]);
   const [logBusy, setLogBusy] = useState(false);
   const offsetRef = useRef(0);
+  const cursorRef = useRef<ByteLogCursor | undefined>(undefined);
   // Latest reader, so the polling effect below does not restart whenever the
   // parent re-creates its callback.
   const readLogRef = useRef(readLog);
@@ -37,6 +39,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog }: {
 
   const openLog = (job: BuildJob) => {
     offsetRef.current = 0;
+    cursorRef.current = undefined;
     setLogJob(job);
     setLogLines([]);
     setLogBusy(true);
@@ -53,40 +56,44 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog }: {
     if (!logJob) return;
     const jobId = logJob.id;
     let cancelled = false;
+    const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    const read = async (): Promise<void> => {
+    const read = async (): Promise<boolean> => {
       try {
-        await readLogPages(offsetRef.current, (offset) => readLogRef.current(jobId, offset), (slice, cursor) => {
+        const progress = await readLogPages(offsetRef.current, (offset, cursor) => readLogRef.current(jobId, offset, cursor, controller.signal), (slice, cursor) => {
           offsetRef.current = cursor.offset;
-          if (cursor.replaced) setLogLines(slice.lines);
-          else if (slice.lines.length) setLogLines((previous) => [...previous, ...slice.lines]);
-        }, () => cancelled);
+          cursorRef.current = cursor.cursor;
+          setLogLines((previous) => appendLogWindow(cursor.replaced ? [] : previous, slice.lines, slice.continued, slice.trimPreviousCR));
+        }, () => cancelled, { cursor: cursorRef.current });
+        return progress.complete;
       } catch (reason) {
-        if (cancelled) return;
+        if (cancelled) return true;
         setLogLines((previous) => previous.length
           ? previous
           : [`（读取构建日志失败：${reason instanceof Error ? reason.message : String(reason)}）`]);
+        return false;
       } finally {
         if (!cancelled) setLogBusy(false);
       }
     };
 
     const tick = async (): Promise<void> => {
-      await read();
-      if (cancelled || !running) return;
+      const complete = await read();
+      if (cancelled || (!running && complete)) return;
       timer = setTimeout(() => void tick(), LOG_POLL_MS);
     };
 
     void tick();
     return () => {
       cancelled = true;
+      controller.abort();
       if (timer) clearTimeout(timer);
     };
   }, [logJob, running]);
 
   if (jobs.length === 0) {
-    return <div className="flex min-h-72 flex-col items-center justify-center p-8 text-center text-copy [&>strong]:text-sm [&>strong]:font-medium [&>strong]:text-ink [&>p]:mt-2 [&>p]:max-w-[520px] [&>p]:text-[13px]"><strong>还没有构建任务</strong><p>前往“服务”页选择要发布的 MCP。构建成功后，本页会保留构建记录并提供部署入口。</p></div>;
+    return <EmptyState icon={Hammer} title="还没有构建任务" text="前往“服务”页选择要发布的 MCP。构建成功后，本页会保留构建记录并提供部署入口。" />;
   }
 
   return <div className="flex flex-col gap-4">
@@ -126,7 +133,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog }: {
       lines={logLines}
       busy={logBusy}
       placeholder={logBusy ? "读取日志…" : running ? "等待输出…" : "暂无日志输出。"}
-      footer={liveJob?.finishedAt ? `结束于 ${new Date(liveJob.finishedAt).toLocaleString()}` : undefined}
+      footer={`${LOG_WINDOW_NOTICE}${liveJob?.finishedAt ? ` · 结束于 ${new Date(liveJob.finishedAt).toLocaleString()}` : ""}`}
     />
   </div>;
 }

@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Copy, RefreshCw, ScrollText } from "lucide-react";
-import { useApi } from "../../api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Copy, RefreshCw, Rocket, ScrollText } from "lucide-react";
+import { apiErrorMessage, useApi } from "../../api";
 import type { BuildJob, CatalogMcp, Deployment } from "../../model";
 import { cx } from "../../components/common";
 import { LogDialog } from "../../components/log-dialog";
+import { EmptyState } from "../../components/empty-state";
+import { SectionHeading } from "../../components/section-heading";
+import { createSelectionRequests } from "../../selection-requests";
+import { appendLogWindow, LOG_WINDOW_NOTICE } from "./log-tailing";
 import { STATE_LABELS, statusPillClass } from "./repository-status";
 import { sourceRevisionState } from "./source-revision";
 
@@ -72,34 +76,59 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
   const [lineLimit, setLineLimit] = useState(500);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [copied, setCopied] = useState(false);
+  const requests = useRef(createSelectionRequests());
+  const activeRequest = useRef<{ key: string; controller: AbortController; promise: Promise<void> } | undefined>(undefined);
+  const selectionKey = `${logDeploymentId ?? ""}:${lineLimit}`;
+  requests.current.select(selectionKey);
+  const currentSelection = useRef(selectionKey);
+  currentSelection.current = selectionKey;
   const running = deployments.filter((item) => RUNNING_DEPLOYMENT_STATES.has(item.state));
   const history = deployments.filter((item) => !RUNNING_DEPLOYMENT_STATES.has(item.state));
   const buildByImage = new Map(builds.filter((job) => job.phase === "done").map((job) => [`${job.imageRepository}:${job.tag}`, job]));
   const mcpById = new Map(mcps.map((mcp) => [mcp.id, mcp]));
   const logDeployment = useMemo(() => deployments.find((item) => item.id === logDeploymentId), [deployments, logDeploymentId]);
 
-  const loadRuntimeLog = useCallback(async () => {
-    if (!logDeploymentId) return;
+  const loadRuntimeLog = useCallback((): Promise<void> => {
+    if (!logDeploymentId) return Promise.resolve();
+    if (activeRequest.current?.key === selectionKey) return activeRequest.current.promise;
+    activeRequest.current?.controller.abort();
+    const controller = new AbortController();
+    const isCurrent = requests.current.begin();
     setLogBusy(true);
     setLogError(undefined);
-    try {
-      const result = await api<{ lines: string[]; missing?: boolean }>(`/api/deployments/${encodeURIComponent(logDeploymentId)}/container-log?lines=${lineLimit}`);
-      setLogLines(result.lines ?? []);
-      setLogMissing(Boolean(result.missing));
-    } catch (reason) {
-      // Keep the last successful tail visible when one refresh fails.
-      setLogError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setLogBusy(false);
-    }
-  }, [api, lineLimit, logDeploymentId]);
+    const promise = (async () => {
+      try {
+        const result = await api<{ lines: string[]; missing?: boolean }>(`/api/deployments/${encodeURIComponent(logDeploymentId)}/container-log?lines=${lineLimit}`, { signal: controller.signal });
+        if (!isCurrent()) return;
+        setLogLines(appendLogWindow([], result.lines ?? []));
+        setLogMissing(Boolean(result.missing));
+      } catch (reason) {
+        if (isCurrent()) setLogError(apiErrorMessage(reason));
+      } finally {
+        if (isCurrent()) setLogBusy(false);
+        if (activeRequest.current?.controller === controller) activeRequest.current = undefined;
+      }
+    })();
+    activeRequest.current = { key: selectionKey, controller, promise };
+    return promise;
+  }, [api, lineLimit, logDeploymentId, selectionKey]);
 
   useEffect(() => {
     if (!logDeploymentId) return;
-    void loadRuntimeLog();
-    if (!autoRefresh || logDeployment?.state === "stopped") return;
-    const timer = window.setInterval(() => void loadRuntimeLog(), 3_000);
-    return () => window.clearInterval(timer);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      await loadRuntimeLog();
+      if (!cancelled && autoRefresh && logDeployment?.state !== "stopped") timer = setTimeout(() => void tick(), 3_000);
+    };
+    void tick();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      requests.current.invalidate();
+      activeRequest.current?.controller.abort();
+      activeRequest.current = undefined;
+    };
   }, [autoRefresh, loadRuntimeLog, logDeployment?.state, logDeploymentId]);
 
   const openRuntimeLog = (item: Deployment) => {
@@ -111,6 +140,8 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
   };
 
   const closeRuntimeLog = () => {
+    requests.current.invalidate();
+    activeRequest.current?.controller.abort();
     setLogDeploymentId(undefined);
     setCopied(false);
   };
@@ -119,31 +150,26 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
     if (!logLines.length) return;
     try {
       await navigator.clipboard.writeText(logLines.join("\n"));
+      if (currentSelection.current !== selectionKey) return;
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1_500);
+      window.setTimeout(() => { if (currentSelection.current === selectionKey) setCopied(false); }, 1_500);
     } catch (reason) {
-      setLogError(reason instanceof Error ? reason.message : "复制失败，请手动选择日志内容。");
+      if (currentSelection.current === selectionKey) setLogError(reason instanceof Error ? reason.message : "复制失败，请手动选择日志内容。");
     }
   };
 
   if (deployments.length === 0) {
-    return <div className="flex min-h-72 flex-col items-center justify-center p-8 text-center text-copy [&>strong]:text-sm [&>strong]:font-medium [&>strong]:text-ink [&>p]:mt-2 [&>p]:max-w-[520px] [&>p]:text-[13px]"><strong>还没有部署记录</strong><p>先在“服务”页选择 MCP 完成构建，或者在“构建”页部署已有镜像。</p></div>;
+    return <EmptyState icon={Rocket} title="还没有部署记录" text="先在“服务”页选择 MCP 完成构建，或者在“构建”页部署已有镜像。" />;
   }
 
   return <div className="flex flex-col gap-4">
     <section className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3 [&_h2]:text-base [&_h2]:font-semibold [&_p]:mt-1 [&_p]:text-[13px] [&_p]:leading-5 [&_p]:text-copy">
-        <div><span className="section-kicker">运行实例</span><h2>运行中的部署</h2></div>
-        <span className="rounded-full bg-surface-muted px-2 text-xs text-copy">{running.length}</span>
-      </div>
+      <SectionHeading eyebrow="运行实例" title="运行中的部署" aside={<span className="rounded-full bg-surface-muted px-2 text-xs text-copy">{running.length}</span>} />
       {running.length === 0 ? <p className="text-xs text-muted">暂无运行中的部署。</p> : running.map((item) => <DeploymentRecordCard key={item.id} item={item} sourceBuild={buildByImage.get(item.image)} currentMcp={mcpById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} />)}
     </section>
 
     <section className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3 [&_h2]:text-base [&_h2]:font-semibold [&_p]:mt-1 [&_p]:text-[13px] [&_p]:leading-5 [&_p]:text-copy">
-        <div><span className="section-kicker">部署历史</span><h2>失败与已停止</h2></div>
-        <span className="rounded-full bg-surface-muted px-2 text-xs text-copy">{history.length}</span>
-      </div>
+      <SectionHeading eyebrow="部署历史" title="失败与已停止" aside={<span className="rounded-full bg-surface-muted px-2 text-xs text-copy">{history.length}</span>} />
       {history.length === 0 ? <p className="text-xs text-muted">暂无失败或已停止的部署记录。</p> : history.map((item) => <DeploymentRecordCard key={item.id} item={item} sourceBuild={buildByImage.get(item.image)} currentMcp={mcpById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} />)}
     </section>
 
@@ -161,7 +187,7 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
         : logMissing
           ? "容器实例不存在或已被移除。"
           : "暂无运行日志输出。"}
-      footer={logError ? `自动刷新暂时失败：${logError}` : autoRefresh ? "每 3 秒自动刷新" : "自动刷新已暂停"}
+      footer={logError ? `读取失败：${logError}` : `${autoRefresh ? "每次读取完成 3 秒后刷新" : "自动刷新已暂停"} · ${LOG_WINDOW_NOTICE}`}
       controls={<>
         <select className="h-9 rounded-control border border-border bg-surface px-2 text-xs text-ink" aria-label="日志行数" value={lineLimit} onChange={(event) => setLineLimit(Number(event.target.value))}><option value={100}>最近 100 行</option><option value={500}>最近 500 行</option><option value={1000}>最近 1000 行</option></select>
         <label className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-copy"><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />自动刷新</label>

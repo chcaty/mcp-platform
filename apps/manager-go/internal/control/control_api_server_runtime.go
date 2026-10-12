@@ -207,6 +207,8 @@ func (api *ControlAPI) apiServerRuntimeLog(w http.ResponseWriter, r *http.Reques
 // The route exists only in local mode: Git hosting has no supervised local
 // process, so it answers the platform's capability error.
 func (api *ControlAPI) apiServerLocalRuntimeConfig(w http.ResponseWriter, r *http.Request) {
+	api.secretMutationMu.Lock()
+	defer api.secretMutationMu.Unlock()
 	if !api.methods(w, r, http.MethodGet, http.MethodPut) {
 		return // wrong method: the 405 and its Allow header are written
 	}
@@ -255,6 +257,14 @@ func (api *ControlAPI) apiServerLocalRuntimeConfig(w http.ResponseWriter, r *htt
 	overrides, message := runtime.NormalizeEnvOverridesField(raw, absent)
 	if message != "" {
 		apiError(w, http.StatusBadRequest, message)
+		return
+	}
+	var approved contracts.DeploymentEnvOverrides
+	if current := store.Get(id); current != nil {
+		approved = *current
+	}
+	if !api.allowEnvSecrets(r, overrides, approved) {
+		apiError(w, http.StatusForbidden, secretScopeError)
 		return
 	}
 	for name := range overrides {

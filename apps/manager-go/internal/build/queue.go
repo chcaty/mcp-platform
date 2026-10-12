@@ -30,14 +30,12 @@ func (m *Manager) runQueuedJob(ctx context.Context, jobID string) {
 // execute runs one build and persists every phase transition.
 func (m *Manager) execute(ctx context.Context, job contracts.BuildJob) {
 	setPhase := func(apply func(*contracts.BuildJob)) error {
-		_, err := m.store.Mutate(ctx, func(document *BuildsDocument) error {
-			current, ok := document.Jobs[job.ID]
-			if !ok {
-				return nil
+		_, err := m.mutateJob(ctx, job.ID, func(current *contracts.BuildJob) (*contracts.BuildJob, error) {
+			if current == nil {
+				return nil, nil
 			}
-			apply(&current)
-			document.Jobs[job.ID] = current
-			return nil
+			apply(current)
+			return current, nil
 		})
 		return err
 	}

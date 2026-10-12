@@ -22,7 +22,7 @@ import (
 // unset. The target architecture embeds the Console in the Manager binary, so a
 // binary always has *something* to serve and `GET /` answering 200 is the honest
 // description of this build; a build that embeds the real bundle behaves
-// identically either way. The trade-off is recorded in docs/go-rewrite-roadmap.md
+// identically either way. The trade-off is recorded in docs/archive/go-rewrite-roadmap.md
 // and README.md ("Go 版服务").
 //
 //go:embed all:webapp

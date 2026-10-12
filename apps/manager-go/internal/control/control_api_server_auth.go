@@ -50,6 +50,8 @@ func (api *ControlAPI) apiServerAuthenticationGet(w http.ResponseWriter, r *http
 
 // apiServerAuthenticationPut stores a downstream authentication configuration.
 func (api *ControlAPI) apiServerAuthenticationPut(w http.ResponseWriter, r *http.Request) {
+	api.secretMutationMu.Lock()
+	defer api.secretMutationMu.Unlock()
 	ctx := r.Context()
 	id := r.PathValue("id")
 	store := api.plane.Config()
@@ -83,6 +85,10 @@ func (api *ControlAPI) apiServerAuthenticationPut(w http.ResponseWriter, r *http
 			return
 		}
 		authentication = valid
+	}
+	if !api.allowAuthenticationMutation(r, id, authentication) {
+		apiError(w, http.StatusForbidden, secretScopeError)
+		return
 	}
 	if err := store.SetDownstreamAuth(ctx, id, authentication); err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())

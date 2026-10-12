@@ -32,6 +32,29 @@ func (api *ControlAPI) apiDeployments(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	if r.Method == http.MethodGet {
+		query, err := parseHistoryQuery(r.URL.Query())
+		if err != nil {
+			apiError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if query.current {
+			items, err := manager.CurrentForService(ctx, query.repoID, query.mcpID, func(id string) bool { return api.allowsMCP(r, id) })
+			if err != nil {
+				apiError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			apiWriteJSON(w, http.StatusOK, items)
+			return
+		}
+		if query.paged {
+			items, err := manager.ListPage(ctx, query.repoID, query.mcpID, query.limit, query.offset, func(mcpID string) bool { return api.allowsMCP(r, mcpID) })
+			if err != nil {
+				apiError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			apiWriteJSON(w, http.StatusOK, items)
+			return
+		}
 		deployments, err := manager.List(ctx)
 		if err != nil {
 			apiError(w, http.StatusInternalServerError, err.Error())
@@ -91,6 +114,9 @@ func (api *ControlAPI) apiDeployments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if previous != nil && !api.requireMCP(w, r, previous.McpID) {
+		return
+	}
+	if !api.requireDeploymentSecretScope(w, r, repoID, mcpID, targetID, envOverrides) {
 		return
 	}
 	deployment, err := manager.Deploy(ctx, runtime.DeployOptions{
@@ -221,6 +247,10 @@ func (api *ControlAPI) apiDeploymentAction(w http.ResponseWriter, r *http.Reques
 	var deployment *contracts.Deployment
 	var err error
 	if action == "rollback" {
+		if previous.PreviousRevision != nil && !api.allowEnvSecrets(r, previous.PreviousRevision.EnvOverrides, previous.EnvOverrides) {
+			apiError(w, http.StatusForbidden, secretScopeError)
+			return
+		}
 		deployment, err = manager.Rollback(ctx, id)
 	} else {
 		deployment, err = manager.Retry(ctx, id)
@@ -277,6 +307,19 @@ func (api *ControlAPI) apiDeploymentLog(w http.ResponseWriter, r *http.Request) 
 	}
 	values := r.URL.Query()
 	lines := apiQueryLines(values, "lines", 200, 0)
+	if cursor, present, err := parseLogCursor(values); present {
+		if err != nil {
+			apiError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		page, err := manager.ReadLogCursor(ctx, id, lines, cursor)
+		if err != nil {
+			apiError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		apiWriteJSON(w, http.StatusOK, page)
+		return
+	}
 	if offset, present := apiQueryOffset(values); present {
 		slice, err := manager.ReadLogSlice(ctx, id, lines, offset)
 		if err != nil {

@@ -8,47 +8,41 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/database"
 )
 
 // List returns every build job, newest first.
 func (m *Manager) List(ctx context.Context) ([]contracts.BuildJob, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	jobs, err := database.ReadProjection(ctx, m.store, func(document BuildsDocument) []contracts.BuildJob {
+		jobs := make([]contracts.BuildJob, 0, len(document.Jobs))
+		for _, job := range document.Jobs {
+			jobs = append(jobs, job)
+		}
+		return jobs
+	})
+	if err != nil {
 		return nil, err
 	}
-	document := m.store.Get()
-	jobs := make([]contracts.BuildJob, 0, len(document.Jobs))
-	for _, job := range document.Jobs {
-		jobs = append(jobs, job)
-	}
-	sort.Slice(jobs, func(left, right int) bool {
-		if jobs[left].CreatedAt != jobs[right].CreatedAt {
-			return jobs[left].CreatedAt > jobs[right].CreatedAt
-		}
-		// Deterministic tie-break: the document is a map, so equal millisecond
-		// timestamps would otherwise order randomly.
-		return jobs[left].ID > jobs[right].ID
-	})
+	sort.Slice(jobs, func(left, right int) bool { return newerJob(jobs[left], jobs[right]) })
 	return jobs, nil
 }
 
 // Job returns one build job, or nil when it is unknown.
 func (m *Manager) Job(ctx context.Context, id string) (*contracts.BuildJob, error) {
-	if _, err := m.store.Load(ctx); err != nil {
-		return nil, err
-	}
-	job, ok := m.store.Get().Jobs[id]
-	if !ok {
-		return nil, nil
-	}
-	snapshot := job
-	return &snapshot, nil
+	return database.ReadProjection(ctx, m.store, func(document BuildsDocument) *contracts.BuildJob {
+		job, ok := document.Jobs[id]
+		if !ok {
+			return nil
+		}
+		return &job
+	})
 }
 
 // Trigger queues a build for repoID/mcpID at ref, defaulting to the
 // repository's configured ref. It returns the queued job; execution continues
 // in the background.
 func (m *Manager) Trigger(ctx context.Context, repoID, mcpID, ref string) (*contracts.BuildJob, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	// `ref` is recorded verbatim, empty by default. The TypeScript trigger
@@ -63,9 +57,8 @@ func (m *Manager) Trigger(ctx context.Context, repoID, mcpID, ref string) (*cont
 		Phase:     contracts.BuildQueued,
 		CreatedAt: nowISO(),
 	}
-	if _, err := m.store.Mutate(ctx, func(document *BuildsDocument) error {
-		document.Jobs[job.ID] = job
-		return nil
+	if _, err := m.mutateJob(ctx, job.ID, func(*contracts.BuildJob) (*contracts.BuildJob, error) {
+		return &job, nil
 	}); err != nil {
 		return nil, err
 	}
@@ -77,11 +70,11 @@ func (m *Manager) Trigger(ctx context.Context, repoID, mcpID, ref string) (*cont
 // failed or was canceled. It returns nil when the job is unknown or still in a
 // non-terminal phase. The persistent BuildKit cache makes the rebuild cheap.
 func (m *Manager) Retry(ctx context.Context, id string) (*contracts.BuildJob, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	job, err := m.Job(ctx, id)
+	if err != nil {
 		return nil, err
 	}
-	job, ok := m.store.Get().Jobs[id]
-	if !ok || (job.Phase != contracts.BuildFailed && job.Phase != contracts.BuildCanceled) {
+	if job == nil || (job.Phase != contracts.BuildFailed && job.Phase != contracts.BuildCanceled) {
 		return nil, nil
 	}
 	return m.Trigger(ctx, job.RepoID, job.McpID, "")

@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mcp-platform/contracts"
@@ -26,30 +27,52 @@ import (
 
 // Node is the top-level Gateway data-plane process.
 type Node struct {
-	cfg            *config.Config
-	controlClient  *control.Client
-	reg            *registry.Registry
-	authenticator  *identity.Authenticator
-	jwks           *identity.JWKSClient
-	gatewayHandler *gateway.Handler
-	auditWriter    *audit.Writer
-	limiter        *ratelimit.Limiter
-	admissionCtrl  *admission.Controller
-	// serverLoads caches each server's task backlog for admission, refreshed when
-	// the route snapshot changes rather than per request.
+	policyIdentity    control.PolicyIdentity
+	owner             *Node
+	published         *routingGeneration
+	generations       map[*routingGeneration]struct{}
+	generationWG      sync.WaitGroup
+	retirementContext context.Context
+	retirementCancel  context.CancelFunc
+	closing           bool
+	cfg               *config.Config
+	controlClient     *control.Client
+	reg               *registry.Registry
+	authenticator     *identity.Authenticator
+	jwks              *identity.JWKSClient
+	gatewayHandler    *gateway.Handler
+	auditWriter       *audit.Writer
+	limiter           *ratelimit.Limiter
+	admissionCtrl     *admission.Controller
+	// serverLoads caches each server's task backlog for admission. A background
+	// worker refreshes it independently of snapshots, never per request.
 	serverLoads   map[string]int
 	downloadProxy *routing.DownloadProxy
 	tasks         store.TaskStore
 	taskTokens    *routing.TokenCodec
 	learned       store.LearnedResourceStore
 
-	mu          sync.RWMutex
-	document    *contracts.RoutesDocument
-	taskOrphans map[string]time.Time // serverID → first-seen-missing time
-	// replicaRiskSignature is the last set of servers warned about for having
-	// multiple replicas without a shared task store, so an unchanged snapshot
-	// does not repeat the warning.
+	snapshotMu           sync.Mutex
+	loadMu               sync.Mutex
+	podLoadMu            sync.Mutex
+	taskChanges          chan struct{}
+	taskListenActive     atomic.Int64
+	taskListenStop       chan struct{}
+	taskListenPolicyStop chan struct{}
+	maintenanceCancel    context.CancelFunc
+	maintenanceDone      <-chan struct{}
+	taskLoadUpdatedAt    time.Time
+	taskLoadError        string
+	mu                   sync.RWMutex
+	document             *contracts.RoutesDocument
+	taskOrphans          map[string]time.Time // serverID → first-seen-missing time
+	taskCleanupBacklog   bool
+	taskCleanupError     string
+	taskCleanupUpdatedAt time.Time
+	controlCancel        context.CancelFunc
+	// replicaRiskSignature suppresses repeated unchanged replica-risk warnings.
 	replicaRiskSignature string
+	applyingSnapshot     bool
 
 	server       *http.Server
 	serveErr     chan error
@@ -84,19 +107,23 @@ func New(cfg *config.Config) (*Node, error) {
 			"retryAfterMs", cfg.AdmissionRetryAfterMs)
 	}
 
+	retirementContext, retirementCancel := context.WithCancel(context.Background())
 	n := &Node{
+		generations: make(map[*routingGeneration]struct{}), retirementContext: retirementContext, retirementCancel: retirementCancel,
 		cfg: cfg,
 		reg: registry.New(
 			registry.WithConnectTimeout(cfg.ConnectTimeout),
 			registry.WithRequestTimeout(cfg.RequestTimeout),
 		),
-		auditWriter:   auditWriter,
-		limiter:       limiter,
-		admissionCtrl: admission.New(admissionCfg),
-		downloadProxy: routing.NewDownloadProxy(cfg.DownloadKeys()),
-		taskTokens:    routing.NewTokenCodec(cfg.TaskKeys()),
-		taskOrphans:   make(map[string]time.Time),
-		serverLoads:   make(map[string]int),
+		auditWriter:    auditWriter,
+		limiter:        limiter,
+		admissionCtrl:  admission.New(admissionCfg),
+		downloadProxy:  routing.NewDownloadProxy(cfg.DownloadKeys()),
+		taskTokens:     routing.NewTokenCodec(cfg.TaskKeys()),
+		taskOrphans:    make(map[string]time.Time),
+		serverLoads:    make(map[string]int),
+		taskChanges:    make(chan struct{}, 1),
+		taskListenStop: make(chan struct{}),
 	}
 
 	// Initialize task store.
@@ -158,7 +185,10 @@ func (n *Node) Start(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("listen for Gateway: %w", err)
 	}
-	if err := n.controlClient.Start(ctx, func(doc *contracts.RoutesDocument) error { return n.applySnapshotContext(ctx, doc) }); err != nil {
+	controlCtx, controlCancel := context.WithCancel(ctx)
+	n.controlCancel = controlCancel
+	if err := n.controlClient.Start(controlCtx, func(doc *contracts.RoutesDocument) error { return n.applySnapshotContext(controlCtx, doc) }); err != nil {
+		controlCancel()
 		_ = listener.Close()
 		return fmt.Errorf("start control client: %w", err)
 	}
@@ -177,12 +207,7 @@ func (n *Node) Start(ctx context.Context) error {
 
 	n.startOrphanSweep(ctx)
 
-	// Startup TTL cleanup.
-	if n.tasks != nil {
-		if removed, err := n.tasks.Cleanup(ctx); err == nil && removed > 0 {
-			slog.Info("task store: removed expired records", "count", removed)
-		}
-	}
+	n.startMaintenance(ctx)
 
 	slog.Info("MCP gateway listening", "addr", addr, "control", n.cfg.ControlAddress)
 
@@ -201,6 +226,20 @@ func (n *Node) ServeErrors() <-chan error { return n.serveErr }
 
 // Close gracefully shuts down the node.
 func (n *Node) Close(ctx context.Context) error {
+	n.mu.Lock()
+	if !n.closing {
+		n.closing = true
+		if n.taskListenStop != nil {
+			close(n.taskListenStop)
+		}
+	}
+	n.mu.Unlock()
+	if n.controlCancel != nil {
+		n.controlCancel()
+	}
+	if err := n.stopMaintenance(ctx); err != nil {
+		return err
+	}
 	if err := n.stopOrphanSweep(ctx); err != nil {
 		return err
 	}
@@ -212,6 +251,7 @@ func (n *Node) Close(ctx context.Context) error {
 	if n.server != nil {
 		shutdownErr = n.server.Shutdown(ctx)
 	}
+	generationErr := n.closeGenerations(ctx)
 	cleanupErr := n.reg.CloseAllContext(ctx)
 	if n.learned != nil {
 		_ = n.learned.Close()
@@ -221,5 +261,5 @@ func (n *Node) Close(ctx context.Context) error {
 	}
 	n.auditWriter.Close()
 
-	return errors.Join(shutdownErr, cleanupErr)
+	return errors.Join(shutdownErr, cleanupErr, generationErr)
 }

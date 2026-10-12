@@ -42,9 +42,15 @@ const materializedMarker = "mcp-materialized"
 //   - No `.git` directory is produced. The build context is the source tree, and
 //     shipping VCS metadata and the checkout's own state into an image is not
 //     something a build should do by accident.
-//   - A sparse catalog checkout still works: a sparse worktree omits files, while
-//     every object stays in the database.
+//   - A sparse catalog checkout still works: the selected tree is read from the
+//     object database at the pinned commit, even after a later sync moves HEAD.
 func ExportTree(directory, commit, target string) error {
+	return ExportTreeSelected(directory, commit, target, nil)
+}
+
+// ExportTreeSelected writes the selected top-level directories and root files
+// from a pinned commit. A partial checkout may not have blobs from other paths.
+func ExportTreeSelected(directory, commit, target string, selection []string) error {
 	repository, err := git.PlainOpen(directory)
 	if err != nil {
 		return fmt.Errorf("open build source %s: %w", directory, err)
@@ -56,9 +62,7 @@ func ExportTree(directory, commit, target string) error {
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		return err
 	}
-	// No selection and no pruning: the target is a fresh directory, so the tree
-	// is an exact, complete image of the commit.
-	return writeTree(repository, hash, target, nil, false)
+	return writeTree(repository, hash, target, selection, false)
 }
 
 // materialize makes the checkout's worktree an image of commit.

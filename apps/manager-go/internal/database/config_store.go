@@ -56,6 +56,8 @@ func NewFileConfigStore(path string) *ConfigStore {
 // developer's leftover database is not reported as empty, but every write goes
 // to `payload`.
 func (cs *ConfigStore) Load(ctx context.Context) (*contracts.PlatformConfig, error) {
+	cs.saveMu.Lock()
+	defer cs.saveMu.Unlock()
 	configJSON, err := cs.readPayload(ctx)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) && !errors.Is(err, pgx.ErrNoRows) {
@@ -148,89 +150,72 @@ func normalizeConfig(cfg *contracts.PlatformConfig) *contracts.PlatformConfig {
 
 // SetServer adds or updates an MCP server configuration.
 func (cs *ConfigStore) SetServer(ctx context.Context, id string, server contracts.McpServerConfig) error {
-	cs.mu.Lock()
-	if cs.value == nil {
-		cs.value = defaultPlatformConfig()
-	}
-	cs.value.MCPServers[id] = server
-	cs.mu.Unlock()
-
-	return cs.commit(ctx)
+	return cs.mutate(ctx, func(next *contracts.PlatformConfig) { next.MCPServers[id] = server })
 }
 
 // DeleteServer removes an MCP server and its associated grants.
 func (cs *ConfigStore) DeleteServer(ctx context.Context, id string) error {
-	cs.mu.Lock()
-	if cs.value == nil {
-		cs.mu.Unlock()
+	cs.mu.RLock()
+	unloaded := cs.value == nil
+	cs.mu.RUnlock()
+	if unloaded {
 		return nil
 	}
-	delete(cs.value.MCPServers, id)
-	delete(cs.value.DownstreamAuth, id)
-	// Remove grants for this server.
-	var filtered []contracts.AccessGrant
-	for _, g := range cs.value.AccessGrants {
-		if g.ServerID != id {
-			filtered = append(filtered, g)
+	return cs.mutate(ctx, func(next *contracts.PlatformConfig) {
+		delete(next.MCPServers, id)
+		delete(next.DownstreamAuth, id)
+		filtered := next.AccessGrants[:0]
+		for _, grant := range next.AccessGrants {
+			if grant.ServerID != id {
+				filtered = append(filtered, grant)
+			}
 		}
-	}
-	cs.value.AccessGrants = filtered
-	cs.mu.Unlock()
-
-	return cs.commit(ctx)
+		next.AccessGrants = filtered
+	})
 }
 
 // SetAccessGrants replaces the access grant list.
 func (cs *ConfigStore) SetAccessGrants(ctx context.Context, grants []contracts.AccessGrant) error {
-	cs.mu.Lock()
-	if cs.value == nil {
-		cs.value = defaultPlatformConfig()
-	}
-	cs.value.AccessGrants = grants
-	cs.mu.Unlock()
-
-	return cs.commit(ctx)
+	return cs.mutate(ctx, func(next *contracts.PlatformConfig) { next.AccessGrants = grants })
 }
 
 // SetDownstreamAuth sets authentication for a downstream server.
 func (cs *ConfigStore) SetDownstreamAuth(ctx context.Context, id string, auth *contracts.DownstreamAuthentication) error {
-	cs.mu.Lock()
-	if cs.value == nil {
-		cs.value = defaultPlatformConfig()
-	}
-	if cs.value.DownstreamAuth == nil {
-		cs.value.DownstreamAuth = make(map[string]*contracts.DownstreamAuthentication)
-	}
-	if auth == nil {
-		delete(cs.value.DownstreamAuth, id)
-	} else {
-		cs.value.DownstreamAuth[id] = auth
-	}
-	cs.mu.Unlock()
-
-	return cs.commit(ctx)
+	return cs.mutate(ctx, func(next *contracts.PlatformConfig) {
+		if auth == nil {
+			delete(next.DownstreamAuth, id)
+		} else {
+			next.DownstreamAuth[id] = auth
+		}
+	})
 }
 
-// commit persists the current document.
-//
-// The JSON is built while cs.mu is held so no concurrent map write can race the
-// marshal, and persistence is serialised by saveMu so a slow write cannot be
-// overtaken by a later one and leave a stale document behind.
-func (cs *ConfigStore) commit(ctx context.Context) error {
+// mutate serializes the complete transaction. Readers retain the last committed
+// document while persistence is in progress. A failed write never becomes visible
+// or leaks into a later, unrelated successful mutation.
+func (cs *ConfigStore) mutate(ctx context.Context, apply func(*contracts.PlatformConfig)) error {
 	cs.saveMu.Lock()
 	defer cs.saveMu.Unlock()
 
-	cs.mu.RLock()
-	if cs.value == nil {
-		cs.mu.RUnlock()
-		return nil
-	}
-	data, err := cs.encode(cs.value)
-	cs.mu.RUnlock()
+	next := cs.Get()
+	apply(next)
+	data, err := cs.encode(next)
 	if err != nil {
 		return err
 	}
-	return cs.persist(ctx, data)
+	// Decode the exact persisted bytes before publication to detach inserted
+	// caller-owned maps, slices, and authentication pointers as well.
+	var committed contracts.PlatformConfig
+	if err := json.Unmarshal(data, &committed); err != nil {
+		return err
+	}
+	if err := cs.persist(ctx, data); err != nil {
+		return err
+	}
+	cs.mu.Lock()
+	cs.value = normalizeConfig(&committed)
+	cs.mu.Unlock()
+	return nil
 }
 
 // encode serialises the document in the backend's own wire form. The file

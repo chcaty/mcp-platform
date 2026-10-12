@@ -35,6 +35,7 @@ type fakeGit struct {
 	// directory is where the fake pretends a checkout lives, so Materialize can
 	// create it and the scan that follows has something to walk.
 	directory string
+	remoteURL string
 	// onFetch runs at the start of every Fetch, so a test can cancel the sync's
 	// context the way a shutdown would.
 	onFetch func()
@@ -59,16 +60,19 @@ func (f *fakeGit) Open(directory string) (gitrepo.Repository, error) {
 	return f, nil
 }
 
-func (f *fakeGit) Clone(_ context.Context, _, directory string, _ transport.AuthMethod) (gitrepo.Repository, error) {
+func (f *fakeGit) RemoteURL() (string, error) { return f.remoteURL, nil }
+
+func (f *fakeGit) Clone(_ context.Context, remoteURL, directory, _ string, _ transport.AuthMethod) (gitrepo.Repository, error) {
 	if f.cloneErr != nil {
 		return nil, f.cloneErr
 	}
 	f.cloned++
 	f.directory = directory
+	f.remoteURL = remoteURL
 	return f, nil
 }
 
-func (f *fakeGit) Fetch(context.Context, transport.AuthMethod) error {
+func (f *fakeGit) Fetch(context.Context, string, transport.AuthMethod) error {
 	f.fetched++
 	if f.onFetch != nil {
 		f.onFetch()

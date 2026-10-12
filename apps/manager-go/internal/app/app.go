@@ -65,6 +65,9 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	defer state.Close()
 
 	hosting := state.Hosting
+	if config.RepositoriesFile != "" && !hosting.Capabilities.Repositories {
+		return fmt.Errorf("MCP_REPOSITORIES_FILE requires Git repository hosting mode")
+	}
 	logger.Info("[mode] hosting", "mode", hosting.Mode, "detectedBy", hosting.DetectedBy,
 		"capabilities", hosting.Capabilities)
 
@@ -183,7 +186,8 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 			DB:   state.Database,
 		})
 		catalogService := catalog.New(catalog.Options{
-			Root: filepath.Join(config.DataDir, "checkouts"),
+			Root:     filepath.Join(config.DataDir, "checkouts"),
+			Declared: config.RepositoriesFile != "",
 			// The credential chain: the repository's own deploy key first, then
 			// MCP_GIT_SSH_SECRET, then the platform-managed key. Without this the
 			// key the Console generates and the operator pastes into the Git host
@@ -198,6 +202,18 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 				{Table: "mcp_platform.catalog_checkouts", MapKey: "Checkouts"},
 			}, catalog.NewCatalogDocument, catalog.NormalizeCatalogDocument),
 		})
+		if config.RepositoriesFile != "" {
+			file, err := catalog.ReadRepositoryFile(config.RepositoriesFile)
+			if err != nil {
+				return err
+			}
+			if err := catalogService.ApplyDeclared(ctx, file.Repositories); err != nil {
+				return fmt.Errorf("apply repositories file: %w", err)
+			}
+			if err := catalogService.Sync(ctx, nil); err != nil {
+				return fmt.Errorf("sync declared repositories: %w", err)
+			}
+		}
 
 		driver, err := newRuntimeDriver(config)
 		if err != nil {

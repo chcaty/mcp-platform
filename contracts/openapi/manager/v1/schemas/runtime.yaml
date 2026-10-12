@@ -172,6 +172,11 @@ Deployment:
       type: string
     previousImage:
       type: string
+    manifestCommit:
+      type: string
+      description: Commit used for the runtime manifest; not an assertion of mutable image-tag provenance.
+    previousRevision:
+      $ref: ../openapi.yaml#/components/schemas/DeploymentRevision
     runtime:
       $ref: ../openapi.yaml#/components/schemas/McpRuntimeSpec
     envOverrides:
@@ -180,3 +185,78 @@ Deployment:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/McpEndpoint
+
+DeploymentRevision:
+  type: object
+  additionalProperties: false
+  required: [repoId, mcpId, image]
+  properties:
+    repoId:
+      type: string
+    mcpId:
+      type: string
+    image:
+      type: string
+    digest:
+      type: string
+    manifestCommit:
+      type: string
+    runtime:
+      $ref: ../openapi.yaml#/components/schemas/McpRuntimeSpec
+    envOverrides:
+      $ref: ../openapi.yaml#/components/schemas/DeploymentEnvOverrides
+    endpoints:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/McpEndpoint
+LogCursor:
+  type: object
+  additionalProperties: false
+  required: [generation, byteOffset, lineOffset]
+  properties:
+    generation:
+      type: string
+      maxLength: 128
+    byteOffset:
+      type: integer
+      format: int64
+      minimum: 0
+    lineOffset:
+      type: integer
+      minimum: 0
+LogCursorPage:
+  type: object
+  additionalProperties: false
+  required: [lines, cursor, hasMore]
+  properties:
+    lines:
+      type: array
+      items:
+        type: string
+    cursor:
+      $ref: ../openapi.yaml#/components/schemas/LogCursor
+    hasMore:
+      type: boolean
+    reset:
+      type: boolean
+    continued:
+      type: boolean
+      description: Join the first returned fragment to the preceding page's final line.
+    trimPreviousCR:
+      type: boolean
+      description: Trim exactly one trailing carriage return retained from the preceding partial line before joining this page.
+    partial:
+      type: boolean
+      description: The final line is incomplete and can continue on a later page.
+LegacyLogPage:
+  type: object
+  additionalProperties: false
+  required: [lines]
+  properties:
+    lines:
+      type: array
+      items:
+        type: string
+    total:
+      type: integer
+      minimum: 0

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "repositories": [
+    {
+      "id": "example",
+      "url": "https://git.example.com/team/mcp-services.git",
+      "ref": "main",
+      "auth": "https-token",
+      "secretRef": "env:MCP_GIT_TOKEN",
+      "enabled": true,
+      "mcpSelection": {
+        "mcpIds": ["weather-mcp"]
+      }
+    }
+  ]
+}

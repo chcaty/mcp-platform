@@ -60,7 +60,7 @@ func (d *DockerDriver) Status(ctx context.Context, id string) (RuntimeStatus, er
 		if isDockerNotFound(err) {
 			return StatusMissing, nil
 		}
-		return StatusMissing, err
+		return StatusError, err
 	}
 	return dockerRuntimeStatus(info)
 }
@@ -100,22 +100,41 @@ func (d *DockerDriver) ListPods(ctx context.Context, id string, spec contracts.M
 		}
 		return nil, err
 	}
+	return dockerPods(id, info, spec), nil
+}
+
+func dockerPods(id string, info container.InspectResponse, spec contracts.McpRuntimeSpec) []contracts.DeploymentPod {
 	if info.State == nil || !info.State.Running {
-		return nil, nil
+		return nil
 	}
 	address := containerAddress(info)
 	if address == "" {
-		return nil, nil
+		return nil
 	}
 	podID := truncateID(info.ID)
 	if podID == "" {
 		podID = dockerContainerName(id)
 	}
-	return []contracts.DeploymentPod{{
-		PodID:  podID,
-		URL:    fmt.Sprintf("http://%s:%d", address, spec.Port),
-		Status: contracts.PodStatusReady,
-	}}, nil
+	return []contracts.DeploymentPod{{PodID: podID, URL: fmt.Sprintf("http://%s:%d", address, spec.Port), Status: contracts.PodStatusReady}}
+}
+
+func (d *DockerDriver) Observe(ctx context.Context, id string, spec contracts.McpRuntimeSpec) (RuntimeObservation, error) {
+	info, err := d.inspect(ctx, dockerContainerName(id))
+	if isDockerNotFound(err) {
+		return RuntimeObservation{Status: StatusMissing}, nil
+	}
+	if err != nil {
+		return RuntimeObservation{}, err
+	}
+	status, err := dockerRuntimeStatus(info)
+	if err != nil {
+		return RuntimeObservation{}, err
+	}
+	observation := RuntimeObservation{Status: status, ContainerID: info.ID, Pods: dockerPods(id, info, spec)}
+	if address := containerAddress(info); address != "" {
+		observation.InternalURL = internalURL(fmt.Sprintf("http://%s:%d", address, spec.Port), spec)
+	}
+	return observation, nil
 }
 
 // Logs returns the tail of the container output.

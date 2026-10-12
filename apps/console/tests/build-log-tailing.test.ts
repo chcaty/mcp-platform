@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { nextLogOffset, readLogPages, type LogSlice } from "../src/features/repositories/log-tailing";
+import { appendLogWindow, logQuery, LOG_BYTE_BUDGET, LOG_PAGE_BUDGET, nextLogOffset, readLogPages, type ByteLogCursor, type LogSlice } from "../src/features/repositories/log-tailing";
 
-const source = (relative: string) => readFileSync(new URL(relative, import.meta.url), "utf8");
 const lines = (count: number, prefix = "line"): string[] => Array.from({ length: count }, (_, index) => `${prefix} ${index}`);
 const slice = (count: number, total: number, prefix = "line"): LogSlice => ({ lines: lines(count, prefix), total });
 
@@ -98,28 +96,67 @@ describe("log tailing cursor", () => {
   });
 });
 
-/** The two panes must keep tailing through this helper, not their own copies. */
-describe("log tailing wiring", () => {
-  it("tails both panes through the shared cursor helper", () => {
-    for (const panel of ["../src/features/repositories/builds-panel.tsx", "../src/features/repositories/task-dialog.tsx"]) {
-      const code = source(panel);
-      expect(code).toContain("readLogPages(offsetRef.current,");
-      expect(code).not.toContain("Math.max(offsetRef.current, body.total");
-    }
+describe("bounded cursor logs", () => {
+  it("requests byte cursors while retaining old offset compatibility", () => {
+    const query = new URLSearchParams(logQuery(42, { generation: "file:1", byteOffset: 100, lineOffset: 42 }, 400));
+    expect(Object.fromEntries(query)).toEqual({ lines: "400", offset: "42", generation: "file:1", byteOffset: "100", lineOffset: "42" });
+    expect(new URLSearchParams(logQuery(0)).get("byteOffset")).toBe("0");
   });
 
-  it("keeps the in-page viewer polling while the record is running", () => {
-    const panel = source("../src/features/repositories/builds-panel.tsx");
-    // One incremental read per tick, driven by the record's phase, and a final
-    // read once it settles — never a single read at open time.
-    expect(panel).toContain("readLog: (jobId: string, offset: number)");
-    expect(panel).toContain("const LOG_POLL_MS = 1_200");
-    expect(panel).toContain("timer = setTimeout(() => void tick(), LOG_POLL_MS)");
-    expect(panel).toContain("!TERMINAL_BUILD_PHASES.has(liveJob.phase)");
-    expect(panel).not.toContain("const lines = await readLog(job.id)");
+  it("yields after the page budget and resumes from the returned cursor", async () => {
+    let count = 0;
+    let saved: ByteLogCursor | undefined;
+    const read = async (_offset: number, cursor?: ByteLogCursor): Promise<LogSlice> => {
+      count += 1;
+      return { lines: ["entry"], hasMore: count < 9, cursor: { generation: "g1", byteOffset: (cursor?.byteOffset ?? 0) + 10, lineOffset: count } };
+    };
+    const first = await readLogPages(0, read, (_slice, next) => { saved = next.cursor; });
+    expect(count).toBe(LOG_PAGE_BUDGET);
+    expect(first.complete).toBe(false);
+    const second = await readLogPages(first.offset, read, () => undefined, () => false, { cursor: saved });
+    expect(second.cursor?.byteOffset).toBe(80);
+    expect(second.complete).toBe(false);
+  });
 
-    const page = source("../src/features/repositories/index.tsx");
-    expect(page).toContain("/log?lines=400&offset=${offset}");
-    expect(page).toContain("total: value.total ?? 0");
+  it("stops at the byte budget even when a response contains oversized lines", async () => {
+    let count = 0;
+    const result = await readLogPages(0, async () => { count += 1; return { lines: ["x".repeat(LOG_BYTE_BUDGET)], total: 10 }; }, () => undefined);
+    expect(count).toBe(1);
+    expect(result.complete).toBe(false);
+  });
+
+  it("tracks byte progress when a very long line has no completed line yet", async () => {
+    let collected: string[] = [];
+    let count = 0;
+    const result = await readLogPages(0, async () => {
+      count += 1;
+      return { lines: [count === 1 ? "first" : "second"], continued: count > 1, partial: count === 1, hasMore: count === 1, cursor: { generation: "g1", byteOffset: count * 10, lineOffset: count === 1 ? 0 : 1 } };
+    }, (page) => { collected = appendLogWindow(collected, page.lines, page.continued); });
+    expect(result.complete).toBe(true);
+    expect(collected).toEqual(["firstsecond"]);
+  });
+
+  it("normalizes CRLF that crosses pages without deleting a literal previous CR", () => {
+    const previous = appendLogWindow([], ["foo\r"]);
+    // The file ended in CR, then a later append starts in LF.
+    expect(appendLogWindow(previous, ["", "bar"], true, true)).toEqual(["foo", "bar"]);
+    // A later append starts in CRLF, so the earlier CR was literal data.
+    expect(appendLogWindow(previous, ["", "bar"], true, false)).toEqual(["foo\r", "bar"]);
+  });
+
+  it("clears the previous window on explicit rotation even if the new log is longer", async () => {
+    let collected = ["old"];
+    await readLogPages(1, async () => ({ lines: ["new"], reset: true, hasMore: false, cursor: { generation: "g2", byteOffset: 999, lineOffset: 10 } }), (page, cursor) => {
+      collected = appendLogWindow(cursor.replaced ? [] : collected, page.lines, page.continued);
+    }, () => false, { cursor: { generation: "g1", byteOffset: 100, lineOffset: 1 } });
+    expect(collected).toEqual(["new"]);
+  });
+
+  it("caps the window by UTF-8 bytes and lines without breaking Unicode", () => {
+    const result = appendLogWindow(lines(2_000), ["😀".repeat(LOG_BYTE_BUDGET)]);
+    expect(result).toHaveLength(1);
+    expect(new TextEncoder().encode(result.join("\n")).length).toBeLessThanOrEqual(LOG_BYTE_BUDGET);
+    expect(result[0]).not.toContain("�");
+    expect(appendLogWindow(lines(2_000), ["last"])).toHaveLength(2_000);
   });
 });

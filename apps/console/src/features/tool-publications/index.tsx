@@ -2,7 +2,10 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "rea
 import { Boxes, Check, ChevronDown, Clipboard, Code2, PencilLine, Plus, RefreshCw, Rocket, Save, Search, Sparkles, Trash2 } from "lucide-react";
 import type { ApiClient, PlatformMode, ServerSnapshot, ToolPublication, ToolPublicationDraftBinding } from "../../model";
 import { appResourceUri, isAppOnlyTool } from "../../mcp-capabilities";
-import { cx, EmptyState, ToggleField } from "../../components/common";
+import { cx, ToggleField } from "../../components/common";
+import { EmptyState } from "../../components/empty-state";
+import { EntityCard } from "../../components/entity-card";
+import { TextAreaField, TextField } from "../../components/form-fields";
 import { FormDialog } from "../../components/form-dialog";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { InlineNotice } from "../../components/inline-notice";
@@ -18,7 +21,6 @@ type PublicationForm = {
 
 const blankForm = (): PublicationForm => ({ id: "", displayName: "", description: "", enabled: true, draft: [] });
 const inputClass = "h-10 w-full rounded-control border border-border bg-surface px-3 text-[13px] text-ink outline-none focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/30";
-const textareaClass = "min-h-20 w-full resize-y rounded-control border border-border bg-surface px-3 py-2 text-[13px] leading-5 text-ink outline-none focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/30";
 
 function visiblePublicationDraft(draft: ToolPublicationDraftBinding[], servers: ServerSnapshot[]): ToolPublicationDraftBinding[] {
   return draft.filter((binding) => {
@@ -239,14 +241,14 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
       {publications.length > 0 && <PageIntro className="mb-4 px-1" title="独立 MCP 入口" actions={<button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={15} />新建发布集</button>} />}
       {error && !editorOpen && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
       {message && !editorOpen && <InlineNotice className="mb-4" tone="success" onDismiss={dismissMessage} autoDismissMs={4_000}>{message}</InlineNotice>}
-      {publications.length === 0 ? <div className="grid min-h-72 flex-1 place-items-center px-6 py-10 text-center"><div className="flex flex-col items-center"><span className="mb-3 grid size-10 place-items-center rounded-ui bg-surface-muted text-muted"><Boxes aria-hidden="true" size={18} /></span><strong className="text-[13px] font-medium text-ink">还没有发布集</strong><p className="mt-1 text-xs text-muted">选择已有 MCP 工具，组合为独立入口。</p><button className="primary-button compact mt-4" onClick={startCreate}><Plus aria-hidden="true" size={14} />新建发布集</button></div></div>
-        : <section className="flex flex-col gap-3">{publications.map((publication) => <article className="panel [content-visibility:auto] [contain-intrinsic-size:auto_152px]" key={publication.id}>
-          <div className="panel-heading">
-            <div className="min-w-0"><div className="mb-1 flex items-center gap-2"><span className={cx("size-2 flex-none rounded-full", publication.enabled && publication.activeRevision ? "bg-success" : "bg-disabled")} /><span className="section-kicker">{publication.activeRevision ? `已发布 v${publication.activeRevision.revision}` : "草稿"}</span></div><h2 className="truncate">{publication.displayName}</h2>{publication.description && <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-copy">{publication.description}</p>}</div>
-            <div className="repo-actions max-sm:w-full">{publication.activeRevision && <button className="secondary-button max-sm:flex-1" onClick={() => void copyAddress(publication)}><Clipboard aria-hidden="true" size={14} />{copiedId === publication.id ? "已复制" : "复制地址"}</button>}<button className="secondary-button max-sm:flex-1" onClick={() => selectPublication(publication)}><PencilLine aria-hidden="true" size={14} />编辑</button></div>
-          </div>
-          <div className="repo-state !mb-0"><code className="mono" translate="no">{publication.id}</code><span>{publication.draft.length} 个工具</span><span>{publication.enabled ? "入口已启用" : "入口已停用"}</span>{publication.activeRevision && <code className="mono min-w-0 truncate" translate="no">{publicationAddress(publication, platformMode)}</code>}</div>
-        </article>)}</section>}
+      {publications.length === 0 ? <EmptyState icon={Boxes} title="还没有发布集" text="选择已有 MCP 工具，组合为独立入口。" action={<button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={14} />新建发布集</button>} />
+        : <section className="flex flex-col gap-3">{publications.map((publication) => <EntityCard key={publication.id} className="[content-visibility:auto] [contain-intrinsic-size:auto_152px]"
+          eyebrow={<><span className={cx("size-2 flex-none rounded-full", publication.enabled && publication.activeRevision ? "bg-success" : "bg-disabled")} />{publication.activeRevision ? `已发布 v${publication.activeRevision.revision}` : "草稿"}</>}
+          title={publication.displayName}
+          description={publication.description}
+          actions={<>{publication.activeRevision && <button className="secondary-button max-sm:flex-1" onClick={() => void copyAddress(publication)}><Clipboard aria-hidden="true" size={14} />{copiedId === publication.id ? "已复制" : "复制地址"}</button>}<button className="secondary-button max-sm:flex-1" onClick={() => selectPublication(publication)}><PencilLine aria-hidden="true" size={14} />编辑</button></>}
+          meta={<><code className="mono" translate="no">{publication.id}</code><span>{publication.draft.length} 个工具</span><span>{publication.enabled ? "入口已启用" : "入口已停用"}</span>{publication.activeRevision && <code className="mono min-w-0 truncate" translate="no">{publicationAddress(publication, platformMode)}</code>}</>}
+        />)}</section>}
     </div>
 
     <FormDialog
@@ -269,10 +271,10 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
         {error && <InlineNotice tone="danger">{error}</InlineNotice>}
         {message && <InlineNotice tone="success" onDismiss={dismissMessage} autoDismissMs={4_000}>{message}</InlineNotice>}
 
-        <div className="grid gap-4 sm:grid-cols-2 [&>label]:flex [&>label]:flex-col [&>label]:gap-1.5 [&>label]:text-xs [&>label]:font-medium [&>label]:text-copy">
-          <label>发布集 ID<input className={inputClass} name="publication-id" autoComplete="off" spellCheck={false} value={form.id} disabled={!creating} placeholder="例如 office-tools…" onChange={(event) => setForm((current) => ({ ...current, id: event.target.value }))} /><small className="font-normal leading-5 text-muted">创建后不可修改，将用于独立 MCP 路径。</small></label>
-          <label>显示名称<input className={inputClass} name="publication-display-name" autoComplete="off" value={form.displayName} placeholder="例如 Office 工具集…" onChange={(event) => setForm((current) => ({ ...current, displayName: event.target.value }))} /></label>
-          <label className="sm:col-span-2">说明<textarea className={textareaClass} name="publication-description" autoComplete="off" value={form.description} placeholder="说明使用对象和包含的能力…" onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} /></label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField label="发布集 ID" name="publication-id" autoComplete="off" spellCheck={false} value={form.id} disabled={!creating} placeholder="例如 office-tools…" onChange={(event) => setForm((current) => ({ ...current, id: event.target.value }))} hint="创建后不可修改，将用于独立 MCP 路径。" />
+          <TextField label="显示名称" name="publication-display-name" autoComplete="off" value={form.displayName} placeholder="例如 Office 工具集…" onChange={(event) => setForm((current) => ({ ...current, displayName: event.target.value }))} />
+          <TextAreaField className="sm:col-span-2" label="说明" name="publication-description" autoComplete="off" value={form.description} placeholder="说明使用对象和包含的能力…" onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
         </div>
         <ToggleField className="rounded-ui border border-border-subtle bg-surface-subtle px-3 py-2" checked={form.enabled} onChange={(enabled) => setForm((current) => ({ ...current, enabled }))} label="启用独立 MCP 地址" description="停用后地址不可访问。" />
 
@@ -298,8 +300,8 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
         </div>
 
         {form.draft.length > 0 && <div><span className="section-kicker">公开命名</span><h3 className="mb-3 text-sm font-semibold">发布工具映射</h3><div className="space-y-3">{form.draft.map((binding, index) => <div className="grid gap-3 rounded-ui border border-border-subtle bg-surface-subtle p-4 sm:grid-cols-2" key={`${binding.sourceServerId}:${binding.sourceToolName}`}>
-          <label className="flex flex-col gap-1 text-xs font-medium text-copy">公开工具名<input className={inputClass} name={`exposed-name-${index}`} autoComplete="off" spellCheck={false} value={binding.exposedName} onChange={(event) => updateBinding(index, { exposedName: event.target.value })} /></label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-copy">公开标题<input className={inputClass} name={`exposed-title-${index}`} autoComplete="off" value={binding.title ?? ""} onChange={(event) => updateBinding(index, { title: event.target.value || undefined })} /></label>
+          <TextField label="公开工具名" name={`exposed-name-${index}`} autoComplete="off" spellCheck={false} value={binding.exposedName} onChange={(event) => updateBinding(index, { exposedName: event.target.value })} />
+          <TextField label="公开标题" name={`exposed-title-${index}`} autoComplete="off" value={binding.title ?? ""} onChange={(event) => updateBinding(index, { title: event.target.value || undefined })} />
           <div className="sm:col-span-2 text-[11px] text-muted"><code>{binding.sourceServerId}/{binding.sourceToolName}</code></div>
         </div>)}</div></div>}
 

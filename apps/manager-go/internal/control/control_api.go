@@ -3,6 +3,7 @@ package control
 import (
 	"log/slog"
 	"net/http"
+	"sync"
 
 	"github.com/mcp-platform/manager/internal/accounts"
 )
@@ -32,7 +33,10 @@ type ControlAPI struct {
 	accounts *accounts.Service
 	logger   *slog.Logger
 	version  string
-	route    *http.ServeMux
+	// Serialize credential binding checks with server mutation and deletion.
+	secretMutationMu sync.Mutex
+	loginLimit       loginLimiter
+	route            *http.ServeMux
 }
 
 // NewControlAPI builds the control API handler set.

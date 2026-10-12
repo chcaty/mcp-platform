@@ -10,6 +10,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -30,13 +31,37 @@ func (d *KubernetesDriver) Status(ctx context.Context, id string) (RuntimeStatus
 	if err != nil {
 		return StatusError, fmt.Errorf("reading deployment %s: %w", name, err)
 	}
-	if conditionTrue(deployment.Status.Conditions, appsv1.DeploymentAvailable) {
-		return StatusHealthy, nil
+	return kubernetesRuntimeStatus(deployment), nil
+}
+
+func kubernetesRuntimeStatus(deployment *appsv1.Deployment) RuntimeStatus {
+	if rolloutFailure(deployment) != nil {
+		return StatusError
 	}
-	if len(deployment.Status.Conditions) == 0 {
-		return StatusStarting, nil
+	if rolloutComplete(deployment) {
+		return StatusHealthy
 	}
-	return StatusError, nil
+	return StatusStarting
+}
+
+func (d *KubernetesDriver) Observe(ctx context.Context, id string, spec contracts.McpRuntimeSpec) (RuntimeObservation, error) {
+	clientset, err := d.clientset()
+	if err != nil {
+		return RuntimeObservation{}, err
+	}
+	name := k8sResourceName(id)
+	deployment, err := clientset.AppsV1().Deployments(d.namespace).Get(ctx, name, metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		return RuntimeObservation{Status: StatusMissing}, nil
+	}
+	if err != nil {
+		return RuntimeObservation{}, err
+	}
+	pods, err := d.ListPods(ctx, id, spec)
+	if err != nil {
+		return RuntimeObservation{}, err
+	}
+	return RuntimeObservation{Status: kubernetesRuntimeStatus(deployment), InternalURL: k8sInternalURL(name, d.namespace, spec), Pods: pods}, nil
 }
 
 // ListPods enumerates the Pods backing one MCP instance, addressed directly by
@@ -46,9 +71,8 @@ func (d *KubernetesDriver) Status(ctx context.Context, id string) (RuntimeStatus
 // created on one replica can be resumed on that same replica. The Service stays
 // published as the fallback address.
 //
-// An empty list means "no information", never "no replicas": the caller keeps
-// the previously published list, so the Gateway keeps dialing the replicas it
-// already knows rather than blanking the route.
+// A successful empty list means no routable replicas. A failed read returns an
+// error so the caller can preserve the last-known-good list.
 func (d *KubernetesDriver) ListPods(ctx context.Context, id string, spec contracts.McpRuntimeSpec) ([]contracts.DeploymentPod, error) {
 	clientset, err := d.clientset()
 	if err != nil {
@@ -58,14 +82,12 @@ func (d *KubernetesDriver) ListPods(ctx context.Context, id string, spec contrac
 		LabelSelector: instanceLabel + "=" + id,
 	})
 	if err != nil {
-		// Not an error for the caller — it keeps the replicas it already
-		// published — but it must not be invisible either, or an apiserver
-		// outage looks exactly like a healthy steady state. Logged on the
-		// transition only, or one line would be emitted per MCP per tick.
+		// Log transitions, while still returning the error to distinguish an
+		// unavailable API from an authoritative empty set.
 		if d.markPodsReadFailure(id) {
 			slog.Warn("[topology] reading replicas failed; keeping the last published replica list", "id", id, "error", err)
 		}
-		return nil, nil
+		return nil, fmt.Errorf("listing pods for %s: %w", id, err)
 	}
 	if d.clearPodsReadFailure(id) {
 		slog.Info("[topology] reading replicas recovered; the replica list is live again", "id", id)
@@ -73,52 +95,68 @@ func (d *KubernetesDriver) ListPods(ctx context.Context, id string, spec contrac
 	return podsFromPodItems(pods.Items, spec.Port), nil
 }
 
-// deploymentAvailable reads the Available condition and the rolled-out config
-// revision of an existing Deployment.
-func (d *KubernetesDriver) deploymentAvailable(ctx context.Context, clientset kubernetes.Interface, namespace, name string) (bool, string) {
-	deployment, err := clientset.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
-	if err != nil {
-		return false, ""
+// rolloutComplete deliberately does not use Available: old replicas can keep
+// that condition true while every replacement is failing its readiness gate.
+func rolloutComplete(deployment *appsv1.Deployment) bool {
+	desired := int32(1)
+	if deployment.Spec.Replicas != nil {
+		desired = *deployment.Spec.Replicas
 	}
-	revision := ""
-	if annotations := deployment.Spec.Template.Annotations; annotations != nil {
-		revision = annotations[configRevisionAnnotation]
-	}
-	return conditionTrue(deployment.Status.Conditions, appsv1.DeploymentAvailable), revision
+	return !deployment.Spec.Paused && deployment.Status.ObservedGeneration >= deployment.Generation &&
+		deployment.Status.UpdatedReplicas == desired && deployment.Status.Replicas == desired &&
+		deployment.Status.ReadyReplicas == desired && deployment.Status.AvailableReplicas == desired &&
+		deployment.Status.UnavailableReplicas == 0 &&
+		(deployment.Status.TerminatingReplicas == nil || *deployment.Status.TerminatingReplicas == 0)
 }
 
-// waitForRollout polls the Deployment until the applied generation is
-// Available, the progress deadline is exceeded, the context ends or the
-// rollout timeout expires.
-func (d *KubernetesDriver) waitForRollout(ctx context.Context, clientset kubernetes.Interface, namespace, name string, log func(string)) error {
+func rolloutFailure(deployment *appsv1.Deployment) error {
+	// Conditions from an earlier generation do not describe this operation.
+	if deployment.Status.ObservedGeneration < deployment.Generation {
+		return nil
+	}
+	for _, condition := range deployment.Status.Conditions {
+		if condition.Type == appsv1.DeploymentProgressing && condition.Status == corev1.ConditionFalse && condition.Reason == "ProgressDeadlineExceeded" {
+			return fmt.Errorf("deployment %s rollout failed: %s", deployment.Name, condition.Message)
+		}
+	}
+	return nil
+}
+
+// waitForRollout follows the generation returned by this operation's write.
+// A later pod template cannot satisfy this operation's completion gate. Replica-
+// only generation advances (including HPA scaling) retain the target template.
+func (d *KubernetesDriver) waitForRollout(ctx context.Context, clientset kubernetes.Interface, target *appsv1.Deployment, log func(string)) error {
 	timeout := d.rolloutTimeout
 	if timeout <= 0 {
 		timeout = 120 * time.Second
 	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	log = logSink(log)
 	log(fmt.Sprintf("[deploy] waiting for rollout (timeout %ds)…", int(timeout.Seconds())))
-	deadline := time.Now().Add(timeout)
 	for {
-		deployment, err := clientset.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("deployment %s rollout cancelled or timed out: %w", target.Name, err)
+		}
+		deployment, err := clientset.AppsV1().Deployments(target.Namespace).Get(ctx, target.Name, metav1.GetOptions{})
 		if err != nil {
-			return fmt.Errorf("deployment %s rollout failed: %w", name, err)
+			return fmt.Errorf("deployment %s rollout failed: %w", target.Name, err)
 		}
-		for _, condition := range deployment.Status.Conditions {
-			if condition.Type == appsv1.DeploymentProgressing && condition.Reason == "ProgressDeadlineExceeded" {
-				return fmt.Errorf("deployment %s rollout failed: %s", name, condition.Message)
-			}
+		if deployment.UID != target.UID || deployment.Generation < target.Generation ||
+			!apiequality.Semantic.DeepEqual(deployment.Spec.Template, target.Spec.Template) {
+			return fmt.Errorf("deployment %s rollout was superseded (target generation %d, observed %d)", target.Name, target.Generation, deployment.Generation)
 		}
-		if deployment.Status.ObservedGeneration >= deployment.Generation &&
-			conditionTrue(deployment.Status.Conditions, appsv1.DeploymentAvailable) {
+		if deployment.Spec.Paused {
+			return fmt.Errorf("deployment %s rollout is paused", target.Name)
+		}
+		if err := rolloutFailure(deployment); err != nil {
+			return err
+		}
+		if rolloutComplete(deployment) {
 			return nil
 		}
-		if ctx.Err() != nil {
-			return fmt.Errorf("deployment %s rollout cancelled: %w", name, ctx.Err())
-		}
-		if !time.Now().Before(deadline) {
-			return fmt.Errorf("deployment %s rollout timed out after %s", name, timeout)
-		}
 		if !sleepContext(ctx, time.Second) {
-			return fmt.Errorf("deployment %s rollout cancelled: %w", name, ctx.Err())
+			return fmt.Errorf("deployment %s rollout cancelled or timed out: %w", target.Name, ctx.Err())
 		}
 	}
 }
@@ -130,6 +168,9 @@ func (d *KubernetesDriver) markPodsReadFailure(id string) bool {
 	defer d.podsMu.Unlock()
 	if _, seen := d.podsReadFailures[id]; seen {
 		return false
+	}
+	if d.podsReadFailures == nil {
+		d.podsReadFailures = make(map[string]struct{})
 	}
 	d.podsReadFailures[id] = struct{}{}
 	return true

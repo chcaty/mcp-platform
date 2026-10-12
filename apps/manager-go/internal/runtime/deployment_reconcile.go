@@ -2,62 +2,135 @@ package runtime
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
+	"reflect"
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/platform"
 )
 
 // defaultPodsRefreshInterval throttles opportunistic replica reads.
 const defaultPodsRefreshInterval = 5 * time.Second
 
-// Reconcile refreshes the observed state of every non-stopped deployment from
-// the driver. The runtime driver is authoritative: a deployment persisted as
-// healthy may have stopped while the platform was down.
+// invalidateObservations requires observationMu and advances the per-instance
+// epoch. Epochs also order concurrent observations, including topology reads.
+func (m *DeploymentManager) invalidateObservations(id string) uint64 {
+	if m.observationEpoch == nil {
+		m.observationEpoch = make(map[string]uint64)
+	}
+	if m.activeOperations == nil {
+		m.activeOperations = make(map[string]bool)
+	}
+	m.observationEpoch[id]++
+	return m.observationEpoch[id]
+}
+
+func (m *DeploymentManager) beginObservation(ctx context.Context, id string) (contracts.Deployment, uint64, bool, error) {
+	m.observationMu.Lock()
+	defer m.observationMu.Unlock()
+	if m.activeOperations[id] {
+		return contracts.Deployment{}, 0, false, nil
+	}
+	deployment, err := m.Get(ctx, id)
+	if err != nil {
+		return contracts.Deployment{}, 0, false, err
+	}
+	if deployment == nil || deployment.State == contracts.DeploymentStopped {
+		return contracts.Deployment{}, 0, false, nil
+	}
+	return *deployment, m.invalidateObservations(id), true, nil
+}
+
+// commitObservation never lets an observation started before a deploy, retry,
+// rollback, removal, or newer observation overwrite that operation's result.
+func (m *DeploymentManager) commitObservation(ctx context.Context, id string, epoch uint64, update func(*contracts.Deployment)) (bool, error) {
+	m.observationMu.Lock()
+	defer m.observationMu.Unlock()
+	if m.activeOperations[id] || m.observationEpoch[id] != epoch {
+		return false, nil
+	}
+	changed := false
+	_, err := m.mutateDeployment(ctx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
+		if current == nil || current.State == contracts.DeploymentStopped {
+			return current, nil
+		}
+		previous, cloneErr := platform.DeepClone(*current)
+		if cloneErr != nil {
+			return nil, cloneErr
+		}
+		update(current)
+		changed = !reflect.DeepEqual(previous, *current)
+		return current, nil
+	})
+	return changed && err == nil, err
+}
+
+// Reconcile preserves last-known-good routing when the runtime API is unknown.
+// Only a successful observation can replace its status, addresses, and replicas.
 func (m *DeploymentManager) Reconcile(ctx context.Context) error {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return err
 	}
-	document := m.store.Get()
-	for _, id := range sortedDeploymentIDs(document) {
-		deployment := document.Deployments[id]
-		if deployment.State == contracts.DeploymentStopped {
+	var failures []error
+	for _, id := range sortedDeploymentIDs(m.store.Get()) {
+		deployment, epoch, ok, readErr := m.beginObservation(ctx, id)
+		if readErr != nil {
+			return readErr
+		}
+		if !ok {
 			continue
 		}
-		status, err := m.driver.Status(ctx, id)
-		if err != nil {
-			status = StatusMissing
-		}
-		if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-			current, ok := document.Deployments[id]
-			if !ok || current.State == contracts.DeploymentStopped {
-				return nil
-			}
-			if status == StatusMissing {
-				current.State = contracts.DeploymentError
-				current.Error = "runtime instance is missing"
-				current.InternalURL = ""
-				current.ContainerID = ""
+		observation, observationErr := m.observe(ctx, deployment)
+		_, err := m.commitObservation(ctx, id, epoch, func(current *contracts.Deployment) {
+			if observationErr != nil {
+				// Keep the last known state and routing data; Error makes degradation
+				// visible without withdrawing a healthy route during an API outage.
+				current.Error = "runtime observation failed: " + observationErr.Error()
 			} else {
-				current.State = contracts.DeploymentState(status)
-				if status == StatusHealthy || status == StatusStarting {
-					current.Error = ""
-				} else {
-					current.Error = "runtime instance is " + string(status)
+				current.State = contracts.DeploymentState(observation.Status)
+				current.Error = ""
+				if observation.Status == StatusMissing {
+					current.State = contracts.DeploymentError
+					current.Error = "runtime instance is missing"
+				} else if observation.Status != StatusHealthy && observation.Status != StatusStarting {
+					current.Error = "runtime instance is " + string(observation.Status)
 				}
-				if status == StatusError {
-					current.InternalURL = ""
-					current.ContainerID = ""
+				current.InternalURL = observation.InternalURL
+				current.ContainerID = observation.ContainerID
+				current.Pods = observation.Pods
+				if observation.Status == StatusMissing || observation.Status == StatusError {
+					current.InternalURL, current.ContainerID, current.Pods = "", "", nil
 				}
 			}
 			current.UpdatedAt = deploymentTimestamp()
-			document.Deployments[id] = current
-			return nil
-		}); err != nil {
+		})
+		if err != nil {
 			return err
 		}
+		if observationErr != nil {
+			failures = append(failures, fmt.Errorf("observing %s: %w", id, observationErr))
+		}
 	}
-	return nil
+	return errors.Join(failures...)
+}
+
+func (m *DeploymentManager) observe(ctx context.Context, deployment contracts.Deployment) (RuntimeObservation, error) {
+	if observer, ok := m.driver.(RuntimeObserver); ok && deployment.Runtime != nil {
+		return observer.Observe(ctx, deployment.ID, *deployment.Runtime)
+	}
+	status, err := m.driver.Status(ctx, deployment.ID)
+	observation := RuntimeObservation{Status: status, InternalURL: deployment.InternalURL, ContainerID: deployment.ContainerID, Pods: deployment.Pods}
+	if err != nil || status == StatusMissing || status == StatusError {
+		return observation, err
+	}
+	if deployment.Runtime != nil {
+		observation.Pods, err = m.driver.ListPods(ctx, deployment.ID, *deployment.Runtime)
+	}
+	return observation, err
 }
 
 // RefreshPods re-reads the replica set from the driver and persists it. The
@@ -83,7 +156,7 @@ func (m *DeploymentManager) RefreshPodsForced(ctx context.Context) (bool, error)
 // only when a deployment's replica list actually changed, so a periodic caller
 // can republish only on real topology movement. `force` bypasses the throttle.
 func (m *DeploymentManager) refreshPods(ctx context.Context, force bool, minInterval time.Duration) (bool, error) {
-	if _, err := m.store.Load(ctx); err != nil {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return false, err
 	}
 	now := time.Now()
@@ -95,67 +168,34 @@ func (m *DeploymentManager) refreshPods(ctx context.Context, force bool, minInte
 	m.podsRefreshedAt = now
 	m.podsMu.Unlock()
 
-	document := m.store.Get()
-	// observed[id] == nil (with the key present) means "clear the list"; a
-	// missing key means "no information, keep the last published list".
-	observed := make(map[string][]contracts.DeploymentPod)
-	ids := sortedDeploymentIDs(document)
-	for _, id := range ids {
-		deployment := document.Deployments[id]
-		if deployment.State == contracts.DeploymentStopped {
-			continue
+	changed := false
+	for _, id := range sortedDeploymentIDs(m.store.Get()) {
+		deployment, epoch, ok, readErr := m.beginObservation(ctx, id)
+		if readErr != nil {
+			return false, readErr
 		}
-		// An instance without a runtime spec or a live address has no replicas
-		// to publish; recording an explicit clear drops a stale list.
-		if deployment.Runtime == nil || deployment.InternalURL == "" {
-			observed[id] = nil
-			continue
-		}
-		// An empty listing means "no information", never "no replicas": it must
-		// not clear a published list and destroy in-flight work.
-		pods, err := m.driver.ListPods(ctx, id, *deployment.Runtime)
-		if err != nil {
-			slog.Warn("listing replicas failed", "deployment", id, "error", err)
-			continue
-		}
-		if len(pods) > 0 {
-			observed[id] = pods
-		}
-	}
-
-	changed := make([]string, 0)
-	for _, id := range ids {
-		observedPods, ok := observed[id]
 		if !ok {
 			continue
 		}
-		if sameDeploymentPods(document.Deployments[id].Pods, observedPods) {
-			continue
-		}
-		changed = append(changed, id)
-	}
-	if len(changed) == 0 {
-		return false, nil
-	}
-	if _, err := m.store.Mutate(ctx, func(document *DeploymentsDocument) error {
-		for _, id := range changed {
-			current, ok := document.Deployments[id]
-			if !ok {
+		var pods []contracts.DeploymentPod
+		if deployment.Runtime != nil && deployment.InternalURL != "" {
+			var err error
+			pods, err = m.driver.ListPods(ctx, id, *deployment.Runtime)
+			if err != nil {
+				slog.Warn("listing replicas failed", "deployment", id, "error", err)
 				continue
 			}
-			pods := observed[id]
-			if pods == nil {
-				current.Pods = nil
-			} else {
-				current.Pods = pods
-			}
-			document.Deployments[id] = current
 		}
-		return nil
-	}); err != nil {
-		return false, err
+		if sameDeploymentPods(deployment.Pods, pods) {
+			continue
+		}
+		applied, err := m.commitObservation(ctx, id, epoch, func(current *contracts.Deployment) { current.Pods = pods })
+		if err != nil {
+			return false, err
+		}
+		changed = changed || applied
 	}
-	return true, nil
+	return changed, nil
 }
 
 // sameDeploymentPods reports whether two replica lists describe the same

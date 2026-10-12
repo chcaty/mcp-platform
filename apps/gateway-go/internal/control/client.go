@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -33,7 +34,18 @@ type Client struct {
 	pollInterval     time.Duration // fallback polling interval
 	sseRetryInterval time.Duration
 
-	revision atomic.Int64
+	revision             atomic.Int64
+	desiredRevision      atomic.Int64
+	lastContact          atomic.Int64
+	policyConfirmed      atomic.Int64
+	appliedWireChecksum  atomic.Value
+	appliedTypedChecksum atomic.Value
+	loadedSourceChecksum string
+	pendingPolicy        atomic.Pointer[PolicyIdentity]
+	appliedPolicy        atomic.Pointer[PolicyIdentity]
+	confirmation         atomic.Pointer[policyEvidence]
+	sseHeaderTimeout     time.Duration
+	sseIdleTimeout       time.Duration
 
 	cancel context.CancelFunc
 	done   chan struct{}
@@ -59,6 +71,8 @@ func NewClient(address, lkgPath, instanceID, token string, pollInterval time.Dur
 		pollInterval:     pollInterval,
 		sseRetryInterval: 30 * time.Second,
 		done:             make(chan struct{}),
+		sseHeaderTimeout: 10 * time.Second,
+		sseIdleTimeout:   45 * time.Second,
 	}
 }
 
@@ -68,9 +82,13 @@ func (c *Client) Start(ctx context.Context, onSnapshot func(doc *contracts.Route
 
 	// Load LKG first so we have routes before the first update.
 	if lkg, err := c.loadLKG(); err == nil && lkg != nil {
-		if err := onSnapshot(&lkg.Document); err != nil {
+		c.desiredRevision.Store(lkg.Revision)
+		policy := PolicyIdentity{Revision: lkg.Revision, ChecksumSHA256: c.loadedSourceChecksum, DocumentChecksumSHA256: lkg.ChecksumSHA256}
+		if err := c.applyPolicy(policy, &lkg.Document, onSnapshot); err != nil {
 			slog.Warn("failed to apply LKG snapshot", "error", err)
 		} else {
+			c.appliedWireChecksum.Store(c.loadedSourceChecksum)
+			c.appliedTypedChecksum.Store(lkg.ChecksumSHA256)
 			c.revision.Store(lkg.Revision)
 			slog.Info("applied LKG snapshot", "revision", lkg.Revision)
 		}
@@ -109,6 +127,13 @@ func (c *Client) subscribeLoop(ctx context.Context, onSnapshot func(*contracts.R
 		default:
 		}
 
+		// A legacy restored file has no original wire-checksum proof. Fetch a
+		// complete snapshot once; old-protocol heartbeats cannot prove its policy.
+		if source, _ := c.appliedWireChecksum.Load().(string); source == "" && c.revision.Load() > 0 {
+			if err := c.pollOnce(ctx, onSnapshot); err != nil {
+				slog.Warn("could not confirm restored policy", "error", err)
+			}
+		}
 		// Try SSE stream first.
 		if err := c.streamSSE(ctx, onSnapshot); err != nil {
 			if ctx.Err() != nil {
@@ -145,7 +170,14 @@ func (c *Client) subscribeLoop(ctx context.Context, onSnapshot func(*contracts.R
 // streamSSE connects to the Manager's SSE endpoint and processes events.
 // Returns when the stream ends (server closed, network error, etc.).
 func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.RoutesDocument) error) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	watchdog := time.AfterFunc(c.sseHeaderTimeout, cancel)
+	defer watchdog.Stop()
 	since := c.revision.Load()
+	if source, _ := c.appliedWireChecksum.Load().(string); source == "" {
+		since = 0 // A transient full-fetch failure must not strand legacy proof on a quiet SSE stream.
+	}
 	url := fmt.Sprintf("%s/internal/snapshot/stream?since=%d&instance=%s",
 		c.baseURL, since, c.instanceID)
 
@@ -159,6 +191,7 @@ func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.Route
 	}
 
 	resp, err := http.DefaultClient.Do(req)
+	watchdog.Stop()
 	if err != nil {
 		return fmt.Errorf("SSE connect: %w", err)
 	}
@@ -182,7 +215,16 @@ func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.Route
 	scanner.Buffer(make([]byte, 0, 1<<20), 16<<20) // up to 16MB per event
 
 	var eventType string
-	for scanner.Scan() {
+	for {
+		// Only waiting for wire data counts as idle; a slow apply callback does
+		// not consume the heartbeat budget. Cancellation unblocks Body.Read.
+		watchdog.Reset(c.sseIdleTimeout)
+		scanned := scanner.Scan()
+		watchdog.Stop()
+		if !scanned {
+			break
+		}
+		c.lastContact.Store(time.Now().UnixNano())
 		line := scanner.Text()
 
 		if line == "" {
@@ -205,7 +247,13 @@ func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.Route
 					slog.Error("failed to process SSE snapshot", "error", err)
 				}
 			case "ping":
-				// Keepalive, ignore.
+				var confirmation struct {
+					Revision int64  `json:"revision"`
+					Checksum string `json:"checksumSha256"`
+				}
+				if json.Unmarshal([]byte(data), &confirmation) == nil {
+					c.confirmAppliedPolicy(confirmation.Revision, confirmation.Checksum)
+				}
 			default:
 				slog.Debug("unknown SSE event type", "type", eventType)
 			}
@@ -229,25 +277,46 @@ func (c *Client) handleSnapshotData(data string, onSnapshot func(*contracts.Rout
 	// explicit null or a field this build has no field for still contributes. The
 	// call then rebases the snapshot onto the typed document, so the LKG file and
 	// any later validation describe that same document.
+	sourceChecksum := snap.ChecksumSHA256
 	if err := contracts.ValidateReceivedSnapshot(&snap); err != nil {
 		return fmt.Errorf("invalid snapshot: %w", err)
 	}
 
+	c.lastContact.Store(time.Now().UnixNano())
+	c.desiredRevision.Store(max(c.desiredRevision.Load(), snap.Revision))
 	current := c.revision.Load()
 	if snap.Revision <= current {
+		if snap.Revision == current {
+			applied, _ := c.appliedWireChecksum.Load().(string)
+			typed, _ := c.appliedTypedChecksum.Load().(string)
+			if applied == "" && typed == snap.ChecksumSHA256 {
+				// A legacy LKG lacks source proof. A fully validated matching document
+				// establishes that proof; a heartbeat alone can never do so.
+				c.appliedWireChecksum.Store(sourceChecksum)
+				c.appliedPolicy.Store(&PolicyIdentity{Revision: snap.Revision, ChecksumSHA256: sourceChecksum, DocumentChecksumSHA256: snap.ChecksumSHA256})
+				_ = c.persistLKGSource(&snap, sourceChecksum)
+			} else if applied != sourceChecksum {
+				return fmt.Errorf("snapshot revision %d was reused with a different checksum", current)
+			}
+			c.confirmAppliedPolicy(snap.Revision, sourceChecksum)
+		}
 		return nil
 	}
 
-	if err := onSnapshot(&snap.Document); err != nil {
+	policy := PolicyIdentity{Revision: snap.Revision, ChecksumSHA256: sourceChecksum, DocumentChecksumSHA256: snap.ChecksumSHA256}
+	if err := c.applyPolicy(policy, &snap.Document, onSnapshot); err != nil {
 		return fmt.Errorf("apply snapshot: %w", err)
 	}
 
 	// Persist LKG after successful apply.
-	if err := c.persistLKG(&snap); err != nil {
+	if err := c.persistLKGSource(&snap, sourceChecksum); err != nil {
 		slog.Warn("failed to persist LKG", "error", err, "path", c.lkgPath)
 	}
 
+	c.appliedWireChecksum.Store(sourceChecksum)
+	c.appliedTypedChecksum.Store(snap.ChecksumSHA256)
 	c.revision.Store(snap.Revision)
+	c.confirmAppliedPolicy(snap.Revision, sourceChecksum)
 	slog.Info("applied route snapshot via SSE", "revision", snap.Revision)
 	return nil
 }
@@ -255,6 +324,9 @@ func (c *Client) handleSnapshotData(data string, onSnapshot func(*contracts.Rout
 // pollOnce performs a single polling request (fallback path).
 func (c *Client) pollOnce(ctx context.Context, onSnapshot func(*contracts.RoutesDocument) error) error {
 	since := c.revision.Load()
+	if source, _ := c.appliedWireChecksum.Load().(string); source == "" {
+		since = 0
+	}
 	url := fmt.Sprintf("%s/internal/snapshot?since=%d&instance=%s",
 		c.baseURL, since, c.instanceID)
 
@@ -276,6 +348,9 @@ func (c *Client) pollOnce(ctx context.Context, onSnapshot func(*contracts.Routes
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotModified {
+		c.lastContact.Store(time.Now().UnixNano())
+		revision, _ := strconv.ParseInt(resp.Header.Get("X-MCP-Snapshot-Revision"), 10, 64)
+		c.confirmAppliedPolicy(revision, resp.Header.Get("X-MCP-Snapshot-Checksum-SHA256"))
 		return nil
 	}
 	if resp.StatusCode != http.StatusOK {
@@ -299,6 +374,11 @@ func (c *Client) loadLKG() (*contracts.GatewaySnapshot, error) {
 		return nil, err
 	}
 
+	var source struct {
+		Checksum string `json:"sourceChecksumSha256"`
+	}
+	_ = json.Unmarshal(data, &source)
+	c.loadedSourceChecksum = source.Checksum
 	var snap contracts.GatewaySnapshot
 	if err := json.Unmarshal(data, &snap); err != nil {
 		slog.Warn("ignoring invalid LKG file", "error", err)
@@ -324,12 +404,25 @@ func (c *Client) loadLKG() (*contracts.GatewaySnapshot, error) {
 }
 
 func (c *Client) persistLKG(snap *contracts.GatewaySnapshot) error {
+	return c.persistLKGSource(snap, snap.ChecksumSHA256)
+}
+
+func (c *Client) persistLKGSource(snap *contracts.GatewaySnapshot, sourceChecksum string) error {
 	dir := filepath.Dir(c.lkgPath)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 
 	data, err := json.MarshalIndent(snap, "", "  ")
+	if err != nil {
+		return err
+	}
+	var envelope map[string]json.RawMessage
+	if err := json.Unmarshal(data, &envelope); err != nil {
+		return err
+	}
+	envelope["sourceChecksumSha256"], _ = json.Marshal(sourceChecksum)
+	data, err = json.MarshalIndent(envelope, "", "  ")
 	if err != nil {
 		return err
 	}

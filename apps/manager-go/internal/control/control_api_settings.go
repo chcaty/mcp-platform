@@ -47,6 +47,7 @@ type apiModeView struct {
 	platform.HostingModeInfo
 	GatewayPublicBaseURL string `json:"gatewayPublicBaseUrl,omitempty"`
 	GatewayClusterURL    string `json:"gatewayClusterUrl,omitempty"`
+	RepositoriesManaged  bool   `json:"repositoriesManaged"`
 }
 
 // apiSettingsMode answers GET /api/settings/mode.
@@ -54,10 +55,12 @@ func (api *ControlAPI) apiSettingsMode(w http.ResponseWriter, r *http.Request) {
 	if !api.methods(w, r, http.MethodGet) {
 		return // wrong method: the 405 and its Allow header are written
 	}
+	managed := api.plane != nil && api.plane.Catalog() != nil && api.plane.Catalog().Declared()
 	apiWriteJSON(w, http.StatusOK, apiModeView{
 		HostingModeInfo:      api.apiHostingInfo(),
 		GatewayPublicBaseURL: apiGatewayPublicBaseURL(),
 		GatewayClusterURL:    apiConfiguredBaseURL(apiGatewayClusterURL()),
+		RepositoriesManaged:  managed,
 	})
 }
 
