@@ -187,7 +187,7 @@ runtime:
      → kube-controller-manager 的 HPA controller 每约 15s 同步一次
      → 直接改 Deployment 的 scale（replicas），拉起或回收 Pod
    Gateway **不会**「请求 Manager 扩容」，Manager 也**不执行**扩容；
-   它只在部署/删除时管理 HPA 的生命周期（`kubectl apply` / prune / delete）。
+   它只在部署/删除时通过 client-go 管理 HPA 的生命周期。
 ```
 
 - **为什么用活跃任务数而不是 CPU**：MCP 多为 IO 型代理，CPU 是滞后信号——副本可能 CPU 很闲而积压已经涨起来；

@@ -26,6 +26,7 @@
 - [Kubernetes + PostgreSQL 部署指南](k8s-postgres-deployment.md)：生产部署、必填配置和故障定位。
 - [状态与密钥边界](database-and-secrets-design.md)：JSON/PostgreSQL 状态、Secret 和备份范围。
 - [Helm Chart 说明](../deploy/helm/mcp-platform/README.md)：Chart 参数与部署拓扑。
+- [发布验收记录模板](release-verification.md)：按实际部署记录镜像、认证、路由、Tasks、恢复与目标测量证据。
 
 ## 前端与契约
 
@@ -35,5 +36,5 @@
 ## 历史记录
 
 - [Go 重写阶段记录](archive/go-rewrite-roadmap.md)：截至旧提交的迁移待办及差异决策；不代表当前进度。
-- [Tasks 状态推送旧方案](archive/mcp-tasks-push-design.md)：基于已删除的 Node Gateway 编写，须重新设计后才可实施。
+- [Tasks 状态推送旧方案](archive/mcp-tasks-push-design.md)：基于已删除的 Node Gateway 编写，不适用于当前实现；现行协议与用法见 [Tasks V2 指南](mcp-tasks-v2-guide.md)。
 - [Go 性能测量记录](go-performance.md)：历史基准及原始样本。

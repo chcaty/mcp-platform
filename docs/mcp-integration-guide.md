@@ -263,7 +263,7 @@ Prometheus(按 Pod 抓取) → Adapter(max by server_id) → HPA: 期望副本 =
 | 快照里没有 `pods` | Pod 未 Ready（无 IP 就不发布） | `kubectl get pods -l mcp-platform/instance=<id>` |
 | `/mcp/<id>` 503 | 服务未 healthy 或 Gateway 没连上 | 快照 `pods`、Gateway 日志 `[registry] connected …` |
 | 聚合入口看不到工具 | 缺 `discover` 授权，或工具重名 | 用 `/mcp/<id>` 直连对比；看审计里的 `allowed: false` |
-| `tasks/get` 随机失败 | 开了多副本但**没有共享任务表** | Gateway 启动日志「task state is in-memory and NOT shared」 |
+| `tasks/get` 随机失败 | 开了多副本但**没有共享任务表** | 检查 Gateway 日志中的 `task store is in-memory`，并配置共享 PostgreSQL 任务表 |
 | 升级后同步调用报「会话/上下文不存在」 | MCP 依赖会话内状态，而调用被分摊到了别的副本 | 设 `GATEWAY_SPREAD_STATELESS_CALLS=false` 复现对比；长期方案是把状态移出进程 |
 | HPA `TARGETS <unknown>` | `/metrics` 没开 / 没有 Adapter / 序列还没被发现 | `curl $GW/metrics \| grep mcp_active_tasks`；`kubectl get --raw /apis/external.metrics.k8s.io/v1beta1/...` |
 | MCP 副本数比需要多一倍且缩不回来 | Adapter 规则用了 `sum` 而不是 `max`（多 Gateway 副本时指标被放大 N 倍） | `sum(metric)` 与 `max(metric)` 对比；`kubectl get events` 里的 `SuccessfulRescale` |

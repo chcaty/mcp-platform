@@ -51,8 +51,9 @@ helm upgrade mcp deploy/helm/mcp-platform \
 
 Docker Compose：`GATEWAY_TASK_STORE_ENABLED=true`（Compose 无 HPA，只支持多副本 + 任务表）。
 
-⚠️ **打开多副本 / HPA 之前必须先打开任务表。** 没有共享任务状态时，Gateway 会退化为进程内存
-（启动时打印警告），任务只可能在创建它的那个 Gateway 副本上被查到。
+⚠️ **打开多副本 / HPA 之前必须先打开任务表并配置共享数据库。** 只打开任务表开关而没有
+数据库 URL 时，Gateway 使用进程内存并打印警告；已配置数据库但连接失败时会启动失败，
+不会静默退回进程内存。前者无法跨 Gateway 副本续查任务。
 
 ### 默认就打开的开关：同步调用分摊
 
@@ -120,7 +121,7 @@ Adapter relist + HPA 15s 同步，实测约 20–40s）和 Pod 就绪时间，�
 
 ## 3. Pod 发现与 Pod IP 直连
 
-- Manager 定期执行 `kubectl get pods -l mcp-platform/instance=<id> -o json`
+- Manager 通过 client-go 定期列出带 `mcp-platform/instance=<id>` 标签的 Pod
   （间隔 `MCP_POD_REFRESH_INTERVAL_MS`，默认 15s，`0` 关闭），把 Ready、Running 的 Pod 连同
   Pod IP 写进路由快照的 `pods`；正在 Terminating 且仍有 IP 的 Pod 标记为 `draining`。
 - Gateway 对每个 Pod 建立**独立会话**（每个副本是独立 MCP 进程，会话不可互换）。
@@ -221,8 +222,9 @@ CREATE TABLE mcp_platform.task_record (
 
 - **TTL**：`GATEWAY_TASK_TTL_MS`（默认 1 小时）是兜底；MCP 在 create-task 结果里声明的 `ttlMs` 优先。
   过期记录对读不可见，并在写入路径、启动时与定期清理中删除。
-- **失败策略**：任务表永远不是 readiness 依赖。写失败只记日志，请求照常转发；读失败时 `/metrics`
-  干脆不输出 `mcp_active_tasks`（HPA 保持当前规模，这比输出 0 触发缩容安全）。
+- **失败策略**：已配置共享任务表时，Gateway 启动必须连通 PostgreSQL 并确认任务表；失败则
+  进程不启动。启动后的数据库短时故障不改变已应用路由的 readiness；写失败会记录错误，
+  读失败时 `/metrics` 不输出 `mcp_active_tasks`，避免把未知负载误报为 0。
 - **自定义表名**：`GATEWAY_TASK_TABLE`（Helm `gateway.taskStore.table`）。
 - **建表开关**：`GATEWAY_TASK_ENSURE_SCHEMA`（默认 `true`）。为 `true` 时 Gateway 先查
   `to_regclass`，**表已存在就一行 DDL 都不发**，所以受限角色只要有 DML 权限即可；为 `false` 时完全
@@ -376,7 +378,8 @@ HPA 会用它。两边名字必须一致，否则 HPA 找不到序列。
 | 大量调用被 `-32000` 拒绝，但 `mcp_server_ready_replicas` 已经扩上去了 | 上限偏低或突发的保守口径生效：看 `mcp_admission_rejected_total` / `held`，调大 `ceilingMultiplier` 或显式 `GATEWAY_ADMISSION_MAX_INFLIGHT_PER_REPLICA` |
 | HPA 始终 `minReplicas` | 没有 Prometheus Adapter，或 `mcp_active_tasks` 没有数据（先确认 `/metrics`） |
 | 缩容后任务报 failed | 正常行为：`terminationGracePeriodSeconds` 内没跑完的任务无法迁移，只能失败。调大该值或调低 `targetActiveTasksPerReplica` |
-| 启动日志 `task state is in-memory and NOT shared across replicas` | 开了任务表但没配数据库 URL。配置 `GATEWAY_DATABASE_URL`/`DATABASE_URL`，或退回单副本 |
+| 启动日志 `task store is in-memory: ...` | 开了任务表但没配数据库 URL。配置 `GATEWAY_DATABASE_URL`/`DATABASE_URL`，或退回单副本 |
+| Gateway 启动失败，日志 `init task store: connect to task store` | 配了共享任务表，但数据库不可达或表检查失败；检查连接串、网络、Manager 建表和 Gateway 的表权限。不会回退到内存 |
 
 ## 8. 兼容性与边界
 

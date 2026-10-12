@@ -19,10 +19,10 @@ build-debug:
 	CGO_ENABLED=0 $(GO) build -o $(BINARY) ./cmd/manager
 
 # Copy the built Console SPA into the embed directory so the Manager serves the
-# frontend from its own binary. Requires `pnpm --filter console build` first.
+# frontend from its own binary. Requires `npm run console:build` at repo root first.
 console:
 	@test -f $(CONSOLE_DIR)/dist/index.html || { \
-		echo "console bundle missing; run: pnpm --filter console build" >&2; exit 1; }
+		echo "console bundle missing; run: npm run console:build (at repo root)" >&2; exit 1; }
 	rm -rf $(WEBAPP_DIR)/assets
 	cp -R $(CONSOLE_DIR)/dist/. $(WEBAPP_DIR)/
 	@echo "copied console bundle into $(WEBAPP_DIR)"

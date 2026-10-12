@@ -6,9 +6,9 @@
 ## 原则
 
 - Manager 是期望状态、构建记录和部署记录的唯一写入者。
-- Gateway 不读取 Manager 的私有状态文档，也不与 Manager 共享卷；唯一例外是 Manager 建表、
-  双方各自用独立连接访问的共享表：跨副本动态资源归属 `mcp_platform.learned_resource`（双方读写）
-  与按天分区的审计日志 `mcp_platform.audit_event`（Gateway 只追加，无 DDL 权限）。
+- Gateway 不读取 Manager 的私有状态文档，也不与 Manager 共享卷。双方各自用独立连接访问的
+  共享表包括动态资源归属 `mcp_platform.learned_resource`、可选的跨副本任务状态
+  `mcp_platform.task_record`，以及按天分区的审计日志 `mcp_platform.audit_event`。
 - Manager 的执行面只维护其管辖运行目标的实际状态，不写其他来源的表。
 - Console 不持久化平台业务状态。
 - 数据库存状态和密钥引用；凭据明文由独立 secrets 后端保存。
@@ -36,6 +36,9 @@ Manager 管理的状态包括：
 - Git 仓库目录和服务目录；
 - 工具发布集草稿、生效修订版和上一修订版；
 - 构建、部署与流水线记录；
+- 平台管理账号、MCP 分配范围与管理 Session：PostgreSQL 中为
+  `management_accounts`、`management_account_mcps`、`management_sessions`；JSON 后端使用
+  `platform-accounts.json`。它们与 Gateway 的 `AUTH_MODE` 独立；
 - Gateway 控制快照的 revision、校验和与文档：`DATA_BACKEND=postgres` 时存入单行表
   `mcp_platform.gateway_snapshot`（json 后端写 `GATEWAY_SNAPSHOT_PATH` 文件）。从 json 切到
   postgres 时若表内为空且文件存在，Manager 会一次性导入——Gateway 会忽略 revision 不大于
@@ -68,17 +71,19 @@ Gateway 维护节点本地的下游连接与路由代；动态 `resource_link` �
   `DATABASE_URL`）连接**平台同一个库**，直接读写 `mcp_platform.learned_resource`
   （表名可用 `GATEWAY_LEARNED_TABLE` 覆盖）。写入是单行 UPSERT、读取走主键索引、
   过期行由写路径上的定期 `DELETE` 清理。
-  **共用库是默认做法**；需要隔离时给网关一个专用角色，只授这两张共享表即可：
+  **共用库是默认做法**；需要隔离时给网关一个专用角色，按启用功能授予共享表权限：
 
   ```sql
   CREATE ROLE mcp_gateway LOGIN PASSWORD '...';
   GRANT USAGE ON SCHEMA mcp_platform TO mcp_gateway;
   GRANT SELECT, INSERT, UPDATE, DELETE ON mcp_platform.learned_resource TO mcp_gateway;
+  -- 开启 GATEWAY_TASK_STORE_ENABLED 时再授予：
+  GRANT SELECT, INSERT, UPDATE, DELETE ON mcp_platform.task_record TO mcp_gateway;
   -- 审计日志只追加：授分区父表的 INSERT 即可，无需 DDL，也无需逐分区授权。
   GRANT INSERT ON mcp_platform.audit_event TO mcp_gateway;
   ```
 
-  两张表都由 **Manager 创建**（它是平台唯一的迁移执行者，见 `ensurePlatformSchema`）。网关启动时
+  这些表都由 **Manager 创建**（它是平台唯一的迁移执行者）。网关启动时
   只用 `to_regclass` 做一次存在性检查——这是目录查询、不需要 DDL 权限——因此专用角色完全
   不需要 CREATE 权限；只有表确实不存在、且角色被允许时才会执行建表语句。
 - **经 Manager 镜像（未配置 PG 时的退路）**：写入 `POST /internal/learned-resources`，
@@ -89,8 +94,13 @@ Gateway 维护节点本地的下游连接与路由代；动态 `resource_link` �
 镜像方案下 Manager 也看不到用户标识或资源 URI。TTL 15 分钟，总条数有上限。
 本地副本始终保有一份内存缓存，因此共享存储只是"跨副本补齐"，不是热路径依赖。
 
-**失败语义：共享存储永远不是 readiness 依赖。** 数据库不可用时，动态 URI 读取降级为副本本地
+**动态资源归属的失败语义：共享存储不是 readiness 依赖。** 数据库不可用时，动态 URI 读取降级为副本本地
 缓存（并记录错误）；`tools/list`、`tools/call`、`/mcp/:id` 直连端点与下载全部不受影响。
+
+任务表有更严格的**启动语义**：开启 `GATEWAY_TASK_STORE_ENABLED` 且配置数据库 URL 后，
+Gateway 首启必须连通数据库并确认任务表；失败时启动失败，不会转成进程内存。未配置数据库 URL
+时才使用进程内存并警告无法跨 Gateway 副本共享。启动后的数据库中断不使已有路由自动变为
+NotReady，但跨副本任务续查和任务指标会受影响；详见[横向扩展指南](mcp-horizontal-scaling.md#5-任务表)。
 
 ## 审计日志
 
@@ -130,9 +140,9 @@ Gateway Pod 重启后仍然保留，也能与 Manager 事件一起用 SQL 查询
 LKG 可使用私有 `emptyDir` 或本地目录。没有新控制连接时，Gateway 可从有效 LKG 恢复；
 没有有效快照时存活探针成功、就绪探针失败。副本之间不共享 LKG。
 
-除上述节点私有状态外，跨副本共享的数据有两类：动态资源归属表（见「Gateway 共享状态」）与审计
-日志表（只追加，见「审计日志」）。它们都不在 Pod 卷里，而是位于平台 PostgreSQL（默认，可共用库；
-需要隔离时用专用角色）；归属表在未配置 PG 时还可经 Manager 的内部端点镜像。
+除上述节点私有状态外，跨副本共享的数据包括动态资源归属、可选任务状态与审计日志。
+它们都不在 Pod 卷里，而是位于平台 PostgreSQL（可共用库，或使用专用角色）；归属表在未配置
+PG 时还可经 Manager 的内部端点镜像。任务表不提供这种镜像路径。
 
 ## 密钥
 
@@ -179,8 +189,9 @@ Git 服务的部署公钥只对单个仓库有效，若平台级默认值优先�
 OpenAPI、JSON Schema（`mcp.yaml`）或 MCP 协议。
 
 数据库连接串属于凭据。共用平台库时可以直接复用控制面的 `DATABASE_URL`；需要最小权限时把
-`GATEWAY_DATABASE_URL` 放在独立 Secret 中，使用只授 `mcp_platform.learned_resource`（读写）
-与 `mcp_platform.audit_event`（仅 INSERT）的专用角色（见「Gateway 共享状态」的授权语句）。
+`GATEWAY_DATABASE_URL` 放在独立 Secret 中，使用只授 `mcp_platform.learned_resource`（读写）、
+按需授 `mcp_platform.task_record`（读写）与 `mcp_platform.audit_event`（仅 INSERT）的专用角色
+（见「Gateway 共享状态」的授权语句）。
 
 ## Kubernetes 挂载
 
