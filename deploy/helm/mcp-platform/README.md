@@ -280,9 +280,8 @@ helm install mcp deploy/helm/mcp-platform \
 ## 镜像与安全上下文
 
 chart 默认部署 Go 版镜像（`deploy/docker/Dockerfile.manager-go` / `Dockerfile.gateway-go`）。
-干净检出直接构建的 Manager 镜像只内嵌占位页面。需要完整管理 UI 时，构建镜像前先运行
-`npm ci && npm run console:build && make -C apps/manager-go console`；Node.js 仅用于前端构建，
-Go 服务镜像不包含 Node.js。构建步骤与验证方法见[部署指南](../../../docs/k8s-postgres-deployment.md#3-构建并推送镜像)。
+Manager Dockerfile 从干净检出自动构建并内嵌完整 Console，无须在宿主机预编译前端。
+Node.js 仅用于镜像构建阶段，运行镜像不包含 Node.js。构建步骤与验证方法见[部署指南](../../../docs/k8s-postgres-deployment.md#3-构建并推送镜像)。
 `values.yaml` 里与镜像实现相关的默认值都已经按它们设定，通常不需要覆盖：
 
 ```yaml

@@ -68,12 +68,10 @@ Google SRE 建议用明确的 SLI、统计窗口和目标值定义 SLO，并用�
 |---|---|
 | Git commit、Manager/Gateway 镜像 digest、构建时间 | 待填写 |
 | Go 版本与 `go test` / `go vet` 结果 | 待填写 |
-| Console 是否需要交付 | 待填写 |
-| 若需要 Console：`npm run console:build` → `make -C apps/manager-go console` → 构建 Manager 镜像 | 待填写 |
+| Manager 镜像是否包含完整 Console，首页是否显示实际登录/初始化界面 | 待填写 |
 
-干净检出的 Manager Go 镜像可直接构建，但默认只有占位页面。完整 Console 的 Node.js
-依赖只属于前端构建阶段；Go 服务的构建、测试和运行不需要 Node.js。镜像部署后打开首页，
-确认看到实际登录/初始化界面，而不是 `placeholder shell`。
+Manager Dockerfile 从干净检出自动构建并内嵌完整 Console。Node.js 只在镜像的前端构建阶段使用；
+Go 服务的独立构建、测试和运行不需要 Node.js。镜像部署后打开首页确认实际登录/初始化界面。
 
 ### 安装与权限
 

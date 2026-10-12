@@ -269,18 +269,9 @@ kubectl apply -f pg.yaml
 
 镜像来自 `deploy/docker/Dockerfile.manager-go`（Manager；**不含 kubectl**，Kubernetes 驱动走 client-go）
 与 `deploy/docker/Dockerfile.gateway-go`。
-两个 Go 服务的镜像构建不需要 Node.js。不过干净检出的 Manager 只内嵌占位页；若需要可操作的
-Console，须在**镜像构建之前**单独构建前端，并将产物复制到 Manager 的 embed 目录：
-
-```bash
-npm ci
-npm run console:build
-make -C apps/manager-go console
-```
-
-Node.js 只在这个前端构建步骤使用，不进入 Go 服务运行镜像。若 CI 已提供完整的 Console 产物，
-也可跳过本机前端编译，直接把产物复制到 `apps/manager-go/internal/server/webapp/`。
-下面直接调用 Docker 构建两个 Go 服务镜像。若已有 Console 产物，整个镜像构建不需要 Node.js。
+Manager Dockerfile 从干净检出自动在独立 Node 构建阶段生成 Console，再把产物内嵌进 Go 二进制。
+宿主机无需预编译前端或修改 embed 目录；最终运行镜像不包含 Node.js。Gateway 镜像的构建也不需要 Node.js。
+下面直接调用 Docker 构建两个 Go 服务镜像。
 `npm run docker:build` 只是调用 Compose 的可选仓库脚本，产物同样可命名为
 `<registry>/mcp/manager-go:<tag>` 与 `<registry>/mcp/gateway-go:<tag>`：
 
@@ -532,7 +523,7 @@ kubectl -n mcp get pods
 # Gateway /health/ready 在拿到有效快照前返回 503，首启需等待 SSE 推送或轮询回退取得快照。
 
 # 4) 端到端：打开管理 UI。首次创建管理员，再登录并注册 Git 仓库、构建、部署、
-#    经 Gateway 调用。若只看到英文占位页面，重建 Manager 镜像前漏了 Console embed 步骤。
+#    经 Gateway 调用。若只看到英文占位页面，检查是否部署了旧版 Manager 镜像。
 ```
 
 数据面调用入口：

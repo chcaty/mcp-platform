@@ -9,6 +9,14 @@ concurrency:
   group: verify-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  manager-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: docker build -f deploy/docker/Dockerfile.manager-go -t mcp-platform/manager-go:ci .
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30

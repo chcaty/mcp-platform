@@ -64,7 +64,7 @@ External HTTP MCP ────────────────────�
 HMR；两个 Go 服务用 `go run` 直接从源码启动（没有热重载，改 Go 代码需重启对应进程）。Manager
 默认只监听 `127.0.0.1`，Vite Console 代理 `/api` 并注入一次性内部准入凭据。Docker Compose 里
 `manager-go` 是单一容器：Manager 在同一个端口上服务 embed 目录中的 Console 页面；
-发布完整 UI 前需先复制前端构建产物，干净检出只含占位页面。
+Manager 镜像构建时会自动编译并内嵌完整 Console；本地直接编译 Go 二进制时才需先准备前端产物。
 Manager 持有控制面和执行面，Gateway 是 MCP 数据入口。
 
 ## 环境要求
@@ -531,10 +531,9 @@ npm run docker:build
 docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml up -d manager-go gateway-go
 ```
 
-干净检出的 Manager 镜像只内嵌占位页面。要发布可操作的 Console，先运行
-`npm run console:build` 和 `make -C apps/manager-go console`，再构建 Manager 镜像；
-构建后用 `git restore apps/manager-go/internal/server/webapp/index.html` 并删除生成的
-`webapp/assets`，避免把构建产物混入后续代码提交。Go 服务本身的构建和运行仍不依赖 Node。
+Manager Dockerfile 会在独立的 Node 构建阶段运行 `npm ci` 和 `npm run console:build`，
+再把产物复制进 Go embed 目录。从干净检出构建的镜像因此直接包含完整 Console，
+不需要在宿主机预先编译或修改仓库中的 embed 文件。最终运行镜像与单独的 Go 构建、测试均不依赖 Node。
 
 `manager-go` 与 `gateway-go` 就是 compose 的默认栈（不再有 profile）。Manager 使用 `state`
 卷保存控制面状态，Gateway 使用独立的 `gateway-go-state` 卷保存本地 LKG 与审计回退文件。
@@ -583,10 +582,9 @@ Manager 的 `/conformance` 兼容 API 已改为 Go 原生平台检查，不依�
 ## 部署
 
 Docker Compose 发布 `manager-go`（`deploy/docker/Dockerfile.manager-go`）与 `gateway-go`
-（`deploy/docker/Dockerfile.gateway-go`）两个镜像。Manager 镜像把 embed 目录中的 Console 内容
-与 Manager 打包成一个容器：若未先复制前端构建产物，镜像仅含占位页面。Manager 在同一个端口
-提供 UI 与 API，因此容器只发布一个
-端口。Manager 镜像不含任何 CLI（见上）：Kubernetes 驱动与网关节点发现都走 client-go，
+（`deploy/docker/Dockerfile.gateway-go`）两个镜像。Manager Dockerfile 在独立构建阶段生成 Console，
+再将完整 UI 内嵌进 Go 二进制。Manager 在同一个端口提供 UI 与 API，因此容器只发布一个端口。
+Manager 运行镜像不含 Node 或任何 CLI（见上）：Kubernetes 驱动与网关节点发现都走 client-go，
 Docker 驱动走 Engine API，构建走 BuildKit 网关协议，catalog 同步走 go-git。
 Helm chart 部署同样的两个镜像；Manager Service 默认为 ClusterIP，Manager Ingress 默认关闭。
 
@@ -597,7 +595,7 @@ npm run docker:build                       # 使用 deploy/docker/.env（缺失�
 npm run docker:build -- --tag=2024.1 --prefix=registry.example.com/mcp
 ```
 
-Windows PowerShell 可直接调用 Docker，不需要 npm 或 Node；默认 Tag 为当前时间
+Windows PowerShell 可直接调用 Docker，宿主机不需要 npm 或 Node（Manager 的 Docker 构建阶段会使用 Node）；默认 Tag 为当前时间
 `yyyyMMddHHmmss`：
 
 ```powershell
