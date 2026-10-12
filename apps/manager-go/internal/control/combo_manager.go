@@ -39,6 +39,8 @@ type PipelineDeployOptions struct {
 	RepoID       string
 	McpID        string
 	Tag          string
+	Digest       string
+	Manifest     *contracts.CatalogMcp
 	DeployID     string
 	Resources    *contracts.McpDockerResources
 	EnvOverrides contracts.DeploymentEnvOverrides

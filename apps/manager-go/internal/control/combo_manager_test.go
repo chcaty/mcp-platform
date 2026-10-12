@@ -50,6 +50,8 @@ func (f *fakePipelineBuilds) Trigger(_ context.Context, repoID, mcpID, ref strin
 	if f.autoCompleteTag != "" {
 		job.Phase = contracts.BuildDone
 		job.Tag = f.autoCompleteTag
+		job.Digest = "sha256:" + strings.Repeat("a", 64)
+		job.Manifest = &contracts.CatalogMcp{RepoID: repoID, ID: mcpID, Commit: "test-commit", ImageRepository: "registry.test/mcp"}
 		job.FinishedAt = pipelineNowISO()
 	}
 	f.mu.Lock()
@@ -87,6 +89,8 @@ func (f *fakePipelineBuilds) complete(id, tag string) {
 	if job, ok := f.jobs[id]; ok {
 		job.Phase = contracts.BuildDone
 		job.Tag = tag
+		job.Digest = "sha256:" + strings.Repeat("a", 64)
+		job.Manifest = &contracts.CatalogMcp{RepoID: job.RepoID, ID: job.McpID, Commit: "test-commit", ImageRepository: "registry.test/mcp"}
 		job.FinishedAt = pipelineNowISO()
 	}
 }
@@ -287,6 +291,9 @@ func TestPipelineRunsBuildThenDeploy(t *testing.T) {
 	}
 	if options.RepoID != "repo" || options.McpID != "mcp" || options.Tag != "20250907-193312" || options.DeployID != "instance-1" {
 		t.Fatalf("deploy options = %+v, want the pipeline target", options)
+	}
+	if options.Manifest == nil || options.Manifest.Commit != "test-commit" || options.Digest != "sha256:"+strings.Repeat("a", 64) {
+		t.Fatalf("deploy options lost the build artifact: %+v", options)
 	}
 	if options.Resources == nil || options.Resources.CPUs != 1.5 || options.Resources.Memory != "512m" {
 		t.Fatalf("deploy resources = %+v, want the pipeline overrides", options.Resources)
@@ -526,6 +533,12 @@ func TestPipelineRetryResumesFromRecordedTag(t *testing.T) {
 	}
 
 	builds := newFakePipelineBuilds()
+	builds.jobs["build-1"] = &contracts.BuildJob{
+		ID: "build-1", RepoID: "repo", McpID: "mcp", Tag: "20250907-193312",
+		Digest:   "sha256:" + strings.Repeat("b", 64),
+		Manifest: &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "test-commit", ImageRepository: "registry.test/mcp"},
+		Phase:    contracts.BuildDone,
+	}
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-2", State: contracts.DeploymentHealthy}}
 	manager := NewComboManager(ComboOptions{
 		Store:        store,
@@ -563,6 +576,9 @@ func TestPipelineRetryResumesFromRecordedTag(t *testing.T) {
 	}
 	if options.Tag != "20250907-193312" || options.RepoID != "repo" || options.McpID != "mcp" {
 		t.Fatalf("deploy options = %+v, want the recorded tag", options)
+	}
+	if options.Manifest == nil || options.Manifest.Commit != "test-commit" || options.Digest != "sha256:"+strings.Repeat("b", 64) {
+		t.Fatalf("retry lost the original build artifact: %+v", options)
 	}
 	if options.VolumeSizes["data"] != "20Gi" {
 		t.Fatalf("deploy options lost the volume sizes: %+v", options.VolumeSizes)

@@ -254,6 +254,35 @@ func TestDeploymentManagerDeploySingleEndpoint(t *testing.T) {
 	}
 }
 
+func TestPipelineDeployUsesBuildManifestAndDigest(t *testing.T) {
+	ctx := context.Background()
+	catalog := dmSingleEndpointCatalog()
+	catalog.syncErr = errors.New("repository moved or unavailable")
+	driver := &dmFakeDriver{deployResult: DeployResult{InternalURL: "http://10.0.0.2:9090/mcp"}}
+	manager := newDMTestManager(t, catalog, driver)
+	manifest := &contracts.CatalogMcp{
+		RepoID: "repo", ID: "weather", Commit: "built-commit", ImageRepository: "registry.local/weather",
+		Runtime: contracts.McpRuntimeSpec{Port: 9090, McpPath: "/mcp"},
+	}
+	digest := revisionDigest("a")
+	deployment, err := manager.Deploy(ctx, DeployOptions{
+		RepoID: "repo", McpID: "weather", Tag: "build-1", Digest: digest, Manifest: manifest,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(catalog.synced) != 0 {
+		t.Fatalf("pipeline re-synced the repository: %v", catalog.synced)
+	}
+	if deployment.ManifestCommit != "built-commit" || deployment.Digest != digest {
+		t.Fatalf("deployment lost build provenance: %+v", deployment)
+	}
+	inputs := driver.inputs()
+	if len(inputs) != 1 || inputs[0].Image != "registry.local/weather@"+digest || inputs[0].Runtime.Port != 9090 {
+		t.Fatalf("driver did not receive pinned image and runtime: %+v", inputs)
+	}
+}
+
 func TestDeploymentManagerDeployMultiEndpoint(t *testing.T) {
 	ctx := context.Background()
 	driver := &dmFakeDriver{deployResult: DeployResult{ContainerID: "container-2", InternalURL: "http://10.0.0.3:8000"}}

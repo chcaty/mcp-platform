@@ -1366,6 +1366,9 @@ export interface components {
             sourceRevision?: string;
             imageRepository: string;
             tag: string;
+            /** @description Pushed image manifest digest, when the builder reported one. */
+            digest?: string;
+            manifest?: components["schemas"]["CatalogMcp"];
             phase: components["schemas"]["BuildPhase"];
             /** Format: date-time */
             createdAt: string;

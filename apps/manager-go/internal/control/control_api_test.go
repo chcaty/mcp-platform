@@ -198,6 +198,8 @@ func (a pipelineDeployments) Deploy(ctx context.Context, options PipelineDeployO
 		RepoID:       options.RepoID,
 		McpID:        options.McpID,
 		Tag:          options.Tag,
+		Digest:       options.Digest,
+		Manifest:     options.Manifest,
 		DeployID:     options.DeployID,
 		Resources:    options.Resources,
 		EnvOverrides: options.EnvOverrides,
@@ -213,6 +215,10 @@ func (a pipelineDeployments) Get(ctx context.Context, id string) (*contracts.Dep
 type fakeCatalog struct{}
 
 func (fakeCatalog) Sync(context.Context, []string) error { return nil }
+
+func (f fakeCatalog) ResolveMcpAtRef(ctx context.Context, repoID, mcpID, _ string) (*contracts.CatalogMcp, error) {
+	return f.FindMcp(ctx, repoID, mcpID)
+}
 
 func (fakeCatalog) FindMcp(_ context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error) {
 	if repoID == "repo-1" && mcpID == "svc-1" {

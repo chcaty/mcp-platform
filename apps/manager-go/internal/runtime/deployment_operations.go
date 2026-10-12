@@ -35,18 +35,28 @@ func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (
 	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
-	// Sync before resolving the entry: the scan may predate the commit the
-	// operator just pushed, and a repository that was never synced reports the
-	// MCP as missing rather than stale. Mirrors the TypeScript deploy().
-	if err := m.catalog.Sync(ctx, []string{options.RepoID}); err != nil {
-		return nil, err
-	}
-	entry, err := m.catalog.FindMcp(ctx, options.RepoID, options.McpID)
-	if err != nil {
-		return nil, err
+	entry := options.Manifest
+	if entry == nil {
+		// Direct deployments use the current repository. A build pipeline supplies
+		// its scanned manifest so a branch move cannot change the runtime spec
+		// after the image was built.
+		if err := m.catalog.Sync(ctx, []string{options.RepoID}); err != nil {
+			return nil, err
+		}
+		var err error
+		entry, err = m.catalog.FindMcp(ctx, options.RepoID, options.McpID)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if entry == nil {
 		return nil, fmt.Errorf("MCP \"%s\" was not found in repository \"%s\"", options.McpID, options.RepoID)
+	}
+	if options.Manifest != nil && (entry.RepoID != options.RepoID || entry.ID != options.McpID || entry.Commit == "") {
+		return nil, fmt.Errorf("deployment manifest does not match %s/%s or has no commit", options.RepoID, options.McpID)
+	}
+	if options.Digest != "" && !validManifestDigest(options.Digest) {
+		return nil, fmt.Errorf("deployment image digest is invalid")
 	}
 	if options.DeployID != "" && !deploymentIDPattern.MatchString(options.DeployID) {
 		return nil, fmt.Errorf("Invalid deployment id \"%s\"", options.DeployID)
@@ -79,6 +89,7 @@ func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (
 			RepoID:         options.RepoID,
 			McpID:          options.McpID,
 			Image:          image,
+			Digest:         options.Digest,
 			ManifestCommit: entry.Commit,
 			Driver:         m.driver.Kind(),
 			Namespace:      namespace,
