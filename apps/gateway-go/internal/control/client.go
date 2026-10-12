@@ -212,9 +212,13 @@ func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.Route
 	slog.Info("SSE snapshot stream connected", "since", since)
 
 	scanner := bufio.NewScanner(resp.Body)
-	scanner.Buffer(make([]byte, 0, 1<<20), 16<<20) // up to 16MB per event
+	scanner.Buffer(make([]byte, 0, 1<<20), 16<<20)
+	scanner.Split(scanSSELine)
 
 	var eventType string
+	var dataLines []string
+	dataBytes := 0
+	firstLine := true
 	for {
 		// Only waiting for wire data counts as idle; a slow apply callback does
 		// not consume the heartbeat budget. Cancellation unblocks Body.Read.
@@ -226,10 +230,39 @@ func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.Route
 		}
 		c.lastContact.Store(time.Now().UnixNano())
 		line := scanner.Text()
+		if firstLine {
+			line = strings.TrimPrefix(line, "\ufeff")
+			firstLine = false
+		}
 
 		if line == "" {
-			// Empty line = end of event. Process it.
+			// SSE dispatches only at a blank line; multiple data fields form one
+			// payload with newlines between them.
+			if len(dataLines) > 0 {
+				data := strings.Join(dataLines, "\n")
+				switch eventType {
+				case "snapshot", "":
+					if err := c.handleSnapshotData(data, onSnapshot); err != nil {
+						slog.Error("failed to process SSE snapshot", "error", err)
+					}
+				case "ping":
+					var confirmation struct {
+						Revision int64  `json:"revision"`
+						Checksum string `json:"checksumSha256"`
+					}
+					if json.Unmarshal([]byte(data), &confirmation) == nil {
+						c.confirmAppliedPolicy(confirmation.Revision, confirmation.Checksum)
+					}
+				default:
+					slog.Debug("unknown SSE event type", "type", eventType)
+				}
+			}
 			eventType = ""
+			dataLines = nil
+			dataBytes = 0
+			continue
+		}
+		if strings.HasPrefix(line, ":") {
 			continue
 		}
 
@@ -238,25 +271,19 @@ func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.Route
 			continue
 		}
 
-		if strings.HasPrefix(line, "data:") {
-			data := strings.TrimSpace(line[5:])
-
-			switch eventType {
-			case "snapshot", "":
-				if err := c.handleSnapshotData(data, onSnapshot); err != nil {
-					slog.Error("failed to process SSE snapshot", "error", err)
-				}
-			case "ping":
-				var confirmation struct {
-					Revision int64  `json:"revision"`
-					Checksum string `json:"checksumSha256"`
-				}
-				if json.Unmarshal([]byte(data), &confirmation) == nil {
-					c.confirmAppliedPolicy(confirmation.Revision, confirmation.Checksum)
-				}
-			default:
-				slog.Debug("unknown SSE event type", "type", eventType)
+		if line == "data" || strings.HasPrefix(line, "data:") {
+			data := ""
+			if strings.HasPrefix(line, "data:") {
+				data = line[5:]
 			}
+			if strings.HasPrefix(data, " ") {
+				data = data[1:]
+			}
+			dataBytes += len(data) + 1
+			if dataBytes > 16<<20 {
+				return fmt.Errorf("SSE event exceeds 16 MiB")
+			}
+			dataLines = append(dataLines, data)
 		}
 	}
 
@@ -264,6 +291,29 @@ func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.Route
 		return fmt.Errorf("SSE read: %w", err)
 	}
 	return fmt.Errorf("SSE stream ended")
+}
+
+// scanSSELine accepts LF, CRLF and bare CR line endings. Scanner's default
+// ScanLines does not split on bare CR, which is valid in event streams.
+func scanSSELine(data []byte, atEOF bool) (int, []byte, error) {
+	for i, b := range data {
+		switch b {
+		case '\n':
+			return i + 1, data[:i], nil
+		case '\r':
+			if i+1 < len(data) && data[i+1] == '\n' {
+				return i + 2, data[:i], nil
+			}
+			if i+1 < len(data) || atEOF {
+				return i + 1, data[:i], nil
+			}
+			return 0, nil, nil
+		}
+	}
+	if atEOF && len(data) > 0 {
+		return len(data), data, nil
+	}
+	return 0, nil, nil
 }
 
 func (c *Client) handleSnapshotData(data string, onSnapshot func(*contracts.RoutesDocument) error) error {

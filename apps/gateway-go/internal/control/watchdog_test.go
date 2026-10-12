@@ -9,9 +9,33 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestSSECombinesMultilineSnapshotAtEventBoundary(t *testing.T) {
+	snapshot := snapshotFor(t, 7)
+	encoded, err := json.MarshalIndent(snapshot, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "\ufeffevent: snapshot\r\n")
+		for _, line := range strings.Split(string(encoded), "\n") {
+			fmt.Fprintf(w, "data: %s\r\n", line)
+		}
+		fmt.Fprint(w, "\r\n")
+	}))
+	defer server.Close()
+	client := NewClient(server.URL, filepath.Join(t.TempDir(), "lkg.json"), "test", "", time.Second)
+	called := 0
+	_ = client.streamSSE(t.Context(), func(*contracts.RoutesDocument) error { called++; return nil })
+	if called != 1 || client.CurrentRevision() != 7 {
+		t.Fatalf("multiline event applied %d times at revision %d", called, client.CurrentRevision())
+	}
+}
 
 func TestSSEWatchdogBoundsHeadersAndIdleBody(t *testing.T) {
 	for _, headers := range []bool{false, true} {
