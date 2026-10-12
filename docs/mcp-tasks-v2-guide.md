@@ -169,6 +169,11 @@ runtime:
 
 下游 MCP 无需实现订阅端点；继续正确实现 `tasks/get` 即可。
 
+启用 Gateway `/metrics` 后，可观察本副本的 `mcp_task_listen_active`、
+`mcp_task_listen_reads_total`、`mcp_task_listen_read_errors_total` 和
+`mcp_task_listen_rejected_total`。先看读取速率、错误和流数是否接近上限，
+再决定是否为高负载部署引入状态变更通知；跨副本状态仍需共享存储作为恢复依据。
+
 ## 7. 排查
 
 | 现象 | 多半是 |

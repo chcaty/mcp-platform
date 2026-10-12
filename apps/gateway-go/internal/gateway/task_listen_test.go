@@ -74,7 +74,16 @@ func taskListenFrames(t *testing.T, body string) []map[string]any {
 }
 
 func TestTaskListenAcknowledgesThenPushesCompleteSnapshot(t *testing.T) {
-	h := &Handler{tasks: TaskOptions{Tokens: routing.NewTokenCodec([]string{"key"})}}
+	var observed atomic.Int32
+	h := &Handler{tasks: TaskOptions{
+		Tokens: routing.NewTokenCodec([]string{"key"}),
+		OnListenRead: func(failed bool) {
+			if failed {
+				t.Error("successful task read reported as failed")
+			}
+			observed.Add(1)
+		},
+	}}
 	var reads atomic.Int32
 	h.taskHandler = func(_ context.Context, _ []byte, _ *contracts.UserContext, _ string) []byte {
 		status := "working"
@@ -124,6 +133,9 @@ func TestTaskListenAcknowledgesThenPushesCompleteSnapshot(t *testing.T) {
 	if frames[3]["params"].(map[string]any)["status"] != "completed" ||
 		frames[3]["params"].(map[string]any)["result"] == nil {
 		t.Fatalf("terminal result missing: %#v", frames[3])
+	}
+	if observed.Load() != reads.Load() {
+		t.Fatalf("observed %d of %d task reads", observed.Load(), reads.Load())
 	}
 }
 

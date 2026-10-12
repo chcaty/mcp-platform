@@ -58,6 +58,8 @@ type TaskOptions struct {
 	ReleasePod func(serverID, podID string)
 	// AcquireListen limits long-lived task streams across routing generations.
 	AcquireListen func() (release func(), ok bool)
+	// OnListenRead counts task status reads made by subscriptions.
+	OnListenRead func(failed bool)
 	// ListenStop ends streams before HTTP shutdown drains active requests.
 	ListenStop <-chan struct{}
 	// PolicyStop ends streams when their pinned authorization view is replaced.

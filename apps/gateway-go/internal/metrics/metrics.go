@@ -56,6 +56,15 @@ type Input struct {
 	// series, which is what GATEWAY_ADMISSION_MODE=off wants: emitting a mode
 	// gauge would claim protection that is not in force.
 	Admission *AdmissionMetrics
+	// TaskListen is local subscription pressure and downstream read volume.
+	TaskListen *TaskListenMetrics
+}
+
+type TaskListenMetrics struct {
+	Active     int64
+	Reads      uint64
+	ReadErrors uint64
+	Rejected   uint64
 }
 
 // AdmissionMetrics is the admission-control state a dashboard reads.
@@ -89,6 +98,22 @@ func Render(input *Input) string {
 		"# TYPE mcp_gateway_task_store_enabled gauge",
 		"mcp_gateway_task_store_enabled "+boolValue(input.TaskStoreEnabled),
 	)
+	if listen := input.TaskListen; listen != nil {
+		lines = append(lines,
+			"# HELP mcp_task_listen_active Active task subscription streams on this Gateway.",
+			"# TYPE mcp_task_listen_active gauge",
+			fmt.Sprintf("mcp_task_listen_active %d", listen.Active),
+			"# HELP mcp_task_listen_reads_total Task status reads made for subscriptions.",
+			"# TYPE mcp_task_listen_reads_total counter",
+			fmt.Sprintf("mcp_task_listen_reads_total %d", listen.Reads),
+			"# HELP mcp_task_listen_read_errors_total Failed task status reads made for subscriptions.",
+			"# TYPE mcp_task_listen_read_errors_total counter",
+			fmt.Sprintf("mcp_task_listen_read_errors_total %d", listen.ReadErrors),
+			"# HELP mcp_task_listen_rejected_total Task subscriptions rejected at the stream limit.",
+			"# TYPE mcp_task_listen_rejected_total counter",
+			fmt.Sprintf("mcp_task_listen_rejected_total %d", listen.Rejected),
+		)
+	}
 
 	if input.Revision != "" {
 		// The revision itself is a label and both series carry the value 1: a

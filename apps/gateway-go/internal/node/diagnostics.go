@@ -147,6 +147,12 @@ func (n *Node) serveMetrics(ctx context.Context, w http.ResponseWriter) {
 		TaskStoreEnabled:    tasks != nil,
 		TaskCountsAvailable: countsAvailable,
 		Revision:            fmt.Sprintf("%d", n.controlClient.CurrentRevision()),
+		TaskListen: &metrics.TaskListenMetrics{
+			Active:     n.root().taskListenActive.Load(),
+			Reads:      n.root().taskListenReads.Load(),
+			ReadErrors: n.root().taskListenReadErrors.Load(),
+			Rejected:   n.root().taskListenRejected.Load(),
+		},
 	}
 	// The admission series appear only while admission control is enabled, so a
 	// dashboard can tell "off" from "observing" (which admits but counts) from

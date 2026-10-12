@@ -82,6 +82,9 @@ func (h *Handler) serveTaskListen(
 	initial := make([]map[string]any, 0, len(ids))
 	for _, id := range ids {
 		snapshot, issue := h.taskListenSnapshot(r.Context(), params, user, requestID, serverID, id)
+		if h.tasks.OnListenRead != nil {
+			h.tasks.OnListenRead(issue != nil)
+		}
 		if issue != nil {
 			h.auditTaskListen(requestID, user, false, time.Since(started), issue.message)
 			h.writeErrorData(w, issue.code, issue.message, listenID, issue.data)
@@ -171,6 +174,9 @@ func (h *Handler) serveTaskListen(
 					continue
 				}
 				snapshot, issue := h.taskListenSnapshot(r.Context(), params, user, requestID, serverID, active[i].id)
+				if h.tasks.OnListenRead != nil {
+					h.tasks.OnListenRead(issue != nil)
+				}
 				if issue != nil {
 					return true // The client can recover the latest state with tasks/get.
 				}
