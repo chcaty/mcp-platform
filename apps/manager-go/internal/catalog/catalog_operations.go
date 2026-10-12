@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"reflect"
 	"sort"
 
 	"github.com/mcp-platform/contracts"
@@ -57,6 +58,16 @@ func (s *Service) syncAndStore(ctx context.Context, spec contracts.RepositorySpe
 		slog.Warn("catalog repository sync failed", "repoId", spec.ID, "error", entry.Error)
 	}
 	_, err := s.mutate(ctx, func(document *CatalogDocument) error {
+		if entry.Error != "" {
+			previous, ok := document.Checkouts[spec.ID]
+			if ok && previous.Checkout != nil && previous.Checkout.Commit != "" && reflect.DeepEqual(previous.Spec, spec) {
+				// A transient Git failure must not erase the last successfully
+				// scanned services. The error still reports the failed refresh.
+				previous.Error = entry.Error
+				document.Checkouts[spec.ID] = previous
+				return nil
+			}
+		}
 		document.Checkouts[spec.ID] = entry
 		return nil
 	})

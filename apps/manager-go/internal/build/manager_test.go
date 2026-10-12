@@ -370,6 +370,29 @@ func TestTriggerKeepsExplicitRef(t *testing.T) {
 	}
 }
 
+func TestBuildRejectsStaleCatalogAfterSyncFailure(t *testing.T) {
+	ctx := context.Background()
+	catalog := newFakeCatalog()
+	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "old-commit", ImageRepository: "registry.test/mcp"}
+	catalog.repositories["repo"] = &contracts.CatalogEntryView{
+		Spec:     contracts.RepositorySpec{ID: "repo", Ref: "main"},
+		Checkout: &contracts.RepositoryCheckout{Commit: "old-commit", Error: "Git is offline"},
+	}
+	executor := &fakeExecutor{}
+	manager := NewManager(ManagerOptions{Store: newBuildStore(t), Catalog: catalog, Executor: executor, LogDirectory: t.TempDir()})
+	job, err := manager.Trigger(ctx, "repo", "mcp", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForBuildCondition(t, "stale build rejection", func() bool {
+		current, err := manager.Job(ctx, job.ID)
+		return err == nil && current != nil && current.Phase == contracts.BuildFailed
+	})
+	if len(executor.inputs()) != 0 {
+		t.Fatal("build used stale catalog after a failed refresh")
+	}
+}
+
 func TestSshKeyRepositoryDoesNotForwardStoredSecretRef(t *testing.T) {
 	ctx := context.Background()
 	catalog := newFakeCatalog()

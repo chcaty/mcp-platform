@@ -16,10 +16,11 @@ import (
 
 // dmFakeCatalog is an in-memory CatalogLookup for the deployment manager tests.
 type dmFakeCatalog struct {
-	mcps      map[string]*contracts.CatalogMcp
-	checkouts map[string]string
-	synced    []string
-	syncErr   error
+	mcps          map[string]*contracts.CatalogMcp
+	checkouts     map[string]string
+	synced        []string
+	syncErr       error
+	checkoutError string
 }
 
 func newDMFakeCatalog(mcps ...*contracts.CatalogMcp) *dmFakeCatalog {
@@ -61,7 +62,7 @@ func (c *dmFakeCatalog) Get(_ context.Context, repoID string) (*contracts.Catalo
 	}
 	return &contracts.CatalogEntryView{
 		Spec:     contracts.RepositorySpec{ID: repoID},
-		Checkout: &contracts.RepositoryCheckout{Directory: directory},
+		Checkout: &contracts.RepositoryCheckout{Directory: directory, Error: c.checkoutError},
 	}, nil
 }
 
@@ -1019,6 +1020,19 @@ func TestDeploySyncsTheRepositoryFirst(t *testing.T) {
 	}
 	if len(catalog.synced) != 1 || catalog.synced[0] != "repo" {
 		t.Fatalf("synced = %v, want the deployed repository", catalog.synced)
+	}
+}
+
+func TestDirectDeployRejectsStaleCatalogAfterSyncFailure(t *testing.T) {
+	catalog := dmSingleEndpointCatalog()
+	catalog.checkoutError = "Git is offline"
+	driver := &dmFakeDriver{}
+	manager := newDMTestManager(t, catalog, driver)
+	if _, err := manager.Deploy(context.Background(), DeployOptions{RepoID: "repo", McpID: "weather", Tag: "old"}); err == nil {
+		t.Fatal("direct deployment used the last good manifest after sync failed")
+	}
+	if deploys, _ := driver.calls(); deploys != 0 {
+		t.Fatalf("driver was called %d times", deploys)
 	}
 }
 

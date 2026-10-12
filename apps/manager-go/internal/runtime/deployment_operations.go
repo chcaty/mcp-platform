@@ -43,7 +43,13 @@ func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (
 		if err := m.catalog.Sync(ctx, []string{options.RepoID}); err != nil {
 			return nil, err
 		}
-		var err error
+		view, err := m.catalog.Get(ctx, options.RepoID)
+		if err != nil {
+			return nil, err
+		}
+		if view != nil && view.Checkout != nil && view.Checkout.Error != "" {
+			return nil, fmt.Errorf("repository %q sync failed: %s", options.RepoID, view.Checkout.Error)
+		}
 		entry, err = m.catalog.FindMcp(ctx, options.RepoID, options.McpID)
 		if err != nil {
 			return nil, err

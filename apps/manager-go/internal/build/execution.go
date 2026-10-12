@@ -84,6 +84,9 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 	if repository == nil {
 		return fmt.Errorf("repository %q was not found", job.RepoID)
 	}
+	if job.Ref == "" && repository.Checkout != nil && repository.Checkout.Error != "" {
+		return fmt.Errorf("repository %q sync failed: %s", job.RepoID, repository.Checkout.Error)
+	}
 	// An ssh-key repository pulls with a platform-managed key, so its stored
 	// secretRef is ignored and must not be forwarded; the runtime executor
 	// resolves the platform key itself. https-token still needs the stored ref.
