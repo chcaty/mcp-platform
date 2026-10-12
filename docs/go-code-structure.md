@@ -35,6 +35,7 @@ Tasks 的 schema 在 `go-mcp-tasks/internal/taskwire` 中，Apps 的 schema 在 
 - `internal/platform/job_queue.go`：`JobQueue` 统一持有排队 id、活跃 drain 计数与并发上限（一把锁），并提供"取槽 → 逐条弹出 → 在空队列判定同一把锁下释放槽位"的 drain 循环；构建管理器与流水线管理器各自只提供"这条 id 该不该跑"的 handler，两者不再各有一份记账实现。
 - `internal/control/control_api_repositories.go`：仓库与仓库 SSH 密钥 HTTP 接口。
 - `control_api_auth_middleware.go` 负责管理会话鉴权、角色与服务范围；`control_api_auth.go` 负责登录、首次设置、登出和 Cookie；`control_api_accounts.go` 负责账号 CRUD。认证策略与 HTTP 响应的边界由账号域限流器和控制 API 适配函数连接。
+- `control_api.go` 注册每条路由时同时声明公开、登录、管理员、仓库写入或服务范围访问级别；认证中间件读取同一 ServeMux 的匹配模式，不再另写一套管理员路径前缀表。
 - `control_api_http.go` 负责 JSON 响应、方法校验和恢复处理；`control_api_request.go` 负责请求体限制、JSON 解码、查询参数和请求标识。Console 接口的 400/413 行为仍与内部控制接口分开。
 - `internal/control/control_api_builds.go`：构建与构建日志 HTTP 接口。
 - `internal/control/control_api_deployments.go`：部署操作与部署日志 HTTP 接口。

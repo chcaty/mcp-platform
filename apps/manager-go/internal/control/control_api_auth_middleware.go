@@ -12,42 +12,78 @@ const apiSessionCookie = "mcp_platform_session"
 
 type accountContextKey struct{}
 
+type apiRouteAccess uint8
+
+const (
+	apiSignedIn apiRouteAccess = iota
+	apiPublic
+	apiAdmin
+	apiAdminOnWrite
+	apiScopedServer
+)
+
+// registerRoute keeps the endpoint and its access policy in one declaration.
+func (api *ControlAPI) registerRoute(access apiRouteAccess, pattern string, handler http.HandlerFunc) {
+	api.route.HandleFunc(pattern, handler)
+	api.routeAccess[pattern] = access
+}
+
 func (api *ControlAPI) apiAuthenticate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		public := r.URL.Path == "/health" || r.URL.Path == "/api/auth/status" || r.URL.Path == "/api/auth/setup" || r.URL.Path == "/api/auth/login"
-		if api.accounts == nil || public {
-			next.ServeHTTP(w, r)
-			return
+		_, pattern := api.route.Handler(r)
+		request, ok := api.authorizeRequest(w, r, api.routeAccess[pattern])
+		if ok {
+			next.ServeHTTP(w, request)
 		}
-		cookie, err := r.Cookie(apiSessionCookie)
-		if err != nil {
-			apiError(w, http.StatusUnauthorized, "Authentication required")
-			return
-		}
-		account, err := api.accounts.Authenticate(r.Context(), cookie.Value)
-		if err != nil {
-			api.logger.Error("management account lookup failed", "error", err)
-			apiError(w, http.StatusInternalServerError, "Account service is unavailable")
-			return
-		}
-		if account == nil {
-			api.clearCookie(w, r)
-			apiError(w, http.StatusUnauthorized, "Authentication required")
-			return
-		}
-		r = r.WithContext(context.WithValue(r.Context(), accountContextKey{}, account))
-		if !account.IsAdmin() && adminOnlyRequest(r) {
-			apiError(w, http.StatusForbidden, "Administrator permission required")
-			return
-		}
-		if !account.IsAdmin() {
-			if id := scopedServerID(r.URL.Path); id != "" && !api.allowsServer(r, id) {
-				apiError(w, http.StatusNotFound, "Unknown MCP server")
-				return
-			}
-		}
-		next.ServeHTTP(w, r)
 	})
+}
+
+func (api *ControlAPI) authorizeRequest(w http.ResponseWriter, r *http.Request, access apiRouteAccess) (*http.Request, bool) {
+	if api.accounts == nil || access == apiPublic {
+		return r, true
+	}
+	cookie, err := r.Cookie(apiSessionCookie)
+	if err != nil {
+		apiError(w, http.StatusUnauthorized, "Authentication required")
+		return nil, false
+	}
+	account, err := api.accounts.Authenticate(r.Context(), cookie.Value)
+	if err != nil {
+		api.logger.Error("management account lookup failed", "error", err)
+		apiError(w, http.StatusInternalServerError, "Account service is unavailable")
+		return nil, false
+	}
+	if account == nil {
+		api.clearCookie(w, r)
+		apiError(w, http.StatusUnauthorized, "Authentication required")
+		return nil, false
+	}
+	r = r.WithContext(context.WithValue(r.Context(), accountContextKey{}, account))
+	if !account.IsAdmin() && (access == apiAdmin || access == apiAdminOnWrite && r.Method != http.MethodGet) {
+		apiError(w, http.StatusForbidden, "Administrator permission required")
+		return nil, false
+	}
+	if !account.IsAdmin() && access == apiScopedServer {
+		id := scopedServerID(r.URL.Path)
+		if id != "" && !api.allowsServer(r, id) {
+			apiError(w, http.StatusNotFound, "Unknown MCP server")
+			return nil, false
+		}
+	}
+	return r, true
+}
+
+func scopedServerID(path string) string {
+	for _, prefix := range []string{"/api/servers/", "/api/playground/"} {
+		if strings.HasPrefix(path, prefix) {
+			rest := strings.TrimPrefix(path, prefix)
+			if i := strings.Index(rest, "/"); i >= 0 {
+				return rest[:i]
+			}
+			return rest
+		}
+	}
+	return ""
 }
 func (api *ControlAPI) currentAccount(r *http.Request) *accounts.Account {
 	a, _ := r.Context().Value(accountContextKey{}).(*accounts.Account)
@@ -86,35 +122,6 @@ func (api *ControlAPI) requireMCP(w http.ResponseWriter, r *http.Request, id str
 	apiError(w, http.StatusForbidden, "This account is not assigned to MCP "+id)
 	return false
 }
-func adminOnlyRequest(r *http.Request) bool {
-	p := r.URL.Path
-	if strings.HasPrefix(p, "/api/accounts") || p == "/api/access-grants" || p == "/api/audit" || p == "/api/external-servers" || strings.HasPrefix(p, "/api/tool-publications") {
-		return true
-	}
-	if strings.HasPrefix(p, "/api/repositories") && r.Method != http.MethodGet {
-		return true
-	}
-	if strings.HasPrefix(p, "/api/repositories/") && strings.HasSuffix(p, "/ssh-key") {
-		return true
-	}
-	if p == "/api/settings/ssh-public-key" || p == "/api/settings/infra-status" {
-		return true
-	}
-	return false
-}
-func scopedServerID(path string) string {
-	for _, prefix := range []string{"/api/servers/", "/api/playground/"} {
-		if strings.HasPrefix(path, prefix) {
-			rest := strings.TrimPrefix(path, prefix)
-			if i := strings.Index(rest, "/"); i >= 0 {
-				return rest[:i]
-			}
-			return rest
-		}
-	}
-	return ""
-}
-
 func (api *ControlAPI) allowsServer(r *http.Request, id string) bool {
 	if api.allowsMCP(r, id) {
 		return true

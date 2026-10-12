@@ -633,6 +633,23 @@ func TestStandaloneAccountsAuthenticateAndScopeTheControlAPI(t *testing.T) {
 	requireError(t, request(http.MethodGet, "/api/accounts", "", projectCookie), http.StatusForbidden, "Administrator permission required")
 	requireError(t, request(http.MethodGet, "/api/settings/infra-status", "", projectCookie), http.StatusForbidden, "Administrator permission required")
 	requireError(t, request(http.MethodGet, "/api/repositories/repo-1/ssh-key", "", projectCookie), http.StatusForbidden, "Administrator permission required")
+	for _, test := range []struct {
+		name, method, path string
+		status             int
+		message            string
+	}{
+		{"repository write", http.MethodPut, "/api/repositories/repo-1", http.StatusForbidden, "Administrator permission required"},
+		{"repository sync", http.MethodPost, "/api/repositories/repo-1/sync", http.StatusForbidden, "Administrator permission required"},
+		{"publication", http.MethodGet, "/api/tool-publications", http.StatusForbidden, "Administrator permission required"},
+		{"playground scope", http.MethodPost, "/api/playground/offdemo/tools/demo/call", http.StatusNotFound, "Unknown MCP server"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			requireError(t, request(test.method, test.path, "", projectCookie), test.status, test.message)
+		})
+	}
+	requireError(t, request(http.MethodGet, "/api/repositories/repo-1/sync", "", projectCookie), http.StatusMethodNotAllowed, "Method not allowed")
+	requireError(t, request(http.MethodGet, "/api/unknown", "", projectCookie), http.StatusNotFound, "Not found")
+	requireError(t, request(http.MethodGet, "/api/unknown", "", nil), http.StatusUnauthorized, "Authentication required")
 	requireError(t, request(http.MethodPost, "/api/deployments", `{"repoId":"repo-1","mcpId":"demo","tag":"latest","id":"dep-1"}`, projectCookie), http.StatusForbidden, "This account is not assigned to MCP svc-1")
 	requireError(t, request(http.MethodPost, "/api/pipelines", `{"repoId":"repo-1","mcpId":"demo","id":"dep-1"}`, projectCookie), http.StatusForbidden, "This account is not assigned to MCP svc-1")
 	servers := decodeArray(t, request(http.MethodGet, "/api/servers", "", projectCookie))
