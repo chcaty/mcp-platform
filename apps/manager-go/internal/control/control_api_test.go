@@ -1362,6 +1362,7 @@ func TestLocalRuntimeConfigRoutes(t *testing.T) {
 func TestServerAndDeploymentDelete(t *testing.T) {
 	t.Run("deployment-delete-keeps-history", func(t *testing.T) {
 		fixture := newAPIFixture(t, false)
+		useFileConfig(t, fixture, filepath.Join(fixture.dir, "platform-config.json"))
 		recorder := do(t, fixture.api, http.MethodDelete, "/api/deployments/dep-1", "")
 		if recorder.Code != http.StatusOK {
 			t.Fatalf("status = %d, want 200 (body %q)", recorder.Code, recorder.Body.String())
@@ -1374,6 +1375,7 @@ func TestServerAndDeploymentDelete(t *testing.T) {
 
 	t.Run("server-delete-purges-deployment", func(t *testing.T) {
 		fixture := newAPIFixture(t, false)
+		useFileConfig(t, fixture, filepath.Join(fixture.dir, "platform-config.json"))
 		recorder := do(t, fixture.api, http.MethodDelete, "/api/servers/dep-1", "")
 		if recorder.Code != http.StatusOK {
 			t.Fatalf("status = %d, want 200 (body %q)", recorder.Code, recorder.Body.String())
@@ -1388,6 +1390,39 @@ func TestServerAndDeploymentDelete(t *testing.T) {
 			t.Fatalf("deployments = %#v, want empty after the purge", list)
 		}
 	})
+
+	t.Run("failed-config-write-does-not-delete-deployment", func(t *testing.T) {
+		fixture := newAPIFixture(t, false)
+		blockedParent := filepath.Join(fixture.dir, "blocked-parent")
+		configPath := filepath.Join(blockedParent, "platform-config.json")
+		useFileConfig(t, fixture, configPath)
+		if err := os.Remove(configPath); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(blockedParent); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(blockedParent, []byte("not a directory"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		response := do(t, fixture.api, http.MethodDelete, "/api/servers/dep-1", "")
+		if response.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want 500 (body %q)", response.Code, response.Body.String())
+		}
+		deployment, err := fixture.plane.Deployments().Get(t.Context(), "dep-1")
+		if err != nil || deployment == nil || deployment.State != seededDeployment().State {
+			t.Fatalf("deployment changed after failed config write: %+v, %v", deployment, err)
+		}
+	})
+}
+
+func useFileConfig(t *testing.T, fixture *apiFixture, path string) {
+	t.Helper()
+	config := database.NewFileConfigStore(path)
+	if _, err := config.Load(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	fixture.plane.options.Config = config
 }
 
 // --- SSH public key ------------------------------------------------------

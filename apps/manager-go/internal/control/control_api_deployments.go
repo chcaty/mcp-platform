@@ -194,6 +194,11 @@ func (api *ControlAPI) apiDeployment(w http.ResponseWriter, r *http.Request) {
 	// instance. Opt-in, because it destroys data the stopped record is otherwise
 	// kept for.
 	removal := api.apiRemoveDeployment(ctx, id, false, apiQueryBool(r.URL.Query(), "purgeStorage", false))
+	if removal.CleanupErr != nil {
+		api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "deployment.remove", ServerID: id, Failure: removal.CleanupErr})
+		apiError(w, http.StatusInternalServerError, removal.CleanupErr.Error())
+		return
+	}
 	if !removal.Removed {
 		apiError(w, http.StatusNotFound, "Unknown deployment")
 		return

@@ -47,23 +47,6 @@ func (api *ControlAPI) apiSyncDeploymentServers(ctx context.Context, deployment 
 	SweepDeploymentStaleEndpoints(ctx, registry, deployment, currentIDs)
 }
 
-// apiDeploymentRemoval is the outcome of tearing one server's deployment down.
-type apiDeploymentRemoval struct {
-	// Removed is false when no deployment record held the id.
-	Removed bool
-	// Purged reports whether the persisted record was forgotten.
-	Purged bool
-	// Deployment is the pre-removal record, for auditing.
-	Deployment *contracts.Deployment
-	// Err reports a failed instance teardown. The gateway registry and the
-	// persisted configuration are already clean in that case, so the caller
-	// reports the error instead of failing the whole removal. The deployment
-	// record is clean too — unless the failure happened while purging storage,
-	// where it is deliberately kept as `stopped` so the purge can be retried
-	// (Purged is false then).
-	Err error
-}
-
 // apiRemoveDeployment tears down the deployment behind a server id, mirroring
 // `removeDeploymentFor`:
 //
@@ -82,51 +65,11 @@ type apiDeploymentRemoval struct {
 // endpoint of a multi-endpoint MCP — is removed from the live registry and from
 // the persisted configuration, so a removed service cannot reappear as an
 // unreachable external entry.
-func (api *ControlAPI) apiRemoveDeployment(ctx context.Context, id string, purge, purgeStorage bool) apiDeploymentRemoval {
+func (api *ControlAPI) apiRemoveDeployment(ctx context.Context, id string, purge, purgeStorage bool) deploymentRemoval {
 	if api.plane == nil {
-		return apiDeploymentRemoval{}
+		return deploymentRemoval{CleanupErr: errors.New("control plane is unavailable")}
 	}
-	deployments := api.plane.Deployments()
-	if deployments == nil {
-		return apiDeploymentRemoval{}
-	}
-	existing, err := deployments.FindByServerID(ctx, id)
-	if err != nil || existing == nil {
-		return apiDeploymentRemoval{}
-	}
-	serverIDs := DeploymentServerIDs(existing)
-	var deployment *contracts.Deployment
-	var removeErr error
-	if purge {
-		deployment, removeErr = deployments.Forget(ctx, existing.ID, purgeStorage)
-	} else {
-		deployment, removeErr = deployments.Remove(ctx, existing.ID, purgeStorage)
-	}
-	if registry := api.plane.Registry(); registry != nil {
-		for _, serverID := range serverIDs {
-			_ = registry.Remove(ctx, serverID)
-		}
-	}
-	if store := api.plane.Config(); store != nil {
-		for _, serverID := range serverIDs {
-			_ = store.DeleteServer(ctx, serverID)
-		}
-	}
-	_ = api.apiPublish(ctx)
-	if deployment == nil {
-		deployment = existing
-	}
-	// Purged reports what happened to the record, not what was asked for: a
-	// storage purge that failed deliberately keeps the record as `stopped` (see
-	// runtime.DeploymentManager.Forget) so the retry can still resolve it, and the
-	// response must not claim the history is gone while it is still there.
-	purged := false
-	if purge {
-		if remaining, err := deployments.FindByServerID(ctx, existing.ID); err == nil && remaining == nil {
-			purged = true
-		}
-	}
-	return apiDeploymentRemoval{Removed: true, Purged: purged, Deployment: deployment, Err: removeErr}
+	return api.plane.removeDeploymentAndServers(ctx, id, purge, purgeStorage)
 }
 
 // HandlePipelineSettled runs the terminal-phase work for one pipeline.

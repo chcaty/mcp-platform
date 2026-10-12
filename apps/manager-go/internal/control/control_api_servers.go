@@ -155,14 +155,11 @@ func (api *ControlAPI) apiServerDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	purgeStorage := apiQueryBool(r.URL.Query(), "purgeStorage", false)
 	removal := api.apiRemoveDeployment(ctx, id, true, purgeStorage)
-	if registry := api.plane.Registry(); registry != nil {
-		_ = registry.Remove(ctx, id)
-	}
-	if store := api.plane.Config(); store != nil {
-		_ = store.DeleteServer(ctx, id)
-	}
-	if err := api.apiPublish(ctx); err != nil {
-		apiError(w, http.StatusInternalServerError, err.Error())
+	if removal.CleanupErr != nil {
+		api.apiAuditWrite(ctx, r, apiAuditEntry{
+			Action: "server.delete", ServerID: id, Failure: removal.CleanupErr,
+		})
+		apiError(w, http.StatusInternalServerError, removal.CleanupErr.Error())
 		return
 	}
 	target := "config"
