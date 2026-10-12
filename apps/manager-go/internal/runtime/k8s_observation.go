@@ -188,16 +188,6 @@ func (d *KubernetesDriver) clearPodsReadFailure(id string) bool {
 	return true
 }
 
-// conditionTrue reports whether a condition of the given type is True.
-func conditionTrue(conditions []appsv1.DeploymentCondition, conditionType appsv1.DeploymentConditionType) bool {
-	for _, condition := range conditions {
-		if condition.Type == conditionType {
-			return condition.Status == corev1.ConditionTrue
-		}
-	}
-	return false
-}
-
 // podsFromPodItems converts typed Pods into directly addressable replicas.
 //
 // Only replicas the Gateway can actually use are returned: a Ready, Running Pod

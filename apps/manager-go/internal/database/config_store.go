@@ -126,16 +126,6 @@ func cloneConfig(cfg *contracts.PlatformConfig) *contracts.PlatformConfig {
 	return normalizeConfig(&clone)
 }
 
-// mustMarshalConfig serialises a config that is always marshalable by
-// construction.
-func mustMarshalConfig(cfg *contracts.PlatformConfig) []byte {
-	data, err := json.Marshal(cfg)
-	if err != nil {
-		return []byte("{}")
-	}
-	return data
-}
-
 // normalizeConfig guarantees the collections a caller may write through are
 // non-nil.
 func normalizeConfig(cfg *contracts.PlatformConfig) *contracts.PlatformConfig {
