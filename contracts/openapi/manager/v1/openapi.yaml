@@ -230,6 +230,8 @@ components:
       $ref: ./schemas/mcp.yaml#/ToolDescriptor
     ResourceDescriptor:
       $ref: ./schemas/mcp.yaml#/ResourceDescriptor
+    ResourceTemplateDescriptor:
+      $ref: ./schemas/mcp.yaml#/ResourceTemplateDescriptor
     PromptDescriptor:
       $ref: ./schemas/mcp.yaml#/PromptDescriptor
     DownstreamAuthentication:

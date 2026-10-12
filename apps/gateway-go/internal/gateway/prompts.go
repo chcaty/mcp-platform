@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/mcp-platform/contracts"
@@ -27,6 +28,13 @@ func (h *Handler) handlePromptsList(w http.ResponseWriter, req *jsonRPCRequest, 
 		for _, p := range s.Prompts {
 			prompts = append(prompts, downstreamDescriptor(p.Descriptor, p))
 		}
+	}
+	if len(servers) > 1 {
+		sort.SliceStable(prompts, func(i, j int) bool {
+			left, _ := prompts[i]["name"].(string)
+			right, _ := prompts[j]["name"].(string)
+			return left < right
+		})
 	}
 	h.writeResult(w, req.ID, map[string]any{"prompts": prompts})
 	h.auditWrite(requestID, user, "prompt.list", serverID, true, time.Since(started), "")

@@ -174,6 +174,8 @@ func (h *Handler) serveBusinessMCP(w http.ResponseWriter, r *http.Request, user 
 		h.handleTasksListV1(w, r, &rpcReq, user, requestID, serverID)
 	case "resources/list":
 		h.handleResourcesList(w, &rpcReq, user, requestID, serverID, started)
+	case "resources/templates/list":
+		h.handleResourceTemplatesList(w, &rpcReq, user, requestID, serverID, started)
 	case "resources/read":
 		h.handleResourcesRead(w, r, &rpcReq, user, requestID, serverID, started)
 	case "prompts/list":

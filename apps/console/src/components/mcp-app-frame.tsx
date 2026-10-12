@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { CallToolResult, Prompt as McpPrompt, ReadResourceResult, Resource as McpResource, Tool as McpTool } from "@modelcontextprotocol/client";
+import type { CallToolResult, Prompt as McpPrompt, ReadResourceResult, Resource as McpResource, ResourceTemplateType as McpResourceTemplate, Tool as McpTool } from "@modelcontextprotocol/client";
 import {
   AppBridge, McpUiResourceMetaSchema, McpUiToolMetaSchema, PostMessageTransport, buildAllowAttribute,
   type McpUiDisplayMode, type McpUiHostContext, type McpUiResourceCsp, type McpUiResourceMeta,
@@ -220,7 +220,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       });
     };
     bridge.onlistresources = async () => ({ resources: server.resources as unknown as McpResource[] });
-    bridge.onlistresourcetemplates = async () => ({ resourceTemplates: [] });
+    bridge.onlistresourcetemplates = async () => ({ resourceTemplates: (server.resourceTemplates ?? []) as McpResourceTemplate[] });
     bridge.onreadresource = async (params) => api<ReadResourceResult>(`/api/playground/${encodeURIComponent(server.id)}/resources/read`, {
       method: "POST", body: JSON.stringify({ uri: params.uri, _meta: params._meta }),
     });

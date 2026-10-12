@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/mcpmeta"
 	"github.com/mcp-platform/gateway/internal/registry"
+	"github.com/yosida95/uritemplate/v3"
 )
 
 // rememberLinkedResources records the owner of every `resource_link` a tool
@@ -59,8 +61,33 @@ func (h *Handler) handleResourcesList(w http.ResponseWriter, req *jsonRPCRequest
 			resources = append(resources, downstreamDescriptor(res.Descriptor, res))
 		}
 	}
+	if len(servers) > 1 {
+		sort.SliceStable(resources, func(i, j int) bool {
+			left, _ := resources[i]["uri"].(string)
+			right, _ := resources[j]["uri"].(string)
+			return left < right
+		})
+	}
 	h.writeResult(w, req.ID, map[string]any{"resources": resources})
 	h.auditWrite(requestID, user, "resource.list", serverID, true, time.Since(started), "")
+}
+
+func (h *Handler) handleResourceTemplatesList(w http.ResponseWriter, req *jsonRPCRequest, user *contracts.UserContext, requestID, serverID string, started time.Time) {
+	templates := make([]map[string]any, 0)
+	if h.publication == nil {
+		for _, server := range h.visibleServers(user, serverID) {
+			for _, template := range server.ResourceTemplates {
+				templates = append(templates, downstreamDescriptor(template.Descriptor, template))
+			}
+		}
+	}
+	sort.SliceStable(templates, func(i, j int) bool {
+		left, _ := templates[i]["uriTemplate"].(string)
+		right, _ := templates[j]["uriTemplate"].(string)
+		return left < right
+	})
+	h.writeResult(w, req.ID, map[string]any{"resourceTemplates": templates})
+	h.auditWrite(requestID, user, "resource.templates.list", serverID, true, time.Since(started), "")
 }
 
 func (h *Handler) handleResourcesRead(w http.ResponseWriter, httpReq *http.Request, req *jsonRPCRequest, user *contracts.UserContext, requestID, serverID string, started time.Time) {
@@ -147,6 +174,17 @@ func (h *Handler) resolveResourceOwner(user *contracts.UserContext, filterServer
 		}
 	}
 	// Only an exact miss may fall back to another version of an App URI.
+	if len(candidates) == 0 {
+		for _, server := range visible {
+			for _, resource := range server.ResourceTemplates {
+				template, err := uritemplate.New(resource.URITemplate)
+				if err == nil && template.Match(uri) != nil {
+					candidates = append(candidates, server)
+					break
+				}
+			}
+		}
+	}
 	if len(candidates) == 0 {
 		base := contracts.AppBaseURI(uri)
 		if base != uri {

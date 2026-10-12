@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -261,6 +262,7 @@ func (r *Registry) Reload(ctx context.Context, id string, config RouteConfig) er
 	entry.snapshot.Autoscaling = config.Autoscaling
 	entry.snapshot.Tools = nil
 	entry.snapshot.Resources = nil
+	entry.snapshot.ResourceTemplates = nil
 	entry.snapshot.Prompts = nil
 	entry.snapshot.Protocol = nil
 	entry.connections = newConns
@@ -366,6 +368,7 @@ func (r *Registry) List() []ServerSnapshot {
 	for _, entry := range r.servers {
 		result = append(result, entry.snapshot)
 	}
+	sort.Slice(result, func(i, j int) bool { return result[i].ID < result[j].ID })
 	return result
 }
 

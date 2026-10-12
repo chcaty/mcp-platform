@@ -39,6 +39,7 @@ type fakeDownstream struct {
 	// knobs, guarded by mu
 	tools     []map[string]any
 	resources []map[string]any
+	templates []map[string]any
 	prompts   []map[string]any
 	toolCall  func(params map[string]any) map[string]any
 	dead      bool
@@ -72,6 +73,12 @@ func (f *fakeDownstream) setResources(resources []map[string]any) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.resources = resources
+}
+
+func (f *fakeDownstream) setTemplates(templates []map[string]any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.templates = templates
 }
 
 // setPrompts replaces the advertised prompt list.
@@ -143,7 +150,7 @@ func (f *fakeDownstream) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	tools, resources, prompts := f.tools, f.resources, f.prompts
+	tools, resources, templates, prompts := f.tools, f.resources, f.templates, f.prompts
 	toolCall := f.toolCall
 	f.calls = append(f.calls, downstreamCall{Method: rpc.Method, Params: rpc.Params})
 	f.mu.Unlock()
@@ -166,6 +173,8 @@ func (f *fakeDownstream) handle(w http.ResponseWriter, r *http.Request) {
 		respond(map[string]any{"tools": tools})
 	case "resources/list":
 		respond(map[string]any{"resources": resources})
+	case "resources/templates/list":
+		respond(map[string]any{"resourceTemplates": templates})
 	case "prompts/list":
 		respond(map[string]any{"prompts": prompts})
 	case "tools/call":

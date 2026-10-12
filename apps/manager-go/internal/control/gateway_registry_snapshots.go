@@ -23,14 +23,15 @@ const (
 // ServerSnapshot is the Manager's view of one gateway route. It is the
 // Manager-side snapshot type the whole control plane passes around.
 type ServerSnapshot struct {
-	ID        string                            `json:"id"`
-	Config    contracts.McpServerConfig         `json:"config"`
-	Status    ServerStatus                      `json:"status"`
-	Error     string                            `json:"error,omitempty"`
-	Tools     []mcpclient.Tool                  `json:"tools"`
-	Resources []mcpclient.Resource              `json:"resources"`
-	Prompts   []mcpclient.Prompt                `json:"prompts"`
-	Protocol  *contracts.McpProtocolDiagnostics `json:"protocol,omitempty"`
+	ID                string                            `json:"id"`
+	Config            contracts.McpServerConfig         `json:"config"`
+	Status            ServerStatus                      `json:"status"`
+	Error             string                            `json:"error,omitempty"`
+	Tools             []mcpclient.Tool                  `json:"tools"`
+	Resources         []mcpclient.Resource              `json:"resources"`
+	ResourceTemplates []mcpclient.ResourceTemplate      `json:"resourceTemplates"`
+	Prompts           []mcpclient.Prompt                `json:"prompts"`
+	Protocol          *contracts.McpProtocolDiagnostics `json:"protocol,omitempty"`
 	// GatewayURL is the Manager-facing standard MCP route; never a downstream
 	// service URL.
 	GatewayURL string `json:"gatewayUrl,omitempty"`
@@ -65,6 +66,8 @@ func SafeSnapshot(snapshot ServerSnapshot) ServerSnapshot {
 	copy(redacted.Tools, snapshot.Tools)
 	redacted.Resources = make([]mcpclient.Resource, len(snapshot.Resources))
 	copy(redacted.Resources, snapshot.Resources)
+	redacted.ResourceTemplates = make([]mcpclient.ResourceTemplate, len(snapshot.ResourceTemplates))
+	copy(redacted.ResourceTemplates, snapshot.ResourceTemplates)
 	redacted.Prompts = make([]mcpclient.Prompt, len(snapshot.Prompts))
 	copy(redacted.Prompts, snapshot.Prompts)
 
@@ -93,10 +96,7 @@ func buildDiagnostics(client *mcpclient.Client, capabilities map[string]any, too
 	diagnostics := &contracts.McpProtocolDiagnostics{
 		NegotiatedVersion: client.NegotiatedVersion(),
 		Era:               client.ProtocolEra(),
-		// The Go Gateway speaks the 2025-03-26 legacy handshake and does not
-		// implement the modern server/discover call, so no supported-version
-		// list is advertised.
-		SupportedVersions: []string{},
+		SupportedVersions: client.SupportedVersions(),
 		Instructions:      client.Instructions(),
 		Capabilities:      capabilities,
 		Cache:             map[string]contracts.McpCacheHint{},

@@ -63,10 +63,11 @@ type Client struct {
 	closed atomic.Bool
 
 	// Handshake results. They are written once by Connect and read-only after.
-	serverInfo   *ServerInfo
-	capabilities map[string]any
-	instructions string
-	negotiated   string
+	serverInfo        *ServerInfo
+	capabilities      map[string]any
+	instructions      string
+	negotiated        string
+	supportedVersions []string
 }
 
 // Connect discovers the latest stateless protocol, falling back to the legacy
@@ -206,6 +207,11 @@ func (c *Client) Instructions() string { return c.instructions }
 // the initialize handshake.
 func (c *Client) NegotiatedVersion() string { return c.negotiated }
 
+// SupportedVersions returns the versions advertised by modern discovery.
+func (c *Client) SupportedVersions() []string {
+	return append([]string{}, c.supportedVersions...)
+}
+
 // ProtocolEra reports "modern" when the server negotiated a version at or above
 // the modern era, otherwise "legacy". Protocol versions are ISO-8601 dates, so
 // they compare lexicographically. Stateless framing uses its own revision boundary.
@@ -266,6 +272,14 @@ func (c *Client) ListResources(ctx context.Context) (ListResult[Resource], error
 		return ListResult[Resource]{Items: []Resource{}}, nil
 	}
 	return listAll[Resource](ctx, c, "resources/list", "resources")
+}
+
+// ListResourceTemplates follows every page of the standard template listing.
+func (c *Client) ListResourceTemplates(ctx context.Context) (ListResult[ResourceTemplate], error) {
+	if !c.SupportsResources() {
+		return ListResult[ResourceTemplate]{Items: []ResourceTemplate{}}, nil
+	}
+	return listAll[ResourceTemplate](ctx, c, "resources/templates/list", "resourceTemplates")
 }
 
 // ListPrompts returns every prompt the server exposes, following pagination

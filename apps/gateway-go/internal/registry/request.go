@@ -2,6 +2,7 @@ package registry
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -28,6 +29,9 @@ type RawRequestOptions struct {
 	// capabilities. It is what makes a downstream return a task instead of doing
 	// the work inline, so it must reflect what the *caller* declared.
 	ClientAcceptsTasks bool
+	// ToolSchema is the discovered schema used by the HTTP transport to mirror
+	// only x-mcp-header annotated arguments.
+	ToolSchema map[string]any
 }
 
 // RawRequest sends a JSON-RPC request to a downstream MCP server.
@@ -56,6 +60,17 @@ func (r *Registry) RawRequestWith(ctx context.Context, serverID string, options 
 	}
 	conn := entry.connectionFor(podID)
 	config := entry.snapshot.Config
+	if options.Method == "tools/call" && options.ToolSchema == nil {
+		if params, ok := options.Params.(map[string]any); ok {
+			name, _ := params["name"].(string)
+			for _, tool := range entry.snapshot.Tools {
+				if tool.Name == name {
+					options.ToolSchema = tool.InputSchema
+					break
+				}
+			}
+		}
+	}
 	r.mu.RUnlock()
 
 	if conn == nil {
@@ -127,7 +142,7 @@ func frameParams(params any, protocolVersion string, clientAcceptsTasks bool) ma
 }
 
 // setProtocolHeaders applies the SEP-2663 headers the Node Gateway sends.
-func setProtocolHeaders(req *http.Request, method string, framedParams map[string]any, protocolVersion, sessionID string) {
+func setProtocolHeaders(req *http.Request, method string, framedParams map[string]any, protocolVersion, sessionID string, toolSchema map[string]any) {
 	if protocolVersion != "" {
 		req.Header.Set("Mcp-Protocol-Version", protocolVersion)
 	}
@@ -138,28 +153,79 @@ func setProtocolHeaders(req *http.Request, method string, framedParams map[strin
 	if name, _ := framedParams["name"].(string); (method == "tools/call" || method == "prompts/get") && name != "" {
 		req.Header.Set("Mcp-Name", name)
 	}
+	if uri, _ := framedParams["uri"].(string); method == "resources/read" && uri != "" {
+		req.Header.Set("Mcp-Name", uri)
+	}
 	if taskID, _ := framedParams["taskId"].(string); strings.HasPrefix(method, "tasks/") && taskID != "" {
 		req.Header.Set("Mcp-Name", taskID)
 	}
-	// Primitive tool arguments are mirrored as headers so a server can route
-	// without parsing the body.
-	if method == "tools/call" {
-		if arguments, ok := framedParams["arguments"].(map[string]any); ok {
-			for name, value := range arguments {
-				switch typed := value.(type) {
-				case string:
-					req.Header.Set("Mcp-Param-"+name, typed)
-				case float64:
-					req.Header.Set("Mcp-Param-"+name, strconv.FormatFloat(typed, 'f', -1, 64))
-				case bool:
-					req.Header.Set("Mcp-Param-"+name, strconv.FormatBool(typed))
-				}
-			}
-		}
+	if method == "tools/call" && protocolVersion >= modernProtocolVersion {
+		arguments, _ := framedParams["arguments"].(map[string]any)
+		setAnnotatedParamHeaders(req.Header, toolSchema, arguments)
 	}
 	if sessionID != "" {
 		req.Header.Set("Mcp-Session-Id", sessionID)
 	}
+}
+
+// setAnnotatedParamHeaders follows the same properties-only traversal as the
+// official SDK's Streamable HTTP client. Raw proxy requests cannot use the
+// SDK's CallTool method because task and vendor extension results must survive.
+func setAnnotatedParamHeaders(headers http.Header, schema, arguments map[string]any) {
+	var visit func(map[string]any, map[string]any)
+	visit = func(current, values map[string]any) {
+		properties, _ := current["properties"].(map[string]any)
+		for key, raw := range properties {
+			property, _ := raw.(map[string]any)
+			value, present := values[key]
+			if !present || value == nil {
+				continue
+			}
+			if headerName, ok := property["x-mcp-header"].(string); ok && headerName != "" {
+				if formatted, ok := headerPrimitive(value); ok {
+					if !isASCII(formatted) {
+						formatted = "=?base64?" + base64.StdEncoding.EncodeToString([]byte(formatted)) + "?="
+					}
+					headers.Set("Mcp-Param-"+headerName, formatted)
+				}
+			}
+			if nested, ok := value.(map[string]any); ok {
+				visit(property, nested)
+			}
+		}
+	}
+	visit(schema, arguments)
+}
+
+func headerPrimitive(value any) (string, bool) {
+	switch typed := value.(type) {
+	case string:
+		return typed, true
+	case bool:
+		return strconv.FormatBool(typed), true
+	case float64:
+		if typed == math.Trunc(typed) && typed >= -(1<<53-1) && typed <= 1<<53-1 {
+			return strconv.FormatInt(int64(typed), 10), true
+		}
+	case int:
+		if typed >= -(1<<53-1) && typed <= 1<<53-1 {
+			return strconv.Itoa(typed), true
+		}
+	case int64:
+		if typed >= -(1<<53-1) && typed <= 1<<53-1 {
+			return strconv.FormatInt(typed, 10), true
+		}
+	}
+	return "", false
+}
+
+func isASCII(value string) bool {
+	for _, char := range value {
+		if char > 127 {
+			return false
+		}
+	}
+	return true
 }
 
 // jsonRPCIDsEqual reports whether a response id is the one that was sent.
