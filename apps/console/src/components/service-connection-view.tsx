@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Check, CheckCircle2, Container, Copy, Info, KeyRound, RefreshCw, ScrollText, Settings2, XCircle } from "lucide-react";
-import type { ApiClient, DeploymentEnvOverrides, LocalRuntimeConfig, McpServiceCheckReport, PlatformMode, ServerProvenance, ServerSnapshot } from "../model";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertTriangle, CheckCircle2, Info, KeyRound, RefreshCw, XCircle } from "lucide-react";
+import type { ApiClient, McpServiceCheckReport, PlatformMode, ServerProvenance, ServerSnapshot } from "../model";
 import { CATALOG_OBSERVED_LABEL, CATALOG_ORIGIN_LABEL } from "../features/service-catalog";
-import { cx, SelectControl } from "./common";
+import { SelectControl } from "./common";
 import { GatewayAccessPanel } from "./gateway-access-panel";
 import { FormDialog } from "./form-dialog";
-import { LogDialog } from "./log-dialog";
 import { RemoveServerPanel } from "./remove-server-panel";
+import { RUNTIME_STATE_LABELS, RuntimeInstancePanel } from "./runtime-instance-panel";
 
 type AuthenticationType = "none" | "bearer" | "api-key";
 
@@ -34,255 +34,28 @@ function ServiceOverview({ server, provenance }: { server: ServerSnapshot; prove
   </section>;
 }
 
-type RuntimeLogResponse = {
-  available: boolean;
-  reason?: "local-process" | "not-managed";
-  lines: string[];
-  missing?: boolean;
-  deployment?: {
-    id: string;
-    state: string;
-    image?: string;
-    driver?: string;
-    containerId?: string;
-    internalUrl?: string;
-    updatedAt?: string;
-    shared?: boolean;
-  };
-};
-
-const RUNTIME_STATE_LABELS: Record<string, string> = {
-  starting: "启动中",
-  healthy: "运行中",
-  unhealthy: "不健康",
-  stopped: "已停止",
-  error: "异常",
-};
-
-function runtimeStateClass(state: string): string {
-  if (state === "healthy") return "bg-success-soft text-success";
-  if (state === "unhealthy" || state === "error") return "bg-danger-soft text-danger";
-  return "bg-warning-soft text-warning";
-}
-
-function LocalRuntimeConfigDialog({ open, server, api, onClose }: {
-  open: boolean;
-  server: ServerSnapshot;
-  api: ApiClient;
-  onClose: () => void;
-}) {
-  const [config, setConfig] = useState<LocalRuntimeConfig>();
-  const [jsonDraft, setJsonDraft] = useState("{}");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    if (!open) return;
-    setConfig(undefined); setJsonDraft("{}"); setBusy(true); setError(undefined);
-    void api<LocalRuntimeConfig>(`/api/servers/${encodeURIComponent(server.id)}/local-runtime-config`)
-      .then((result) => {
-        setConfig(result);
-        const editable: Record<string, unknown> = { ...result.declaredEnv };
-        for (const [name, override] of Object.entries(result.envOverrides)) {
-          editable[name] = override.kind === "literal" ? override.value
-            : override.kind === "secret" ? { $secret: override.secretRef }
-              : null;
-        }
-        setJsonDraft(JSON.stringify(editable, null, 2));
-      })
-      .catch((reason) => setError(reason instanceof Error ? reason.message : String(reason)))
-      .finally(() => setBusy(false));
-  }, [api, open, server.id]);
-
-  const save = async () => {
-    if (!config) return;
-    let parsed: unknown;
-    try { parsed = JSON.parse(jsonDraft); }
-    catch (reason) { setError(`JSON 格式错误：${reason instanceof Error ? reason.message : String(reason)}`); return; }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) { setError("环境配置必须是 JSON 对象"); return; }
-    const values = parsed as Record<string, unknown>;
-    const overrides: DeploymentEnvOverrides = {};
-    for (const [name, value] of Object.entries(values)) {
-      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) { setError(`环境变量名称格式不正确：${name}`); return; }
-      if (config.reservedNames.includes(name)) { setError(`${name} 由本地托管进程管理，不能覆盖`); return; }
-      if (typeof value === "string") {
-        if (config.declaredEnv[name] !== value) overrides[name] = { kind: "literal", value };
-        continue;
-      }
-      if (value === null) { overrides[name] = { kind: "remove" }; continue; }
-      if (typeof value === "object" && !Array.isArray(value)) {
-        const marker = value as Record<string, unknown>;
-        if (marker.$inherit === true && config.inheritEnv.includes(name)) continue;
-        if (typeof marker.$secret === "string" && marker.$secret.trim()) {
-          overrides[name] = { kind: "secret", secretRef: marker.$secret.trim() }; continue;
-        }
-      }
-      setError(`${name} 必须是字符串、null、{"$secret":"引用"} 或 {"$inherit":true}`); return;
-    }
-    for (const name of Object.keys(config.declaredEnv)) {
-      if (!(name in values)) overrides[name] = { kind: "remove" };
-    }
-    setBusy(true); setError(undefined);
-    try {
-      const updated = await api<LocalRuntimeConfig>(`/api/servers/${encodeURIComponent(server.id)}/local-runtime-config`, {
-        method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ envOverrides: overrides }),
-      });
-      setConfig(updated); onClose();
-    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
-    finally { setBusy(false); }
-  };
-
-  const formatJson = () => {
-    try {
-      const parsed = JSON.parse(jsonDraft) as unknown;
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        setError("环境配置必须是 JSON 对象");
-        return;
-      }
-      setJsonDraft(JSON.stringify(parsed, null, 2));
-      setError(undefined);
-    } catch (reason) {
-      setError(`JSON 格式错误：${reason instanceof Error ? reason.message : String(reason)}`);
-    }
-  };
-
-  return <FormDialog
-    open={open}
-    onClose={() => { if (!busy) onClose(); }}
-    icon={Settings2}
-    title="本地运行环境"
-    description="保存后重启当前 MCP；Secret 仅保存引用。"
-    closeLabel="关闭本地运行环境配置"
-    panelClassName="h-[min(760px,calc(100vh-40px))] max-w-[780px]"
-    bodyClassName="flex min-w-0 flex-col gap-3 overflow-x-hidden"
-    footer={<><button className="secondary-button" onClick={onClose} disabled={busy}>取消</button><button className="primary-button" onClick={() => void save()} disabled={busy || !config}>{busy ? "应用中…" : "保存并重启"}</button></>}
-  >
-    {error && <p className="rounded-ui bg-danger-soft px-3 py-2 text-xs text-danger">{error}</p>}
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-ui border border-border bg-surface">
-      <div className="flex flex-none items-center justify-between border-b border-border bg-surface-subtle px-4 py-2">
-        <span className="font-mono text-xs text-copy">runtime.env.json</span>
-        <button type="button" className="text-xs text-copy hover:text-ink disabled:opacity-50" onClick={formatJson} disabled={busy || !config}>格式化</button>
-      </div>
-      <textarea className="block min-h-[300px] min-w-0 flex-1 resize-none overflow-auto bg-surface p-4 font-mono text-xs leading-5 text-ink outline-none" value={jsonDraft} onChange={(event) => setJsonDraft(event.target.value)} spellCheck={false} disabled={busy || !config} aria-label="本地运行环境 JSON" />
-    </div>
-  </FormDialog>;
-}
-
-/** Runtime details are server-centric: Manager resolves endpoint ids back to the owning container. */
-function RuntimeInstancePanel({ server, provenance, api }: { server: ServerSnapshot; provenance?: ServerProvenance; api: ApiClient }) {
-  const deployment = provenance?.deployment;
-  const localSource = provenance?.origin === "source" || server.catalog?.originTypes.includes("local") === true;
-  const [logOpen, setLogOpen] = useState(false);
-  const [logLines, setLogLines] = useState<string[]>([]);
-  const [logBusy, setLogBusy] = useState(false);
-  const [logMissing, setLogMissing] = useState(false);
-  const [logError, setLogError] = useState<string>();
-  const [lineLimit, setLineLimit] = useState(500);
-  const [autoRefresh, setAutoRefresh] = useState(true);
-  const [copied, setCopied] = useState(false);
-  const [localConfigOpen, setLocalConfigOpen] = useState(false);
-
-  const loadLogs = useCallback(async () => {
-    if (!deployment) return;
-    setLogBusy(true);
-    setLogError(undefined);
-    try {
-      const result = await api<RuntimeLogResponse>(`/api/servers/${encodeURIComponent(server.id)}/runtime-log?lines=${lineLimit}`);
-      setLogLines(result.lines ?? []);
-      setLogMissing(Boolean(result.missing));
-      if (!result.available) setLogError(result.reason === "local-process" ? "该服务由本地进程托管，不提供容器日志。" : "该服务不由平台容器运行时托管。");
-    } catch (reason) {
-      // Keep the last successful tail visible during a transient failure.
-      setLogError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setLogBusy(false);
-    }
-  }, [api, deployment, lineLimit, server.id]);
-
-  useEffect(() => {
-    if (!logOpen || !deployment) return;
-    void loadLogs();
-    if (!autoRefresh || deployment.state === "stopped") return;
-    const timer = window.setInterval(() => void loadLogs(), 3_000);
-    return () => window.clearInterval(timer);
-  }, [autoRefresh, deployment, loadLogs, logOpen]);
-
-  useEffect(() => {
-    setLogOpen(false);
-    setLocalConfigOpen(false);
-    setLogLines([]);
-    setLogError(undefined);
-    setCopied(false);
-  }, [server.id]);
-
-  const copyLogs = async () => {
-    if (!logLines.length) return;
-    await navigator.clipboard.writeText(logLines.join("\n"));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1_500);
-  };
-
-  const unavailableText = localSource
-    ? "该服务由本地进程托管，当前没有容器日志。"
-    : provenance?.origin === "config"
-      ? "该服务是外部注册服务，平台无法读取其运行日志。"
-      : "当前服务没有关联的平台托管容器。";
-
-  return <section className={`col-span-full min-w-0 rounded-card border border-border bg-surface shadow-card ${deployment ? "p-5 max-sm:p-4" : "px-4 py-3"}`}>
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex min-w-0 items-start gap-3">
-        <span className={`grid flex-none place-items-center rounded-ui bg-surface-muted text-copy ${deployment ? "size-10" : "size-9"}`}><Container size={deployment ? 18 : 16} /></span>
-        <div className="min-w-0"><span className="section-kicker">运行实例</span><div className="flex flex-wrap items-center gap-2"><h2 className="text-base font-semibold">{deployment ? deployment.id ?? server.id : "未关联容器"}</h2>{deployment && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${runtimeStateClass(deployment.state)}`}>{RUNTIME_STATE_LABELS[deployment.state] ?? deployment.state}</span>}{deployment?.shared && <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">共享运行实例</span>}</div>{!deployment && <p className="mt-1 text-[13px] leading-5 text-copy">{unavailableText}</p>}</div>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {localSource && <button className="secondary-button" onClick={() => setLocalConfigOpen(true)}><Settings2 size={15} />编辑环境变量</button>}
-        {deployment && <button className="secondary-button" onClick={() => setLogOpen(true)}><ScrollText size={15} />查看容器日志</button>}
-      </div>
-    </div>
-    {deployment && <dl className="mt-4 grid grid-cols-[120px_minmax(0,1fr)_120px_minmax(0,1fr)] gap-x-4 gap-y-3 border-t border-border-subtle pt-4 text-[13px] max-lg:grid-cols-[110px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:gap-y-1 [&_dt]:text-muted [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs [&_dd]:text-ink">
-      <dt>运行方式</dt><dd>{deployment.driver ?? "—"}</dd>
-      <dt>容器 ID</dt><dd>{deployment.containerId ?? (deployment.state === "starting" ? "正在创建" : "—")}</dd>
-      <dt>镜像</dt><dd>{deployment.image ?? "—"}</dd>
-      <dt>内部地址</dt><dd>{deployment.internalUrl ?? "—"}</dd>
-    </dl>}
-    {deployment && <LogDialog
-      open={logOpen}
-      onClose={() => setLogOpen(false)}
-      kicker="容器日志"
-      title={server.config.displayName ?? server.id}
-      subtitle={[deployment.containerId ?? deployment.id ?? server.id, deployment.image].filter(Boolean).join(" · ")}
-      status={<span className={`rounded-full px-2 py-0.5 text-xs font-medium ${runtimeStateClass(deployment.state)}`}>{RUNTIME_STATE_LABELS[deployment.state] ?? deployment.state}</span>}
-      lines={logLines}
-      busy={logBusy}
-      placeholder={logError
-        ? `读取失败：${logError}`
-        : logMissing
-          ? deployment.state === "starting" ? "容器尚未创建，等待运行时启动…" : "容器实例不存在或已被移除。"
-          : "暂无日志输出。"}
-      footer={logError ? `自动刷新暂时失败：${logError}` : autoRefresh && deployment.state !== "stopped" ? "每 3 秒自动刷新" : "自动刷新已暂停"}
-      controls={<>
-        <select className="h-9 rounded-control border border-border bg-surface px-2 text-xs text-ink" aria-label="日志行数" value={lineLimit} onChange={(event) => setLineLimit(Number(event.target.value))}><option value={100}>最近 100 行</option><option value={500}>最近 500 行</option><option value={1000}>最近 1000 行</option></select>
-        <label className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-copy"><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />自动刷新</label>
-        <button className="secondary-button compact" onClick={() => void loadLogs()} disabled={logBusy}><RefreshCw className={logBusy ? "animate-spin" : ""} size={14} />刷新</button>
-        <button className="secondary-button compact" onClick={() => void copyLogs()} disabled={!logLines.length}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "已复制" : "复制"}</button>
-      </>}
-    />}
-    {localSource && <LocalRuntimeConfigDialog open={localConfigOpen} server={server} api={api} onClose={() => setLocalConfigOpen(false)} />}
-  </section>;
-}
-
 export function ServiceCheckPanel({ server, api }: { server: ServerSnapshot; api: ApiClient }) {
   const [report, setReport] = useState<McpServiceCheckReport>();
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string>();
-  const load = async (runPing: boolean) => {
+  const requestVersion = useRef(0);
+  const load = useCallback(async (runPing: boolean) => {
+    const version = ++requestVersion.current;
     setChecking(runPing); setError(undefined);
     try {
-      setReport(await api<McpServiceCheckReport>(`/api/servers/${encodeURIComponent(server.id)}/check`, { method: runPing ? "POST" : "GET" }));
-    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
-    finally { setChecking(false); }
-  };
-  useEffect(() => { void load(false); }, [server.id, server.protocol?.connectedAt]);
+      const result = await api<McpServiceCheckReport>(`/api/servers/${encodeURIComponent(server.id)}/check`, { method: runPing ? "POST" : "GET" });
+      if (version === requestVersion.current) setReport(result);
+    } catch (reason) {
+      if (version === requestVersion.current) setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      if (version === requestVersion.current) setChecking(false);
+    }
+  }, [api, server.id]);
+  useEffect(() => {
+    setReport(undefined);
+    void load(false);
+    return () => { requestVersion.current += 1; };
+  }, [load, server.protocol?.connectedAt]);
   const protocol = server.protocol;
   const badge = report?.status === "pass" ? "bg-success-soft text-success" : report?.status === "fail" ? "bg-danger-soft text-danger" : "bg-warning-soft text-warning";
   return <section className="col-span-full min-w-0 rounded-card border border-border bg-surface p-5 shadow-card max-sm:p-4">

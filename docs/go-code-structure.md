@@ -33,6 +33,7 @@ Tasks 的 schema 在 `go-mcp-tasks/internal/taskwire` 中，Apps 的 schema 在 
 - build 包的 `execution.go`、`recovery.go`、`logs.go`：仓库同步与构建参数组装、持久化文档与中断恢复、日志读取及写入错误记录。并发回归验证槽位上限、排队取消和请求结束后继续执行，未改变执行器或凭据规则。
 - `internal/platform/job_queue.go`：`JobQueue` 统一持有排队 id、活跃 drain 计数与并发上限（一把锁），并提供"取槽 → 逐条弹出 → 在空队列判定同一把锁下释放槽位"的 drain 循环；构建管理器与流水线管理器各自只提供"这条 id 该不该跑"的 handler，两者不再各有一份记账实现。
 - `internal/control/control_api_repositories.go`：仓库与仓库 SSH 密钥 HTTP 接口。
+- `control_api_http.go` 负责 JSON 响应、方法校验和恢复处理；`control_api_request.go` 负责请求体限制、JSON 解码、查询参数和请求标识。Console 接口的 400/413 行为仍与内部控制接口分开。
 - `internal/control/control_api_builds.go`：构建与构建日志 HTTP 接口。
 - `internal/control/control_api_deployments.go`：部署操作与部署日志 HTTP 接口。
 - `internal/control/control_api_pipeline.go`：流水线 HTTP 接口。
@@ -89,6 +90,7 @@ HTTP API 暂时仍在 control 包中，这一步只按功能整理文件，不�
 - `tools.go`、`resources.go`、`prompts.go`：工具、资源和提示词业务；资源归属及动态资源学习仍在资源模块中。
 - `authorization.go`：发现/调用授权与工具归属；`tasks.go`：任务能力判断、签发与记录；`downloads.go`：下载链接改写。
 - `responses.go`、`audit.go`：业务 JSON-RPC 响应和审计记录。模块拆分在原包内完成，未改变公开接口或跨包依赖。
+- `task_listen.go` 保留订阅生命周期与轮询循环；`task_listen_protocol.go` 处理参数校验、SSE 帧和状态指纹，`task_listen_snapshot.go` 负责任务状态查询及订阅审计。
 
 测试按路径、诊断、身份、HTTP 路由、快照/任务、下载和准入拆分；共享测试夹具保留在 `node_test.go`。
 
