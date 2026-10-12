@@ -69,9 +69,10 @@ func writeLocalSource(t *testing.T, root, id, manifest string) {
 
 // fakeSourceRegistry records registration changes.
 type fakeSourceRegistry struct {
-	mu      sync.Mutex
-	reloads map[string]contracts.McpServerConfig
-	removed []string
+	mu        sync.Mutex
+	reloads   map[string]contracts.McpServerConfig
+	removed   []string
+	removeErr error
 }
 
 func (r *fakeSourceRegistry) Reload(_ context.Context, id string, config contracts.McpServerConfig) (*ServerSnapshot, error) {
@@ -84,6 +85,9 @@ func (r *fakeSourceRegistry) Reload(_ context.Context, id string, config contrac
 func (r *fakeSourceRegistry) Remove(_ context.Context, id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.removeErr != nil {
+		return r.removeErr
+	}
 	delete(r.reloads, id)
 	r.removed = append(r.removed, id)
 	return nil
@@ -177,7 +181,7 @@ func TestLocalSourceHostPublishesDiscoveredServices(t *testing.T) {
 		Config:         harness.config,
 		Overrides:      harness.overrides,
 		Publish:        func(context.Context) error { harness.publishes++; return nil },
-		RefreshCatalog: func() { harness.catalogs++ },
+		RefreshCatalog: func() error { harness.catalogs++; return nil },
 		OnSynced: func(_ map[string]catalog.DiscoveredSource, configs map[string]contracts.McpServerConfig) {
 			harness.synced = configs
 		},
@@ -418,5 +422,55 @@ func TestLocalSourceHostKeepsAServiceFailureIsolated(t *testing.T) {
 	}
 	if err := harness.host.ServiceError("beta"); err != nil {
 		t.Fatalf("beta error = %v, want none", err)
+	}
+}
+
+func TestLocalSourceHostRetriesFailedPublicationAndRemoval(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	root := t.TempDir()
+	writeLocalSource(t, root, "weather", "id: weather\nruntime:\n  port: 8080\ndevelopment:\n  startCommand:\n    - run\n")
+	harness := newLocalSourceHarness(t, root)
+	publishErr := errors.New("gateway unavailable")
+	publishAttempts := 0
+	harness.host = NewLocalSourceHost(LocalSourceHostOptions{
+		Directory: root, Provider: harness.provider, Registry: harness.registry,
+		Publish: func(context.Context) error {
+			publishAttempts++
+			if publishAttempts == 1 {
+				return publishErr
+			}
+			return nil
+		},
+	})
+	if _, err := harness.host.Reconcile(ctx); !errors.Is(err, publishErr) {
+		t.Fatalf("first reconcile error = %v, want publication failure", err)
+	}
+	if _, err := harness.host.Reconcile(ctx); err != nil {
+		t.Fatalf("publication retry: %v", err)
+	}
+	catalogErr := errors.New("catalog unavailable")
+	harness.host.SetCatalogRefresh(func() error { return catalogErr })
+	if _, err := harness.host.Reconcile(ctx); !errors.Is(err, catalogErr) {
+		t.Fatalf("catalog refresh error = %v, want failure", err)
+	}
+	harness.host.SetCatalogRefresh(nil)
+
+	harness.registry.removeErr = errors.New("registry unavailable")
+	if err := os.RemoveAll(filepath.Join(root, "weather")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := harness.host.Reconcile(ctx); err == nil || !strings.Contains(err.Error(), "registry unavailable") {
+		t.Fatalf("removal error = %v, want registry failure", err)
+	}
+	if got := harness.registry.registered(); len(got) != 1 {
+		t.Fatalf("registered after failed removal = %v, want weather", got)
+	}
+	harness.registry.removeErr = nil
+	if _, err := harness.host.Reconcile(ctx); err != nil {
+		t.Fatalf("removal retry: %v", err)
+	}
+	if got := harness.registry.registered(); len(got) != 0 {
+		t.Fatalf("registered after retry = %v, want none", got)
 	}
 }

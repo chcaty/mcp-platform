@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/pem"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -913,6 +914,40 @@ func TestWatchSourcesReportsChanges(t *testing.T) {
 			}
 		case <-deadline:
 			t.Fatal("timed out waiting for the source watcher to report the new service")
+		}
+	}
+}
+
+func TestWatchSourcesRetriesFailedReconcileWithoutAnotherChange(t *testing.T) {
+	root := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	attempts := make(chan int, 3)
+	count := 0
+	watcher, err := WatchSources(ctx, SourceWatchOptions{
+		Root: root, Interval: 20 * time.Millisecond, RetryInterval: 20 * time.Millisecond,
+		OnChangeErr: func([]DiscoveredSource) error {
+			count++
+			attempts <- count
+			if count == 1 {
+				return fmt.Errorf("temporary failure")
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer watcher.Close()
+	writeFixture(t, root, "weather/mcp.yaml", "id: weather\n")
+	for want := 1; want <= 2; want++ {
+		select {
+		case got := <-attempts:
+			if got != want {
+				t.Fatalf("attempt = %d, want %d", got, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("timed out waiting for attempt %d", want)
 		}
 	}
 }
