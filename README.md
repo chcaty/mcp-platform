@@ -224,7 +224,7 @@ node scripts/run-build-infra.mjs up
 
 然后在 Console 中注册仓库、同步扫描、构建并部署。目录识别、字段默认值和 Dockerfile 示例见 [MCP Git 仓库目录规范](docs/mcp-directory-spec.md)。
 
-生产环境也可通过 `MCP_REPOSITORIES_FILE` 声明仓库并将 Console 仓库配置改为只读；Compose 和 Kubernetes 的挂载示例、浅克隆与部分克隆的传输边界见 [Git 仓库配置与同步](docs/git-repositories.md)。
+生产环境也可通过 `MCP_REPOSITORIES_FILE` 声明仓库并将 Console 仓库配置改为只读；Compose 和 Kubernetes 的挂载示例、浅克隆与部分克隆的传输边界见 [Git 仓库配置与同步](docs/mcp-directory-spec.md#仓库注册与同步)。
 
 不要把 Token、密码或私钥写入 `mcp.yaml`。仓库认证和下游认证使用 Secret 引用；业务容器的敏感运行参数应由仓库外的部署机制注入。
 
@@ -874,15 +874,8 @@ Console 与管理 API。管理 API 使用平台账号 Session。Compose 的同�
 
 ## 延伸阅读
 
-- [Console、Manager、Gateway 功能与定位](docs/platform-components.md)
-- [系统架构](docs/architecture.md)
-- [Kubernetes + PostgreSQL 部署指南](docs/k8s-postgres-deployment.md)（必填配置项与失败方式）
-- [MCP 下游用户身份接入指南](docs/mcp-user-identity-guide.md)
-- [MCP 接入指南](docs/mcp-integration-guide.md)（端到端：接入方式选型、清单、部署、验证、检查表）
-- [MCP 横向扩展](docs/mcp-horizontal-scaling.md)（多副本、Pod 级任务路由、优雅排空、自动伸缩、准入控制）
-- [MCP Tasks V2 编写者指南](docs/mcp-tasks-v2-guide.md)（MCP 作者只需要实现这 3 个方法）
-- [MCP Git 仓库目录规范](docs/mcp-directory-spec.md)
-- [状态与密钥边界](docs/database-and-secrets-design.md)
-- [Console UI 设计规范](docs/design.md)
-- [Helm Chart 说明](deploy/helm/mcp-platform/README.md)
-- [发布验收记录模板](docs/release-verification.md)
+- [文档导航](docs/README.md)：按需求、接入和部署场景查找现行文档。
+- [需求与发布验收](docs/requirements.md)：功能范围、目标和发布记录模板。
+- [系统架构](docs/architecture.md)：组件职责、数据流、状态与密钥边界。
+- [MCP 接入指南](docs/mcp-integration-guide.md)：接入方式、部署和验证。
+- [Kubernetes + PostgreSQL 部署指南](docs/k8s-postgres-deployment.md)：配置与故障定位。

@@ -6,7 +6,7 @@
 
 相关文档：
 
-- 架构与状态边界：[database-and-secrets-design.md](database-and-secrets-design.md)
+- 架构与状态边界：[系统架构](architecture.md#状态与密钥边界)
 - 逐项 values 说明（每个字段的完整语义）：[Helm Chart 说明](../deploy/helm/mcp-platform/README.md)
 - 本文聚焦一件事：**哪些配置必须填、为什么、漏填会以什么方式失败**。
 

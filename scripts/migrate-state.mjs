@@ -16,7 +16,7 @@
  *     [--data-dir <MCP_DATA_DIR>] [--config <path to platform.json>]
  *
  * Idempotent (upsert). The JSON files are NOT deleted — keep them until the
- * PostgreSQL backend is verified (docs/database-and-secrets-design.md).
+ * PostgreSQL backend is verified (docs/architecture.md#状态与密钥边界).
  *
  * Not covered here: the Gateway control snapshot is imported automatically by
  * the Manager on its first boot with DATA_BACKEND=postgres, and the legacy audit

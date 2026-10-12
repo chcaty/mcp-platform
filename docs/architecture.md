@@ -1,6 +1,6 @@
 # 系统架构
 
-本文描述当前 Go 实现的运行时关系。各组件的功能清单见[组件定位](platform-components.md)，源码入口与包边界见[Go 代码结构](go-code-structure.md)。
+本文描述当前 Go 实现的运行时关系、组件职责以及状态与密钥边界。源码入口与包边界见[Go 代码结构](go-code-structure.md)。
 
 ## 部署与数据流
 
@@ -24,7 +24,7 @@ MCP Client ───────────► Gateway :8090 ──► 下游 M
 
 Manager 保存平台状态，并把路由、授权和工具发布集等转换成带 revision 与 checksum 的版本化快照。Gateway 优先订阅 `GET /internal/snapshot/stream` 的 SSE；连接失败时使用 `GET /internal/snapshot` 轮询，并定期重试 SSE。Gateway 校验快照契约后应用新版本，保留 last-known-good 快照以支持控制面短时不可用；没有可用快照时就绪探针返回 503。
 
-快照契约位于 `contracts/jsonschema/gateway-snapshot/v1/`，Go 类型位于 `packages/go-contracts`。Manager 与 Gateway 仅通过该契约和受服务间凭据保护的内部接口交换控制数据。动态资源归属由 Gateway 本地缓存、可选共享存储和 Manager 镜像端点共同支持，具体持久化范围见[状态与密钥边界](database-and-secrets-design.md)。
+快照契约位于 `contracts/jsonschema/gateway-snapshot/v1/`，Go 类型位于 `packages/go-contracts`。Manager 与 Gateway 仅通过该契约和受服务间凭据保护的内部接口交换控制数据。动态资源归属由 Gateway 本地缓存、可选共享存储和 Manager 镜像端点共同支持，具体持久化范围见下文[状态与密钥边界](#状态与密钥边界)。
 
 Manager 发布新快照后，Gateway 为该版本组装路由和下游连接。进行中的请求继续使用其开始时的路由代，待请求结束后旧代才退出；新请求使用已发布的新代。Manager 可以等待 Gateway 应用结果，再向 Console 展示最新能力。
 
@@ -35,7 +35,7 @@ Manager 发布新快照后，Gateway 为该版本组装路由和下游连接。�
 - `/internal/*` 使用独立的服务间凭据。管理身份、MCP 调用身份和服务间身份彼此独立。
 - Gateway 按已验证的身份注入下游用户上下文；下游如何读取见[用户身份接入指南](mcp-user-identity-guide.md)。
 
-下游 MCP 多副本、任务亲和和排空规则见[横向扩展](mcp-horizontal-scaling.md)。Gateway 的任务状态、动态资源归属等可选共享数据及备份边界见[状态与密钥边界](database-and-secrets-design.md)。
+下游 MCP 多副本、任务亲和和排空规则见[横向扩展](mcp-horizontal-scaling.md)。Gateway 的任务状态、动态资源归属等可选共享数据及备份边界见下文[状态与密钥边界](#状态与密钥边界)。
 
 ## 运行约束
 
@@ -43,3 +43,316 @@ Manager 发布新快照后，Gateway 为该版本组装路由和下游连接。�
 - Gateway 就绪以有效快照为前提；存活探针只表示进程仍运行。
 - 部署与构建操作在 Manager 进程中编排。进程重启时由恢复逻辑对未完成记录进行对账，不能假定旧构建客户端会话仍存在。
 - 镜像、RBAC 与模块边界由 `apps/manager-go/internal/architecture/architecture_test.go` 的部分测试约束；部署参数以[Helm 说明](../deploy/helm/mcp-platform/README.md)为准。
+
+## 组件职责
+
+### Console
+
+Console 是平台的 Web 管理界面，只负责交互和展示。它不直接操作数据库、Git、Docker、Kubernetes 或
+下游 MCP，所有管理动作都通过 Manager API 完成。
+
+主要功能：
+
+- 使用独立的平台账号登录，并明确展示当前账号的管理角色和 MCP 范围。
+- 展示 MCP 服务、连接状态、来源、错误和能力快照。
+- 管理 Git 仓库，并查看仓库中发现的 MCP。
+- 发起构建、部署、重试、回滚和移除操作。
+- 注册和维护外部 HTTP MCP。
+- 管理工具发布集。
+- 查看工具、资源、Prompt 和 MCP App 声明。
+- 提供工具调用、资源读取、Prompt 获取和 MCP App 预览。
+- 展示平台模式、基础设施状态、访问规则和审计信息。
+
+职责边界：
+
+- Console 不能成为权限判断的唯一位置；隐藏按钮不等于服务端授权。
+- Console 不保存平台业务状态，刷新后以 Manager 返回的数据为准。
+- 页面中的“平台账号”和“Playground 模拟用户”是两块独立状态：前者决定管理权限，后者只用于 MCP 调试。
+- Console 不直接连接下游 MCP，调试请求经 Manager 适配后交给 Gateway。
+
+### Manager
+
+Manager 是平台控制面，也是执行基础设施操作时的编排中心。它保存平台期望状态，负责把仓库、配置、
+构建、部署和服务目录转换成 Gateway 可以消费的路由快照。
+
+主要功能：
+
+- 维护独立的平台管理账号、Session、`admin` / `project` 角色和项目账号的 MCP 分配范围。
+- 注册、同步和管理 Git 仓库，扫描仓库内的 `mcp.yaml`。
+- 支持一个仓库包含多个 MCP，并以单个 MCP 为粒度构建、部署和更新。
+- 发现本地源码 MCP，注册外部 HTTP MCP。
+- 维护统一服务目录，记录来源、期望状态、实际状态和冲突。
+- 创建构建任务，保存构建阶段、日志、镜像 tag、digest 和源码版本。
+- 编排 Docker 或 Kubernetes 部署，支持重试、回滚和移除。
+- 提供“构建后部署”流水线，并在重启后恢复或收口任务状态。
+- 保存平台配置、仓库、构建、部署、流水线、服务目录和发布集。
+- 管理 Git SSH 部署密钥、Secret 引用和管理操作审计。
+- 根据当前服务、部署、访问规则和发布集生成版本化 Gateway 快照。
+- 向 Gateway 提供快照和动态资源归属等内部接口。
+
+职责边界：
+
+- Manager 不作为外部 MCP Client 的数据面入口。
+- Manager 不承担高频工具调用转发，正常 MCP 流量必须经过 Gateway。
+- Manager 是平台期望状态和数据库 Schema 的主要所有者，通常保持单写者。
+- Manager 与 Gateway 通过版本化契约通信，不能要求 Gateway 依赖其内部实现。
+
+### Gateway
+
+Gateway 是平台唯一的 MCP 数据面入口。它消费 Manager 发布的路由快照，对调用者进行身份识别和权限检查，
+再把 MCP 请求路由到正确的下游服务或副本。
+
+主要功能：
+
+- 提供聚合 MCP、单服务 MCP 和工具发布集入口。
+- 聚合下游工具、资源和 Prompt，并处理名称或 URI 冲突。
+- 校验或接收入口用户身份。
+- 按用户、组、角色和目标 MCP 执行 `discover`、`call` 权限。
+- 为下游请求注入经过验证的用户上下文和请求 ID。
+- 隔离入口用户凭据与下游服务凭据。
+- 拉取并校验 Manager 的版本化路由快照。
+- 建立和维护下游 MCP 连接，选择服务或运行副本。
+- 将任务型调用绑定到具体副本，并支持副本排空。
+- 执行限流、可选并发准入、调用审计和指标采集。
+- 维护动态资源归属、签名下载链接和 last-known-good 快照。
+- 提供存活、就绪和 Prometheus 指标端点。
+
+职责边界：
+
+- Gateway 不负责 Git 仓库管理、镜像构建或工作负载部署。
+- Gateway 不修改平台期望状态，只消费 Manager 发布的快照。
+- Gateway 副本应可水平扩展；跨副本一致的数据使用共享状态或签名路由信息。
+- Gateway 不直接依赖 Console，也不引用 Manager 的内部实现。
+
+### Console 调试链路
+
+```text
+平台账号 Session ──► Manager 管理鉴权
+
+Playground 模拟用户 JWT
+  └─ Console Playground
+       └─ Manager 调试 API（专用模拟用户请求头）
+       └─ Gateway MCP 入口
+            └─ 下游 MCP
+```
+
+Manager 在调试链路中只做管理协议到 MCP 调用的适配，不替代 Gateway 的身份、权限和路由职责。
+
+### 责任归属速查
+
+| 需求 | Console | Manager | Gateway |
+|---|---:|---:|---:|
+| 页面展示和交互 | 主责 | 提供数据 | 不参与 |
+| Git 仓库扫描 | 展示/触发 | 主责 | 不参与 |
+| 镜像构建和部署 | 展示/触发 | 主责 | 不参与 |
+| 平台状态持久化 | 不负责 | 主责 | 仅数据面局部状态 |
+| 路由快照生成 | 不负责 | 主责 | 消费 |
+| MCP 协议入口 | 不负责 | 仅调试适配 | 主责 |
+| 平台管理身份 | 登录和展示 | 认证并按 `mcpIds` 授权 | 不参与 |
+| MCP 调用身份 | 仅配置 Playground 模拟值 | 不解析，仅在调试链路透传 | 认证和解析 |
+| MCP 调用授权 | 不负责 | 配置规则 | 执行规则 |
+| 下游 MCP 连接 | 不负责 | 观察/管理 | 主责 |
+| 审计 | 展示 | 管理操作审计 | 调用审计 |
+| 多副本任务路由 | 不负责 | 发布副本信息 | 主责 |
+
+## 状态与密钥边界
+
+### 原则
+
+- Manager 是期望状态、构建记录和部署记录的唯一写入者。
+- Gateway 不读取 Manager 的私有状态文档，也不与 Manager 共享卷。双方各自用独立连接访问的
+  共享表包括动态资源归属 `mcp_platform.learned_resource`、可选的跨副本任务状态
+  `mcp_platform.task_record`，以及按天分区的审计日志 `mcp_platform.audit_event`。
+- Manager 的执行面只维护其管辖运行目标的实际状态，不写其他来源的表。
+- Console 不持久化平台业务状态。
+- 数据库存状态和密钥引用；凭据明文由独立 secrets 后端保存。
+- 子进程必须使用文件时，只生成最小权限、短生命周期的私有临时文件。
+
+### Manager 状态
+
+本地开发默认使用 `DATA_BACKEND=json`，状态位于 `MCP_DATA_DIR`。生产可使用
+`DATA_BACKEND=postgres`，由 `DATABASE_URL` 指定 PostgreSQL。两种实现共享同一存储接口，
+不影响对外契约。
+
+部署模板到环境变量的映射：
+
+| 部署形态 | 配置项 | 注入的环境变量 |
+|---|---|---|
+| Helm | `manager.database.existingSecret`（key `database-url`）或 `manager.database.url` | Manager：`DATA_BACKEND=postgres` + `DATABASE_URL` |
+| Helm | `manager.database.migrateJson=true` | Manager：`MIGRATE_JSON_TO_PG=true`（一次性导入旧 JSON 状态） |
+| Helm | `gateway.database.existingSecret` / `url`，留空则复用 `manager.database.*` | Gateway：`GATEWAY_DATABASE_URL` + `GATEWAY_LEARNED_TABLE` |
+| Helm | `state.enabled=false` | 必须同时配置 `manager.database.*`，否则 chart 直接渲染失败 |
+| Compose | `DATA_BACKEND` / `DATABASE_URL` | Manager 与 Gateway 都读取；Gateway 可用 `GATEWAY_DATABASE_URL` 覆盖 |
+
+Manager 管理的状态包括：
+
+- 平台配置与 ACL；
+- Git 仓库目录和服务目录；
+- 工具发布集草稿、生效修订版和上一修订版；
+- 构建、部署与流水线记录；
+- 平台管理账号、MCP 分配范围与管理 Session：PostgreSQL 中为
+  `management_accounts`、`management_account_mcps`、`management_sessions`；JSON 后端使用
+  `platform-accounts.json`。它们与 Gateway 的 `AUTH_MODE` 独立；
+- Gateway 控制快照的 revision、校验和与文档：`DATA_BACKEND=postgres` 时存入单行表
+  `mcp_platform.gateway_snapshot`（json 后端写 `GATEWAY_SNAPSHOT_PATH` 文件）。从 json 切到
+  postgres 时若表内为空且文件存在，Manager 会一次性导入——Gateway 会忽略 revision 不大于
+  自己已应用值的快照，计数器回退会让所有副本卡在旧路由上；
+- Manager 审计记录：`DATA_BACKEND=postgres` 时写入按天分区的 `mcp_platform.audit_event`，
+  保留期由 `AUDIT_RETENTION_DAYS` 控制（见「审计日志」）；json 后端仍写 `AUDIT_LOG_PATH` 文件。
+
+状态文档表（catalog / builds / deployments / pipelines / service_catalog / tool_publications）每行一个实体、`payload`
+是 JSONB 源数据。Manager 按**实体增量 upsert**：只有变化的行会写，`updated_at` 也只在该行变化时刷新；
+热字段（`builds.phase`、`deployments.state` 等）建了表达式索引，可直接用 SQL 检索，无需把字段复制成
+可能漂移的独立列。
+
+Gateway 控制快照是 Manager 私有持久状态（PostgreSQL 后端下即 `mcp_platform.gateway_snapshot`
+单行，仅 Manager 读写；Gateway 本地的 last-known-good 文件仍属节点私有）。Gateway 优先通过 Manager
+主 HTTP 端口上的 `GET /internal/snapshot/stream` 接收 SSE 更新；失败时回退到
+`GET /internal/snapshot?since=<revision>` 轮询。Gateway 校验 checksum 和 revision 单调性，
+不直接查询这些表或文件。
+
+工具发布集由 Manager 独占写入：JSON 后端使用 `${MCP_DATA_DIR}/tool-publications.json`，PostgreSQL
+后端使用 `mcp_platform.tool_publications`。Gateway 不直接读取该表或文件，只消费控制快照内由当前
+生效修订版派生出的发布路由；因此 Gateway 多副本不需要共享发布集写状态。
+
+### Gateway 共享状态
+
+Gateway 维护节点本地的下游连接与路由代；动态 `resource_link` 的归属
+必须跨副本一致：聚合入口的一次 `tools/call` 会让某个副本学到"该 URI 属于哪个 server"，随后落到
+任意副本的 `resources/read` 都要能解析。共享方式按环境变量选择：
+
+- **PostgreSQL（推荐；多副本的默认选择）**：网关用 `GATEWAY_DATABASE_URL`（未设置时回退
+  `DATABASE_URL`）连接**平台同一个库**，直接读写 `mcp_platform.learned_resource`
+  （表名可用 `GATEWAY_LEARNED_TABLE` 覆盖）。写入是单行 UPSERT、读取走主键索引、
+  过期行由写路径上的定期 `DELETE` 清理。
+  **共用库是默认做法**；需要隔离时给网关一个专用角色，按启用功能授予共享表权限：
+
+  ```sql
+  CREATE ROLE mcp_gateway LOGIN PASSWORD '...';
+  GRANT USAGE ON SCHEMA mcp_platform TO mcp_gateway;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON mcp_platform.learned_resource TO mcp_gateway;
+  -- 开启 GATEWAY_TASK_STORE_ENABLED 时再授予：
+  GRANT SELECT, INSERT, UPDATE, DELETE ON mcp_platform.task_record TO mcp_gateway;
+  -- 审计日志只追加：授分区父表的 INSERT 即可，无需 DDL，也无需逐分区授权。
+  GRANT INSERT ON mcp_platform.audit_event TO mcp_gateway;
+  ```
+
+  这些表都由 **Manager 创建**（它是平台唯一的迁移执行者）。网关启动时
+  只用 `to_regclass` 做一次存在性检查——这是目录查询、不需要 DDL 权限——因此专用角色完全
+  不需要 CREATE 权限；只有表确实不存在、且角色被允许时才会执行建表语句。
+- **经 Manager 镜像（未配置 PG 时的退路）**：写入 `POST /internal/learned-resources`，
+  其它副本通过 `GET /internal/learned-resources?key=` 读取。多副本仍然一致，但依赖 Manager 在线，
+  且 Manager 重启会清空——适合单副本或尚未接入 PG 的小规模部署。
+
+两种方式下 key 都是 `sha256(issuer \0 subject \0 uri)`：PG 方案连 Manager 都不经过，
+镜像方案下 Manager 也看不到用户标识或资源 URI。TTL 15 分钟，总条数有上限。
+本地副本始终保有一份内存缓存，因此共享存储只是"跨副本补齐"，不是热路径依赖。
+
+**动态资源归属的失败语义：共享存储不是 readiness 依赖。** 数据库不可用时，动态 URI 读取降级为副本本地
+缓存（并记录错误）；`tools/list`、`tools/call`、`/mcp/:id` 直连端点与下载全部不受影响。
+
+任务表有更严格的**启动语义**：开启 `GATEWAY_TASK_STORE_ENABLED` 且配置数据库 URL 后，
+Gateway 首启必须连通数据库并确认任务表；失败时启动失败，不会转成进程内存。未配置数据库 URL
+时才使用进程内存并警告无法跨 Gateway 副本共享。启动后的数据库中断不使已有路由自动变为
+NotReady，但跨副本任务续查和任务指标会受影响；详见[横向扩展指南](mcp-horizontal-scaling.md#5-任务表)。
+
+### 审计日志
+
+Manager 与 Gateway 的审计事件写入同一张按天分区的 `mcp_platform.audit_event`，因此审计在
+Gateway Pod 重启后仍然保留，也能与 Manager 事件一起用 SQL 查询。
+
+- **分区**：`RANGE ("timestamp")` 按 UTC 日切分，主键 `(timestamp, id)`（分区表的唯一约束必须
+  包含分区键）。常用检索字段 `subject` / `action` / `server_id` / `timestamp` 是独立列，
+  完整事件同时保存在 `payload jsonb`，字段扩展不会丢数据。
+- **保留**：`AUDIT_RETENTION_DAYS`（默认 90，`0` = 永久保留）。Manager 在启动时以及之后
+  每小时预建「今天 -1 .. 今天 +7」的每日分区，并 `DROP` 掉早于保留截止日的整张分区——
+  清理是目录级操作，不产生大事务，也不会留下表膨胀。
+- **写入权限**：Manager 是唯一迁移执行者，创建父表与全部分区；Gateway 只 `INSERT`，
+  不需要任何 DDL 权限。Gateway 用 `to_regclass` 做一次目录探测（同样不需要权限），
+  表不存在时（json 后端）自动退回节点本地 JSONL 文件。
+- **失败语义**：审计不是 readiness 依赖。数据库不可用、角色缺权限或当日分区缺失时，
+  事件回退写入本地 JSONL 文件，请求本身不受影响。
+
+### 服务间认证
+
+用户认证（`AUTH_MODE`）与服务间认证是分开的：
+
+- `GATEWAY_CONTROL_TOKEN` 保护 `/internal/snapshot` 与 `/internal/learned-resources`，并授权 Manager 对 Gateway 做只读 MCP 能力探测。
+- 它始终启用：未配置时请求被拒绝（fail-closed），比较是常量时间的；生产环境缺少它时 Manager
+  拒绝启动，Compose/Helm 也会直接报错。
+- `AUTH_MODE=none`（纯内网）只关闭用户认证，不会关闭它。
+
+### Gateway 状态
+
+每个 Gateway 副本只有节点私有状态：
+
+- 已验证的 last-known-good（LKG）控制快照；
+- 节点本地的下游 MCP 连接；
+- 节点本地限流计数；
+- 节点审计缓冲或输出。
+
+LKG 可使用私有 `emptyDir` 或本地目录。没有新控制连接时，Gateway 可从有效 LKG 恢复；
+没有有效快照时存活探针成功、就绪探针失败。副本之间不共享 LKG。
+
+除上述节点私有状态外，跨副本共享的数据包括动态资源归属、可选任务状态与审计日志。
+它们都不在 Pod 卷里，而是位于平台 PostgreSQL（可共用库，或使用专用角色）；归属表在未配置
+PG 时还可经 Manager 的内部端点镜像。任务表不提供这种镜像路径。
+
+### 密钥
+
+凭据一律通过 `secretRef` 引用，配置里不保存明文。当前解析形式包括：
+
+- `env:NAME`：环境变量；
+- `file:/absolute/path`：显式文件；
+- 绝对路径：平台管理文件；
+- 简单名称：环境变量或 `/run/secrets/<name>`。
+
+下游 HTTP 凭据走 `mcpServers[id].authentication.secretRef`（或 `downstreamAuth` 覆盖）。
+注意 `mcpServers[id].headers` 与 stdio 的 `env` 是**逐字存储、逐字注入**的通用字段：
+平台不对它们做脱敏，也不区分引用与明文，所以不要把令牌/密钥直接写进去，否则会随
+`platform_config.payload` 落库并进入控制快照。
+
+Git token、SSH 私钥、镜像仓库凭据和下游 MCP 凭据都不得写入控制快照日志或审计。
+控制快照可以携带 `secretRef`，由实际发起下游连接的 Gateway 在自己的安全边界内解析。
+
+平台自动生成的 Git 部署密钥（Ed25519）在 `DATA_BACKEND=postgres` 时持久化在
+`mcp_platform.ssh_deploy_key`，每把密钥一行，`payload->>'privateKey'` 为 OpenSSH 格式私钥。
+行 id 有两种：
+
+- `deploy`：平台级兜底密钥，供没有专属密钥的 `ssh-key` 仓库使用；
+- `repo:<repositoryId>`：该仓库自己的密钥。Gitea 等把部署公钥绑定到单个仓库（一把公钥只能给
+  一个仓库），所以每个仓库各生成一把，创建仓库时在控制台生成并入库。
+
+数据库为权威来源，`MCP_DATA_DIR` 下的文件只是 ssh/git 使用的镜像（仓库密钥位于
+`ssh/repos/<repositoryId>/id_ed25519`）——即使数据卷随容器更新丢失，密钥对也从数据库恢复，
+配置在 Git 服务上的部署公钥不受影响。json 后端仍只落盘文件。
+
+该表在库中为空而数据卷里已有密钥时（例如刚从 json 后端切到 postgres，或数据卷在多个实例间共享），
+导入的是卷里的现有密钥而不是新生成的一对；两个实例同时首启时，`ON CONFLICT DO NOTHING` 的胜者
+为准，败者采纳并重写自己的镜像文件，因此库与各镜像不会分叉。反过来，**数据卷不共享**地从零切到
+postgres 会生成新密钥对，Git 服务上的部署公钥需要重新粘贴。镜像文件不可写时（只读数据目录）
+密钥仍在库中可用，但 `git`/`ssh` 拿不到可用私钥文件，平台会直接报错而不是让 ssh 报认证失败。
+
+`ssh-key` 仓库解析私钥引用的优先顺序是：仓库自己的 `secretRef` → 该仓库生成的专属密钥 →
+`MCP_GIT_SSH_SECRET` → 平台级兜底密钥。专属密钥排在 `MCP_GIT_SSH_SECRET` 之前是刻意的：
+Git 服务的部署公钥只对单个仓库有效，若平台级默认值优先，一旦配置了它就会让所有仓库的专属密钥
+失效。专属密钥只由管理接口（`POST /api/repositories/{id}/ssh-key`）显式生成，拉取/构建路径
+不会隐式新建密钥。
+
+生产环境应把引用解析接到 Kubernetes Secret、Vault 或云密钥服务。替换 secrets 后端不得改变
+OpenAPI、JSON Schema（`mcp.yaml`）或 MCP 协议。
+
+数据库连接串属于凭据。共用平台库时可以直接复用控制面的 `DATABASE_URL`；需要最小权限时把
+`GATEWAY_DATABASE_URL` 放在独立 Secret 中，使用只授 `mcp_platform.learned_resource`（读写）、
+按需授 `mcp_platform.task_record`（读写）与 `mcp_platform.audit_event`（仅 INSERT）的专用角色
+（见「Gateway 共享状态」的授权语句）。
+
+### Kubernetes 挂载
+
+- Manager：挂载自身持久状态、Catalog 扫描 checkout、构建 checkout/cache、registry 凭据、
+  Git 凭据，以及运行时驱动所需的权限（Docker socket 或短期 projected Kubernetes token）。
+- Gateway：仅挂载节点私有状态及其需要解析的下游密钥；不挂载 Manager PVC。
+- 管理 UI：静态产物内嵌在 Manager 镜像中，无需业务状态卷。
+
+数据库迁移、密钥轮换和备份恢复均应在所属服务边界内完成，不能以共享数据库表、共享目录或
+跨服务源码引用作为兼容通道。

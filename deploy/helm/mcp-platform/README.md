@@ -52,7 +52,7 @@ helm install mcp deploy/helm/mcp-platform \
   构建镜像都读取它。它是**平台级兜底密钥**：只有自己没有部署密钥的仓库才会用到。
 - `git.repositoriesExistingConfigMap`：可选的声明式仓库配置 ConfigMap，需包含 `repositories.json`。
   启用后仓库定义由文件管理，Console/API 不允许直接增删改；格式、挂载方式与同步边界见
-  [Git 仓库配置与同步](../../../docs/git-repositories.md)。
+  [Git 仓库配置与同步](../../../docs/mcp-directory-spec.md#仓库注册与同步)。
 - `git.httpsTokenExistingSecret`：可选的 HTTPS Git Token Secret，key 为 `token`，注入为
   `MCP_GIT_TOKEN`，供仓库配置中的 `secretRef: env:MCP_GIT_TOKEN` 使用。
 - `git.sshSecretRef`：平台级兜底密钥的 secret-ref（`MCP_GIT_SSH_SECRET`），如 `env:GIT_DEPLOY_KEY`

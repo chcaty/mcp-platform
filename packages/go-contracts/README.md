@@ -10,4 +10,4 @@ The platform compatibility parser accepts the historic `canceled` spelling and r
 
 `CreateTaskResult` is a platform projection carrying lifetime calculation and raw forwarding data; the wire DTO is `mcptasks.CreateTaskResult`. App resource ownership, vendor metadata aliases and cache-version matching in `learned_resources.go` remain platform routing policy.
 
-See [the four-package audit](../../docs/mcp-sdk-review.md) for exact upstream pins, acceptance evidence and remaining SDK runtime gaps.
+See [the four-package audit](../../docs/go-code-structure.md#官方-sdk-对照审查) for exact upstream pins, acceptance evidence and remaining SDK runtime gaps.

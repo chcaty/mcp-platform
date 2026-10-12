@@ -1,6 +1,6 @@
 # MCP Tasks V2 状态推送设计方案（`notifications/tasks`）
 
-> **历史归档**：正文基于已删除的 Node Gateway。该方案尚未被确认为当前需求，不能直接作为 Go Gateway 的实现说明；若要实施，先在[需求审查](../requirements-review.md)中确认范围并重新设计。
+> **历史归档**：正文基于已删除的 Node Gateway，不能直接作为 Go Gateway 的实现说明。Tasks 状态推送已纳入当前[需求基线](../requirements.md)；实现与接入方式见[Tasks V2 指南](../mcp-tasks-v2-guide.md)。
 
 本文是**平台侧**设计：让 Gateway 在任务状态变化时主动推给客户端，而不是让客户端一直
 `tasks/get` 轮询。
