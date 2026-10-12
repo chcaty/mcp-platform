@@ -654,10 +654,8 @@ func TestNormalizePipelinesDocument(t *testing.T) {
 
 // TestSettleHookFailureIsRecordedOnThePipeline pins the error contract.
 //
-// The build and the deploy really did finish, so failing the pipeline would
-// misreport the work; saying nothing would hide that the route snapshot the
-// operator is waiting for never went out. Node records "发布路由失败：…" on the
-// terminal pipeline, and the Go hook used to have no way to report anything.
+// Build and deploy succeeded, but the route is not usable yet. The failed
+// pipeline retains the artifact so retry republishes without rebuilding.
 func TestSettleHookFailureIsRecordedOnThePipeline(t *testing.T) {
 	ctx := context.Background()
 	builds := newFakePipelineBuilds()
@@ -697,11 +695,21 @@ func TestSettleHookFailureIsRecordedOnThePipeline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	// The deploy itself succeeded; only the projection failed.
-	if current.Phase != contracts.PipelineDone {
-		t.Fatalf("phase = %q, want done (the hook failure is not a pipeline failure)", current.Phase)
+	if current.Phase != contracts.PipelineFailed {
+		t.Fatalf("phase = %q, want failed until the route is published", current.Phase)
 	}
 	if !strings.Contains(current.Error, "发布路由失败") || !strings.Contains(current.Error, "gateway is unreachable") {
 		t.Fatalf("error = %q, want the settle failure recorded", current.Error)
+	}
+	retried, err := manager.Retry(ctx, pipeline.ID)
+	if err != nil || retried == nil || retried.ID == pipeline.ID {
+		t.Fatalf("Retry() = %+v, %v", retried, err)
+	}
+	waitForPipelineCondition(t, "retried route publication", func() bool {
+		current, err := manager.Get(ctx, retried.ID)
+		return err == nil && current != nil && current.Phase == contracts.PipelineFailed && current.Error != ""
+	})
+	if len(builds.triggeredIDs()) != 1 || deployments.callCount() != 2 {
+		t.Fatalf("route retry rebuilt or skipped deployment: builds=%v deploys=%d", builds.triggeredIDs(), deployments.callCount())
 	}
 }

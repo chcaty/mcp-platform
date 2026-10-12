@@ -152,10 +152,9 @@ func (m *ComboManager) fail(ctx context.Context, id string, cause error) {
 
 // settle hands a terminal pipeline to the caller's hook.
 //
-// A hook failure is recorded on the terminal pipeline as "发布路由失败：…" and
-// nowhere else: the build and the deploy really did finish, so failing the
-// pipeline would misreport the work, while saying nothing would hide that the
-// route snapshot the operator is waiting for never went out.
+// A hook failure marks the pipeline failed while retaining the built image and
+// healthy deployment. Retry then resumes with the same artifact and republishes
+// the route without rebuilding.
 func (m *ComboManager) settle(ctx context.Context, id string, deployment *contracts.Deployment) {
 	pipeline, err := m.Get(ctx, id)
 	if err != nil {
@@ -179,6 +178,7 @@ func (m *ComboManager) settle(ctx context.Context, id string, deployment *contra
 				return nil
 			}
 			current.Error = "发布路由失败：" + err.Error()
+			current.Phase = contracts.PipelineFailed
 			document.Pipelines[id] = current
 			return nil
 		})
