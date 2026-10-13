@@ -2,16 +2,18 @@ package control
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"github.com/mcp-platform/manager/internal/platform"
 	"log/slog"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 
@@ -52,9 +54,9 @@ type LocalSourceHostOptions struct {
 	// Publish republishes the route snapshot.
 	Publish func(ctx context.Context) error
 	// RefreshCatalog refreshes the derived service catalog.
-	RefreshCatalog func()
-	// OnSynced is called after every successful reconcile with the published
-	// configs, so a caller can expose them (the Console's runtime-config view).
+	RefreshCatalog func() error
+	// OnSynced is called after the supervisor reconciles the desired configs,
+	// so a caller can expose them (the Console's runtime-config view).
 	OnSynced func(sources map[string]catalog.DiscoveredSource, configs map[string]contracts.McpServerConfig)
 }
 
@@ -73,15 +75,18 @@ type LocalSourceHost struct {
 	overrides *runtime.LocalRuntimeConfigStore
 	publishMu sync.RWMutex
 	publish   func(ctx context.Context) error
-	refresh   func()
+	refresh   func() error
 	onSynced  func(map[string]catalog.DiscoveredSource, map[string]contracts.McpServerConfig)
 
 	mu sync.RWMutex
-	// sources is the last discovered set, and configs the last published ones.
+	// sources is the last discovered set, and configs the last reconciled ones.
 	// The Console's runtime-config view reads them, and the next reconcile diffs
 	// against the previous ids to know which registrations to drop.
 	sources map[string]catalog.DiscoveredSource
 	configs map[string]contracts.McpServerConfig
+	// registered tracks successful local registry writes, so failed removals
+	// remain eligible for retry after the desired configs have changed.
+	registered map[string]contracts.McpServerConfig
 
 	// reconcileMu serializes reconciles: a watcher tick and an API call must not
 	// interleave and leave the registry describing a set that no longer runs.
@@ -104,6 +109,7 @@ func NewLocalSourceHost(options LocalSourceHostOptions) *LocalSourceHost {
 		onSynced:    options.OnSynced,
 		sources:     map[string]catalog.DiscoveredSource{},
 		configs:     map[string]contracts.McpServerConfig{},
+		registered:  map[string]contracts.McpServerConfig{},
 		localErrors: map[string]error{},
 	}
 }
@@ -117,7 +123,7 @@ func (h *LocalSourceHost) SetPublisher(publish func(ctx context.Context) error) 
 }
 
 // SetCatalogRefresh installs the derived-catalog refresh.
-func (h *LocalSourceHost) SetCatalogRefresh(refresh func()) {
+func (h *LocalSourceHost) SetCatalogRefresh(refresh func() error) {
 	h.publishMu.Lock()
 	defer h.publishMu.Unlock()
 	h.refresh = refresh
@@ -142,7 +148,7 @@ func (h *LocalSourceHost) publisher() func(context.Context) error {
 	return h.publish
 }
 
-func (h *LocalSourceHost) catalogRefresh() func() {
+func (h *LocalSourceHost) catalogRefresh() func() error {
 	h.publishMu.RLock()
 	defer h.publishMu.RUnlock()
 	return h.refresh
@@ -159,7 +165,7 @@ func (h *LocalSourceHost) Sources() map[string]catalog.DiscoveredSource {
 	return copied
 }
 
-// Configs returns the last published per-source server configs.
+// Configs returns the last reconciled per-source server configs.
 func (h *LocalSourceHost) Configs() map[string]contracts.McpServerConfig {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -261,20 +267,21 @@ func (h *LocalSourceHost) Reconcile(ctx context.Context) (map[string]contracts.M
 	}
 
 	h.mu.Lock()
-	previous := h.configs
 	h.sources = sources
 	h.configs = configs
 	h.localErrors = nextErrors
 	h.mu.Unlock()
 
-	h.synchronizeRegistry(ctx, previous, configs)
+	syncErr := h.synchronizeRegistry(ctx, configs)
 	if refresh := h.catalogRefresh(); refresh != nil {
-		refresh()
+		if err := refresh(); err != nil {
+			syncErr = errors.Join(syncErr, fmt.Errorf("refreshing service catalog: %w", err))
+		}
 	}
 	if h.onSynced != nil {
 		h.onSynced(sources, configs)
 	}
-	return configs, nil
+	return configs, syncErr
 }
 
 // synchronizeRegistry publishes the new snapshot, drops the registrations of
@@ -283,7 +290,7 @@ func (h *LocalSourceHost) Reconcile(ctx context.Context) (map[string]contracts.M
 // A service the operator configured by hand always wins: the platform config is
 // authoritative for an id it names, so a discovered service with the same id is
 // neither registered nor published from here.
-func (h *LocalSourceHost) synchronizeRegistry(ctx context.Context, previous, next map[string]contracts.McpServerConfig) {
+func (h *LocalSourceHost) synchronizeRegistry(ctx context.Context, next map[string]contracts.McpServerConfig) error {
 	configured := func(id string) bool {
 		if h.config == nil {
 			return false
@@ -296,17 +303,18 @@ func (h *LocalSourceHost) synchronizeRegistry(ctx context.Context, previous, nex
 		return ok
 	}
 
+	var syncErrors []error
 	if publish := h.publisher(); publish != nil {
 		if err := publish(ctx); err != nil {
-			slog.Warn("[source-discovery] route publication failed; the next reconcile retries", "error", err)
+			syncErrors = append(syncErrors, fmt.Errorf("publishing local routes: %w", err))
 		}
 	}
 	if h.registry == nil {
-		return
+		return errors.Join(syncErrors...)
 	}
 
-	ids := make([]string, 0, len(previous))
-	for id := range previous {
+	ids := make([]string, 0, len(h.registered))
+	for id := range h.registered {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
@@ -315,7 +323,9 @@ func (h *LocalSourceHost) synchronizeRegistry(ctx context.Context, previous, nex
 			continue
 		}
 		if err := h.registry.Remove(ctx, id); err != nil {
-			slog.Warn("[source-discovery] could not drop a removed local service", "service", id, "error", err)
+			syncErrors = append(syncErrors, fmt.Errorf("removing local service %s: %w", id, err))
+		} else {
+			delete(h.registered, id)
 		}
 	}
 
@@ -331,29 +341,42 @@ func (h *LocalSourceHost) synchronizeRegistry(ctx context.Context, previous, nex
 			continue
 		}
 		if _, err := h.registry.Reload(ctx, id, next[id]); err != nil {
-			slog.Warn("[source-discovery] could not register a local service", "service", id, "error", err)
+			syncErrors = append(syncErrors, fmt.Errorf("registering local service %s: %w", id, err))
+		} else {
+			h.registered[id] = next[id]
 		}
 	}
+	return errors.Join(syncErrors...)
 }
 
-// StartReconcileLoop reconciles once and then again on every source change.
+// StartReconcileLoop reconciles on startup and source changes, retrying failures.
 //
 // It returns immediately: the Node Manager deliberately does not block its HTTP
 // listener on a source-tree scan, because on a large tree the Console would see
 // connection refusals for a long time.
 func (h *LocalSourceHost) StartReconcileLoop(ctx context.Context) *catalog.SourceWatcher {
 	go func() {
-		if _, err := h.Reconcile(ctx); err != nil {
-			slog.Error("[source-discovery] initial reconciliation failed", "error", err)
+		for {
+			if _, err := h.Reconcile(ctx); err == nil {
+				return
+			} else {
+				slog.Error("[source-discovery] reconciliation failed; retrying", "error", err)
+			}
+			timer := time.NewTimer(10 * time.Second)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return
+			case <-timer.C:
+			}
 		}
 	}()
 
 	watcher, err := catalog.WatchSources(ctx, catalog.SourceWatchOptions{
 		Root: h.directory,
-		OnChange: func([]catalog.DiscoveredSource) {
-			if _, err := h.Reconcile(ctx); err != nil {
-				slog.Error("[source-discovery] reconciliation after a source change failed", "error", err)
-			}
+		OnChangeErr: func([]catalog.DiscoveredSource) error {
+			_, err := h.Reconcile(ctx)
+			return err
 		},
 	})
 	if err != nil {

@@ -175,6 +175,9 @@ func TestServeMetrics(t *testing.T) {
 	n := newTestNode(t, nil)
 	downstream := newFakeDownstream(t)
 	registerServer(t, n, "srv-1", downstream, true)
+	n.taskListenReads.Store(4)
+	n.taskListenReadErrors.Store(1)
+	n.taskListenRejected.Store(2)
 
 	w := doServe(t, n, http.MethodGet, "/metrics", "", nil)
 	if w.Code != http.StatusOK {
@@ -186,6 +189,10 @@ func TestServeMetrics(t *testing.T) {
 	body := w.Body.String()
 	for _, want := range []string{
 		"mcp_gateway_up 1",
+		"mcp_task_listen_active 0",
+		"mcp_task_listen_reads_total 4",
+		"mcp_task_listen_read_errors_total 1",
+		"mcp_task_listen_rejected_total 2",
 		"mcp_gateway_task_store_enabled 1",
 		`mcp_gateway_route_revision_info{revision="0"} 1`,
 		// The explicit zero is the point: a series that vanishes together with

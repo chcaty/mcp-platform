@@ -38,7 +38,7 @@ func startLocalSources(ctx context.Context, plane *control.ControlPlane, host *c
 		return func() {}
 	}
 	host.SetPublisher(func(publishCtx context.Context) error { return plane.PublishRoutes(publishCtx) })
-	host.SetCatalogRefresh(func() { _ = plane.Reconcile(ctx) })
+	host.SetCatalogRefresh(func() error { return plane.Reconcile(ctx) })
 	watcher := host.StartReconcileLoop(ctx)
 	logger.Info("local source hosting started", "sources", planSourceDirectory(host))
 

@@ -29,7 +29,7 @@ MCP Platform 是一个用于统一接入、托管、组合和治理 MCP 服务�
 - 根据 JSON Schema 生成工具参数表单，并保留原始 JSON 调试模式
 - 使用官方 MCP Apps SDK 运行 AppBridge、CSP、权限和生命周期流程
 - 使用 JSON 文件或 PostgreSQL 保存状态
-- 默认隔离部署：Console 是唯一公开管理入口，Manager 仅在内部网络提供控制面 API，Gateway 提供 MCP 数据面
+- 默认部署：Manager 同端口提供 Console 与受平台账号 Session 保护的管理 API；Gateway 提供 MCP 数据面
 
 ## 架构
 
@@ -63,14 +63,15 @@ External HTTP MCP ────────────────────�
 开发环境由 `dev:all` 协调启动三个进程：Go Manager、Go Gateway 与 Vite Console。Console 支持
 HMR；两个 Go 服务用 `go run` 直接从源码启动（没有热重载，改 Go 代码需重启对应进程）。Manager
 默认只监听 `127.0.0.1`，Vite Console 代理 `/api` 并注入一次性内部准入凭据。Docker Compose 里
-`manager-go` 是单一容器：Console 构建产物内嵌在镜像中，由 Manager 在同一个端口上服务；
+`manager-go` 是单一容器：Manager 在同一个端口上服务 embed 目录中的 Console 页面；
+Manager 镜像构建时会自动编译并内嵌完整 Console；本地直接编译 Go 二进制时才需先准备前端产物。
 Manager 持有控制面和执行面，Gateway 是 MCP 数据入口。
 
 ## 环境要求
 
 - Go `1.26.8` 或更新版本（以各 `go.mod` 为准）——Manager 与 Gateway 都是 Go 服务；
   npm 脚本按 `GO_BIN` → 仓库内 `.go-sdk/` → PATH 查找工具链
-- Node.js `>= 22.7.5` 与 npm——只用于 Console 前端、契约检查与仓库脚本
+- Node.js `^22.22.2`、`^24.15.0` 或 `>=26.0.0` 与 npm——只用于 Console 前端、契约检查与仓库脚本；单独构建、运行和测试 Go 服务不需要 Node.js
 - Git
 - Docker Desktop 或 Docker Engine（仅在构建、部署镜像时需要）
 - 可选：PostgreSQL、Kubernetes、Helm
@@ -138,14 +139,18 @@ cd apps/manager-go && go run ./cmd/manager
 # Console 前端（产出 apps/console/dist）
 npm run console:build
 
+# 发布带完整 Console 的 Manager 时，把前端产物复制进 Go embed 目录，再编译 Manager
+make -C apps/manager-go console
+
 # Go 服务（产出各自的 dist/）
 cd apps/manager-go && make build
 cd ../gateway-go && make build
 ```
 
 生产环境使用两个独立镜像（`manager-go`、`gateway-go`），见「部署」。必须完整配置 Keycloak，
-或部署在已经强制验证 JWT 的可信入口之后。本地直接跑 Manager 二进制时若要由它提供 UI，请设置
-`CONSOLE_DIST_DIR` 指向 `apps/console/dist`（开发环境由 Vite 提供前端，无需该变量）。
+或部署在已经强制验证 JWT 的可信入口之后。本地直接跑 Manager 二进制时若要由它提供 UI，可以
+先执行上面的 `make console` 再编译，也可以设置 `CONSOLE_DIST_DIR` 指向 `apps/console/dist`
+（开发环境由 Vite 提供前端，无需该变量）。
 
 平台运行模式是互斥的：`PLATFORM_HOSTING_MODE=local` 只启动本地源码 Supervisor，
 `PLATFORM_HOSTING_MODE=git` 只启用仓库、构建和镜像部署能力。后端会对当前模式不支持的 API
@@ -219,7 +224,7 @@ node scripts/run-build-infra.mjs up
 
 然后在 Console 中注册仓库、同步扫描、构建并部署。目录识别、字段默认值和 Dockerfile 示例见 [MCP Git 仓库目录规范](docs/mcp-directory-spec.md)。
 
-生产环境也可通过 `MCP_REPOSITORIES_FILE` 声明仓库并将 Console 仓库配置改为只读；Compose 和 Kubernetes 的挂载示例、浅克隆与部分克隆的传输边界见 [Git 仓库配置与同步](docs/git-repositories.md)。
+生产环境也可通过 `MCP_REPOSITORIES_FILE` 声明仓库并将 Console 仓库配置改为只读；Compose 和 Kubernetes 的挂载示例、浅克隆与部分克隆的传输边界见 [Git 仓库配置与同步](docs/mcp-directory-spec.md#仓库注册与同步)。
 
 不要把 Token、密码或私钥写入 `mcp.yaml`。仓库认证和下游认证使用 Secret 引用；业务容器的敏感运行参数应由仓库外的部署机制注入。
 
@@ -505,13 +510,17 @@ MCP 协议没有统一的工具文件参数类型。需要在测试台选择本�
 (cd apps/gateway-go && make build)  # 产出 dist/gateway
 # 需要可读栈时用 make build-debug（保留符号）
 
+# Go 服务检查可直接使用 Go 工具链，不依赖 Node.js
+(cd apps/manager-go && go test ./... && go vet ./...)
+(cd apps/gateway-go && go test ./... && go vet ./...)
+
 npm run go:check                   # 七个 module 的 gofmt / build / vet / test / -race
 npm run go:check:fast              # 同上，跳过 -race
 ```
 
 ### 容器与 Compose
 
-两个镜像都可以**从干净 clone 直接构建**（构建上下文是仓库根，因为 module 通过
+两个 Go 镜像都可以**从干净 clone 直接构建**（构建上下文是仓库根，因为 module 通过
 `replace` 引用 `packages/go-contracts`）：
 
 ```bash
@@ -522,7 +531,12 @@ npm run docker:build
 docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml up -d manager-go gateway-go
 ```
 
-`manager-go` 与 `gateway-go` 就是 compose 的默认栈（不再有 profile），两者共用同一个 state 卷。
+Manager Dockerfile 会在独立的 Node 构建阶段运行 `npm ci` 和 `npm run console:build`，
+再把产物复制进 Go embed 目录。从干净检出构建的镜像因此直接包含完整 Console，
+不需要在宿主机预先编译或修改仓库中的 embed 文件。最终运行镜像与单独的 Go 构建、测试均不依赖 Node。
+
+`manager-go` 与 `gateway-go` 就是 compose 的默认栈（不再有 profile）。Manager 使用 `state`
+卷保存控制面状态，Gateway 使用独立的 `gateway-go-state` 卷保存本地 LKG 与审计回退文件。
 
 `manager-go` 与 `gateway-go` 两个镜像现在都是 **distroless/static**，`manager-go` 里
 **没有任何 CLI**：Docker 驱动用 moby client 说 Engine API，镜像构建用 buildkit/client 说
@@ -568,9 +582,9 @@ Manager 的 `/conformance` 兼容 API 已改为 Go 原生平台检查，不依�
 ## 部署
 
 Docker Compose 发布 `manager-go`（`deploy/docker/Dockerfile.manager-go`）与 `gateway-go`
-（`deploy/docker/Dockerfile.gateway-go`）两个镜像。Manager 镜像把 Console 与 Manager 打包成
-一个容器：Console 构建产物内嵌在镜像里，由 Manager 在同一个端口上服务，因此容器只发布一个
-端口。Manager 镜像不含任何 CLI（见上）：Kubernetes 驱动与网关节点发现都走 client-go，
+（`deploy/docker/Dockerfile.gateway-go`）两个镜像。Manager Dockerfile 在独立构建阶段生成 Console，
+再将完整 UI 内嵌进 Go 二进制。Manager 在同一个端口提供 UI 与 API，因此容器只发布一个端口。
+Manager 运行镜像不含 Node 或任何 CLI（见上）：Kubernetes 驱动与网关节点发现都走 client-go，
 Docker 驱动走 Engine API，构建走 BuildKit 网关协议，catalog 同步走 go-git。
 Helm chart 部署同样的两个镜像；Manager Service 默认为 ClusterIP，Manager Ingress 默认关闭。
 
@@ -581,7 +595,7 @@ npm run docker:build                       # 使用 deploy/docker/.env（缺失�
 npm run docker:build -- --tag=2024.1 --prefix=registry.example.com/mcp
 ```
 
-Windows PowerShell 可直接调用 Docker，不需要 npm 或 Node；默认 Tag 为当前时间
+Windows PowerShell 可直接调用 Docker，宿主机不需要 npm 或 Node（Manager 的 Docker 构建阶段会使用 Node）；默认 Tag 为当前时间
 `yyyyMMddHHmmss`：
 
 ```powershell
@@ -609,7 +623,8 @@ Token 已配置/未配置，不输出 Token 内容。使用 `-DryRun` 可以只�
 
 ```bash
 cp deploy/docker/.env.example deploy/docker/.env   # 按注释填写
-npm run docker:up                                  # = docker compose -f deploy/docker/compose.yaml up -d --build
+docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml up -d --build
+# 已安装仓库 npm 工具时，也可用 npm run docker:up 作为上述命令的包装
 ```
 
 `deploy/docker/compose.yaml` 是唯一的 Compose 拓扑：`manager-go`（Console 与 Manager 同容器）、
@@ -687,11 +702,10 @@ MCP 作者只需要实现 Tasks V2 的 3 个方法，并在 mcp.yaml 里声明 `
 
 默认使用 `DATA_BACKEND=json`，状态、路由快照、日志和 checkout 位于 `MCP_DATA_DIR`。设置 `DATA_BACKEND=postgres` 和 `DATABASE_URL` 后，平台配置、控制面状态、Gateway 控制快照与审计日志写入 PostgreSQL；构建日志和 Git checkout 仍使用文件系统。
 
-将已有 JSON 状态导入 PostgreSQL：
-
-```powershell
-npm run migrate:state
-```
+将已有 JSON 状态导入 PostgreSQL 时，先保留原状态卷，设置 `DATA_BACKEND=postgres`、
+`DATABASE_URL` 和 `MIGRATE_JSON_TO_PG=true`，让 Manager 在启动时执行一次性导入；核对
+数据后关闭导入开关，再移除旧卷。完整顺序见[迁移步骤](docs/k8s-postgres-deployment.md#8-从旧-json-状态卷迁移到-postgresql)。
+`npm run migrate:state` 是仅处理部分旧 JSON 文档的独立脚本，不应替代完整迁移流程。
 
 认证和调用审计在 PostgreSQL 后端写入按天分区的 `mcp_platform.audit_event`（Manager 与 Gateway 共用，保留天数由 `AUDIT_RETENTION_DAYS` 控制，默认 90，`0` = 永久保留）；JSON 后端写 `data/audit.jsonl`。敏感请求头会脱敏。
 
@@ -851,19 +865,15 @@ mcp-platform/
 （Go 契约 module 与 Console 的设计 token）；`contracts/` 保存与实现语言无关的 OpenAPI 和
 JSON Schema。Go 服务的单元测试与源码同属一个应用（`*_test.go` 紧邻被测代码）。
 
-Console 的构建产物内嵌进 `manager-go` 镜像，由 Manager 在同一端口上同时提供 Console 与管理
-API。管理 API 使用平台账号 Session；配置 `MANAGER_CONSOLE_TOKEN` 时还要求 Console 准入凭据。
+发布完整 UI 时，Console 构建产物内嵌进 `manager-go` 镜像，由 Manager 在同一端口上同时提供
+Console 与管理 API。管理 API 使用平台账号 Session。Compose 的同源内嵌 Console 不注入
+`MANAGER_CONSOLE_TOKEN` 请求头，因此 Compose 中应保持该变量为空；仅在另有可信反向代理
+负责注入请求头时设置它。
 
 ## 延伸阅读
 
-- [Console、Manager、Gateway 功能与定位](docs/platform-components.md)
-- [系统架构](docs/architecture.md)
-- [Kubernetes + PostgreSQL 部署指南](docs/k8s-postgres-deployment.md)（必填配置项与失败方式）
-- [MCP 下游用户身份接入指南](docs/mcp-user-identity-guide.md)
-- [MCP 接入指南](docs/mcp-integration-guide.md)（端到端：接入方式选型、清单、部署、验证、检查表）
-- [MCP 横向扩展](docs/mcp-horizontal-scaling.md)（多副本、Pod 级任务路由、优雅排空、自动伸缩、准入控制）
-- [MCP Tasks V2 编写者指南](docs/mcp-tasks-v2-guide.md)（MCP 作者只需要实现这 3 个方法）
-- [MCP Git 仓库目录规范](docs/mcp-directory-spec.md)
-- [状态与密钥边界](docs/database-and-secrets-design.md)
-- [Console UI 设计规范](docs/design.md)
-- [Helm Chart 说明](deploy/helm/mcp-platform/README.md)
+- [文档导航](docs/README.md)：按需求、接入和部署场景查找现行文档。
+- [需求与发布验收](docs/requirements.md)：功能范围、目标和发布记录模板。
+- [系统架构](docs/architecture.md)：组件职责、数据流、状态与密钥边界。
+- [MCP 接入指南](docs/mcp-integration-guide.md)：接入方式、部署和验证。
+- [Kubernetes + PostgreSQL 部署指南](docs/k8s-postgres-deployment.md)：配置与故障定位。

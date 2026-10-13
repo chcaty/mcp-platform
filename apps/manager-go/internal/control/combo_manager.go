@@ -39,6 +39,8 @@ type PipelineDeployOptions struct {
 	RepoID       string
 	McpID        string
 	Tag          string
+	Digest       string
+	Manifest     *contracts.CatalogMcp
 	DeployID     string
 	Resources    *contracts.McpDockerResources
 	EnvOverrides contracts.DeploymentEnvOverrides
@@ -74,9 +76,8 @@ type ComboOptions struct {
 	// OnSettled is invoked after a pipeline reaches a terminal phase so the
 	// caller can publish route snapshots or refresh the live gateway registry.
 	//
-	// A returned error is recorded on the terminal pipeline as
-	// "发布路由失败：…" instead of failing the deploy: the work finished, and the
-	// operator needs to see that the *projection* did not.
+	// A returned error fails the pipeline after the build and deployment have
+	// finished; retry reuses the artifact and republishes the route.
 	OnSettled func(ctx context.Context, pipeline contracts.Pipeline, deployment *contracts.Deployment) error
 }
 

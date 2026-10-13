@@ -188,6 +188,13 @@ func (r *Registry) discoverCapabilities(ctx context.Context, serverID string, co
 		r.failCapabilityDiscovery(serverID, err)
 		return
 	}
+	// Resource templates have no separate capability bit. Older peers may
+	// implement resources/list without this optional listing method.
+	rawTemplates, err := r.listPages(ctx, conn, config, "resources/templates/list", "resourceTemplates", false, true)
+	if err != nil {
+		r.failCapabilityDiscovery(serverID, err)
+		return
+	}
 	rawPrompts, err := r.listMethod(ctx, conn, config, "prompts/list", "prompts", advertised["prompts"])
 	if err != nil {
 		r.failCapabilityDiscovery(serverID, err)
@@ -196,12 +203,14 @@ func (r *Registry) discoverCapabilities(ctx context.Context, serverID string, co
 
 	tools := parseTools(rawTools)
 	resources := parseResources(rawResources)
+	templates := parseResourceTemplates(rawTemplates)
 	prompts := parsePrompts(rawPrompts)
 
 	r.mu.Lock()
 	if entry, ok := r.servers[serverID]; ok {
 		entry.snapshot.Tools = tools
 		entry.snapshot.Resources = resources
+		entry.snapshot.ResourceTemplates = templates
 		entry.snapshot.Prompts = prompts
 	}
 	r.mu.Unlock()
@@ -210,6 +219,7 @@ func (r *Registry) discoverCapabilities(ctx context.Context, serverID string, co
 		"server", serverID,
 		"tools", len(tools),
 		"resources", len(resources),
+		"resourceTemplates", len(templates),
 		"prompts", len(prompts),
 	)
 }
@@ -224,7 +234,7 @@ func (r *Registry) discoverCapabilities(ctx context.Context, serverID string, co
 // is tolerated because "method not found" is a conformant answer for a capability
 // that was never claimed.
 func (r *Registry) listMethod(ctx context.Context, conn *podConn, config RouteConfig, method, key string, advertised bool) ([]any, error) {
-	return r.listPages(ctx, conn, config, method, key, advertised)
+	return r.listPages(ctx, conn, config, method, key, advertised, false)
 
 }
 
@@ -350,6 +360,25 @@ func parseResources(items []any) []Resource {
 		resources = append(resources, r)
 	}
 	return resources
+}
+
+func parseResourceTemplates(items []any) []ResourceTemplate {
+	var templates []ResourceTemplate
+	for _, item := range items {
+		descriptor, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		uri, _ := descriptor["uriTemplate"].(string)
+		if uri == "" {
+			continue
+		}
+		entry := ResourceTemplate{Descriptor: descriptor, URITemplate: uri}
+		entry.Name, _ = descriptor["name"].(string)
+		entry.MimeType, _ = descriptor["mimeType"].(string)
+		templates = append(templates, entry)
+	}
+	return templates
 }
 
 func parsePrompts(items []any) []Prompt {

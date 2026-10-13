@@ -63,14 +63,6 @@ func sleepContext(ctx context.Context, delay time.Duration) bool {
 	}
 }
 
-// firstLine returns the first line of a captured stdout payload.
-func firstLine(value string) string {
-	if index := strings.IndexAny(value, "\r\n"); index >= 0 {
-		return strings.TrimSpace(value[:index])
-	}
-	return strings.TrimSpace(value)
-}
-
 // truncateID shortens a container id for log output.
 func truncateID(id string) string {
 	if len(id) > 12 {

@@ -190,9 +190,15 @@ type SourceWatchOptions struct {
 	Root string
 	// Interval is the polling cadence; values <= 0 use one second.
 	Interval time.Duration
+	// RetryInterval is the delay after discovery or reconciliation fails;
+	// values <= 0 use ten seconds.
+	RetryInterval time.Duration
 	// OnChange receives the discovered sources after a detected change. It is
 	// called from the watcher goroutine and must not call Close.
 	OnChange func(sources []DiscoveredSource)
+	// OnChangeErr takes precedence over OnChange when set. A failure schedules
+	// another attempt even when the source tree does not change again.
+	OnChangeErr func(sources []DiscoveredSource) error
 }
 
 // WatchSources watches the local sources root and reports changes.
@@ -213,14 +219,18 @@ func WatchSources(ctx context.Context, options SourceWatchOptions) (*SourceWatch
 	if interval <= 0 {
 		interval = defaultSourceWatchInterval
 	}
+	retryInterval := options.RetryInterval
+	if retryInterval <= 0 {
+		retryInterval = 10 * time.Second
+	}
 	watchContext, cancel := context.WithCancel(ctx)
 	watcher := &SourceWatcher{cancel: cancel}
-	go watcher.run(watchContext, options, baseline, interval)
+	go watcher.run(watchContext, options, baseline, interval, retryInterval)
 	return watcher, nil
 }
 
 // run polls the tree signature until the context is cancelled.
-func (w *SourceWatcher) run(ctx context.Context, options SourceWatchOptions, baseline string, interval time.Duration) {
+func (w *SourceWatcher) run(ctx context.Context, options SourceWatchOptions, baseline string, interval, retryInterval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	last := baseline
@@ -247,6 +257,14 @@ func (w *SourceWatcher) run(ctx context.Context, options SourceWatchOptions, bas
 			sources, err := DiscoverSources(options.Root)
 			if err != nil {
 				slog.Warn("source discovery failed", "error", err)
+				reconcileAt = now.Add(retryInterval)
+				continue
+			}
+			if options.OnChangeErr != nil {
+				if err := options.OnChangeErr(sources); err != nil {
+					slog.Warn("source reconciliation failed; retrying", "error", err)
+					reconcileAt = now.Add(retryInterval)
+				}
 				continue
 			}
 			if options.OnChange != nil {

@@ -62,14 +62,15 @@ type PodConnection struct {
 
 // ServerSnapshot is the live view of one registered MCP server.
 type ServerSnapshot struct {
-	ID        string
-	Config    RouteConfig
-	Status    ServerStatus
-	Error     string
-	Tools     []Tool
-	Resources []Resource
-	Prompts   []Prompt
-	Pods      []PodConnection
+	ID                string
+	Config            RouteConfig
+	Status            ServerStatus
+	Error             string
+	Tools             []Tool
+	Resources         []Resource
+	ResourceTemplates []ResourceTemplate
+	Prompts           []Prompt
+	Pods              []PodConnection
 	// Protocol is what the downstream declared during discovery or initialization: the
 	// negotiated version, its capabilities and whether it is a modern-era peer.
 	// Tasks routing and the modern request framing both read it, and the Node
@@ -151,6 +152,14 @@ type Resource struct {
 	URI        string         `json:"uri"`
 	Name       string         `json:"name,omitempty"`
 	MimeType   string         `json:"mimeType,omitempty"`
+}
+
+// ResourceTemplate retains a downstream RFC 6570 resource declaration.
+type ResourceTemplate struct {
+	Descriptor  map[string]any `json:"-"`
+	URITemplate string         `json:"uriTemplate"`
+	Name        string         `json:"name,omitempty"`
+	MimeType    string         `json:"mimeType,omitempty"`
 }
 
 // Prompt represents an MCP prompt descriptor.

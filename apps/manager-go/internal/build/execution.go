@@ -8,10 +8,8 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-// TimestampTag returns a docker-safe timestamp tag, e.g. 20250907-193312. It is
-// the default/primary tag of a build, so a build record can be deployed
-// directly. The time's own location supplies the wall-clock fields, matching
-// the TS local-time Date accessors.
+// TimestampTag returns a docker-safe timestamp prefix, e.g. 20250907-193312.
+// The build job ID is appended to make each build's primary tag unique.
 func TimestampTag(at time.Time) string {
 	return fmt.Sprintf("%04d%02d%02d-%02d%02d%02d",
 		at.Year(), int(at.Month()), at.Day(), at.Hour(), at.Minute(), at.Second())
@@ -53,10 +51,15 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 	// The log line above used to be the only thing that happened: the entry was
 	// read from the last scan, so a build could compile a stale commit — or fail
 	// with "MCP not found" for a repository that had simply never been synced.
-	if err := m.catalog.Sync(ctx, []string{job.RepoID}); err != nil {
-		return err
+	var entry *contracts.CatalogMcp
+	var err error
+	if job.Ref != "" {
+		entry, err = m.catalog.ResolveMcpAtRef(ctx, job.RepoID, job.McpID, job.Ref)
+	} else {
+		if err = m.catalog.Sync(ctx, []string{job.RepoID}); err == nil {
+			entry, err = m.catalog.FindMcp(ctx, job.RepoID, job.McpID)
+		}
 	}
-	entry, err := m.catalog.FindMcp(ctx, job.RepoID, job.McpID)
 	if err != nil {
 		return err
 	}
@@ -70,16 +73,19 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 		m.appendLog(job.ID, fmt.Sprintf("[build] checkout %s\n", directory))
 	}
 
-	// Default tag = current timestamp (stable, unique enough, directly
-	// deployable). Only the mcp.yaml-declared tags ride along; the git short
+	// The primary tag combines a human-readable timestamp and the unique job ID.
+	// Only the mcp.yaml-declared tags ride along; the git short
 	// commit and `latest` are intentionally not pushed.
-	tags := ImageTags(entry.ImageTags, TimestampTag(time.Now()))
+	tags := ImageTags(entry.ImageTags, TimestampTag(time.Now())+"-"+job.ID)
 	repository, err := m.catalog.Get(ctx, job.RepoID)
 	if err != nil {
 		return err
 	}
 	if repository == nil {
 		return fmt.Errorf("repository %q was not found", job.RepoID)
+	}
+	if job.Ref == "" && repository.Checkout != nil && repository.Checkout.Error != "" {
+		return fmt.Errorf("repository %q sync failed: %s", job.RepoID, repository.Checkout.Error)
 	}
 	// An ssh-key repository pulls with a platform-managed key, so its stored
 	// secretRef is ignored and must not be forwarded; the runtime executor
@@ -98,6 +104,7 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 		current.SourceRevision = entry.SourceRevision
 		current.ImageRepository = entry.ImageRepository
 		current.Tag = primaryTag
+		current.Manifest = entry
 		current.Phase = contracts.BuildBuilding
 	}); err != nil {
 		return err
@@ -135,6 +142,7 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 		m.appendLog(job.ID, "[build] digest not reported\n")
 	}
 	return setPhase(func(current *contracts.BuildJob) {
+		current.Digest = result.Digest
 		current.Phase = contracts.BuildDone
 		current.FinishedAt = nowISO()
 	})

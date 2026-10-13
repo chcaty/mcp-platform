@@ -80,8 +80,9 @@ x-manager-env: &manager-env
   PORT: "8080"
   MANAGER_HOST: "0.0.0.0"
   PLATFORM_BUNDLED_CONSOLE: "true"
-  # Console reverse proxy admission credential. This is not a user identity;
-  # it only prevents bypassing the Console and calling Manager directly.
+  # Optional API admission credential. The embedded Console does not inject
+  # this header; leave it empty unless a separate trusted reverse proxy does.
+  # Management accounts and sessions still authenticate users.
   MANAGER_CONSOLE_TOKEN: ${MANAGER_CONSOLE_TOKEN:-}
   INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
   # 镜像仓库命名空间。用内置 registry 服务时，必须填宿主可达的 LAN IP:端口

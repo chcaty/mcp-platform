@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"sync/atomic"
 	"testing"
 
@@ -72,6 +73,9 @@ func TestManagerConnectsToCurrentSDKServer(t *testing.T) {
 	defer client.Close()
 	if client.NegotiatedVersion() != statelessProtocolVersion || client.ServerInfo().Name != "current-peer" || !client.SupportsTools() {
 		t.Fatalf("discovery not used: version=%s info=%+v caps=%+v", client.NegotiatedVersion(), client.ServerInfo(), client.Capabilities())
+	}
+	if !slices.Contains(client.SupportedVersions(), statelessProtocolVersion) {
+		t.Fatalf("discovery versions = %v", client.SupportedVersions())
 	}
 	params := map[string]any{"value": json.Number("9007199254740993"), "_meta": map[string]any{"vendor/trace": "kept", mcp.MetaKeyProtocolVersion: "obsolete"}}
 	before, _ := json.Marshal(params)

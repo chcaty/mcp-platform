@@ -17,11 +17,12 @@ import (
 )
 
 // timestampTagPattern matches the docker-safe timestamp tag shape.
-var timestampTagPattern = regexp.MustCompile(`^\d{8}-\d{6}$`)
+var timestampTagPattern = regexp.MustCompile(`^\d{8}-\d{6}-[0-9a-f-]{36}$`)
 
 // fakeCatalog is an in-memory CatalogLookup.
 type fakeCatalog struct {
 	synced       []string
+	resolvedRef  string
 	syncErr      error
 	entries      map[string]*contracts.CatalogMcp
 	repositories map[string]*contracts.CatalogEntryView
@@ -41,6 +42,11 @@ func newFakeCatalog() *fakeCatalog {
 func (f *fakeCatalog) Sync(_ context.Context, ids []string) error {
 	f.synced = append(f.synced, ids...)
 	return f.syncErr
+}
+
+func (f *fakeCatalog) ResolveMcpAtRef(_ context.Context, repoID, mcpID, ref string) (*contracts.CatalogMcp, error) {
+	f.resolvedRef = ref
+	return f.entries[repoID+"/"+mcpID], f.syncErr
 }
 
 func (f *fakeCatalog) FindMcp(_ context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error) {
@@ -282,6 +288,9 @@ func TestTriggerQueuesJobAndCompletesBuild(t *testing.T) {
 	if current.Commit != "abc123" || current.SourceRevision != "rev-1" || current.ImageRepository != "registry.example.test/mcp" {
 		t.Fatalf("job metadata not recorded: %+v", current)
 	}
+	if current.Digest != "sha256:deadbeef" || current.Manifest == nil || current.Manifest.Commit != "abc123" {
+		t.Fatalf("build artifact provenance not recorded: %+v", current)
+	}
 	if !timestampTagPattern.MatchString(current.Tag) {
 		t.Fatalf("job tag %q is not a timestamp tag", current.Tag)
 	}
@@ -333,6 +342,7 @@ func TestTriggerQueuesJobAndCompletesBuild(t *testing.T) {
 func TestTriggerKeepsExplicitRef(t *testing.T) {
 	ctx := context.Background()
 	catalog := newFakeCatalog()
+	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "abc123", ImageRepository: "registry.example.test/mcp"}
 	catalog.repositories["repo"] = &contracts.CatalogEntryView{Spec: contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git", Ref: "main"}}
 	manager := NewManager(ManagerOptions{
 		Store:        newBuildStore(t),
@@ -355,6 +365,32 @@ func TestTriggerKeepsExplicitRef(t *testing.T) {
 		return err == nil && current != nil &&
 			(current.Phase == contracts.BuildFailed || current.Phase == contracts.BuildDone)
 	})
+	if catalog.resolvedRef != "release/1.0" || len(catalog.synced) != 0 {
+		t.Fatalf("build resolved ref %q with default sync %v", catalog.resolvedRef, catalog.synced)
+	}
+}
+
+func TestBuildRejectsStaleCatalogAfterSyncFailure(t *testing.T) {
+	ctx := context.Background()
+	catalog := newFakeCatalog()
+	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "old-commit", ImageRepository: "registry.test/mcp"}
+	catalog.repositories["repo"] = &contracts.CatalogEntryView{
+		Spec:     contracts.RepositorySpec{ID: "repo", Ref: "main"},
+		Checkout: &contracts.RepositoryCheckout{Commit: "old-commit", Error: "Git is offline"},
+	}
+	executor := &fakeExecutor{}
+	manager := NewManager(ManagerOptions{Store: newBuildStore(t), Catalog: catalog, Executor: executor, LogDirectory: t.TempDir()})
+	job, err := manager.Trigger(ctx, "repo", "mcp", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForBuildCondition(t, "stale build rejection", func() bool {
+		current, err := manager.Job(ctx, job.ID)
+		return err == nil && current != nil && current.Phase == contracts.BuildFailed
+	})
+	if len(executor.inputs()) != 0 {
+		t.Fatal("build used stale catalog after a failed refresh")
+	}
 }
 
 func TestSshKeyRepositoryDoesNotForwardStoredSecretRef(t *testing.T) {

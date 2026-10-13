@@ -57,6 +57,9 @@ type Node struct {
 	podLoadMu            sync.Mutex
 	taskChanges          chan struct{}
 	taskListenActive     atomic.Int64
+	taskListenReads      atomic.Uint64
+	taskListenReadErrors atomic.Uint64
+	taskListenRejected   atomic.Uint64
 	taskListenStop       chan struct{}
 	taskListenPolicyStop chan struct{}
 	maintenanceCancel    context.CancelFunc

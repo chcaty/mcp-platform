@@ -35,8 +35,9 @@ type ControlAPI struct {
 	version  string
 	// Serialize credential binding checks with server mutation and deletion.
 	secretMutationMu sync.Mutex
-	loginLimit       loginLimiter
+	loginLimit       accounts.LoginLimiter
 	route            *http.ServeMux
+	routeAccess      map[string]apiRouteAccess
 }
 
 // NewControlAPI builds the control API handler set.
@@ -46,11 +47,12 @@ func NewControlAPI(options ControlAPIOptions) *ControlAPI {
 		logger = slog.Default()
 	}
 	api := &ControlAPI{
-		plane:    options.Plane,
-		accounts: options.Accounts,
-		logger:   logger,
-		version:  options.Version,
-		route:    http.NewServeMux(),
+		plane:       options.Plane,
+		accounts:    options.Accounts,
+		logger:      logger,
+		version:     options.Version,
+		route:       http.NewServeMux(),
+		routeAccess: make(map[string]apiRouteAccess),
 	}
 	api.register()
 	return api
@@ -73,78 +75,79 @@ func (api *ControlAPI) Plane() *ControlPlane { return api.plane }
 //
 // The routes are registered as path patterns only; each handler dispatches on
 // the request method itself so an unsupported method answers 405 with an Allow
-// header instead of the ServeMux's plain-text default.
+// header instead of the ServeMux's plain-text default. Every registration also
+// declares its access policy for the outer management-account middleware.
 func (api *ControlAPI) register() {
 	// Health.
-	api.route.HandleFunc("/health", api.apiHealth)
+	api.registerRoute(apiPublic, "/health", api.apiHealth)
 
 	// Unknown /api paths answer the Manager's JSON 404 instead of the
 	// ServeMux's plain-text one. "/api" is registered too so the subtree
 	// pattern cannot redirect it to "/api/".
-	api.route.HandleFunc("/api", api.apiNotFound)
-	api.route.HandleFunc("/api/", api.apiNotFound)
+	api.registerRoute(apiSignedIn, "/api", api.apiNotFound)
+	api.registerRoute(apiSignedIn, "/api/", api.apiNotFound)
 
 	// Session / settings.
-	api.route.HandleFunc("/api/auth/status", api.apiAuthStatus)
-	api.route.HandleFunc("/api/auth/setup", api.apiAuthSetup)
-	api.route.HandleFunc("/api/auth/login", api.apiAuthLogin)
-	api.route.HandleFunc("/api/auth/logout", api.apiAuthLogout)
-	api.route.HandleFunc("/api/accounts", api.apiAccounts)
-	api.route.HandleFunc("/api/accounts/{id}", api.apiAccount)
-	api.route.HandleFunc("/api/me", api.apiMe)
-	api.route.HandleFunc("/api/settings/mode", api.apiSettingsMode)
-	api.route.HandleFunc("/api/settings/infra-status", api.apiSettingsInfraStatus)
-	api.route.HandleFunc("/api/settings/ssh-public-key", api.apiSettingsSSHPublicKey)
-	api.route.HandleFunc("/api/access-grants", api.apiAccessGrants)
-	api.route.HandleFunc("/api/audit", api.apiAudit)
-	api.route.HandleFunc("/api/external-servers", api.apiExternalServers)
-	api.route.HandleFunc("/api/service-catalog", api.apiServiceCatalog)
+	api.registerRoute(apiPublic, "/api/auth/status", api.apiAuthStatus)
+	api.registerRoute(apiPublic, "/api/auth/setup", api.apiAuthSetup)
+	api.registerRoute(apiPublic, "/api/auth/login", api.apiAuthLogin)
+	api.registerRoute(apiSignedIn, "/api/auth/logout", api.apiAuthLogout)
+	api.registerRoute(apiAdmin, "/api/accounts", api.apiAccounts)
+	api.registerRoute(apiAdmin, "/api/accounts/{id}", api.apiAccount)
+	api.registerRoute(apiSignedIn, "/api/me", api.apiMe)
+	api.registerRoute(apiSignedIn, "/api/settings/mode", api.apiSettingsMode)
+	api.registerRoute(apiAdmin, "/api/settings/infra-status", api.apiSettingsInfraStatus)
+	api.registerRoute(apiAdmin, "/api/settings/ssh-public-key", api.apiSettingsSSHPublicKey)
+	api.registerRoute(apiAdmin, "/api/access-grants", api.apiAccessGrants)
+	api.registerRoute(apiAdmin, "/api/audit", api.apiAudit)
+	api.registerRoute(apiAdmin, "/api/external-servers", api.apiExternalServers)
+	api.registerRoute(apiSignedIn, "/api/service-catalog", api.apiServiceCatalog)
 
 	// Servers.
-	api.route.HandleFunc("/api/servers", api.apiServers)
-	api.route.HandleFunc("/api/servers/{id}", api.apiServer)
-	api.route.HandleFunc("/api/servers/{id}/authentication", api.apiServerAuthentication)
-	api.route.HandleFunc("/api/servers/{id}/reload", api.apiServerReload)
-	api.route.HandleFunc("/api/servers/{id}/check", api.apiServerCheck)
-	api.route.HandleFunc("/api/servers/{id}/conformance", api.apiServerConformance)
-	api.route.HandleFunc("/api/servers/{id}/origin", api.apiServerOrigin)
-	api.route.HandleFunc("/api/servers/{id}/runtime-log", api.apiServerRuntimeLog)
-	api.route.HandleFunc("/api/servers/{id}/local-runtime-config", api.apiServerLocalRuntimeConfig)
+	api.registerRoute(apiSignedIn, "/api/servers", api.apiServers)
+	api.registerRoute(apiScopedServer, "/api/servers/{id}", api.apiServer)
+	api.registerRoute(apiScopedServer, "/api/servers/{id}/authentication", api.apiServerAuthentication)
+	api.registerRoute(apiScopedServer, "/api/servers/{id}/reload", api.apiServerReload)
+	api.registerRoute(apiScopedServer, "/api/servers/{id}/check", api.apiServerCheck)
+	api.registerRoute(apiScopedServer, "/api/servers/{id}/conformance", api.apiServerConformance)
+	api.registerRoute(apiScopedServer, "/api/servers/{id}/origin", api.apiServerOrigin)
+	api.registerRoute(apiScopedServer, "/api/servers/{id}/runtime-log", api.apiServerRuntimeLog)
+	api.registerRoute(apiScopedServer, "/api/servers/{id}/local-runtime-config", api.apiServerLocalRuntimeConfig)
 
 	// Repositories.
-	api.route.HandleFunc("/api/repositories", api.apiRepositories)
-	api.route.HandleFunc("/api/repositories/{id}", api.apiRepository)
-	api.route.HandleFunc("/api/repositories/{id}/sync", api.apiRepositorySync)
-	api.route.HandleFunc("/api/repositories/{id}/ssh-key", api.apiRepositorySSHKey)
+	api.registerRoute(apiAdminOnWrite, "/api/repositories", api.apiRepositories)
+	api.registerRoute(apiAdminOnWrite, "/api/repositories/{id}", api.apiRepository)
+	api.registerRoute(apiAdminOnWrite, "/api/repositories/{id}/sync", api.apiRepositorySync)
+	api.registerRoute(apiAdmin, "/api/repositories/{id}/ssh-key", api.apiRepositorySSHKey)
 
 	// Builds.
-	api.route.HandleFunc("/api/builds", api.apiBuilds)
-	api.route.HandleFunc("/api/builds/{id}", api.apiBuild)
-	api.route.HandleFunc("/api/builds/{id}/log", api.apiBuildLog)
-	api.route.HandleFunc("/api/builds/{id}/retry", api.apiBuildRetry)
+	api.registerRoute(apiSignedIn, "/api/builds", api.apiBuilds)
+	api.registerRoute(apiSignedIn, "/api/builds/{id}", api.apiBuild)
+	api.registerRoute(apiSignedIn, "/api/builds/{id}/log", api.apiBuildLog)
+	api.registerRoute(apiSignedIn, "/api/builds/{id}/retry", api.apiBuildRetry)
 
 	// Deployments.
-	api.route.HandleFunc("/api/deployments", api.apiDeployments)
-	api.route.HandleFunc("/api/deployments/{id}", api.apiDeployment)
-	api.route.HandleFunc("/api/deployments/{id}/rollback", api.apiDeploymentRollback)
-	api.route.HandleFunc("/api/deployments/{id}/retry", api.apiDeploymentRetry)
-	api.route.HandleFunc("/api/deployments/{id}/log", api.apiDeploymentLog)
-	api.route.HandleFunc("/api/deployments/{id}/container-log", api.apiDeploymentContainerLog)
+	api.registerRoute(apiSignedIn, "/api/deployments", api.apiDeployments)
+	api.registerRoute(apiSignedIn, "/api/deployments/{id}", api.apiDeployment)
+	api.registerRoute(apiSignedIn, "/api/deployments/{id}/rollback", api.apiDeploymentRollback)
+	api.registerRoute(apiSignedIn, "/api/deployments/{id}/retry", api.apiDeploymentRetry)
+	api.registerRoute(apiSignedIn, "/api/deployments/{id}/log", api.apiDeploymentLog)
+	api.registerRoute(apiSignedIn, "/api/deployments/{id}/container-log", api.apiDeploymentContainerLog)
 
 	// Pipelines.
-	api.route.HandleFunc("/api/pipelines", api.apiPipelines)
-	api.route.HandleFunc("/api/pipelines/{id}", api.apiPipeline)
-	api.route.HandleFunc("/api/pipelines/{id}/retry", api.apiPipelineRetry)
+	api.registerRoute(apiSignedIn, "/api/pipelines", api.apiPipelines)
+	api.registerRoute(apiSignedIn, "/api/pipelines/{id}", api.apiPipeline)
+	api.registerRoute(apiSignedIn, "/api/pipelines/{id}/retry", api.apiPipelineRetry)
 
 	// Tool publications.
-	api.route.HandleFunc("/api/tool-publications", api.apiToolPublications)
-	api.route.HandleFunc("/api/tool-publications/{id}", api.apiToolPublication)
-	api.route.HandleFunc("/api/tool-publications/{id}/validate", api.apiToolPublicationValidate)
-	api.route.HandleFunc("/api/tool-publications/{id}/publish", api.apiToolPublicationPublish)
+	api.registerRoute(apiAdmin, "/api/tool-publications", api.apiToolPublications)
+	api.registerRoute(apiAdmin, "/api/tool-publications/{id}", api.apiToolPublication)
+	api.registerRoute(apiAdmin, "/api/tool-publications/{id}/validate", api.apiToolPublicationValidate)
+	api.registerRoute(apiAdmin, "/api/tool-publications/{id}/publish", api.apiToolPublicationPublish)
 
 	// Playground proxy.
-	api.route.HandleFunc("/api/playground/{server}/tools/{tool}/call", api.apiPlaygroundToolCall)
-	api.route.HandleFunc("/api/playground/{server}/resources/read", api.apiPlaygroundResourceRead)
-	api.route.HandleFunc("/api/playground/{server}/prompts/{prompt}/get", api.apiPlaygroundPromptGet)
-	api.route.HandleFunc("/api/platform/tools/"+PlatformCurrentUserToolName+"/call", api.apiPlatformCurrentUserCall)
+	api.registerRoute(apiScopedServer, "/api/playground/{server}/tools/{tool}/call", api.apiPlaygroundToolCall)
+	api.registerRoute(apiScopedServer, "/api/playground/{server}/resources/read", api.apiPlaygroundResourceRead)
+	api.registerRoute(apiScopedServer, "/api/playground/{server}/prompts/{prompt}/get", api.apiPlaygroundPromptGet)
+	api.registerRoute(apiSignedIn, "/api/platform/tools/"+PlatformCurrentUserToolName+"/call", api.apiPlatformCurrentUserCall)
 }

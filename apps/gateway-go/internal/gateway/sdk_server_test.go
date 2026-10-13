@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,6 +10,42 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+func TestModernRawProxyResultsHaveDiscriminator(t *testing.T) {
+	h, _ := newHarness(t, newFakeDownstream(t), allAccess)
+	for _, method := range []string{"tools/list", "resources/list", "prompts/list", "tools/call"} {
+		t.Run(method, func(t *testing.T) {
+			params := map[string]any{"_meta": map[string]any{
+				"io.modelcontextprotocol/protocolVersion":    "2026-07-28",
+				"io.modelcontextprotocol/clientCapabilities": map[string]any{},
+				"io.modelcontextprotocol/clientInfo":         map[string]any{"name": "test", "version": "1"},
+			}}
+			if method == "tools/call" {
+				params["name"] = platformCurrentUserToolName
+			}
+			body, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+			r := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(string(body)))
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("Accept", "application/json, text/event-stream")
+			r.Header.Set("Mcp-Protocol-Version", "2026-07-28")
+			r.Header.Set("Mcp-Method", method)
+			if method == "tools/call" {
+				r.Header.Set("Mcp-Name", platformCurrentUserToolName)
+			}
+			w := httptest.NewRecorder()
+			h.ServeMCP(w, r, testUser(), "modern-result", "")
+			if w.Code != http.StatusOK {
+				t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+			}
+			var response struct {
+				Result map[string]any `json:"result"`
+			}
+			if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil || response.Result["resultType"] != "complete" {
+				t.Fatalf("response=%s err=%v", w.Body.String(), err)
+			}
+		})
+	}
+}
 
 func TestOfficialSDKClientInteroperability(t *testing.T) {
 	for _, version := range []string{"2025-03-26", "2025-11-25", "2026-07-28"} {

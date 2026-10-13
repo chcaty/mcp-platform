@@ -72,6 +72,7 @@ func (c *Client) discoverStateless(ctx context.Context) bool {
 		return false
 	}
 	c.negotiated = statelessProtocolVersion
+	c.supportedVersions = append([]string(nil), discovery.SupportedVersions...)
 	c.wire.setProtocolVersion(statelessProtocolVersion)
 	c.capabilities = discovery.Capabilities
 	c.instructions = discovery.Instructions

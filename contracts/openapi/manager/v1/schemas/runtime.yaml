@@ -107,6 +107,11 @@ BuildJob:
       type: string
     tag:
       type: string
+    digest:
+      type: string
+      description: Pushed image manifest digest, when the builder reported one.
+    manifest:
+      $ref: ../openapi.yaml#/components/schemas/CatalogMcp
     phase:
       $ref: ../openapi.yaml#/components/schemas/BuildPhase
     createdAt:

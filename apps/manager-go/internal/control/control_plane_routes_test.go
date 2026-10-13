@@ -6,12 +6,30 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/runtime"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mcp-platform/contracts"
 )
+
+func TestPublishRoutesReportsMissingGatewayAcknowledgement(t *testing.T) {
+	gatewayHTTP := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"revision":0}`))
+	}))
+	defer gatewayHTTP.Close()
+	plane := NewControlPlane(PlaneOptions{
+		Gateway:  NewGatewayControl(nil),
+		Registry: NewRegistry(RegistryOptions{GatewayBaseURL: gatewayHTTP.URL, ApplyTimeout: time.Millisecond}),
+	})
+	if err := plane.PublishRoutes(context.Background()); err == nil || !strings.Contains(err.Error(), "did not acknowledge") {
+		t.Fatalf("PublishRoutes() error = %v, want missing acknowledgement", err)
+	}
+}
 
 // publishingDriver records the replica reads a publish triggers.
 type publishingDriver struct {

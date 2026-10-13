@@ -64,6 +64,22 @@ func TestRenderExpositionMatchesNode(t *testing.T) {
 	}
 }
 
+func TestRenderTaskListenPressure(t *testing.T) {
+	out := Render(&Input{TaskListen: &TaskListenMetrics{
+		Active: 3, Reads: 41, ReadErrors: 2, Rejected: 1,
+	}})
+	for _, sample := range []string{
+		"mcp_task_listen_active 3",
+		"mcp_task_listen_reads_total 41",
+		"mcp_task_listen_read_errors_total 2",
+		"mcp_task_listen_rejected_total 1",
+	} {
+		if !strings.Contains(out, sample) {
+			t.Fatalf("missing %q in metrics:\n%s", sample, out)
+		}
+	}
+}
+
 // TestRenderOmitsActiveTasksWhenStoreUnreadable pins the safety rule: an absent
 // metric makes the autoscaler hold its size, whereas a fabricated 0 would scale
 // a busy deployment down to its minimum during a database outage.

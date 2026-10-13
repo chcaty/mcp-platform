@@ -75,7 +75,7 @@ func (r *Registry) requestWithRecovery(ctx context.Context, conn *podConn, confi
 		if protocol := conn.protocolSnapshot(); protocol != nil {
 			version = protocol.NegotiatedVersion
 		}
-		return r.exchange(ctx, conn, config, options.Method, frameParams(options.Params, version, options.ClientAcceptsTasks), options.ID)
+		return r.exchange(ctx, conn, config, options.Method, frameParams(options.Params, version, options.ClientAcceptsTasks), options.ID, options.ToolSchema)
 	}
 	raw, err := call()
 	var expired *SessionExpiredError

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/mcp-platform/contracts"
@@ -41,6 +42,13 @@ func (h *Handler) handleToolsList(w http.ResponseWriter, req *jsonRPCRequest, us
 	}
 	// Add platform tool.
 	tools = append(tools, platformCurrentUserTool())
+	if len(servers) > 1 {
+		sort.SliceStable(tools, func(i, j int) bool {
+			left, _ := tools[i]["name"].(string)
+			right, _ := tools[j]["name"].(string)
+			return left < right
+		})
+	}
 
 	h.writeResult(w, req.ID, map[string]any{"tools": tools})
 	h.auditWrite(requestID, user, "tool.list", serverID, true, time.Since(started), "")

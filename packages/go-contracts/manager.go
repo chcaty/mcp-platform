@@ -249,19 +249,21 @@ const (
 
 // BuildJob mirrors the TS BuildJob record.
 type BuildJob struct {
-	ID              string     `json:"id"`
-	RepoID          string     `json:"repoId"`
-	McpID           string     `json:"mcpId"`
-	Ref             string     `json:"ref"`
-	Commit          string     `json:"commit,omitempty"`
-	SourceRevision  string     `json:"sourceRevision,omitempty"`
-	ImageRepository string     `json:"imageRepository"`
-	Tag             string     `json:"tag"`
-	Phase           BuildPhase `json:"phase"`
-	CreatedAt       string     `json:"createdAt"`
-	StartedAt       string     `json:"startedAt,omitempty"`
-	FinishedAt      string     `json:"finishedAt,omitempty"`
-	Error           string     `json:"error,omitempty"`
+	ID              string      `json:"id"`
+	RepoID          string      `json:"repoId"`
+	McpID           string      `json:"mcpId"`
+	Ref             string      `json:"ref"`
+	Commit          string      `json:"commit,omitempty"`
+	SourceRevision  string      `json:"sourceRevision,omitempty"`
+	ImageRepository string      `json:"imageRepository"`
+	Tag             string      `json:"tag"`
+	Digest          string      `json:"digest,omitempty"`
+	Manifest        *CatalogMcp `json:"manifest,omitempty"`
+	Phase           BuildPhase  `json:"phase"`
+	CreatedAt       string      `json:"createdAt"`
+	StartedAt       string      `json:"startedAt,omitempty"`
+	FinishedAt      string      `json:"finishedAt,omitempty"`
+	Error           string      `json:"error,omitempty"`
 }
 
 // --- Tool publications ---

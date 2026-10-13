@@ -1,8 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { CallToolResult, Prompt as McpPrompt, ReadResourceResult, Resource as McpResource, Tool as McpTool } from "@modelcontextprotocol/client";
+import type { CallToolResult, Prompt as McpPrompt, ReadResourceResult, Resource as McpResource, ResourceTemplateType as McpResourceTemplate } from "@modelcontextprotocol/client";
 import {
-  AppBridge, McpUiResourceMetaSchema, McpUiToolMetaSchema, PostMessageTransport, buildAllowAttribute,
-  type McpUiDisplayMode, type McpUiHostContext, type McpUiResourceCsp, type McpUiResourceMeta,
+  AppBridge, PostMessageTransport, buildAllowAttribute, type McpUiDisplayMode,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { Check, ChevronDown, CircleAlert, Info, Play, ShieldCheck, Sparkles, Square } from "lucide-react";
 import type { ApiClient, ServerSnapshot, Tool } from "../model";
@@ -11,82 +10,10 @@ import { appResourceContent, appResourceUri, MCP_APP_MIME, PLATFORM_CURRENT_USER
 import { initialArguments, schemaProperties } from "../schema";
 import { SelectBox } from "./common";
 import { ConfirmDialog } from "./confirm-dialog";
+import { downloadName, hostContext, injectCsp, isToolCallableByApp, resourceMeta } from "./mcp-app-host";
 import { SchemaArgumentsForm } from "./schema-arguments-form";
 
 type AppEvent = { at: string; label: string; detail?: string };
-
-function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
-}
-
-function resourceMeta(resource: ReadResourceResult | undefined, expectedUri: string | undefined): { meta: McpUiResourceMeta; valid: boolean } {
-  const ui = asRecord(appResourceContent(resource, expectedUri)?._meta?.ui);
-  if (!ui) return { meta: {}, valid: true };
-  const parsed = McpUiResourceMetaSchema.safeParse(ui);
-  return parsed.success ? { meta: parsed.data, valid: true } : { meta: {}, valid: false };
-}
-
-function safeCspSources(values?: string[]): string[] {
-  return Array.isArray(values) ? values.filter((value) => /^(https?|wss?):\/\/(\*\.)?[a-z0-9.-]+(?::\d+)?$/i.test(value)) : [];
-}
-
-export function cspPolicy(csp?: McpUiResourceCsp): string {
-  const resources = safeCspSources(csp?.resourceDomains);
-  const connect = safeCspSources(csp?.connectDomains);
-  const frames = safeCspSources(csp?.frameDomains);
-  const bases = safeCspSources(csp?.baseUriDomains);
-  const sources = (values: string[]) => values.length ? values.join(" ") : "'none'";
-  return [
-    "default-src 'none'",
-    `connect-src ${sources(connect)}`,
-    `script-src 'unsafe-inline' ${resources.join(" ")}`.trim(),
-    `style-src 'unsafe-inline' ${resources.join(" ")}`.trim(),
-    `img-src data: blob: ${resources.join(" ")}`.trim(),
-    `font-src data: ${resources.join(" ")}`.trim(),
-    `media-src blob: ${resources.join(" ")}`.trim(),
-    `frame-src ${sources(frames)}`,
-    `base-uri ${bases.length ? bases.join(" ") : "'self'"}`,
-    "object-src 'none'",
-    "form-action 'none'",
-  ].join("; ");
-}
-
-export function injectCsp(html: string, csp?: McpUiResourceCsp): string {
-  const content = cspPolicy(csp).replaceAll("&", "&amp;").replaceAll('"', "&quot;");
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${content}">`;
-  // Establish the document and policy before the HTML parser sees any
-  // untrusted comment, tag, or script. Textual <head> matches can occur inside
-  // comments and scripts, where a meta element would never enforce the policy.
-  return `<!doctype html>${meta}${html}`;
-}
-
-function hostContext(tool: Tool, displayMode: McpUiDisplayMode, frame?: HTMLIFrameElement | null): McpUiHostContext {
-  const touch = navigator.maxTouchPoints > 0;
-  return {
-    toolInfo: { tool: tool as unknown as McpTool },
-    theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
-    displayMode,
-    availableDisplayModes: ["inline", "fullscreen"],
-    containerDimensions: { maxWidth: frame?.clientWidth || 1_200, maxHeight: displayMode === "fullscreen" ? window.innerHeight : 900 },
-    locale: navigator.language,
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    userAgent: navigator.userAgent,
-    platform: touch && window.innerWidth < 768 ? "mobile" : "web",
-    deviceCapabilities: { touch, hover: window.matchMedia("(hover: hover)").matches },
-  };
-}
-
-function downloadName(uri: string): string {
-  try { return decodeURIComponent(new URL(uri).pathname.split("/").pop() || "download"); }
-  catch { return uri.split("/").pop() || "download"; }
-}
-
-export function isToolCallableByApp(tool: Tool): boolean {
-  const ui = tool._meta?.ui;
-  if (ui === undefined) return true;
-  const parsed = McpUiToolMetaSchema.safeParse(ui);
-  return parsed.success && (parsed.data.visibility?.includes("app") ?? true);
-}
 
 export type McpAppFrameHandle = { stop: () => Promise<void> };
 
@@ -220,7 +147,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       });
     };
     bridge.onlistresources = async () => ({ resources: server.resources as unknown as McpResource[] });
-    bridge.onlistresourcetemplates = async () => ({ resourceTemplates: [] });
+    bridge.onlistresourcetemplates = async () => ({ resourceTemplates: (server.resourceTemplates ?? []) as McpResourceTemplate[] });
     bridge.onreadresource = async (params) => api<ReadResourceResult>(`/api/playground/${encodeURIComponent(server.id)}/resources/read`, {
       method: "POST", body: JSON.stringify({ uri: params.uri, _meta: params._meta }),
     });

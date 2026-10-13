@@ -6,7 +6,7 @@
 
 相关文档：
 
-- 架构与状态边界：[database-and-secrets-design.md](database-and-secrets-design.md)
+- 架构与状态边界：[系统架构](architecture.md#状态与密钥边界)
 - 逐项 values 说明（每个字段的完整语义）：[Helm Chart 说明](../deploy/helm/mcp-platform/README.md)
 - 本文聚焦一件事：**哪些配置必须填、为什么、漏填会以什么方式失败**。
 
@@ -20,9 +20,10 @@
 
 还有两条不属于 values、但和必填同等重要的前提：
 
-- **Manager 的管理 API/UI 目前不做用户认证。** `auth.mode` 只注入 Gateway（数据面）；
-  Manager 侧的 `canManage()` 现在恒为 `true`，chart 也不注入 `MANAGER_CONSOLE_TOKEN`。
-  因此 **Manager 入口必须仅限内网/VPN**，这是它唯一的屏障，不是"建议"。
+- **Manager 使用独立的平台账号认证。** 首次打开 Console 时创建管理员账号；之后 `/api` 请求
+  必须携带管理 Session，项目账号还受其分配的 MCP 范围限制。`auth.mode` 只控制 Gateway 的
+  MCP 调用身份，不影响 Manager 账号。Chart 默认不配置 `MANAGER_CONSOLE_TOKEN` 这层
+  Console 准入凭据，因此仍应限制 Manager Ingress 的来源，并使用 HTTPS 保护登录与 Session。
 - **`auth.mode=none` 关掉的是数据面用户认证**：匿名请求会拿到 `auth.anonymousRoles`
   （默认 `mcp-admin`）。只在不可被非信任客户端访问的网络里使用。
 
@@ -64,8 +65,8 @@
 | `ingress.manager.enabled` / `ingress.gateway.enabled` | 各自的 `host`（必填）、`className`（集群有多个 controller 时）、`tls`（要 HTTPS 时，secret 需先存在） | Ingress 无 host/class 不生效；TLS secret 缺失则证书不签发 |
 | `networkPolicy.enabled: true` 且 Manager 走 Ingress | `networkPolicy.allowExternalManager: true` | 外部流量被 NetworkPolicy 丢弃（连得上 Service 但请求不通） |
 | `runtime.namespace` 与 release 命名空间不同 | 目标命名空间**必须已存在** | Role/RoleBinding 创建在该命名空间，命名空间不存在则安装失败 |
-| 想让 MCP 跑**多个副本**，或让任务能被任意 Gateway 副本续查 | `gateway.taskStore.enabled=true` + 一个共享数据库（`gateway.database.*` 或 `manager.database.*`） | 没有任务表时 Gateway 退化为进程内存（启动日志 `task state is in-memory and NOT shared across replicas`），任务只可能在创建它的那个 Gateway 副本上查到；MCP 多副本时 `tasks/get` 会随机失败 |
-| 想让 MCP **按活跃任务自动扩缩** | 上面的任务表 + `gateway.metrics.enabled=true` + 集群内有 Prometheus 抓取并配好 Adapter | HPA 一直停在 `minReplicas`（`unable to get external metric mcp_active_tasks`），或 `/metrics` 404；不会报错，只是不扩缩 |
+| 想让 MCP 跑**多个副本**，或让任务能被任意 Gateway 副本续查 | `gateway.taskStore.enabled=true` + 一个共享数据库（`gateway.database.*` 或 `manager.database.*`） | 只开任务表而不配数据库时使用单进程内存并打印 `task store is in-memory` 警告，无法跨 Gateway 副本共享；配了数据库但连接失败时 Gateway 启动失败，不会静默退回内存 |
+| 想让 MCP **按活跃任务自动扩缩** | 上面的任务表 + `gateway.metrics.enabled=true` + 集群内有 Prometheus 抓取并配好 Adapter | `/metrics` 关闭时返回 404；外部指标不可用时 HPA 报 `FailedGetExternalMetric`，通常保持当前副本数，无法按任务数扩缩 |
 | 想并行构建 | `manager.buildConcurrency`（默认 `1`，严格串行） | 不是必填；默认串行是刻意的，见 §5 |
 
 ### 0.3 最小可用 values（PG 形态）
@@ -142,7 +143,7 @@ postgres://mcp:<password>@<pg-host>:5432/mcp?sslmode=require
 集群内明文链路可用 `sslmode=disable`；云数据库一律 `sslmode=require` 以上。账号不是 owner 时会看到
 `permission denied for schema mcp_platform`。
 
-### 2.2 表由 Manager 自动创建（12 张，不要手工建）
+### 2.2 表由 Manager 自动创建（以当前迁移和 `manager db-check` 为准）
 
 | 表 | 写入者 | 内容 |
 |---|---|---|
@@ -151,9 +152,11 @@ postgres://mcp:<password>@<pg-host>:5432/mcp?sslmode=require
 | `mcp_platform.platform_config` | Manager | 平台配置与 ACL（单行 `id=1`） |
 | `mcp_platform.tool_publications` | Manager | 工具发布集草稿及当前/上一生效修订版 |
 | `mcp_platform.gateway_snapshot` | Manager | Gateway 控制快照：路由/ACL/claim 映射 + `revision`/`checksum`（单行 `id=1`） |
+| `mcp_platform.management_accounts` / `management_account_mcps` / `management_sessions` | Manager | 平台管理账号、MCP 分配与登录 Session |
+| `mcp_platform.ssh_deploy_key` / `local_runtime_config` | Manager | Git 部署密钥与本地运行配置 |
 | `mcp_platform.learned_resource` | Manager 建表；Manager + Gateway 读写 | 跨副本动态资源归属（TTL 15 分钟） |
 | `mcp_platform.audit_event` | Manager 建表并清理；Manager + Gateway 追加 | 审计日志（按天 RANGE 分区，默认保留 90 天） |
-| `mcp_platform.task_record` | Manager 建表并清理；Manager + Gateway 读写 | 平台托管的 MCP Tasks V2 任务状态（默认 1 小时 TTL，`GATEWAY_TASK_TTL_MS`） |
+| `mcp_platform.task_record` | Manager 建表；Gateway 读写并清理 | 平台托管的 MCP Tasks V2 任务状态（默认 1 小时 TTL，`GATEWAY_TASK_TTL_MS`） |
 
 状态表的形态是 `id + payload jsonb + updated_at`：每个实体存一行，`payload` 是源数据。写入按**实体增量
 upsert**——只有真正变化的行才会写，`updated_at` 也只在该行变化时刷新（早期实现的整表 delete+insert 会把
@@ -168,7 +171,7 @@ Gateway 只 `INSERT`。保留期由 `manager.auditRetentionDays` / `AUDIT_RETENT
 
 ### 2.3 （可选）Gateway 最小权限账号
 
-Gateway 读写 `learned_resource`、只追加 `audit_event`，两张表都由 Manager 创建，所以专用角色
+Gateway 读写 `learned_resource`、只追加 `audit_event`；启用任务表时还读写 `task_record`。表由 Manager 创建，所以专用角色
 **不需要任何 DDL 权限**。需要权限隔离时，**等 Manager 首次启动建表完成之后**再执行：
 
 ```sql
@@ -266,25 +269,30 @@ kubectl apply -f pg.yaml
 
 镜像来自 `deploy/docker/Dockerfile.manager-go`（Manager；**不含 kubectl**，Kubernetes 驱动走 client-go）
 与 `deploy/docker/Dockerfile.gateway-go`。
-`scripts/build-images.mjs` 透传 Compose 服务名 `manager-go`、`gateway-go`，产物固定名为
-`<prefix>/manager-go:<tag>` 与 `<prefix>/gateway-go:<tag>`：
+Manager Dockerfile 从干净检出自动在独立 Node 构建阶段生成 Console，再把产物内嵌进 Go 二进制。
+宿主机无需预编译前端或修改 embed 目录；最终运行镜像不包含 Node.js。Gateway 镜像的构建也不需要 Node.js。
+下面直接调用 Docker 构建两个 Go 服务镜像。
+`npm run docker:build` 只是调用 Compose 的可选仓库脚本，产物同样可命名为
+`<registry>/mcp/manager-go:<tag>` 与 `<registry>/mcp/gateway-go:<tag>`：
 
 ```bash
-# 国内网络先在 deploy/docker/.env 配置镜像源（见 .env.example 的注释，均为实测可用值）：
-#   GOPROXY=https://goproxy.cn,direct     # 默认 proxy.golang.org 在部分内网不可达
+# 国内网络若无法访问默认 Go module 代理，给 docker build 添加
+#   --build-arg GOPROXY=https://goproxy.cn,direct
 # Manager 镜像不含任何 CLI：Kubernetes 驱动与网关节点发现走 client-go 直接读挂载的
 # service account；Docker 驱动走 Engine API、构建走 BuildKit 网关协议、catalog 同步走
 # go-git。因此这里既没有 INSTALL_KUBECTL / KUBECTL_*，也没有 DEBIAN_MIRROR /
 # DOCKER_APT_BASE —— 运行阶段是 distroless，根本没有 apt 层。
 export REGISTRY=<registry>/mcp
 export TAG=20260919080000
-npm run docker:build -- --prefix=$REGISTRY --tag=$TAG manager-go gateway-go
+docker build -f deploy/docker/Dockerfile.manager-go -t "$REGISTRY/manager-go:$TAG" .
+docker build -f deploy/docker/Dockerfile.gateway-go -t "$REGISTRY/gateway-go:$TAG" .
 docker push $REGISTRY/manager-go:$TAG
 docker push $REGISTRY/gateway-go:$TAG
 ```
 
-> 两个镜像请用**同一个 tag**，回滚时版本才对得上。
-> 推送前可自检执行面工具齐备：`docker run --rm --entrypoint sh $REGISTRY/manager-go:$TAG -c 'docker --version && git --version'`。
+> 两个镜像请用**同一个 tag**，回滚时版本才对得上。Manager 运行镜像是 distroless，
+> 没有 shell、docker 或 git CLI；推送前可用 `docker image inspect $REGISTRY/manager-go:$TAG`
+> 确认镜像存在，部署后再用管理入口和实际构建/部署流程验收。
 
 ## 4. 创建命名空间与 Secret
 
@@ -347,7 +355,7 @@ gatewayImage:
 imagePullSecrets:
   - name: mcp-image-pull                   # 仓库允许匿名拉取时删掉
 
-# ---- 用户认证（只作用于 Gateway 数据面；Manager 侧见 §0 的两条前提）----
+# ---- MCP 调用身份（只作用于 Gateway 数据面；Manager 使用独立平台账号）----
 auth:
   existingSecret: mcp-platform-auth        # 必填（或给下面两个 token 让 chart 建）
   mode: trusted-gateway                    # trusted-gateway | keycloak | none
@@ -435,7 +443,7 @@ runtime:
   #
   # HPA 由 Manager 生成（MCP Deployment 只在运行时存在，chart 渲染不了），指标来自 Gateway 的
   # /metrics，需要集群里有能提供 mcp_active_tasks 外部指标的 Prometheus Adapter；
-  # 没有 adapter 时 HPA 会一直停在 minReplicas。完整说明见 docs/mcp-horizontal-scaling.md。
+  # 没有 Adapter 时 HPA 无法按任务数扩缩；完整说明见 docs/mcp-horizontal-scaling.md。
   autoscaling:
     enabled: false
     minReplicas: 1
@@ -444,13 +452,10 @@ runtime:
   # 仅 Kubernetes：Manager 轮询 MCP Pod 列表的间隔（毫秒，MCP_POD_REFRESH_INTERVAL_MS）。
   # 缩短它能让缩容/故障更快被 Gateway 看到，代价是更频繁的 API Server 调用（client-go）。
   podRefreshIntervalMs: 15000
-
-# ---- MCP 实例（Manager 创建）的运行参数 ----
-runtime:
   namespace: ""                             # 空 = release 命名空间；跨命名空间需先建好目标 ns
   imagePullSecret: mcp-image-pull            # MCP 镜像来自私有仓库时必填
-  # storageClassName: <sc>                  # MCP 动态 PVC 的 StorageClass
-  # pvcStorage: 1Gi                         # 每个 mcp.yaml 卷的默认 PVC 容量（MCP_PVC_STORAGE）
+  # storageClassName: <sc>                   # MCP 动态 PVC 的 StorageClass
+  # pvcStorage: 1Gi                          # 每个 mcp.yaml 卷的默认 PVC 容量
 
 # ---- 入口 ----
 ingress:
@@ -502,19 +507,23 @@ Manager 状态 PVC（`state.enabled=true` 时），以及**在 `auth.existingSec
 # 1) Manager 连上 PG 并完成迁移
 kubectl -n mcp logs deploy/mcp-manager | grep "postgres state backend ready"
 
-# 2) 表已由 Manager 建好（应为 11 张，外加 audit_event 的每日分区）
+# 2) 用 Manager 自带的检查命令核对迁移计划中的表、索引和分区
+kubectl -n mcp exec deploy/mcp-manager -- /manager db-check
+
+# 也可从 PostgreSQL 列出表（另有 audit_event 每日分区）
 kubectl -n mcp exec -it deploy/mcp-postgres -- psql -U mcp -d mcp -c '\dt mcp_platform.*'
 # 外部数据库改成：psql -h <pg-host> -U mcp -d mcp -c '\dt mcp_platform.*'
-# 预期：catalog_checkouts / catalog_repositories / service_catalog /
-#       builds / deployments / pipelines / platform_config / tool_publications / gateway_snapshot /
-#       learned_resource / audit_event + audit_event_p_YYYYMMDD（当天往前 1 天、往后 7 天）
+# 预期包括：catalog_* / builds / deployments / pipelines / platform_config /
+# tool_publications / gateway_snapshot / learned_resource / task_record / audit_event /
+# management_accounts / management_account_mcps / management_sessions /
+# ssh_deploy_key / local_runtime_config；分区会有 audit_event_p_YYYYMMDD。
 
 # 3) Pod 状态：Manager 1/1，Gateway 全部 Ready
 kubectl -n mcp get pods
 # Gateway /health/ready 在拿到有效快照前返回 503，首启需等待 SSE 推送或轮询回退取得快照。
 
-# 4) 端到端：打开管理 UI
-#    https://mcp.example.com/ → 注册 Git 仓库 → 触发构建 → 部署 → 经 Gateway 调用
+# 4) 端到端：打开管理 UI。首次创建管理员，再登录并注册 Git 仓库、构建、部署、
+#    经 Gateway 调用。若只看到英文占位页面，检查是否部署了旧版 Manager 镜像。
 ```
 
 数据面调用入口：
@@ -595,7 +604,8 @@ kubectl -n mcp get pods
   kubectl），RBAC 只授予 `runtime.namespace` 内的 workload 权限；Gateway 的 ServiceAccount 不挂载 token、
   没有任何 workload RBAC。
 - `auth.mode` 只管 **Gateway 的数据面用户认证**，chart 只把 `AUTH_MODE` / `KEYCLOAK_*` /
-  `ANONYMOUS_*` 注入 Gateway。Manager（管理 UI + `/api`）当前不做用户认证，靠网络边界保护。
+  `ANONYMOUS_*` 注入 Gateway。Manager（管理 UI + `/api`）使用独立平台账号与 Session；
+  首次部署应完成管理员初始化，并限制管理入口的网络来源。
 - `auth.mode=trusted-gateway` 时 Gateway 不做验签：带 token 严格解码，**不带 token 按 `anonymous`
   （无角色）处理**；`none` 则一律按 `auth.anonymousSubject` / `auth.anonymousRoles` 处理。
 - Gateway 控制通道（`/internal/snapshot` 与共享表）始终由 `gateway-control-token` 保护，
@@ -622,11 +632,11 @@ kubectl -n mcp get pods
   pg_restore -h <pg-host> -U mcp -d mcp --clean --if-exists mcp_platform.dump
   ```
 
-- Manager 是唯一写入者且单副本；恢复前先把 release 缩容（或卸载但保留 Secret/PG），恢复完再装回，
-  避免恢复期间产生新写入。
+- Manager 是控制面状态的单写者；Gateway 仍会写审计、任务与动态资源归属。恢复前停止
+  Manager 和 Gateway 的写入，恢复完成后再启动，避免新旧状态交错。
 - 备份频率按构建/部署记录可接受的丢失窗口定；`learned_resource` 是 15 分钟 TTL 的缓存表，
-  **不需要备份**，丢了会自动重建；`task_record` 同理（默认 1 小时 TTL），丢了下游任务会以
-  `Task not found` 结束，调用方重发即可。
+  丢失后可重新学习。`task_record` 默认 1 小时 TTL；丢失后 Gateway 无法续查已有任务。
+  对可能产生不可重复副作用的任务，应先向下游核实结果，再决定是否重发。
 - `audit_event` 按天分区：`pg_dump -n mcp_platform` 会包含它在保留期内的分区，正常备份即可。
   保留清理只 `DROP` 过期整分区，不会阻塞备份；需要长期归档时在过期前单独导出对应分区
   （`COPY mcp_platform.audit_event_p_YYYYMMDD TO ...`），而不是把 `auditRetentionDays` 调成无限。
@@ -711,23 +721,22 @@ Gateway → MCP 的入向流量（否则连接失败，日志是 `MCP <name> rep
    `mcp_active_tasks{server_id="<mcp id>"}` 是任务表聚合出来的活跃任务数。
 2. 集群里有 Prometheus 抓取 Gateway 的 `/metrics`（`gateway.metrics.annotations=true` 只对认识
    `prometheus.io/scrape` 注解的 Prometheus 有效）。
-3. 有 Prometheus Adapter 把 `mcp_active_tasks` 暴露为**外部指标**，例如：
+3. 有 Prometheus Adapter 把 `mcp_active_tasks` 暴露为**外部指标**。Gateway 的这条
+   序列只带 `server_id` 标签，多个 Gateway 副本导出的是同一个全局任务数，因此取 `max`：
 
    ```yaml
-   rules:
-     - seriesQuery: 'mcp_active_tasks{namespace!="",pod!=""}'
+   externalRules:
+     - seriesQuery: 'mcp_active_tasks'
        resources:
-         overrides:
-           namespace: {resource: "namespace"}
-           server_id: {resource: "service"}
+         namespaced: false
        name:
          matches: "^mcp_active_tasks$"
          as: "mcp_active_tasks"
-       metricsQuery: 'sum(<<.Series>>{<<.LabelMatchers>>}) by (<<.GroupBy>>)'
+       metricsQuery: 'max(<<.Series>>{<<.LabelMatchers>>}) by (server_id)'
    ```
 
-4. `gateway.taskStore.enabled=true` + 共享数据库：没有任务表就没有 `mcp_active_tasks`，HPA 会一直
-   停在 `minReplicas`。
+4. `gateway.taskStore.enabled=true` + 共享数据库：没有任务表就没有 `mcp_active_tasks`；
+   指标不可用时 HPA 无法按任务数调整副本。Adapter 细节见[横向扩展指南](mcp-horizontal-scaling.md#6-自动伸缩)。
 
 ### 11.3 配置
 
@@ -789,7 +798,8 @@ HPA 由 Manager 生成（MCP Deployment 只在运行时存在，chart 渲染不�
 | Manager 日志 `permission denied for schema mcp_platform` | 账号不是库 owner 且无建 schema 权限：`ALTER DATABASE mcp OWNER TO mcp;` 或授 `CREATE` |
 | Gateway 日志对 `learned_resource` 报权限错误 | 专用角色缺授权，执行 §2.3 的 `GRANT USAGE` + 表权限 |
 | Gateway 日志对 `task_record` 报权限错误（`permission denied for table task_record`） | 开了 `gateway.taskStore.enabled` 但专用角色没授权，执行 §2.3 里的 `GRANT ... ON mcp_platform.task_record` |
-| Gateway 启动日志 `task state is in-memory and NOT shared across replicas` | 开了任务表却没配数据库 URL：补 `gateway.database.*`（或 `manager.database.*`），或退回单副本 |
+| Gateway 启动日志 `task store is in-memory: ...` | 开了任务表却没配数据库 URL：补 `gateway.database.*`（或 `manager.database.*`），或退回单副本 |
+| Gateway 启动失败，日志 `init task store: connect to task store` | 已配置共享任务表，但 PostgreSQL 不可达或角色无相应权限；检查连接串、网络、Manager 是否已建表及 §2.3 的授权。此时不会退回内存 |
 | 多副本后 `tasks/get` 偶发 `Task not found` | 任务表没开或没共享（见上一行）；也可能是任务已过 TTL（`gateway.taskStore.ttlMs` / MCP 自己的 `ttlMs`）|
 | `MCP server <id> replica <pod> is no longer available` | 该 MCP 副本在任务完成前退出了。任务已被结清为 failed，调用方需要重新发起；调大 `terminationGracePeriodSeconds` 可减少这种情况 |
 | 同一 MCP 的所有请求都打到同一个 Pod | 快照里没有 `pods`：`runtime.podRefreshIntervalMs=0`，或该 MCP 是单副本（单副本本来就只有一条连接）|
@@ -810,8 +820,9 @@ HPA 由 Manager 生成（MCP Deployment 只在运行时存在，chart 渲染不�
 - [ ] PostgreSQL 强制 TLS（`sslmode=require` 以上），连接串只放 K8s Secret，不进 values 与命令行参数。
 - [ ] `auth.existingSecret` 用外部托管 Secret；`internal-service-token`、`gateway-control-token`、
       `gateway-download-secret` 是三个独立随机值（`openssl rand -hex 32`）。
-- [ ] Manager Ingress 仅内网/VPN 可达——它的管理 API 目前不做用户认证，网络边界是唯一屏障；
-      Gateway 入口置于完成 JWT 验签的可信网关之后（`auth.mode=trusted-gateway`），或切 `keycloak`
+- [ ] Manager Ingress 使用 HTTPS 并限制访问来源；首次创建管理员账号，验证未登录请求被拒、
+      项目账号只可访问获分配的 MCP。
+- [ ] Gateway 入口置于完成 JWT 验签的可信网关之后（`auth.mode=trusted-gateway`），或切 `keycloak`
       让 Gateway 自己验签；只有在不可被非信任客户端访问的网络里才用 `none`。
 - [ ] 已配 registry 推送凭据（`manager.dockerConfigSecret`）与 Git SSH 私钥 Secret。
 - [ ] `gateway.publicBaseUrl` 与外部实际 HTTPS Origin 一致。

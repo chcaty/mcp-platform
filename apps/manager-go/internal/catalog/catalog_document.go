@@ -47,9 +47,8 @@ func (d *CatalogDocument) UnmarshalJSON(data []byte) error {
 
 // CatalogEntry is one repository plus its checkout and scanned MCPs.
 //
-// Error is set when the last sync failed; a failed entry keeps its checkout
-// directory but carries no scanned MCPs, so one broken repository never blocks
-// a catalog sync.
+// Error is set when the last sync failed. If the repository definition is
+// unchanged, the last successful checkout and scanned MCPs remain available.
 type CatalogEntry struct {
 	Spec     contracts.RepositorySpec        `json:"spec"`
 	Checkout *contracts.RepositoryCheckout   `json:"checkout,omitempty"`

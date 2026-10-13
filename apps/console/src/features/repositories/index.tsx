@@ -11,6 +11,7 @@ import { SectionHeading } from "../../components/section-heading";
 import type { BuildJob, CatalogMcp, Deployment, DeploymentEnvOverrides, Pipeline, RepositoryView } from "../../model";
 import { BuildsPanel } from "./builds-panel";
 import { createDeploymentWatch } from "./deployment-watch";
+import { deployedVolumeSizes, deploymentOverrides, invalidVolumeSizes } from "./deployment-inputs";
 import { DeploymentsPanel } from "./deployments-panel";
 import { logQuery, type ByteLogCursor, type LogSlice } from "./log-tailing";
 import { HistoryPagination } from "./history-pagination";
@@ -19,73 +20,8 @@ import { McpWorkspace } from "./mcp-workspace";
 import { RepositorySpecDialog } from "./repository-spec-dialog";
 import { sourceRevisionState } from "./source-revision";
 import { TaskDialog, type WatchTask } from "./task-dialog";
+import { BUILD_PAGE_SIZE, DEPLOYMENT_PAGE_SIZE, useRepositoryRuntime } from "./use-repository-runtime";
 
-const BUILD_PAGE_SIZE = 50;
-const DEPLOYMENT_PAGE_SIZE = 100;
-
-const MEMORY_PATTERN = /^\d+(\.\d+)?[kmg]$/i;
-
-/**
- * Parse deploy-time resource inputs into a resources override object. Returns
- * undefined when both fields are blank (no override, mcp.yaml/defaults apply).
- * Invalid memory is coerced to undefined with the caller responsible for UI.
- */
-function parseResources(cpus: string, memory: string): { cpus?: number; memory?: string } | undefined {
-  const cpuNumber = cpus.trim() ? Number(cpus.trim()) : NaN;
-  const mem = memory.trim().toLowerCase();
-  const hasCpus = Number.isFinite(cpuNumber) && cpuNumber > 0;
-  const hasMemory = mem.length > 0 && MEMORY_PATTERN.test(mem);
-  if (!hasCpus && !hasMemory) return undefined;
-  const resources: { cpus?: number; memory?: string } = {};
-  if (hasCpus) resources.cpus = cpuNumber;
-  if (hasMemory) resources.memory = mem;
-  return resources;
-}
-
-/** Kubernetes storage quantity accepted for a per-volume size override. */
-const STORAGE_PATTERN = /^\d+(\.\d+)?(Ki|Mi|Gi|Ti|Pi|Ei|k|M|G|T|P|E)?$/;
-
-/**
- * Parse per-volume size inputs into a deploy-time override. Blank fields are
- * dropped (the declared size or the platform default applies); an invalid value
- * is dropped as well, but its volume is listed in `invalid` so the caller can
- * refuse to deploy on a silent fallback to the default.
- */
-export function parseVolumeSizes(values: Record<string, string>): { sizes?: Record<string, string>; invalid: string[] } {
-  const volumeSizes: Record<string, string> = {};
-  const invalid: string[] = [];
-  for (const [name, value] of Object.entries(values)) {
-    const size = value.trim();
-    if (!size) continue;
-    if (STORAGE_PATTERN.test(size)) volumeSizes[name] = size;
-    else invalid.push(name);
-  }
-  return { sizes: Object.keys(volumeSizes).length ? volumeSizes : undefined, invalid };
-}
-
-/** Names whose entered size is not a Kubernetes storage quantity. */
-export function invalidVolumeSizes(values: Record<string, string>): string[] {
-  return parseVolumeSizes(values).invalid;
-}
-
-/**
- * Seed the size inputs from an already deployed runtime spec. A volume is either
- * a bare mount path (legacy) or {path, size}, so only the sized form contributes
- * a prefill; the rest keep the platform default as their placeholder.
- */
-function deployedVolumeSizes(volumes: Record<string, string | { path: string; size?: string }> | undefined): Record<string, string> {
-  const sizes: Record<string, string> = {};
-  for (const [name, spec] of Object.entries(volumes ?? {})) {
-    if (typeof spec !== "string" && spec.size) sizes[name] = spec.size;
-  }
-  return sizes;
-}
-
-/**
- * Authoring spec for MCP code repositories: how a repository must be laid out
- * and how its per-MCP `Dockerfile` + `mcp.yaml` files are written so the
- * platform scan accepts them. Keep in sync with docs/mcp-directory-spec.md.
- */
 /**
  * Detail view for a single selected repository. The repository registry lives
  * in the left sidebar (managed by the shell); this component renders the
@@ -99,23 +35,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   onOpenSettings: () => void;
 }) {
   const api = useApi();
-  const [builds, setBuilds] = useState<BuildJob[]>([]);
-  const [deployments, setDeployments] = useState<Deployment[]>([]);
-  const [buildHistory, setBuildHistory] = useState<BuildJob[]>([]);
-  const [deploymentHistory, setDeploymentHistory] = useState<Deployment[]>([]);
-  const [buildPaging, setBuildPaging] = useState({ repoId, page: 0 });
-  const [deploymentPaging, setDeploymentPaging] = useState({ repoId, page: 0 });
-  const buildPage = buildPaging.repoId === repoId ? buildPaging.page : 0;
-  const deploymentPage = deploymentPaging.repoId === repoId ? deploymentPaging.page : 0;
-  const [runtimeBusy, setRuntimeBusy] = useState(false);
-  const [runtimeError, setRuntimeError] = useState<string>();
-  const [runtimeRepo, setRuntimeRepo] = useState<string>();
-  const runtimeRequests = useRef(createSelectionRequests());
-  const runtimeRequest = useRef<{ key: string; controller: AbortController; promise: Promise<void> } | undefined>(undefined);
-  const runtimeKey = `${repoId ?? ""}:${buildPage}:${deploymentPage}`;
-  runtimeRequests.current.select(runtimeKey);
-  const currentRuntimeKey = useRef(runtimeKey);
-  currentRuntimeKey.current = runtimeKey;
+  const { repoBuilds, repoDeployments, visibleBuilds, visibleDeployments, buildsComplete, deploymentsComplete, buildPage, deploymentPage, setBuildPage, setDeploymentPage, runtimeBusy, runtimeError, loadRuntime } = useRepositoryRuntime(api, repoId);
 
   // MCP master-detail state within the "mcps" tab.
   const [selectedMcpId, setSelectedMcpId] = useState<string>();
@@ -143,75 +63,11 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   // even when it watches the same instance id.
   const [taskSeq, setTaskSeq] = useState(0);
 
-  const loadRuntime = useCallback((): Promise<void> => {
-    if (!repoId || currentRuntimeKey.current !== runtimeKey) return Promise.resolve();
-    if (runtimeRequest.current?.key === runtimeKey) return runtimeRequest.current.promise;
-    runtimeRequest.current?.controller.abort();
-    const controller = new AbortController();
-    const isCurrent = runtimeRequests.current.begin();
-    setRuntimeBusy(true);
-    const promise = (async () => {
-      try {
-        const query = (limit: number, page: number) => `repoId=${encodeURIComponent(repoId)}&limit=${limit}&offset=${page * limit}`;
-        // Overview always uses the newest bounded window. Browsing an older
-        // history page must not replace the service's known current detail.
-        const newestBuilds = api<BuildJob[]>(`/api/builds?${query(BUILD_PAGE_SIZE, 0)}`, { signal: controller.signal });
-        const newestDeployments = api<Deployment[]>(`/api/deployments?${query(DEPLOYMENT_PAGE_SIZE, 0)}`, { signal: controller.signal });
-        const [jobs, instances, jobPage, instancePage] = await Promise.all([
-          newestBuilds, newestDeployments,
-          buildPage === 0 ? newestBuilds : api<BuildJob[]>(`/api/builds?${query(BUILD_PAGE_SIZE, buildPage)}`, { signal: controller.signal }),
-          deploymentPage === 0 ? newestDeployments : api<Deployment[]>(`/api/deployments?${query(DEPLOYMENT_PAGE_SIZE, deploymentPage)}`, { signal: controller.signal }),
-        ]);
-        if (!isCurrent()) return;
-        setBuilds(jobs);
-        setDeployments(instances);
-        setBuildHistory(jobPage);
-        setDeploymentHistory(instancePage);
-        setRuntimeRepo(repoId);
-        setRuntimeError(undefined);
-      } catch (reason) {
-        if (isCurrent()) setRuntimeError(apiErrorMessage(reason));
-      } finally {
-        if (isCurrent()) setRuntimeBusy(false);
-        if (runtimeRequest.current?.controller === controller) runtimeRequest.current = undefined;
-      }
-    })();
-    runtimeRequest.current = { key: runtimeKey, controller, promise };
-    return promise;
-  }, [api, repoId, buildPage, deploymentPage, runtimeKey]);
-
-  const hasActiveRuntime = builds.some((job) => ["queued", "building", "pushing"].includes(job.phase)) || deployments.some((item) => item.state === "starting");
-  const runtimePollMs = useRef(12_000);
-  runtimePollMs.current = hasActiveRuntime ? 2_500 : 12_000;
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const tick = async (initial = false) => {
-      if (initial || document.visibilityState === "visible") await loadRuntime();
-      if (!cancelled) timer = setTimeout(() => void tick(), runtimePollMs.current);
-    };
-    void tick(true);
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-      runtimeRequests.current.invalidate();
-      runtimeRequest.current?.controller.abort();
-      runtimeRequest.current = undefined;
-    };
-  }, [loadRuntime]);
-
   const selected = repos.find((entry) => entry.spec.id === repoId);
 
   const repoMcps: CatalogMcp[] = useMemo(() => selected?.checkout?.mcps ?? [], [selected]);
   const currentCatalog = useRef(repoMcps);
   currentCatalog.current = repoMcps;
-  const repoBuilds = useMemo(() => builds.filter((job) => job.repoId === repoId).slice(0, 50), [builds, repoId]);
-  const repoDeployments = useMemo(() => deployments.filter((item) => item.repoId === repoId), [deployments, repoId]);
-  const visibleBuilds = buildHistory.filter((item) => item.repoId === repoId);
-  const visibleDeployments = deploymentHistory.filter((item) => item.repoId === repoId);
-  const buildsComplete = runtimeRepo === repoId && !runtimeError && repoBuilds.length < BUILD_PAGE_SIZE;
-  const deploymentsComplete = runtimeRepo === repoId && !runtimeError && repoDeployments.length < DEPLOYMENT_PAGE_SIZE;
   const currentCommit = selected?.checkout?.commit;
   const mcpById = useMemo(() => new Map(repoMcps.map((mcp) => [mcp.id, mcp])), [repoMcps]);
   const completedCurrentBuilds = useMemo(() => repoBuilds.filter((job) => sourceRevisionState(mcpById.get(job.mcpId), job) === "current"), [repoBuilds, mcpById]);
@@ -384,36 +240,25 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   const deployMcp = () => {
     if (!repoId || !selectedMcp) { setError("请选择要部署的 MCP。"); return; }
     if (!deployTag.trim()) { setError("请填写镜像 tag（默认使用构建生成的时间戳 tag）。"); return; }
-    const parsedVolumeSizes = parseVolumeSizes(deployVolumeSizes);
-    const invalidSizes = volumeSizeError(parsedVolumeSizes.invalid);
+    const options = deploymentOverrides({ mcp: selectedMcp, activeDeployId, cpus: deployCpus, memory: deployMemory, volumeSizes: deployVolumeSizes, envOverrides: deployEnvOverrides });
+    const invalidSizes = volumeSizeError(options.invalidVolumeSizes);
     if (invalidSizes) { setError(invalidSizes); return; }
     setPublishOpen(false);
-    // Multi-endpoint MCPs register one server per declared endpoint; their
-    // server ids come from the manifest, so a custom deploy id is not allowed.
-    const overridable = !selectedMcp.endpoints?.length;
-    const id = overridable && activeDeployId !== selectedMcp.id ? activeDeployId : undefined;
-    const watchId = id ?? selectedMcp.id;
-    const resources = parseResources(deployCpus, deployMemory);
-    const volumeSizes = parsedVolumeSizes.sizes;
+    const watchId = options.overrides.id ?? selectedMcp.id;
     startDeployment(watchId, `部署 ${selectedMcp.displayName ?? selectedMcp.id} @ ${deployTag.trim()}`, "/api/deployments", {
-      method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id, tag: deployTag.trim(), ...(id ? { id } : {}), ...(resources ? { resources } : {}), ...(volumeSizes ? { volumeSizes } : {}), ...(Object.keys(deployEnvOverrides).length ? { envOverrides: deployEnvOverrides } : {}) }),
+      method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id, tag: deployTag.trim(), ...options.overrides }),
     });
   };
 
   const pipelineMcp = () => {
     if (!repoId || !selectedMcp) { setError("请选择要发布的 MCP。"); return; }
-    const parsedVolumeSizes = parseVolumeSizes(deployVolumeSizes);
-    const invalidSizes = volumeSizeError(parsedVolumeSizes.invalid);
+    const options = deploymentOverrides({ mcp: selectedMcp, activeDeployId, cpus: deployCpus, memory: deployMemory, volumeSizes: deployVolumeSizes, envOverrides: deployEnvOverrides });
+    const invalidSizes = volumeSizeError(options.invalidVolumeSizes);
     if (invalidSizes) { setError(invalidSizes); return; }
     setPublishOpen(false);
-    // See deployMcp: custom deploy ids are not supported for multi-endpoint MCPs.
-    const overridable = !selectedMcp.endpoints?.length;
-    const id = overridable && activeDeployId !== selectedMcp.id ? activeDeployId : undefined;
-    const resources = parseResources(deployCpus, deployMemory);
-    const volumeSizes = parsedVolumeSizes.sizes;
     setBusy(true); setError(undefined);
     void api<Pipeline>("/api/pipelines", {
-      method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id, ...(id ? { id } : {}), ...(resources ? { resources } : {}), ...(volumeSizes ? { volumeSizes } : {}), ...(Object.keys(deployEnvOverrides).length ? { envOverrides: deployEnvOverrides } : {}) }),
+      method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id, ...options.overrides }),
     }).then((pipeline) => setTask({ kind: "pipeline", id: pipeline.id, title: `一键部署 ${selectedMcp.displayName ?? selectedMcp.id}` }))
       .catch((reason) => setError(fail(reason)))
       .finally(() => { setBusy(false); void loadRuntime(); });
@@ -519,9 +364,9 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
         <TabPanels className="min-h-0 flex-1">
           <TabPanel className="h-full overflow-auto outline-none"><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} selectedMcpId={selectedMcp?.id} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} /></TabPanel>
           <TabPanel className="h-full overflow-auto outline-none">
-            <section><SectionHeading className="mb-3" eyebrow="镜像构建" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} readLog={readBuildLog} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={(page) => setBuildPaging({ repoId, page })} /></section>
+            <section><SectionHeading className="mb-3" eyebrow="镜像构建" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} readLog={readBuildLog} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></section>
           </TabPanel>
-          <TabPanel className="h-full overflow-auto outline-none"><DeploymentsPanel deployments={visibleDeployments} builds={repoBuilds} mcps={repoMcps} busy={busy} act={act} onRetry={retryDeployment} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={(page) => setDeploymentPaging({ repoId, page })} /></TabPanel>
+          <TabPanel className="h-full overflow-auto outline-none"><DeploymentsPanel deployments={visibleDeployments} builds={repoBuilds} mcps={repoMcps} busy={busy} act={act} onRetry={retryDeployment} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={setDeploymentPage} /></TabPanel>
           <TabPanel className="h-full overflow-auto outline-none">
             <section className="rounded-card border border-border bg-surface shadow-card">
               <div className="border-b border-border-subtle px-6 py-5 max-sm:px-4"><span className="section-kicker">仓库设置</span><h2 className="mt-1 text-lg font-semibold text-ink">仓库连接与同步</h2></div>

@@ -14,6 +14,9 @@ type CatalogLookup interface {
 	// Sync clones or fetches the given repositories (all of them when the slice
 	// is empty) so the scanned entries describe the current source.
 	Sync(ctx context.Context, ids []string) error
+	// ResolveMcpAtRef scans an explicit ref without changing the registered
+	// repository's configured ref or published catalog snapshot.
+	ResolveMcpAtRef(ctx context.Context, repoID, mcpID, ref string) (*contracts.CatalogMcp, error)
 	// FindMcp returns the scanned MCP entry of a repository, or nil when the
 	// MCP does not exist in it. It answers from the last scan, so a caller that
 	// needs current source must Sync first.

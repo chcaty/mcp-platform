@@ -156,6 +156,8 @@ func (a pipelineDeploymentsAdapter) Deploy(ctx context.Context, options control.
 		RepoID:       options.RepoID,
 		McpID:        options.McpID,
 		Tag:          options.Tag,
+		Digest:       options.Digest,
+		Manifest:     options.Manifest,
 		DeployID:     options.DeployID,
 		Resources:    options.Resources,
 		EnvOverrides: options.EnvOverrides,

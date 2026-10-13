@@ -17,7 +17,7 @@ const (
 // listPages bounds the complete collection, not just each exchange. Once a peer
 // has started a paginated listing, any later failure rejects the whole result:
 // accepting a prefix would silently publish an incomplete capability catalog.
-func (r *Registry) listPages(ctx context.Context, conn *podConn, config RouteConfig, method, key string, advertised bool) ([]any, error) {
+func (r *Registry) listPages(ctx context.Context, conn *podConn, config RouteConfig, method, key string, advertised, optional bool) ([]any, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	params := map[string]any{}
@@ -29,7 +29,9 @@ func (r *Registry) listPages(ctx context.Context, conn *podConn, config RouteCon
 		raw, err := r.exchange(ctx, conn, config, method, params, 2+page)
 		if err != nil {
 			if !advertised && page == 0 {
-				slog.Warn("cannot discover unadvertised downstream capability", "server", serverIDOf(config), "method", method, "error", err)
+				if !optional {
+					slog.Warn("cannot discover unadvertised downstream capability", "server", serverIDOf(config), "method", method, "error", err)
+				}
 				return nil, nil
 			}
 			return nil, fmt.Errorf("%s page %d: %w", method, page+1, err)
@@ -55,6 +57,8 @@ func (r *Registry) listPages(ctx context.Context, conn *podConn, config RouteCon
 			identity := "name"
 			if key == "resources" {
 				identity = "uri"
+			} else if key == "resourceTemplates" {
+				identity = "uriTemplate"
 			}
 			id, _ := descriptor[identity].(string)
 			// First descriptor wins, deterministically, for overlapping pages. Invalid

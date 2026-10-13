@@ -130,7 +130,7 @@ func (p *ControlPlane) publishRoutes(ctx context.Context, wait bool) error {
 		p.mu.Unlock()
 		if wait && p.options.Registry != nil {
 			if err := p.options.Registry.WaitForRevision(ctx, snapshot.Revision, 0); err != nil {
-				slog.Warn("gateway did not acknowledge the published revision", "revision", snapshot.Revision, "error", err)
+				return fmt.Errorf("gateway did not acknowledge published revision %d: %w", snapshot.Revision, err)
 			}
 		}
 	}

@@ -9,9 +9,17 @@
 # alone cannot resolve it. The module's own `Dockerfile` only copied a
 # pre-built `dist/manager`, so it could not build from a clean checkout at all.
 #
-# The Manager embeds the Console bundle (`internal/server/webapp`). A clean
-# checkout carries the placeholder shell, which is a valid build; pass
-# CONSOLE_DIST=directory to bake the real bundle in instead.
+# Build the Console in an isolated image stage so a clean checkout always
+# produces a complete Manager image. Node is absent from the runtime image.
+FROM node:24.19.0 AS console
+WORKDIR /src
+COPY package.json package-lock.json ./
+COPY apps/console/package.json ./apps/console/
+COPY packages/ui-tokens/package.json ./packages/ui-tokens/
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY apps/console ./apps/console
+COPY packages/ui-tokens ./packages/ui-tokens
+RUN npm run console:build
 
 # Pinned to the patch release the module graph requires: buildkit v0.34 declares
 # `go 1.26.8`, and `go.mod` was raised to the same floor. `golang:1.26` would
@@ -43,12 +51,8 @@ COPY packages/go-mcp-apps ./packages/go-mcp-apps
 COPY packages/go-mcp-tasks ./packages/go-mcp-tasks
 COPY packages/go-mcp-conformance ./packages/go-mcp-conformance
 COPY apps/manager-go ./apps/manager-go
-
-# The Console bundle is baked in above. A checkout carries the placeholder shell
-# (a valid build); to ship the real Console, run `make console` in apps/manager-go
-# first, which copies the built bundle into internal/server/webapp, and then build
-# this image. Passing a path through a build arg instead would let an empty value
-# copy the whole build context into the embed directory.
+RUN rm -rf apps/manager-go/internal/server/webapp
+COPY --from=console /src/apps/console/dist/ ./apps/manager-go/internal/server/webapp/
 
 # -ldflags "-s -w" drops the symbol table and DWARF data: the runtime image only
 # has to run, and the saved ~30% is paid on every pull.

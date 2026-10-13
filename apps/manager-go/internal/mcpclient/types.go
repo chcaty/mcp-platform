@@ -43,6 +43,18 @@ type Resource struct {
 	Meta        map[string]any `json:"_meta,omitempty"`
 }
 
+// ResourceTemplate describes a parameterized MCP resource.
+type ResourceTemplate struct {
+	URITemplate string           `json:"uriTemplate"`
+	Name        string           `json:"name"`
+	Title       string           `json:"title,omitempty"`
+	Description string           `json:"description,omitempty"`
+	MimeType    string           `json:"mimeType,omitempty"`
+	Icons       []map[string]any `json:"icons,omitempty"`
+	Annotations map[string]any   `json:"annotations,omitempty"`
+	Meta        map[string]any   `json:"_meta,omitempty"`
+}
+
 // PromptArgument describes one argument accepted by a prompt.
 type PromptArgument struct {
 	Name        string `json:"name"`

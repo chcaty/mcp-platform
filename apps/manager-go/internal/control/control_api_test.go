@@ -198,6 +198,8 @@ func (a pipelineDeployments) Deploy(ctx context.Context, options PipelineDeployO
 		RepoID:       options.RepoID,
 		McpID:        options.McpID,
 		Tag:          options.Tag,
+		Digest:       options.Digest,
+		Manifest:     options.Manifest,
 		DeployID:     options.DeployID,
 		Resources:    options.Resources,
 		EnvOverrides: options.EnvOverrides,
@@ -213,6 +215,10 @@ func (a pipelineDeployments) Get(ctx context.Context, id string) (*contracts.Dep
 type fakeCatalog struct{}
 
 func (fakeCatalog) Sync(context.Context, []string) error { return nil }
+
+func (f fakeCatalog) ResolveMcpAtRef(ctx context.Context, repoID, mcpID, _ string) (*contracts.CatalogMcp, error) {
+	return f.FindMcp(ctx, repoID, mcpID)
+}
 
 func (fakeCatalog) FindMcp(_ context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error) {
 	if repoID == "repo-1" && mcpID == "svc-1" {
@@ -633,6 +639,23 @@ func TestStandaloneAccountsAuthenticateAndScopeTheControlAPI(t *testing.T) {
 	requireError(t, request(http.MethodGet, "/api/accounts", "", projectCookie), http.StatusForbidden, "Administrator permission required")
 	requireError(t, request(http.MethodGet, "/api/settings/infra-status", "", projectCookie), http.StatusForbidden, "Administrator permission required")
 	requireError(t, request(http.MethodGet, "/api/repositories/repo-1/ssh-key", "", projectCookie), http.StatusForbidden, "Administrator permission required")
+	for _, test := range []struct {
+		name, method, path string
+		status             int
+		message            string
+	}{
+		{"repository write", http.MethodPut, "/api/repositories/repo-1", http.StatusForbidden, "Administrator permission required"},
+		{"repository sync", http.MethodPost, "/api/repositories/repo-1/sync", http.StatusForbidden, "Administrator permission required"},
+		{"publication", http.MethodGet, "/api/tool-publications", http.StatusForbidden, "Administrator permission required"},
+		{"playground scope", http.MethodPost, "/api/playground/offdemo/tools/demo/call", http.StatusNotFound, "Unknown MCP server"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			requireError(t, request(test.method, test.path, "", projectCookie), test.status, test.message)
+		})
+	}
+	requireError(t, request(http.MethodGet, "/api/repositories/repo-1/sync", "", projectCookie), http.StatusMethodNotAllowed, "Method not allowed")
+	requireError(t, request(http.MethodGet, "/api/unknown", "", projectCookie), http.StatusNotFound, "Not found")
+	requireError(t, request(http.MethodGet, "/api/unknown", "", nil), http.StatusUnauthorized, "Authentication required")
 	requireError(t, request(http.MethodPost, "/api/deployments", `{"repoId":"repo-1","mcpId":"demo","tag":"latest","id":"dep-1"}`, projectCookie), http.StatusForbidden, "This account is not assigned to MCP svc-1")
 	requireError(t, request(http.MethodPost, "/api/pipelines", `{"repoId":"repo-1","mcpId":"demo","id":"dep-1"}`, projectCookie), http.StatusForbidden, "This account is not assigned to MCP svc-1")
 	servers := decodeArray(t, request(http.MethodGet, "/api/servers", "", projectCookie))
@@ -1345,6 +1368,7 @@ func TestLocalRuntimeConfigRoutes(t *testing.T) {
 func TestServerAndDeploymentDelete(t *testing.T) {
 	t.Run("deployment-delete-keeps-history", func(t *testing.T) {
 		fixture := newAPIFixture(t, false)
+		useFileConfig(t, fixture, filepath.Join(fixture.dir, "platform-config.json"))
 		recorder := do(t, fixture.api, http.MethodDelete, "/api/deployments/dep-1", "")
 		if recorder.Code != http.StatusOK {
 			t.Fatalf("status = %d, want 200 (body %q)", recorder.Code, recorder.Body.String())
@@ -1357,6 +1381,7 @@ func TestServerAndDeploymentDelete(t *testing.T) {
 
 	t.Run("server-delete-purges-deployment", func(t *testing.T) {
 		fixture := newAPIFixture(t, false)
+		useFileConfig(t, fixture, filepath.Join(fixture.dir, "platform-config.json"))
 		recorder := do(t, fixture.api, http.MethodDelete, "/api/servers/dep-1", "")
 		if recorder.Code != http.StatusOK {
 			t.Fatalf("status = %d, want 200 (body %q)", recorder.Code, recorder.Body.String())
@@ -1371,6 +1396,39 @@ func TestServerAndDeploymentDelete(t *testing.T) {
 			t.Fatalf("deployments = %#v, want empty after the purge", list)
 		}
 	})
+
+	t.Run("failed-config-write-does-not-delete-deployment", func(t *testing.T) {
+		fixture := newAPIFixture(t, false)
+		blockedParent := filepath.Join(fixture.dir, "blocked-parent")
+		configPath := filepath.Join(blockedParent, "platform-config.json")
+		useFileConfig(t, fixture, configPath)
+		if err := os.Remove(configPath); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(blockedParent); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(blockedParent, []byte("not a directory"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		response := do(t, fixture.api, http.MethodDelete, "/api/servers/dep-1", "")
+		if response.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want 500 (body %q)", response.Code, response.Body.String())
+		}
+		deployment, err := fixture.plane.Deployments().Get(t.Context(), "dep-1")
+		if err != nil || deployment == nil || deployment.State != seededDeployment().State {
+			t.Fatalf("deployment changed after failed config write: %+v, %v", deployment, err)
+		}
+	})
+}
+
+func useFileConfig(t *testing.T, fixture *apiFixture, path string) {
+	t.Helper()
+	config := database.NewFileConfigStore(path)
+	if _, err := config.Load(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	fixture.plane.options.Config = config
 }
 
 // --- SSH public key ------------------------------------------------------

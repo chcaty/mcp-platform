@@ -37,6 +37,7 @@ func (m *ComboManager) run(ctx context.Context, initial contracts.Pipeline) erro
 	// failed during deployment, skip the build and deploy that image again.
 	tag := initial.Tag
 	buildID := initial.BuildID
+	var artifact *contracts.BuildJob
 	if tag == "" {
 		if m.builds == nil {
 			return fmt.Errorf("构建失败：no build manager configured")
@@ -71,6 +72,17 @@ func (m *ComboManager) run(ctx context.Context, initial contracts.Pipeline) erro
 			return fmt.Errorf("构建完成但未产生镜像 tag")
 		}
 		tag = job.Tag
+		artifact = job
+	}
+	if artifact == nil {
+		var err error
+		artifact, err = m.builds.Job(ctx, buildID)
+		if err != nil {
+			return fmt.Errorf("读取原构建记录失败：%w", err)
+		}
+	}
+	if artifact == nil || artifact.Manifest == nil || artifact.Tag != tag {
+		return fmt.Errorf("构建记录缺少与镜像 tag 匹配的清单快照，请重新构建")
 	}
 
 	if err := setPhase(func(current *contracts.Pipeline) {
@@ -90,6 +102,8 @@ func (m *ComboManager) run(ctx context.Context, initial contracts.Pipeline) erro
 		RepoID:       initial.RepoID,
 		McpID:        initial.McpID,
 		Tag:          tag,
+		Digest:       artifact.Digest,
+		Manifest:     artifact.Manifest,
 		DeployID:     initial.DeployID,
 		Resources:    initial.Resources,
 		EnvOverrides: initial.EnvOverrides,
@@ -138,10 +152,9 @@ func (m *ComboManager) fail(ctx context.Context, id string, cause error) {
 
 // settle hands a terminal pipeline to the caller's hook.
 //
-// A hook failure is recorded on the terminal pipeline as "发布路由失败：…" and
-// nowhere else: the build and the deploy really did finish, so failing the
-// pipeline would misreport the work, while saying nothing would hide that the
-// route snapshot the operator is waiting for never went out.
+// A hook failure marks the pipeline failed while retaining the built image and
+// healthy deployment. Retry then resumes with the same artifact and republishes
+// the route without rebuilding.
 func (m *ComboManager) settle(ctx context.Context, id string, deployment *contracts.Deployment) {
 	pipeline, err := m.Get(ctx, id)
 	if err != nil {
@@ -165,6 +178,7 @@ func (m *ComboManager) settle(ctx context.Context, id string, deployment *contra
 				return nil
 			}
 			current.Error = "发布路由失败：" + err.Error()
+			current.Phase = contracts.PipelineFailed
 			document.Pipelines[id] = current
 			return nil
 		})

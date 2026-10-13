@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/pem"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -369,6 +370,48 @@ func gitCommand(t *testing.T, directory string, args ...string) string {
 		t.Fatalf("git %v: %v\n%s", args, err, output)
 	}
 	return strings.TrimSpace(string(output))
+}
+
+// An explicit build ref must not replace the registered catalog snapshot.
+func TestResolveMcpAtRefKeepsRegisteredSnapshot(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	origin := t.TempDir()
+	gitCommand(t, origin, "init", "--quiet", "--initial-branch=main")
+	writeFixture(t, origin, "svc/Dockerfile", "FROM scratch\n")
+	writeFixture(t, origin, "svc/mcp.yaml", "id: svc\nruntime:\n  port: 8080\n")
+	gitCommand(t, origin, "add", "-A")
+	gitCommand(t, origin, "commit", "--quiet", "-m", "main")
+	mainCommit := gitCommand(t, origin, "rev-parse", "HEAD")
+	gitCommand(t, origin, "checkout", "--quiet", "-b", "release")
+	writeFixture(t, origin, "svc/mcp.yaml", "id: svc\nruntime:\n  port: 9090\n")
+	gitCommand(t, origin, "add", "-A")
+	gitCommand(t, origin, "commit", "--quiet", "-m", "release")
+	releaseCommit := gitCommand(t, origin, "rev-parse", "HEAD")
+	gitCommand(t, origin, "checkout", "--quiet", "main")
+
+	root := t.TempDir()
+	store := database.NewFileDocStore[CatalogDocument](filepath.Join(root, "catalog.json"), NewCatalogDocument, NormalizeCatalogDocument)
+	service := New(Options{Root: filepath.Join(root, "repositories"), Store: store})
+	ctx := context.Background()
+	if _, err := service.Put(ctx, contracts.RepositorySpec{ID: "demo", URL: origin, Auth: contracts.RepositoryAuthHTTPSToken, Ref: "main", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := service.ResolveMcpAtRef(ctx, "demo", "svc", "release")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved.Commit != releaseCommit || resolved.Runtime.Port != 9090 {
+		t.Fatalf("resolved explicit ref to %+v, want release commit %s", resolved, releaseCommit)
+	}
+	view, err := service.Get(ctx, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.Spec.Ref != "main" || view.Checkout.Commit != mainCommit {
+		t.Fatalf("explicit ref changed registered snapshot: %+v", view)
+	}
 }
 
 // Service syncs a real local repository: clone, fetch, ref resolution and scan.
@@ -798,10 +841,9 @@ func TestCredentialEnvironmentPrefersTheRepositoryKey(t *testing.T) {
 	if got := sshAuthFingerprint(t, credentials.auth); got != repositoryKey.fingerprint {
 		t.Fatalf("signed with %s, want the repository key %s", got, repositoryKey.fingerprint)
 	}
-	// The managed file is read, not copied, so cleanup must leave it alone.
-	credentials.cleanup()
+	// The managed file is read directly, so loading credentials must leave it alone.
 	if _, err := os.Stat(repositoryKey.path); err != nil {
-		t.Fatalf("the managed key file must survive cleanup: %v", err)
+		t.Fatalf("the managed key file must remain in place: %v", err)
 	}
 
 	// The operator secret wins over the platform-managed key.
@@ -872,6 +914,40 @@ func TestWatchSourcesReportsChanges(t *testing.T) {
 			}
 		case <-deadline:
 			t.Fatal("timed out waiting for the source watcher to report the new service")
+		}
+	}
+}
+
+func TestWatchSourcesRetriesFailedReconcileWithoutAnotherChange(t *testing.T) {
+	root := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	attempts := make(chan int, 3)
+	count := 0
+	watcher, err := WatchSources(ctx, SourceWatchOptions{
+		Root: root, Interval: 20 * time.Millisecond, RetryInterval: 20 * time.Millisecond,
+		OnChangeErr: func([]DiscoveredSource) error {
+			count++
+			attempts <- count
+			if count == 1 {
+				return fmt.Errorf("temporary failure")
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer watcher.Close()
+	writeFixture(t, root, "weather/mcp.yaml", "id: weather\n")
+	for want := 1; want <= 2; want++ {
+		select {
+		case got := <-attempts:
+			if got != want {
+				t.Fatalf("attempt = %d, want %d", got, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("timed out waiting for attempt %d", want)
 		}
 	}
 }

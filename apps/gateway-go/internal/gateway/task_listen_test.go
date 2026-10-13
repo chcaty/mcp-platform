@@ -74,7 +74,16 @@ func taskListenFrames(t *testing.T, body string) []map[string]any {
 }
 
 func TestTaskListenAcknowledgesThenPushesCompleteSnapshot(t *testing.T) {
-	h := &Handler{tasks: TaskOptions{Tokens: routing.NewTokenCodec([]string{"key"})}}
+	var observed atomic.Int32
+	h := &Handler{tasks: TaskOptions{
+		Tokens: routing.NewTokenCodec([]string{"key"}),
+		OnListenRead: func(failed bool) {
+			if failed {
+				t.Error("successful task read reported as failed")
+			}
+			observed.Add(1)
+		},
+	}}
 	var reads atomic.Int32
 	h.taskHandler = func(_ context.Context, _ []byte, _ *contracts.UserContext, _ string) []byte {
 		status := "working"
@@ -90,7 +99,7 @@ func TestTaskListenAcknowledgesThenPushesCompleteSnapshot(t *testing.T) {
 		return []byte(`{"jsonrpc":"2.0","id":"task-listen-check","result":{"resultType":"complete","taskId":"signed-task","status":"` + status + `","createdAt":"2026-10-11T00:00:00Z","lastUpdatedAt":"2026-10-11T00:00:01Z","ttlMs":60000` + payload + `}}`)
 	}
 	request, rpc := taskListenRequest(t, []string{"signed-task"}, true)
-	ctx, cancel := context.WithTimeout(request.Context(), 8*time.Second)
+	ctx, cancel := context.WithTimeout(request.Context(), 20*time.Second)
 	defer cancel()
 	request = request.WithContext(ctx)
 	response := httptest.NewRecorder()
@@ -104,7 +113,7 @@ func TestTaskListenAcknowledgesThenPushesCompleteSnapshot(t *testing.T) {
 	if len(frames) != 5 || frames[0]["method"] != "notifications/subscriptions/acknowledged" ||
 		frames[1]["method"] != mcptasks.NotificationMethod || frames[2]["method"] != mcptasks.NotificationMethod ||
 		frames[3]["method"] != mcptasks.NotificationMethod || frames[4]["result"] == nil {
-		t.Fatalf("unexpected frames: %#v", frames)
+		t.Fatalf("unexpected frames after %d task reads: %#v", reads.Load(), frames)
 	}
 	ack := frames[0]["params"].(map[string]any)
 	if ack["notifications"].(map[string]any)["taskIds"].([]any)[0] != "signed-task" {
@@ -124,6 +133,9 @@ func TestTaskListenAcknowledgesThenPushesCompleteSnapshot(t *testing.T) {
 	if frames[3]["params"].(map[string]any)["status"] != "completed" ||
 		frames[3]["params"].(map[string]any)["result"] == nil {
 		t.Fatalf("terminal result missing: %#v", frames[3])
+	}
+	if observed.Load() != reads.Load() {
+		t.Fatalf("observed %d of %d task reads", observed.Load(), reads.Load())
 	}
 }
 

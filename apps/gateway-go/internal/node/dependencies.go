@@ -93,6 +93,7 @@ func (n *Node) buildGatewayHandler() *gateway.Handler {
 		SelectPod:            n.selectPod,
 		ReleasePod:           n.releasePod,
 		AcquireListen:        n.acquireTaskListen,
+		OnListenRead:         n.recordTaskListenRead,
 		ListenStop:           n.root().taskListenStop,
 		PolicyStop:           n.taskListenPolicyStop,
 		SpreadStatelessCalls: n.cfg.SpreadStatelessCalls,

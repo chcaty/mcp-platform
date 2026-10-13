@@ -114,17 +114,7 @@ spec:
       # 用回旧 tag 时只读挂载会让 buildx 写 builder 状态失败，所有构建都会报错。
       containers:
         - name: manager
-          # go-6be5416-r4：mcpSelection 改为按**顶层目录名**过滤（精确匹配），
-          # 与 mcp.yaml 里的 id 完全解耦。r4 与 r3 同一份代码，但**在
-          # `make console` 之后构建**，因此内嵌的是真实 Console。
-          #
-          # 构建这个镜像前必须先跑：npm run console:build && (cd apps/manager-go && make console)
-          # 否则烘进去的是占位 shell —— 首页会显示「serving this placeholder shell」。
-          #
-          # r2 的改动：启动时把「已部署且健康」的 MCP 重新注册进路由表。注册只由
-          # 部署 API 写入，而重启恢复不是 API 调用，所以此前每次重启后 Console 的
-          # 服务列表（GET /api/servers）都会少掉已部署的 MCP——网关侧不受影响
-          # （publishRoutes 自己会把 DeploymentRoutes 并进快照）。
+          # 使用当前 Dockerfile.manager-go 构建镜像：Console 会在镜像构建阶段自动编译并内嵌。
           image: registry.example.com/mcp/manager-go:latest
           imagePullPolicy: IfNotPresent
           ports:

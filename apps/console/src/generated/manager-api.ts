@@ -1023,6 +1023,18 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        ResourceTemplateDescriptor: {
+            uriTemplate: string;
+            name: string;
+            title?: string;
+            description?: string;
+            mimeType?: string;
+            _meta?: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
         PromptDescriptor: {
             name: string;
             title?: string;
@@ -1144,6 +1156,7 @@ export interface components {
             error?: string;
             tools: components["schemas"]["ToolDescriptor"][];
             resources: components["schemas"]["ResourceDescriptor"][];
+            resourceTemplates: components["schemas"]["ResourceTemplateDescriptor"][];
             prompts: components["schemas"]["PromptDescriptor"][];
             protocol?: components["schemas"]["McpProtocolDiagnostics"];
             playground?: components["schemas"]["ServerPlaygroundConfig"];
@@ -1353,6 +1366,9 @@ export interface components {
             sourceRevision?: string;
             imageRepository: string;
             tag: string;
+            /** @description Pushed image manifest digest, when the builder reported one. */
+            digest?: string;
+            manifest?: components["schemas"]["CatalogMcp"];
             phase: components["schemas"]["BuildPhase"];
             /** Format: date-time */
             createdAt: string;

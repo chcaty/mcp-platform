@@ -26,7 +26,7 @@ import (
 // It is a Registry method because the per-request timeout is one registry knob
 // (MCP_REQUEST_TIMEOUT_MS): every forwarded call lands here, so unlike the Node
 // Gateway there is no second call path that could keep its own bound.
-func (r *Registry) exchange(ctx context.Context, conn *podConn, config RouteConfig, method string, params any, id any) (json.RawMessage, error) {
+func (r *Registry) exchange(ctx context.Context, conn *podConn, config RouteConfig, method string, params any, id any, toolSchema ...map[string]any) (json.RawMessage, error) {
 	if protocol := conn.protocolSnapshot(); protocol != nil && protocol.Era == eraModern {
 		framed, _ := params.(map[string]any)
 		meta, _ := framed["_meta"].(map[string]any)
@@ -42,7 +42,11 @@ func (r *Registry) exchange(ctx context.Context, conn *podConn, config RouteConf
 	}
 	defer finish()
 	client := *conn.client
-	client.Transport = &downstreamTransport{base: conn.client.Transport, conn: conn, config: config, method: method, params: params}
+	transport := &downstreamTransport{base: conn.client.Transport, conn: conn, config: config, method: method, params: params}
+	if len(toolSchema) != 0 {
+		transport.toolSchema = toolSchema[0]
+	}
+	client.Transport = transport
 	wire, err := (&mcp.StreamableClientTransport{
 		Endpoint: conn.url, HTTPClient: &client, DisableStandaloneSSE: true, MaxRetries: -1, MaxEventSize: responseLimit(method),
 	}).Connect(ctx)
@@ -101,11 +105,12 @@ func (r *Registry) exchange(ctx context.Context, conn *podConn, config RouteConf
 }
 
 type downstreamTransport struct {
-	base   http.RoundTripper
-	conn   *podConn
-	config RouteConfig
-	method string
-	params any
+	base       http.RoundTripper
+	conn       *podConn
+	config     RouteConfig
+	method     string
+	params     any
+	toolSchema map[string]any
 }
 
 func (t *downstreamTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -125,7 +130,7 @@ func (t *downstreamTransport) RoundTrip(req *http.Request) (*http.Response, erro
 	if err != nil {
 		return nil, err
 	}
-	setProtocolHeaders(req, t.method, params, protocolVersion, session)
+	setProtocolHeaders(req, t.method, params, protocolVersion, session, t.toolSchema)
 	response, err := t.followRedirects(req)
 	if err != nil {
 		return nil, err

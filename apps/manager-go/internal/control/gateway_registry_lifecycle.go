@@ -34,6 +34,7 @@ func (r *Registry) Reload(ctx context.Context, id string, config contracts.McpSe
 		Status:                        ServerError,
 		Tools:                         []mcpclient.Tool{},
 		Resources:                     []mcpclient.Resource{},
+		ResourceTemplates:             []mcpclient.ResourceTemplate{},
 		Prompts:                       []mcpclient.Prompt{},
 		GatewayURL:                    gatewayURL,
 		GatewayAuthenticationRequired: r.options.BearerToken != "",
@@ -77,6 +78,13 @@ func (r *Registry) Reload(ctx context.Context, id string, config contracts.McpSe
 			slog.Warn("resources/list failed", "server", id, "error", err)
 		}
 	}
+	templates := mcpclient.ListResult[mcpclient.ResourceTemplate]{Items: []mcpclient.ResourceTemplate{}}
+	if client.SupportsResources() {
+		templates, err = client.ListResourceTemplates(ctx)
+		if err != nil {
+			slog.Warn("resources/templates/list failed", "server", id, "error", err)
+		}
+	}
 	prompts := mcpclient.ListResult[mcpclient.Prompt]{Items: []mcpclient.Prompt{}}
 	if client.SupportsPrompts() {
 		prompts, err = client.ListPrompts(ctx)
@@ -87,6 +95,7 @@ func (r *Registry) Reload(ctx context.Context, id string, config contracts.McpSe
 
 	entry.snapshot.Tools = DownstreamCapabilityTools(tools.Items)
 	entry.snapshot.Resources = resources.Items
+	entry.snapshot.ResourceTemplates = templates.Items
 	entry.snapshot.Prompts = prompts.Items
 	entry.snapshot.Protocol = buildDiagnostics(client, capabilities, tools.Cache, resources.Cache, prompts.Cache)
 	entry.snapshot.Status = ServerConnected

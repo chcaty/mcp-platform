@@ -1,18 +1,3 @@
-// Tests in this package deliberately do NOT use t.Parallel() for anything that
-// runs a Client or computes a snapshot checksum.
-//
-// Reason (production bug found while writing these tests, NOT worked around
-// silently): packages/go-contracts/checksum.go:25 shares one
-// `collate.Collator` (stableKeyCollator) between all goroutines and
-// sortStableKeys (checksum.go:29-31) calls Collator.CompareString on it
-// without synchronization. collate.Collator is explicitly NOT safe for
-// concurrent use; concurrent RoutesChecksum/ValidateSnapshot calls corrupt the
-// collator's shared iterator and panic ("index out of range" inside
-// collate.iter.nextPrimary) or silently compute a wrong key order (and thus a
-// wrong checksum). The control client runs ValidateSnapshot on its own
-// goroutine (client.go:211), so any test that builds snapshots while a client
-// runs trips it. Everything here therefore runs serially and computes
-// checksums only before starting a client.
 package control
 
 import (
@@ -736,6 +721,19 @@ func TestNormalizeBaseURL(t *testing.T) {
 	} {
 		if got := normalizeBaseURL(tc.in); got != tc.want {
 			t.Fatalf("normalizeBaseURL(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestSnapshotURL(t *testing.T) {
+	t.Parallel()
+	c := NewClient("https://manager.example/", "", "node&1 ?#+", "", time.Second)
+	for _, tc := range []struct{ suffix, want string }{
+		{"", "https://manager.example/internal/snapshot?since=7&instance=node%261+%3F%23%2B"},
+		{"/stream", "https://manager.example/internal/snapshot/stream?since=7&instance=node%261+%3F%23%2B"},
+	} {
+		if got := c.snapshotURL(tc.suffix, 7); got != tc.want {
+			t.Errorf("snapshotURL(%q) = %q, want %q", tc.suffix, got, tc.want)
 		}
 	}
 }

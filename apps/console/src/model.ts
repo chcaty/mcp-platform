@@ -2,6 +2,7 @@ import type { components } from "./generated/manager-api";
 
 export type Tool = components["schemas"]["ToolDescriptor"];
 export type Resource = components["schemas"]["ResourceDescriptor"];
+export type ResourceTemplate = components["schemas"]["ResourceTemplateDescriptor"];
 export type Prompt = components["schemas"]["PromptDescriptor"];
 
 export type DownstreamAuthentication = components["schemas"]["DownstreamAuthentication"];
@@ -37,6 +38,7 @@ export type ServerSnapshot = {
   error?: string;
   tools: Tool[];
   resources: Resource[];
+  resourceTemplates?: ResourceTemplate[];
   prompts: Prompt[];
   protocol?: McpProtocolDiagnostics;
   playground?: ServerPlaygroundConfig;

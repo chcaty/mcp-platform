@@ -60,6 +60,8 @@ type DeployOptions struct {
 	RepoID       string
 	McpID        string
 	Tag          string
+	Digest       string
+	Manifest     *contracts.CatalogMcp
 	DeployID     string // defaults to McpID
 	Resources    *contracts.McpDockerResources
 	EnvOverrides contracts.DeploymentEnvOverrides

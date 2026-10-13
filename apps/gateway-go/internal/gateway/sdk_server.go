@@ -141,11 +141,11 @@ func (h *Handler) ServeMCP(w http.ResponseWriter, r *http.Request, user *contrac
 					return nil, &jsonrpc.Error{Code: -32602, Message: problem}
 				}
 				if task := h.taskHandler(ctx, body, user, requestID); task != nil {
-					return decodeSDKResult(task)
+					return decodeSDKResult(task, r.Header.Get("Mcp-Protocol-Version"))
 				}
 			}
 			h.serveBusinessMCP(response, call, user, requestID, serverID)
-			return decodeSDKResult(response.body.Bytes())
+			return decodeSDKResult(response.body.Bytes(), r.Header.Get("Mcp-Protocol-Version"))
 		}
 	})
 	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
@@ -213,7 +213,7 @@ func (h *Handler) hasAppTools(user *contracts.UserContext, serverID string) bool
 	return false
 }
 
-func decodeSDKResult(body []byte) (mcp.Result, error) {
+func decodeSDKResult(body []byte, protocolVersion string) (mcp.Result, error) {
 	var response struct {
 		Result json.RawMessage `json:"result"`
 		Error  *jsonrpc.Error  `json:"error"`
@@ -226,6 +226,24 @@ func decodeSDKResult(body []byte) (mcp.Result, error) {
 	}
 	if len(response.Result) == 0 {
 		return nil, fmt.Errorf("platform dispatch returned no result")
+	}
+	// The platform's raw proxy result does not implement the SDK's internal
+	// complete-result interface. Preserve extension result types, but supply the
+	// required discriminator when a legacy downstream result is served to a
+	// 2026-07-28 client.
+	if protocolVersion >= mcptasks.SpecVersion {
+		var result map[string]json.RawMessage
+		if err := json.Unmarshal(response.Result, &result); err != nil || result == nil {
+			return nil, fmt.Errorf("platform dispatch returned an invalid result object")
+		}
+		if _, present := result["resultType"]; !present {
+			result["resultType"] = json.RawMessage(`"complete"`)
+			var err error
+			response.Result, err = json.Marshal(result)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	return &rawResult{raw: response.Result}, nil
 }

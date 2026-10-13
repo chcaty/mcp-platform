@@ -83,6 +83,26 @@ ResourceDescriptor:
     _meta:
       type: object
       additionalProperties: true
+ResourceTemplateDescriptor:
+  type: object
+  additionalProperties: true
+  required:
+    - uriTemplate
+    - name
+  properties:
+    uriTemplate:
+      type: string
+    name:
+      type: string
+    title:
+      type: string
+    description:
+      type: string
+    mimeType:
+      type: string
+    _meta:
+      type: object
+      additionalProperties: true
 PromptDescriptor:
   type: object
   additionalProperties: true
@@ -363,6 +383,7 @@ ServerSnapshot:
     - status
     - tools
     - resources
+    - resourceTemplates
     - prompts
   properties:
     id:
@@ -386,6 +407,10 @@ ServerSnapshot:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/ResourceDescriptor
+    resourceTemplates:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ResourceTemplateDescriptor
     prompts:
       type: array
       items:

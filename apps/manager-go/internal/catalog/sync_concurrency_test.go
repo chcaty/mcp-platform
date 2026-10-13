@@ -142,6 +142,36 @@ func TestSyncCancellationKeepsPreviousState(t *testing.T) {
 	}
 }
 
+func TestFailedSyncKeepsLastSuccessfulCatalog(t *testing.T) {
+	git := newFakeGit()
+	git.cloned = 1
+	git.remoteURL = "https://example.com/repo.git"
+	git.fetchErr = errors.New("remote temporarily unavailable")
+	service, store := seededSyncService(t, git)
+	ctx := context.Background()
+	spec := store.Get().Repositories["repo"]
+	if _, err := store.Mutate(ctx, func(document *CatalogDocument) error {
+		document.Checkouts["repo"] = CatalogEntry{
+			Spec:     spec,
+			Checkout: &contracts.RepositoryCheckout{Commit: fakeCommit, SyncedAt: "2025-01-01T00:00:00Z"},
+			Mcps:     map[string]contracts.CatalogMcp{"svc": {RepoID: "repo", ID: "svc", Commit: fakeCommit}},
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Sync(ctx, []string{"repo"}); err != nil {
+		t.Fatal(err)
+	}
+	entry, err := service.Entry(ctx, "repo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entry.Checkout.Commit != fakeCommit || len(entry.Mcps) != 1 || entry.Error == "" {
+		t.Fatalf("failed sync erased the last good catalog or hid its error: %+v", entry)
+	}
+}
+
 func TestRemoveWaitsForSyncPublication(t *testing.T) {
 	git := newFakeGit()
 	git.fetchErr = errors.New("offline")

@@ -52,7 +52,7 @@ helm install mcp deploy/helm/mcp-platform \
   构建镜像都读取它。它是**平台级兜底密钥**：只有自己没有部署密钥的仓库才会用到。
 - `git.repositoriesExistingConfigMap`：可选的声明式仓库配置 ConfigMap，需包含 `repositories.json`。
   启用后仓库定义由文件管理，Console/API 不允许直接增删改；格式、挂载方式与同步边界见
-  [Git 仓库配置与同步](../../../docs/git-repositories.md)。
+  [Git 仓库配置与同步](../../../docs/mcp-directory-spec.md#仓库注册与同步)。
 - `git.httpsTokenExistingSecret`：可选的 HTTPS Git Token Secret，key 为 `token`，注入为
   `MCP_GIT_TOKEN`，供仓库配置中的 `secretRef: env:MCP_GIT_TOKEN` 使用。
 - `git.sshSecretRef`：平台级兜底密钥的 secret-ref（`MCP_GIT_SSH_SECRET`），如 `env:GIT_DEPLOY_KEY`
@@ -280,6 +280,8 @@ helm install mcp deploy/helm/mcp-platform \
 ## 镜像与安全上下文
 
 chart 默认部署 Go 版镜像（`deploy/docker/Dockerfile.manager-go` / `Dockerfile.gateway-go`）。
+Manager Dockerfile 从干净检出自动构建并内嵌完整 Console，无须在宿主机预编译前端。
+Node.js 仅用于镜像构建阶段，运行镜像不包含 Node.js。构建步骤与验证方法见[部署指南](../../../docs/k8s-postgres-deployment.md#3-构建并推送镜像)。
 `values.yaml` 里与镜像实现相关的默认值都已经按它们设定，通常不需要覆盖：
 
 ```yaml
@@ -315,17 +317,21 @@ gateway:
 
 ## 注意事项
 
-- Manager 的监听地址由 chart 显式设为 `MANAGER_HOST=0.0.0.0`：两个实现（Node 与 Go）的
-  入口点默认只绑 127.0.0.1，而 readiness/liveness 探针连的是 **Pod IP**，缺这一项时 Pod
+- Manager 的监听地址由 chart 显式设为 `MANAGER_HOST=0.0.0.0`：Go 入口点默认只绑
+  127.0.0.1，而 readiness/liveness 探针连的是 **Pod IP**，缺这一项时 Pod
   永远不 Ready、Service 没有 endpoints。
 - Manager 容器挂载短期 projected Kubernetes token，经 client-go 访问 API Server（镜像里没有
   kubectl；chart 不提供 Docker runtime socket，运行驱动固定为 kubernetes）；Role/RoleBinding
   只授予 `runtime.namespace` 内的 workload 权限。
 - Gateway 使用无 API token 的 ServiceAccount（`automountServiceAccountToken: false`），
   也没有任何 workload RBAC。管理 UI 由 Manager 自己提供，不是独立工作负载。
-- Gateway 通过 Manager 主 HTTP 端口上的 `GET /internal/snapshot`（标准
-  `authorization: Bearer`）拉取路由快照；没有独立控制端口，也没有 ACK 协议。轮询间隔内
-  未连上的下游 MCP 会由 `GATEWAY_RECONNECT_INTERVAL_MS`（默认 15s）驱动重连。
+- Manager 的管理 API 使用平台账号 Session；首次访问 Console 时创建管理员。`auth.mode` 只控制
+  Gateway 的 MCP 调用身份，不关闭管理账号。Chart 未注入 `MANAGER_CONSOLE_TOKEN`，管理
+  Ingress 仍应使用 HTTPS 并限制来源。
+- Gateway 优先订阅 Manager 主 HTTP 端口的 `GET /internal/snapshot/stream` SSE；连接失败时
+  回退到 `GET /internal/snapshot` 轮询。Manager 发布后通过 Gateway 的
+  `GET /internal/control-status` 确认应用修订版；没有独立控制端口。未连上的下游 MCP 由
+  `GATEWAY_RECONNECT_INTERVAL_MS`（默认 15s）驱动重连。
 - Gateway `/health/live` 只检查进程，`/health/ready` 在没有有效快照时返回 503。
 - RBAC（Role/RoleBinding）创建在 `runtime.namespace`；若与 release 命名空间不同，
   请确认目标命名空间存在。

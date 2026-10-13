@@ -126,16 +126,6 @@ func cloneConfig(cfg *contracts.PlatformConfig) *contracts.PlatformConfig {
 	return normalizeConfig(&clone)
 }
 
-// mustMarshalConfig serialises a config that is always marshalable by
-// construction.
-func mustMarshalConfig(cfg *contracts.PlatformConfig) []byte {
-	data, err := json.Marshal(cfg)
-	if err != nil {
-		return []byte("{}")
-	}
-	return data
-}
-
 // normalizeConfig guarantees the collections a caller may write through are
 // non-nil.
 func normalizeConfig(cfg *contracts.PlatformConfig) *contracts.PlatformConfig {
@@ -155,6 +145,15 @@ func (cs *ConfigStore) SetServer(ctx context.Context, id string, server contract
 
 // DeleteServer removes an MCP server and its associated grants.
 func (cs *ConfigStore) DeleteServer(ctx context.Context, id string) error {
+	return cs.DeleteServers(ctx, []string{id})
+}
+
+// DeleteServers removes a deployment's endpoint configurations and grants in
+// one persisted mutation, so a failed write cannot remove only some endpoints.
+func (cs *ConfigStore) DeleteServers(ctx context.Context, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
 	cs.mu.RLock()
 	unloaded := cs.value == nil
 	cs.mu.RUnlock()
@@ -162,11 +161,15 @@ func (cs *ConfigStore) DeleteServer(ctx context.Context, id string) error {
 		return nil
 	}
 	return cs.mutate(ctx, func(next *contracts.PlatformConfig) {
-		delete(next.MCPServers, id)
-		delete(next.DownstreamAuth, id)
+		removed := make(map[string]struct{}, len(ids))
+		for _, id := range ids {
+			removed[id] = struct{}{}
+			delete(next.MCPServers, id)
+			delete(next.DownstreamAuth, id)
+		}
 		filtered := next.AccessGrants[:0]
 		for _, grant := range next.AccessGrants {
-			if grant.ServerID != id {
+			if _, drop := removed[grant.ServerID]; !drop {
 				filtered = append(filtered, grant)
 			}
 		}
