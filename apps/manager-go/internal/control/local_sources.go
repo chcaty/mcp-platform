@@ -255,21 +255,49 @@ func (h *LocalSourceHost) Reconcile(ctx context.Context) (map[string]contracts.M
 	h.localErrors = nextErrors
 	h.mu.Unlock()
 
-	active, err := h.provider.Reconcile(ctx, desired)
+	// A healthy source becomes routable and visible immediately. Reconcile still
+	// receives the complete desired set, so the supervisor can stop removed MCPs
+	// without treating an unstarted sibling as removed.
+	var active []runtime.LocalProcessSource
+	if progressive, ok := h.provider.(interface {
+		ReconcileWithProgress(context.Context, []runtime.LocalProcessSource, func(runtime.LocalProcessSource)) ([]runtime.LocalProcessSource, error)
+	}); ok {
+		active, err = progressive.ReconcileWithProgress(ctx, desired, func(source runtime.LocalProcessSource) {
+			config := localSourceServerConfig(source, sources[source.ServiceID])
+			h.mu.Lock()
+			ready := make(map[string]contracts.McpServerConfig, len(h.configs)+1)
+			for id, current := range h.configs {
+				if _, exists := sources[id]; exists {
+					ready[id] = current
+				}
+			}
+			ready[source.ServiceID] = config
+			h.configs = ready
+			h.mu.Unlock()
+			if publishErr := h.synchronizeRegistry(ctx, ready); publishErr != nil {
+				slog.Warn("[source-discovery] publishing ready source failed; final synchronization will retry",
+					"service", source.ServiceID, "error", publishErr)
+			}
+			if refresh := h.catalogRefresh(); refresh != nil {
+				if refreshErr := refresh(); refreshErr != nil {
+					slog.Warn("[source-discovery] refreshing ready source failed; final synchronization will retry",
+						"service", source.ServiceID, "error", refreshErr)
+				}
+			}
+			if h.onSynced != nil {
+				h.onSynced(sources, ready)
+			}
+		})
+	} else {
+		active, err = h.provider.Reconcile(ctx, desired)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("reconciling local sources: %w", err)
 	}
 
 	configs := make(map[string]contracts.McpServerConfig, len(active))
 	for _, source := range active {
-		discoveredSource := sources[source.ServiceID]
-		configs[source.ServiceID] = contracts.McpServerConfig{
-			DisplayName: platform.FirstNonEmpty(discoveredSource.DisplayName, source.ServiceID),
-			Transport:   "http",
-			URL:         source.URL,
-			Enabled:     true,
-			Expose:      true,
-		}
+		configs[source.ServiceID] = localSourceServerConfig(source, sources[source.ServiceID])
 	}
 
 	h.mu.Lock()
@@ -286,6 +314,16 @@ func (h *LocalSourceHost) Reconcile(ctx context.Context) (map[string]contracts.M
 		h.onSynced(sources, configs)
 	}
 	return configs, syncErr
+}
+
+func localSourceServerConfig(source runtime.LocalProcessSource, discovered catalog.DiscoveredSource) contracts.McpServerConfig {
+	return contracts.McpServerConfig{
+		DisplayName: platform.FirstNonEmpty(discovered.DisplayName, source.ServiceID),
+		Transport:   "http",
+		URL:         source.URL,
+		Enabled:     true,
+		Expose:      true,
+	}
 }
 
 // synchronizeRegistry publishes the new snapshot, drops the registrations of

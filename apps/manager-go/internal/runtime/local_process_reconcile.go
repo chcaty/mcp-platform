@@ -26,6 +26,17 @@ import (
 // fails to restart keeps its last known configuration, so a transient build
 // failure does not make a healthy endpoint disappear from the registry.
 func (p *LocalProcessProvider) Reconcile(ctx context.Context, sources []LocalProcessSource) ([]LocalProcessSource, error) {
+	return p.reconcile(ctx, sources, nil)
+}
+
+// ReconcileWithProgress reports each healthy source before preparing the next.
+// The callback lets the host publish a ready MCP while slower dependencies for
+// other sources are still being installed.
+func (p *LocalProcessProvider) ReconcileWithProgress(ctx context.Context, sources []LocalProcessSource, onReady func(LocalProcessSource)) ([]LocalProcessSource, error) {
+	return p.reconcile(ctx, sources, onReady)
+}
+
+func (p *LocalProcessProvider) reconcile(ctx context.Context, sources []LocalProcessSource, onReady func(LocalProcessSource)) ([]LocalProcessSource, error) {
 	desired := make(map[string]LocalProcessSource, len(sources))
 	for _, source := range sources {
 		if strings.TrimSpace(source.ServiceID) == "" {
@@ -83,6 +94,9 @@ func (p *LocalProcessProvider) Reconcile(ctx context.Context, sources []LocalPro
 		source.URL = deployment.InternalURL
 		source.Spec = p.processSpec(source.ServiceID, source.Spec)
 		active = append(active, source)
+		if onReady != nil {
+			onReady(source)
+		}
 	}
 	return active, nil
 }

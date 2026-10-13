@@ -143,6 +143,66 @@ func TestLocalReconcileStartsAndStopsTheDesiredSet(t *testing.T) {
 	}
 }
 
+func TestLocalReconcileReportsEachReadySource(t *testing.T) {
+	provider := localTestProvider(t)
+	betaReady := make(chan struct{})
+	defer func() {
+		select {
+		case <-betaReady:
+		default:
+			close(betaReady)
+		}
+	}()
+	provider.probe = func(_ context.Context, url string, _ time.Duration) bool {
+		if strings.HasSuffix(url, "/beta-health") {
+			select {
+			case <-betaReady:
+				return true
+			default:
+				return false
+			}
+		}
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	alphaDir, betaDir := t.TempDir(), t.TempDir()
+	ready := make(chan string, 2)
+	done := make(chan error, 1)
+	go func() {
+		_, err := provider.ReconcileWithProgress(ctx, []LocalProcessSource{
+			{ServiceID: "alpha", Enabled: true, Spec: LocalProcessSpec{ServiceID: "alpha", Command: sleeper(), Directory: alphaDir, HealthPath: "/alpha-health"}},
+			{ServiceID: "beta", Enabled: true, Spec: LocalProcessSpec{ServiceID: "beta", Command: sleeper(), Directory: betaDir, HealthPath: "/beta-health"}},
+		}, func(source LocalProcessSource) { ready <- source.ServiceID })
+		done <- err
+	}()
+	select {
+	case id := <-ready:
+		if id != "alpha" {
+			t.Fatalf("first ready source = %s, want alpha", id)
+		}
+	case <-ctx.Done():
+		t.Fatal("alpha was not reported ready")
+	}
+	select {
+	case <-done:
+		t.Fatal("reconcile finished before beta became healthy")
+	default:
+	}
+	close(betaReady)
+	select {
+	case id := <-ready:
+		if id != "beta" {
+			t.Fatalf("second ready source = %s, want beta", id)
+		}
+	case <-ctx.Done():
+		t.Fatal("beta was not reported ready")
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestLocalReconcileIsolatesFailures pins the property the Node supervisor
 // documents: one service failing must not affect the others.
 func TestLocalReconcileIsolatesFailures(t *testing.T) {

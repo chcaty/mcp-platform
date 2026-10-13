@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/catalog"
@@ -29,6 +30,70 @@ type localProviderStub struct {
 type blockingLocalProvider struct {
 	entered chan struct{}
 	release chan struct{}
+}
+
+type stagedLocalProvider struct {
+	firstReady chan struct{}
+	release    chan struct{}
+}
+
+func (*stagedLocalProvider) Reconcile(context.Context, []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error) {
+	return nil, errors.New("progressive reconciliation was not used")
+}
+
+func (*stagedLocalProvider) ReconcileError(string) error { return nil }
+
+func (p *stagedLocalProvider) ReconcileWithProgress(ctx context.Context, sources []runtime.LocalProcessSource, onReady func(runtime.LocalProcessSource)) ([]runtime.LocalProcessSource, error) {
+	active := make([]runtime.LocalProcessSource, 0, len(sources))
+	for index, source := range sources {
+		source.URL = "http://127.0.0.1:4711" + source.Spec.McpPath
+		onReady(source)
+		active = append(active, source)
+		if index == 0 {
+			close(p.firstReady)
+			select {
+			case <-p.release:
+			case <-ctx.Done():
+				return active, ctx.Err()
+			}
+		}
+	}
+	return active, nil
+}
+
+func TestLocalSourceHostPublishesEachReadyService(t *testing.T) {
+	root := t.TempDir()
+	for _, id := range []string{"alpha", "beta"} {
+		writeLocalSource(t, root, id, "id: "+id+"\nruntime:\n  port: 8080\ndevelopment:\n  startCommand: [run]\n")
+	}
+	provider := &stagedLocalProvider{firstReady: make(chan struct{}), release: make(chan struct{})}
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(provider.release) }) }
+	defer release()
+	registry := &fakeSourceRegistry{reloads: map[string]contracts.McpServerConfig{}}
+	host := NewLocalSourceHost(LocalSourceHostOptions{Directory: root, Provider: provider, Registry: registry})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { _, err := host.Reconcile(ctx); done <- err }()
+	select {
+	case <-provider.firstReady:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first source did not become ready")
+	}
+	if got := registry.registered(); len(got) != 1 || got[0] != "alpha" {
+		t.Fatalf("registered while beta is starting = %v, want alpha", got)
+	}
+	if _, ok := host.Configs()["alpha"]; !ok {
+		t.Fatal("alpha must be published before beta finishes")
+	}
+	release()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got := registry.registered(); len(got) != 2 {
+		t.Fatalf("registered after both sources are ready = %v", got)
+	}
 }
 
 func (p *blockingLocalProvider) Reconcile(ctx context.Context, _ []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error) {
