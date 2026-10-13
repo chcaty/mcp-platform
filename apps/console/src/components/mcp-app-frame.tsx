@@ -30,6 +30,8 @@ type McpAppFrameProps = {
 
 export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(function McpAppFrame({ resource, resourceError, server, api, tools, selectedTool, onSelect }, ref) {
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const serverRef = useRef(server);
+  serverRef.current = server;
   const bridgeRef = useRef<AppBridge | undefined>(undefined);
   const stopPromiseRef = useRef<Promise<void> | undefined>(undefined);
   const autoLaunchAttemptedRef = useRef(false);
@@ -136,7 +138,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
     bridgeRef.current = bridge;
 
     bridge.oncalltool = async (params) => {
-      const target = server.tools.find((tool) => tool.name === params.name);
+      const target = serverRef.current.tools.find((tool) => tool.name === params.name);
       const isPlatformCurrentUser = params.name === PLATFORM_CURRENT_USER_TOOL_NAME;
       if ((!target && !isPlatformCurrentUser) || (target && !isToolCallableByApp(target))) {
         throw new Error(`工具不存在或不允许由 App 调用：${params.name}`);
@@ -146,12 +148,12 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
         method: "POST", body: JSON.stringify({ arguments: params.arguments ?? {}, _meta: params._meta }),
       });
     };
-    bridge.onlistresources = async () => ({ resources: server.resources as unknown as McpResource[] });
-    bridge.onlistresourcetemplates = async () => ({ resourceTemplates: (server.resourceTemplates ?? []) as McpResourceTemplate[] });
+    bridge.onlistresources = async () => ({ resources: serverRef.current.resources as unknown as McpResource[] });
+    bridge.onlistresourcetemplates = async () => ({ resourceTemplates: (serverRef.current.resourceTemplates ?? []) as McpResourceTemplate[] });
     bridge.onreadresource = async (params) => api<ReadResourceResult>(`/api/playground/${encodeURIComponent(server.id)}/resources/read`, {
       method: "POST", body: JSON.stringify({ uri: params.uri, _meta: params._meta }),
     });
-    bridge.onlistprompts = async () => ({ prompts: server.prompts as unknown as McpPrompt[] });
+    bridge.onlistprompts = async () => ({ prompts: serverRef.current.prompts as unknown as McpPrompt[] });
     bridge.onopenlink = async ({ url }) => {
       const target = new URL(url);
       if (!/^https?:$/.test(target.protocol)) return { isError: true };
@@ -213,7 +215,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       if (bridgeRef.current === bridge) bridgeRef.current = undefined;
       void bridge.close().catch(() => undefined);
     };
-  }, [api, appendEvent, launchArguments, launchResult, launched, meta.csp, meta.permissions, requestDownloadApproval, securedHtml, selectedTool, server, stop]);
+  }, [api, appendEvent, launchArguments, launchResult, launched, meta.csp, meta.permissions, requestDownloadApproval, securedHtml, selectedTool?.name, server.id, stop]);
 
   useEffect(() => {
     const update = () => bridgeRef.current?.setHostContext(selectedTool ? hostContext(selectedTool, displayMode, frameRef.current) : {});

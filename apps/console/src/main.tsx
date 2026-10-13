@@ -247,9 +247,9 @@ export default function App() {
 
   useEffect(() => {
     const uri = selectedAppResourceUri; setAppResource(undefined); setAppResourceError(undefined);
-    if (!uri || !selected) return;
+    if (!uri || !selectedId) return;
     let active = true;
-    void playgroundApi<ReadResourceResult>(`/api/playground/${encodeURIComponent(selected.id)}/resources/read`, {
+    void playgroundApi<ReadResourceResult>(`/api/playground/${encodeURIComponent(selectedId)}/resources/read`, {
       method: "POST", body: JSON.stringify({ uri }),
     }).then((value) => { if (active) setAppResource(value); }).catch((reason) => {
       // Scoped to the MCP App panel: a single server's failure (e.g. the
@@ -258,7 +258,7 @@ export default function App() {
       if (active) setAppResourceError(reason instanceof Error ? reason.message : String(reason));
     });
     return () => { active = false; };
-  }, [playgroundApi, selected, selectedAppResourceUri]);
+  }, [playgroundApi, selectedId, selectedAppResourceUri]);
 
   const callTool = async () => {
     if (!selected || !selectedTool) return;
