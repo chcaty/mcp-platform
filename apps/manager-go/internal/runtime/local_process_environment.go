@@ -56,7 +56,11 @@ func (p *LocalProcessProvider) environment(spec LocalProcessSpec, extra map[stri
 	keys := slices.Sorted(maps.Keys(values))
 	environment := make([]string, 0, len(keys))
 	for _, key := range keys {
-		environment = append(environment, key+"="+values[key])
+		// The manifest may pass the selected port through an application-specific
+		// variable (for example DATA_ENTRY_MCP_PORT). Resolve it after merging so
+		// every source sees the same port that the health probe checks.
+		value := strings.ReplaceAll(values[key], "${PORT}", values["PORT"])
+		environment = append(environment, key+"="+value)
 	}
 	return environment
 }
