@@ -17,7 +17,7 @@
 // The environment the helper returns is passed to every `go` process this
 // launcher starts. Development allows Go to select the patch release required
 // by go.mod; scripts/check-go.mjs retains GOTOOLCHAIN=local for CI.
-import { existsSync } from "node:fs";
+import { constants, copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { spawnManagedProcess, stopProcessTree } from "./process-tree.mjs";
@@ -34,12 +34,36 @@ try {
   if (error?.code !== "ENOENT") throw error;
 }
 
+// Older launchers ran Manager with apps/manager-go as PLATFORM_ROOT. Carry its
+// local documents forward once, without replacing state already at the actual
+// repository root. Runtime snapshots and process state are rebuilt on startup.
+const legacyManagerRoot = resolve(root, "apps/manager-go");
+function copyLegacyDocument(source, destination) {
+  if (!existsSync(source) || existsSync(destination)) return;
+  mkdirSync(dirname(destination), { recursive: true });
+  try {
+    copyFileSync(source, destination, constants.COPYFILE_EXCL);
+    console.log(`[dev:all] Migrated local state: ${destination}`);
+  } catch (error) {
+    if (error?.code !== "EEXIST") throw error;
+  }
+}
+if ([undefined, "", "data", "./data"].includes(process.env.MCP_DATA_DIR)) {
+  for (const name of ["platform-accounts.json", "services.json", "tool-publications.json", "local-runtime-configs.json"]) {
+    copyLegacyDocument(resolve(legacyManagerRoot, "data", name), resolve(root, "data", name));
+  }
+}
+if ([undefined, "", "config/platform.json", "./config/platform.json"].includes(process.env.PLATFORM_CONFIG_PATH)) {
+  copyLegacyDocument(resolve(legacyManagerRoot, "config/platform.json"), resolve(root, "config/platform.json"));
+}
+
 // Resolved after `.env` is loaded, so a GO_BIN/GOCACHE/GOTOOLCHAIN set there is
 // honoured rather than overwritten by the defaults.
 const { go, env: goEnv } = await resolveToolchain({
   root,
   env: { ...process.env, GOTOOLCHAIN: process.env.GOTOOLCHAIN ?? "auto" },
 });
+const air = process.env.AIR_BIN?.trim();
 const viteCli = resolve(root, "node_modules/vite/bin/vite.js");
 const managerDirectory = resolve(root, "apps/manager-go");
 const gatewayDirectory = resolve(root, "apps/gateway-go");
@@ -160,8 +184,8 @@ const consoleAccessToken = process.env.MANAGER_CONSOLE_TOKEN?.trim() || randomBy
 // accepted by the matching Gateway without requiring local .env setup.
 const downloadSecret = process.env.GATEWAY_DOWNLOAD_SECRET?.trim() || randomBytes(32).toString("hex");
 
-const managerArgs = ["run", "./cmd/manager"];
-start("Manager", go, managerArgs, {
+start("Manager", air || go, air ? ["-c", "scripts/air.manager.toml"] : ["run", "./cmd/manager"], {
+  PLATFORM_ROOT: root,
   PORT: platformPort,
   MANAGER_HOST: "127.0.0.1",
   MANAGER_CONSOLE_TOKEN: consoleAccessToken,
@@ -173,7 +197,7 @@ start("Manager", go, managerArgs, {
   GATEWAY_DOWNLOAD_SECRET: downloadSecret,
   AUTH_MODE: authMode,
   ...(localSourcesEnabled ? { ENABLE_SOURCE_MCP: "true" } : {}),
-}, managerDirectory, goEnv);
+}, air ? root : managerDirectory, goEnv);
 
 try {
   await waitForManager(platformUrl);
@@ -182,15 +206,15 @@ try {
   await shutdown(1);
 }
 
-// `go run` has no hot reload: restart this process to pick up Go changes.
-start("Gateway", go, ["run", "./cmd/gateway"], {
+start("Gateway", air || go, air ? ["-c", "scripts/air.gateway.toml"] : ["run", "./cmd/gateway"], {
+  PLATFORM_ROOT: root,
   GATEWAY_PORT: gatewayPort,
   GATEWAY_CONTROL_ADDRESS: platformUrl,
   GATEWAY_PUBLIC_BASE_URL: gatewayUrl,
   GATEWAY_CONTROL_TOKEN: controlToken,
   GATEWAY_DOWNLOAD_SECRET: downloadSecret,
   AUTH_MODE: authMode,
-}, gatewayDirectory, goEnv);
+}, air ? root : gatewayDirectory, goEnv);
 
 start("Console", process.execPath, [
   viteCli,

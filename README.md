@@ -115,6 +115,7 @@ Windows PowerShell 可直接调用 WSL 内的 Go、Node 和 npm 启动完整开�
 
 两个入口共用同一套启动器；若
 `node_modules` 来自另一个操作系统，启动器会按当前 WSL 环境执行 `npm ci` 重装。
+旧版脚本误将本地状态写入 `apps/manager-go/data`；启动时会把根目录尚不存在的状态文档复制到 `data`，保留原文件。
 
 默认地址：
 
@@ -124,9 +125,9 @@ Windows PowerShell 可直接调用 WSL 内的 Go、Node 和 npm 启动完整开�
 | Manager（控制面 + 管理 API） | `http://localhost:8080` |
 | Gateway MCP | `http://localhost:8090` |
 
-`dev:all` 会启动 Go Manager、Go Gateway 和 Vite Console；Console 使用 Vite HMR，两个 Go 进程用
-`go run` 从源码启动（首次会编译，改 Go 代码需重启对应进程），本地源码 MCP 由 Local Supervisor
-按服务监听并无损重启。管理操作统一从 Console 进入，直接请求 Manager `/api` 会因缺少 Console
+`dev:all` 会启动 Go Manager、Go Gateway 和 Vite Console。通过 WSL 一键脚本启动时，首次会在 WSL
+安装固定版本的 Air；Air 轮询 Go 源码并自动重编译、重启 Manager 和 Gateway，Console 使用 Vite HMR。
+本地源码 MCP 由 Local Supervisor 按服务监听并重启。管理操作统一从 Console 进入，直接请求 Manager `/api` 会因缺少 Console
 内部凭据被拒绝。端口被占用时脚本会自动选择空闲端口，并打印最终地址。
 
 只运行 Manager（仅用于定向调试；Gateway 需另行启动）：
@@ -301,8 +302,10 @@ runtime:
   mcpPath: /mcp
 ```
 
-把仓库格式的服务放在 `mcp-services/` 后，Manager 读取 `development` 并通过 Runtime Control
+把仓库格式的服务放在仓库根目录的 `mcp-services/` 后，Manager 读取 `development` 并通过 Runtime Control
 下发期望状态，Manager 进程内的执行面直接启动 Node、Python 或普通命令，不构建开发镜像。`${PORT}` 会替换为平台分配的端口；`runtime.env` 是本地和生产共用的非敏感环境变量，`development.env` 可以覆盖本地值。
+
+新发现的服务在安装依赖期间会先显示为“启动中”；Console 服务页每 5 秒刷新列表与状态。
 
 源码、依赖、`.env.local` 或清单变化时，只重启对应服务。`development` 不参与 Git 镜像构建和正式部署；没有该段的服务只参与仓库构建，不会作为本地源码进程启动。旧的 `mcp.json` 和 `.mcp.json` 不再用于本地发现。
 
