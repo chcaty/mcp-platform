@@ -15,7 +15,7 @@ import (
 // environment, then the manifest environment, then supervisor-owned runtime
 // values. Priority is low to high, so the child can never be told to bind a port
 // other than the one it was health-gated on.
-func (p *LocalProcessProvider) environment(spec LocalProcessSpec, extra map[string]string, port int) []string {
+func (p *LocalProcessProvider) environment(spec LocalProcessSpec, extra map[string]string, directory string, port int) []string {
 	values := make(map[string]string)
 	// Priority, low to high, mirroring the Node supervisor: safe host subset and
 	// explicit inheritEnv, then the env file, then the manifest environment, then
@@ -53,13 +53,13 @@ func (p *LocalProcessProvider) environment(spec LocalProcessSpec, extra map[stri
 	values["PORT"] = strconv.Itoa(port)
 	values["MCP_PORT"] = strconv.Itoa(port)
 
+	replacer := strings.NewReplacer("${PORT}", values["PORT"], "${PLUGIN_ROOT}", directory)
 	keys := slices.Sorted(maps.Keys(values))
 	environment := make([]string, 0, len(keys))
 	for _, key := range keys {
-		// The manifest may pass the selected port through an application-specific
-		// variable (for example DATA_ENTRY_MCP_PORT). Resolve it after merging so
-		// every source sees the same port that the health probe checks.
-		value := strings.ReplaceAll(values[key], "${PORT}", values["PORT"])
+		// Resolve placeholders after merging so manifest and env-file values use
+		// the selected port and the absolute source directory.
+		value := replacer.Replace(values[key])
 		environment = append(environment, key+"="+value)
 	}
 	return environment

@@ -39,6 +39,7 @@ func TestLocalEnvironmentPrecedence(t *testing.T) {
 	if err := os.WriteFile(envFile, []byte(
 		"MCP_TEST_FROM_FILE=file\n"+
 			"MCP_TEST_FILE_PORT=${PORT}\n"+
+			"MCP_TEST_FILE_ROOT=${PLUGIN_ROOT}/config\n"+
 			"MCP_TEST_OVERRIDDEN_BY_FILE=file\n"+
 			"MCP_TEST_OVERRIDDEN_BY_MANIFEST=file\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -59,11 +60,12 @@ func TestLocalEnvironmentPrecedence(t *testing.T) {
 		Env: map[string]string{
 			"MCP_TEST_FROM_MANIFEST":          "manifest",
 			"DATA_ENTRY_MCP_PORT":             "${PORT}",
+			"EXCEL_EXPORT_CONFIG":             "${PLUGIN_ROOT}/config/server-config.json",
 			"MCP_TEST_OVERRIDDEN_BY_MANIFEST": "manifest",
 			// The supervisor owns the port, so a manifest value must not survive.
 			"PORT": "1",
 		},
-	}, nil, 4711)
+	}, nil, directory, 4711)
 
 	values := map[string]string{}
 	for _, entry := range environment {
@@ -76,8 +78,10 @@ func TestLocalEnvironmentPrecedence(t *testing.T) {
 		"MCP_TEST_OVERRIDDEN_BY_MANIFEST": "manifest",
 		"MCP_TEST_FROM_FILE":              "file",
 		"MCP_TEST_FILE_PORT":              "4711",
+		"MCP_TEST_FILE_ROOT":              filepath.Join(directory, "config"),
 		"MCP_TEST_FROM_MANIFEST":          "manifest",
 		"DATA_ENTRY_MCP_PORT":             "4711",
+		"EXCEL_EXPORT_CONFIG":             filepath.Join(directory, "config", "server-config.json"),
 		"PORT":                            "4711",
 		"MCP_PORT":                        "4711",
 	} {
