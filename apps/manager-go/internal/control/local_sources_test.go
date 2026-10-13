@@ -26,6 +26,56 @@ type localProviderStub struct {
 	fail error
 }
 
+type blockingLocalProvider struct {
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (p *blockingLocalProvider) Reconcile(ctx context.Context, _ []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error) {
+	close(p.entered)
+	select {
+	case <-p.release:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	return nil, nil
+}
+
+func (*blockingLocalProvider) ReconcileError(string) error { return nil }
+
+func TestLocalSourceHostExposesDiscoveredSourceWhileStarting(t *testing.T) {
+	root := t.TempDir()
+	writeLocalSource(t, root, "weather", "id: weather\nruntime:\n  port: 8080\ndevelopment:\n  startCommand: [run]\n")
+	provider := &blockingLocalProvider{entered: make(chan struct{}), release: make(chan struct{})}
+	host := NewLocalSourceHost(LocalSourceHostOptions{Directory: root, Provider: provider})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { _, err := host.Reconcile(ctx); done <- err }()
+	<-provider.entered
+	if _, ok := host.Sources()["weather"]; !ok {
+		t.Error("discovered source must be visible while its process is preparing")
+	}
+	serviceCatalog := NewServiceCatalog(database.NewFileDocStore(
+		filepath.Join(t.TempDir(), "services.json"),
+		CreateDefaultServiceCatalog, NormalizeServiceCatalogDocument))
+	if err := serviceCatalog.Load(ctx); err != nil {
+		t.Fatalf("Load catalog: %v", err)
+	}
+	plane := NewControlPlane(PlaneOptions{ServiceCatalog: serviceCatalog, LocalSources: host})
+	if err := plane.reconcileCatalog(ctx); err != nil {
+		t.Fatalf("Reconcile catalog while starting: %v", err)
+	}
+	entry, ok := findServiceEntry(serviceCatalog.List(), "weather")
+	if !ok || entry.ObservedState != contracts.ObservedStarting {
+		t.Errorf("catalog entry = %+v, found = %t; want weather starting", entry, ok)
+	}
+	close(provider.release)
+	if err := <-done; err != nil {
+		t.Fatalf("Reconcile: %v", err)
+	}
+}
+
 func (s *localProviderStub) Reconcile(_ context.Context, sources []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error) {
 	s.mu.Lock()
 	s.received = append(s.received, append([]runtime.LocalProcessSource(nil), sources...))

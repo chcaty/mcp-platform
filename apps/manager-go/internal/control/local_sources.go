@@ -248,6 +248,12 @@ func (h *LocalSourceHost) Reconcile(ctx context.Context) (map[string]contracts.M
 		sources[source.ID] = source
 		desired = append(desired, runtime.LocalProcessSource{ServiceID: source.ID, Spec: spec, Enabled: true})
 	}
+	// Preparing a source can install dependencies for minutes. Publish discovery
+	// before that work so the catalog can show the service as starting.
+	h.mu.Lock()
+	h.sources = sources
+	h.localErrors = nextErrors
+	h.mu.Unlock()
 
 	active, err := h.provider.Reconcile(ctx, desired)
 	if err != nil {
@@ -267,9 +273,7 @@ func (h *LocalSourceHost) Reconcile(ctx context.Context) (map[string]contracts.M
 	}
 
 	h.mu.Lock()
-	h.sources = sources
 	h.configs = configs
-	h.localErrors = nextErrors
 	h.mu.Unlock()
 
 	syncErr := h.synchronizeRegistry(ctx, configs)

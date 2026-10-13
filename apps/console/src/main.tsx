@@ -99,10 +99,12 @@ export default function App() {
   const connectionRequests = useMemo(createSelectionRequests, []);
   const repositoryRequests = useMemo(createSelectionRequests, []);
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (silent = false) => {
     const current = connectionRequests.begin();
-    setConnecting(true);
-    setConnectionError(undefined);
+    if (!silent) {
+      setConnecting(true);
+      setConnectionError(undefined);
+    }
     try {
       const [list, mode, catalog] = await Promise.all([
         api<ServerSnapshot[]>("/api/servers"),
@@ -115,9 +117,9 @@ export default function App() {
       setPlatformMode(mode);
       setSelectedId((current) => list.some((item) => item.id === current) || catalog.some((item) => item.id === current) ? current : list[0]?.id ?? catalog[0]?.id);
     } catch (reason) {
-      if (current()) setConnectionError(reason instanceof Error ? reason.message : String(reason));
+      if (current() && !silent) setConnectionError(reason instanceof Error ? reason.message : String(reason));
     } finally {
-      if (current()) setConnecting(false);
+      if (current() && !silent) setConnecting(false);
     }
   }, [api, connectionRequests]);
 
@@ -125,6 +127,17 @@ export default function App() {
     void connect();
     return () => connectionRequests.invalidate();
   }, [connect, connectionRequests]);
+
+  // Local source discovery and supervisor startup happen after Manager begins
+  // serving. Refresh the inventory while viewing services so newly added MCPs
+  // appear without leaving the page or reloading the browser.
+  useEffect(() => {
+    if (section !== "servers" || !platformMode || connecting) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void connect(true);
+    }, 5_000);
+    return () => window.clearInterval(timer);
+  }, [connect, connecting, platformMode, section]);
 
   useEffect(() => {
     let active = true;
