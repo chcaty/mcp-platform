@@ -76,15 +76,14 @@ Manager 持有控制面和执行面，Gateway 是 MCP 数据入口。
 - Docker Desktop 或 Docker Engine（仅在构建、部署镜像时需要）
 - 可选：PostgreSQL、Kubernetes、Helm
 
-Windows PowerShell 与 WSL 不应共用同一份 `node_modules`。切换运行环境时，请在目标环境中重新安装依赖。
+Windows PowerShell 与 WSL 不应共用同一份 `node_modules`。完整开发环境中的 Go、Node 和 npm 均在 WSL 运行。
 
 ## 本地启动
 
-### 1. 安装依赖
+### 1. 可选配置
 
-```powershell
-Copy-Item .env.example .env
-npm run bootstrap
+```bash
+cp .env.example .env
 ```
 
 如果本地没有 Keycloak，请将 `.env` 中的 Keycloak 三项同时清空，并显式启用本地开发身份：
@@ -101,18 +100,21 @@ KEYCLOAK_JWKS_URI=
 
 ### 2. 启动完整开发环境
 
-```powershell
-npm run dev
+```bash
+bash scripts/run-dev.sh
 ```
 
-`npm run dev:all` 是同一个完整开发入口的兼容别名。只调试 Console 时可运行 `npm run dev:console`
-（需要另有一个 Manager 在 `VITE_PLATFORM_URL` 指定的地址上）。
+启动器会在 WSL 中安装缺失的 Console 依赖。`npm run dev` 和 `npm run dev:all` 是直接调用底层启动器的兼容入口；
+只调试 Console 时可运行 `npm run dev:console`（需要另有一个 Manager 在 `VITE_PLATFORM_URL` 指定的地址上）。
 
-也可以运行：
+Windows PowerShell 可直接调用 WSL 内的 Go、Node 和 npm 启动完整开发环境：
 
 ```powershell
 .\scripts\run-dev.ps1
 ```
+
+两个入口共用同一套启动器；若
+`node_modules` 来自另一个操作系统，启动器会按当前 WSL 环境执行 `npm ci` 重装。
 
 默认地址：
 

@@ -14,10 +14,9 @@
 //   2. the vendored toolchain in `.go-sdk/<version>/bin`, highest version first;
 //   3. `go` on PATH.
 //
-// The environment the helper returns (GOTOOLCHAIN=local plus the in-checkout
-// caches) is passed to every `go` process this launcher starts, so `npm run
-// dev:all` builds the modules with the same toolchain and the same refusal to
-// auto-download another one that CI does.
+// The environment the helper returns is passed to every `go` process this
+// launcher starts. Development allows Go to select the patch release required
+// by go.mod; scripts/check-go.mjs retains GOTOOLCHAIN=local for CI.
 import { existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -37,17 +36,30 @@ try {
 
 // Resolved after `.env` is loaded, so a GO_BIN/GOCACHE/GOTOOLCHAIN set there is
 // honoured rather than overwritten by the defaults.
-const { go, env: goEnv } = await resolveToolchain({ root });
+const { go, env: goEnv } = await resolveToolchain({
+  root,
+  env: { ...process.env, GOTOOLCHAIN: process.env.GOTOOLCHAIN ?? "auto" },
+});
 const viteCli = resolve(root, "node_modules/vite/bin/vite.js");
 const managerDirectory = resolve(root, "apps/manager-go");
 const gatewayDirectory = resolve(root, "apps/gateway-go");
 
 // The Console is the only npm workspace left, and its dev server is the only
-// JavaScript process this launcher starts.
-if (!existsSync(viteCli)) {
-  console.log("[dev:all] Console dependencies are missing; running npm run bootstrap...");
+// JavaScript process this launcher starts. A checkout can carry node_modules
+// installed on the other OS, so verify native Vite/Tailwind bindings before
+// reusing it. A clean npm ci rebuilds those optional packages for this OS.
+function consoleDependenciesReady() {
+  if (!existsSync(viteCli)) return false;
+  const probe = spawnSync(process.execPath, [
+    "--input-type=module", "-e", "await import('vite'); await import('@tailwindcss/vite');",
+  ], { cwd: root, env: process.env, stdio: "ignore" });
+  return probe.status === 0;
+}
+
+if (!consoleDependenciesReady()) {
+  console.log("[dev:all] Console dependencies are missing or built for another OS; running npm ci...");
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-  const bootstrap = spawnSync(npm, ["run", "bootstrap"], {
+  const bootstrap = spawnSync(npm, ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--no-progress"], {
     cwd: root,
     env: process.env,
     stdio: "inherit",
@@ -56,7 +68,7 @@ if (!existsSync(viteCli)) {
   if (bootstrap.status !== 0) {
     throw new Error(`Dependency bootstrap failed${bootstrap.signal ? ` (${bootstrap.signal})` : ` (exit ${bootstrap.status ?? "unknown"})`}.`);
   }
-  if (!existsSync(viteCli)) throw new Error(`Dependency bootstrap completed but ${viteCli} is still missing.`);
+  if (!consoleDependenciesReady()) throw new Error("Console dependencies are still unusable after npm ci.");
 }
 
 async function availablePort(requested, label, host) {

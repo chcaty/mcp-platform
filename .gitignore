@@ -6,6 +6,7 @@ data/*.tmp
 .env
 .env.local
 config/platform.json
+/apps/manager-go/config/platform.json
 deploy/docker/.env
 # Legacy location for operator-supplied secret files. No longer shipped, but
 # keep it ignored so an existing file cannot be committed by accident.
