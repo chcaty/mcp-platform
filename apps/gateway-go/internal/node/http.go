@@ -3,7 +3,6 @@ package node
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -11,10 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/contracts/identity"
 	"github.com/mcp-platform/gateway/internal/audit"
-	"github.com/mcp-platform/gateway/internal/auth"
-	"github.com/mcp-platform/gateway/internal/registry"
 )
 
 // handler builds the HTTP routing table.
@@ -94,32 +90,9 @@ func (n *Node) serveMCP(w http.ResponseWriter, r *http.Request) {
 func (n *Node) serveGenerationMCP(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 
-	// Download proxy endpoint (before the MCP path check — it has its own
-	// pattern and must not require an MCP POST body).
-
+	// Signed downloads have their own method and body contract.
 	if downloadMatch := isDownloadPath(path); downloadMatch != "" {
-		n.downloadProxy.ServeDownload(w, r, downloadMatch, func(serverID string) (string, map[string]string, error) {
-			snap := n.reg.Get(serverID)
-			if snap == nil || snap.Status != registry.StatusConnected || !snap.Config.Expose {
-				return "", nil, fmt.Errorf("server %s unavailable", serverID)
-			}
-			origin := snap.Config.URL
-			if origin == "" && len(snap.Pods) > 0 {
-				for _, pod := range snap.Pods {
-					if pod.Status != "error" {
-						origin = pod.URL
-						break
-					}
-				}
-			}
-			headers, err := auth.DownstreamHeaders(snap.Config.ToRouteServerEntry())
-			if err != nil {
-				// An unresolvable credential must fail the download rather than
-				// fetch it without the authentication the route declares.
-				return "", nil, err
-			}
-			return origin, headers, nil
-		})
+		n.serveDownload(w, r, downloadMatch)
 		return
 	}
 
@@ -156,119 +129,13 @@ func (n *Node) serveGenerationMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check for internal manager token or GoodCrew token.
-	var user *contracts.UserContext
-	var internalManager bool
-	authHeader := r.Header.Get("Authorization")
-	bearerToken := extractBearer(authHeader)
-
-	if n.cfg.ManagerToken != "" && bearerToken == n.cfg.ManagerToken {
-		internalManager = true
-		manager := identity.ManagerIdentity
-		user = &manager
-	} else {
-		// GoodCrew carries its Keycloak access token in the MCP request
-		// metadata, so the body is inspected even when the header is present:
-		// the two must agree, and the authenticator is what decides that.
-		goodcrewToken := ""
-		if len(body) > 0 {
-			token, err := auth.GoodCrewTokenFromMCPBody(body)
-			if err != nil {
-				n.rejectUnauthenticated(w, r, requestID, path)
-				return
-			}
-			goodcrewToken = token
-		}
-		if (n.cfg.AuthMode == "keycloak" || n.cfg.AuthMode == "") && !n.cfg.DevAuth && (authHeader != "" || goodcrewToken != "" || n.cfg.OAuthResourceURL != "") {
-			var status int
-			var challenge string
-			user, status, challenge = n.authenticateBearer(r, authenticator, goodcrewToken)
-			if status != http.StatusOK {
-				n.rejectAuthentication(w, r, requestID, path, status, challenge)
-				return
-			}
-		} else {
-			result, err := authenticator.Authenticate(r.Context(), authHeader, goodcrewToken)
-			if err != nil {
-				n.rejectUnauthenticated(w, r, requestID, path)
-				return
-			}
-			user = result.User
-		}
-	}
-
-	// Rate limiting.
-	if !internalManager && n.limiter != nil && !n.limiter.Allow(user.Subject) {
-		writeJSON(w, 429, map[string]string{"error": "Rate limit exceeded"})
-		n.auditWriter.Write(&contracts.AuditEvent{
-			RequestID: requestID,
-			Subject:   user.Subject,
-			Username:  user.Username,
-			Action:    "rate.limit",
-			Allowed:   false,
-		})
+	user, internalManager, allowed := n.admitMCP(w, r, authenticator, requestID, body)
+	if !allowed {
 		return
 	}
-
-	// Audit successful authentication.
-	n.auditWriter.Write(&contracts.AuditEvent{
-		RequestID: requestID,
-		Subject:   user.Subject,
-		Username:  user.Username,
-		Action:    "request.authentication",
-		Allowed:   true,
-		Request: &contracts.AuditRequestInfo{
-			Method:  r.Method,
-			Path:    path,
-			Headers: audit.RedactHeaders(flattenHeaders(r.Header)),
-		},
-	})
-
-	// Extract server ID from path.
-	serverID := extractServerID(path)
-
-	// Publication routing: /mcp/publish/:id
-	publicationID := extractPublicationID(path)
-	var publication contracts.RouteToolPublication
-	if publicationID != "" {
-		pubs := n.getPublications()
-		pub, ok := pubs[publicationID]
-		if !ok {
-			writeJSON(w, 404, map[string]string{"error": "Tool publication not found"})
-			return
-		}
-		// Check all source servers are connected.
-		for _, binding := range pub.Tools {
-			snap := n.reg.Get(binding.SourceServerID)
-			if snap == nil || snap.Status != registry.StatusConnected {
-				w.Header().Set("Retry-After", "1")
-				writeJSON(w, 503, map[string]string{"error": "Tool publication is not ready"})
-				return
-			}
-		}
-		publication = pub
-	}
-
-	// Host-based routing.
-	if serverID == "" && publicationID == "" {
-		host := strings.ToLower(r.Host)
-		if hostServer, ok := n.cfg.HostRoutes[host]; ok {
-			serverID = hostServer
-		}
-	}
-
-	// Direct server readiness check.
-	if serverID != "" && publicationID == "" {
-		snap := n.reg.Get(serverID)
-		if snap == nil {
-			writeJSON(w, 404, map[string]string{"error": "MCP service not found"})
-			return
-		}
-		if snap.Status != registry.StatusConnected {
-			w.Header().Set("Retry-After", "1")
-			writeJSON(w, 503, map[string]string{"error": "MCP service is not ready"})
-			return
-		}
+	res, found := n.resolveMCPTarget(w, r)
+	if !found {
+		return
 	}
 
 	// Only accept POST for MCP.
@@ -281,10 +148,10 @@ func (n *Node) serveGenerationMCP(w http.ResponseWriter, r *http.Request) {
 	r.Body = io.NopCloser(bytes.NewReader(body))
 
 	// Forward to gateway handler.
-	if publicationID != "" {
-		handler.ServePublication(w, r, user, requestID, publicationID, publication, internalManager)
+	if res.publicationID != "" {
+		handler.ServePublication(w, r, user, requestID, res.publicationID, res.publication, internalManager)
 	} else {
-		handler.ServeMCP(w, r, user, requestID, serverID)
+		handler.ServeMCP(w, r, user, requestID, res.serverID)
 	}
 }
 
