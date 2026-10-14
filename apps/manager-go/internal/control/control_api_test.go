@@ -537,6 +537,22 @@ func do(t *testing.T, api *ControlAPI, method, target, body string) *httptest.Re
 	return recorder
 }
 
+func TestDeploymentActionReportsStorageFailure(t *testing.T) {
+	for _, action := range []string{"rollback", "retry"} {
+		t.Run(action, func(t *testing.T) {
+			fixture := newAPIFixture(t, false)
+			path := filepath.Join(fixture.dir, "deployments.json")
+			if err := os.WriteFile(path, []byte("invalid json"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			response := do(t, fixture.api, http.MethodPost, "/api/deployments/dep-1/"+action, "")
+			if response.Code != http.StatusInternalServerError {
+				t.Fatalf("status = %d, want 500; body = %q", response.Code, response.Body.String())
+			}
+		})
+	}
+}
+
 func decodeAny(t *testing.T, recorder *httptest.ResponseRecorder) any {
 	t.Helper()
 	var value any
