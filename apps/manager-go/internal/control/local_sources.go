@@ -249,9 +249,25 @@ func (h *LocalSourceHost) Reconcile(ctx context.Context) (map[string]contracts.M
 	// Preparing a source can install dependencies for minutes. Publish discovery
 	// before that work so the catalog can show the service as starting.
 	h.mu.Lock()
+	hasNewSource := false
+	for id := range sources {
+		if _, known := h.sources[id]; !known {
+			hasNewSource = true
+			break
+		}
+	}
 	h.sources = sources
 	h.localErrors = nextErrors
 	h.mu.Unlock()
+	// Preparation can take minutes. Refresh the catalog now so a newly found
+	// service appears as starting before the supervisor reports it ready.
+	if hasNewSource {
+		if refresh := h.catalogRefresh(); refresh != nil {
+			if refreshErr := refresh(); refreshErr != nil {
+				slog.Warn("[source-discovery] refreshing discovered sources failed; ready-state synchronization will retry", "error", refreshErr)
+			}
+		}
+	}
 
 	// A healthy source becomes routable and visible immediately. Reconcile still
 	// receives the complete desired set, so the supervisor can stop removed MCPs

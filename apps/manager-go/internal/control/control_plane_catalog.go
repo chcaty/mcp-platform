@@ -108,14 +108,16 @@ func (p *ControlPlane) reconcileCatalog(ctx context.Context) error {
 	// actually supervising, so a source whose process failed to start is not
 	// reported as an available service.
 	if p.options.LocalSources != nil {
-		for id, source := range p.options.LocalSources.Sources() {
+		localSources := p.options.LocalSources.Sources()
+		localConfigs := p.options.LocalSources.Configs()
+		for id, source := range localSources {
 			if seen[id] {
 				continue
 			}
 			seen[id] = true
 			observed := contracts.ObservedStarting
 			serviceError := ""
-			if config, ok := p.options.LocalSources.Configs()[id]; ok && config.URL != "" {
+			if config, ok := localConfigs[id]; ok && config.URL != "" {
 				observed = contracts.ObservedConnected
 			}
 			if err := p.options.LocalSources.ServiceError(id); err != nil {

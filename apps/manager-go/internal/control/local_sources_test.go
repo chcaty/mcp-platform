@@ -120,12 +120,6 @@ func TestLocalSourceHostExposesDiscoveredSourceWhileStarting(t *testing.T) {
 	host := NewLocalSourceHost(LocalSourceHostOptions{Directory: root, Provider: provider})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	done := make(chan error, 1)
-	go func() { _, err := host.Reconcile(ctx); done <- err }()
-	<-provider.entered
-	if _, ok := host.Sources()["weather"]; !ok {
-		t.Error("discovered source must be visible while its process is preparing")
-	}
 	serviceCatalog := NewServiceCatalog(database.NewFileDocStore(
 		filepath.Join(t.TempDir(), "services.json"),
 		CreateDefaultServiceCatalog, NormalizeServiceCatalogDocument))
@@ -133,8 +127,12 @@ func TestLocalSourceHostExposesDiscoveredSourceWhileStarting(t *testing.T) {
 		t.Fatalf("Load catalog: %v", err)
 	}
 	plane := NewControlPlane(PlaneOptions{ServiceCatalog: serviceCatalog, LocalSources: host})
-	if err := plane.reconcileCatalog(ctx); err != nil {
-		t.Fatalf("Reconcile catalog while starting: %v", err)
+	host.SetCatalogRefresh(func() error { return plane.reconcileCatalog(ctx) })
+	done := make(chan error, 1)
+	go func() { _, err := host.Reconcile(ctx); done <- err }()
+	<-provider.entered
+	if _, ok := host.Sources()["weather"]; !ok {
+		t.Error("discovered source must be visible while its process is preparing")
 	}
 	entry, ok := findServiceEntry(serviceCatalog.List(), "weather")
 	if !ok || entry.ObservedState != contracts.ObservedStarting {
@@ -342,8 +340,8 @@ func TestLocalSourceHostPublishesDiscoveredServices(t *testing.T) {
 	if spec.McpPath != "/rpc" {
 		t.Errorf("mcpPath = %q, want the manifest path", spec.McpPath)
 	}
-	if harness.publishes != 1 || harness.catalogs != 1 {
-		t.Errorf("publishes = %d, catalogs = %d; want one of each", harness.publishes, harness.catalogs)
+	if harness.publishes != 1 || harness.catalogs != 2 {
+		t.Errorf("publishes = %d, catalogs = %d; want discovery and ready-state catalog updates", harness.publishes, harness.catalogs)
 	}
 	if len(harness.synced) != 1 {
 		t.Errorf("the synced callback saw %+v", harness.synced)
