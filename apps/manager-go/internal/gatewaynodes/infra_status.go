@@ -1,7 +1,7 @@
 // Gateway/BuildKit runtime status helpers shown on the Settings page.
 // Ported from the removed apps/manager/src/control/infra-status.ts.
 
-package control
+package gatewaynodes
 
 import (
 	"context"

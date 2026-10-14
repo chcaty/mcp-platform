@@ -1,7 +1,7 @@
 // Live Gateway replica discovery for Kubernetes platforms.
 // Ported from the removed apps/manager/src/control/gateway-node-discovery.ts.
 
-package control
+package gatewaynodes
 
 import (
 	"context"
