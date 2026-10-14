@@ -2,6 +2,20 @@
 
 Go 是当前实现，TypeScript 旧实现仅作为外部行为参考。以下说明当前代码组织，不代表所有模块已经完成标准化。
 
+## 目录层级
+
+| 路径 | 放置规则 |
+|---|---|
+| `apps/` | 可运行服务和 Console。Go 服务的 `internal/` 按业务能力分包，`cmd/` 只放进程入口。 |
+| `packages/` | 可被服务引用的 Go 模块与 Console UI token；协议扩展和平台契约分别维护。 |
+| `contracts/` | 对外 OpenAPI 与 JSON Schema；Go DTO 不放在这里。 |
+| `examples/` | 可复制或独立运行的接入示例，包括 `platform-user/` 的 Python/TypeScript helper。 |
+| `docs/` | 需求、架构、接入和运维指南；快照、历史方案与基准记录分别归入 `changes/`、`archive/`、`benchmarks/`。 |
+
+Console 的 `src/components/` 仅放跨功能复用的界面组件；工具/资源结果展示归 `features/service-playground/`，仓库部署密钥和运行状态归 `features/settings/`。相关测试仍在 `apps/console/tests/`，按行为而非组件目录组织。
+
+`manager-go/internal/control`、`gateway-go/internal/node` 和 `go-mcp-conformance` 目前各有较多同包文件。移动 Go 文件到新目录会创建新包并改变可见性；后续只有在能定义明确的输入、输出和生命周期边界时才抽出子包。`catalog/gitrepo` 已是独立包，物化实现按写入、清理和状态标记分文件，不增加跨包接口。
+
 ## 共享契约与 MCP SDK
 
 | 模块 | 职责 |

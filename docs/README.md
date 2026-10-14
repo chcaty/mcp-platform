@@ -13,6 +13,7 @@
 - [接入指南](mcp-integration-guide.md)：选择接入方式并完成部署验证。
 - [目录与仓库规范](mcp-directory-spec.md)：mcp.yaml、Dockerfile、声明式仓库配置与同步。
 - [下游用户身份](mcp-user-identity-guide.md)：读取平台注入的用户上下文。
+- [用户身份代码示例](../examples/platform-user/README.md)：Python 与 TypeScript 可复制的服务端 helper。
 - [Tasks V2 编写者指南](mcp-tasks-v2-guide.md)：异步任务接口及实现要求。
 - [横向扩展](mcp-horizontal-scaling.md)：副本、任务亲和、排空和 HPA。
 

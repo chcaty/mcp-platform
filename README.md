@@ -349,8 +349,8 @@ Gateway 支持 MCP 2026-07-28 的官方 Tasks 扩展（`io.modelcontextprotocol/
 
 Platform 会将已验证的当前用户和请求 ID 绑定到下游调用上下文。下游接入方式见
 [MCP 下游用户身份接入指南](docs/mcp-user-identity-guide.md)：Python 服务使用
-[Python 用户上下文参考代码](docs/platform_user.py)，TypeScript 服务使用
-[TypeScript 用户上下文参考代码](docs/platform_user.ts)。平台当前没有对外发布的
+[Python 用户上下文参考代码](examples/platform-user/platform_user.py)，TypeScript 服务使用
+[TypeScript 用户上下文参考代码](examples/platform-user/platform_user.ts)。平台当前没有对外发布的
 npm/Python SDK；平台自身也没有对外发布的共享包，下游项目请直接复制上面的参考代码。
 
 ## 认证与权限

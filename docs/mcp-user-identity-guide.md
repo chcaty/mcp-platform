@@ -180,7 +180,7 @@ App 不需要把 token 传进 Tool 参数。平台会使用当前请求携带并
 
 ### Python helper
 
-仓库提供了无 SDK 依赖的辅助代码 [`platform_user.py`](platform_user.py)，可复制到下游 Python MCP 项目：
+仓库提供了无 SDK 依赖的辅助代码 [`platform_user.py`](../examples/platform-user/platform_user.py)，可复制到下游 Python MCP 项目：
 
 ```python
 from typing import Any
@@ -210,7 +210,7 @@ async def list_orders(ctx: Context) -> dict[str, Any]:
 
 ### TypeScript helper
 
-仓库提供了无 SDK 依赖的参考代码 [`platform_user.ts`](platform_user.ts)，可复制到下游 TypeScript MCP 项目：
+仓库提供了无 SDK 依赖的参考代码 [`platform_user.ts`](../examples/platform-user/platform_user.ts)，可复制到下游 TypeScript MCP 项目：
 
 ```ts
 import { getCurrentUser, getPlatformRequestId } from "./platform_user.js";
