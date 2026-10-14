@@ -1,4 +1,4 @@
-package control
+package gatewaystate
 
 import (
 	"github.com/mcp-platform/contracts"
