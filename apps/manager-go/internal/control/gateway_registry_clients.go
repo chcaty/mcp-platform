@@ -14,9 +14,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// WithUserClient runs an internal operation against a per-route client. New
-// Playground code should use WithSimulatedUserClient so management and MCP
-// identities cannot be confused at the call site.
+// WithUserClient runs an operation against a per-route client. Callers supply
+// the selected MCP user authorization, never a Manager session credential.
 func (r *Registry) WithUserClient(ctx context.Context, id, authorization, requestID string, operation func(*mcpclient.Client) (any, error)) (any, error) {
 	snapshot, ok := r.Get(id)
 	if !ok || snapshot.Status != ServerConnected || snapshot.GatewayURL == "" {
@@ -64,16 +63,9 @@ func (t appCheckTransport) RoundTrip(request *http.Request) (*http.Response, err
 	return t.base.RoundTrip(forwarded)
 }
 
-// WithSimulatedUserClient runs one Playground operation as the explicitly
-// configured simulated MCP user.
-func (r *Registry) WithSimulatedUserClient(ctx context.Context, id string, credential SimulatedUserCredential, requestID string, operation func(*mcpclient.Client) (any, error)) (any, error) {
-	return r.WithUserClient(ctx, id, credential.Authorization, requestID, operation)
-}
-
-// WithAggregateSimulatedUserClient runs one Playground operation against the
-// aggregate route as the explicitly configured simulated MCP user.
-func (r *Registry) WithAggregateSimulatedUserClient(ctx context.Context, credential SimulatedUserCredential, requestID string, operation func(*mcpclient.Client) (any, error)) (any, error) {
-	return r.withClient(ctx, joinURL(r.options.GatewayBaseURL, "/mcp"), credential.Authorization, requestID, operation)
+// WithAggregateUserClient runs an operation against the aggregate Gateway route.
+func (r *Registry) WithAggregateUserClient(ctx context.Context, authorization, requestID string, operation func(*mcpclient.Client) (any, error)) (any, error) {
+	return r.withClient(ctx, joinURL(r.options.GatewayBaseURL, "/mcp"), authorization, requestID, operation)
 }
 
 func (r *Registry) withClient(ctx context.Context, endpoint, authorization, requestID string, operation func(*mcpclient.Client) (any, error)) (any, error) {

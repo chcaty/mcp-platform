@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"testing"
+
+	"github.com/mcp-platform/manager/internal/playground"
 )
 
 func TestPlaygroundForwardsMetadataAsSimulatedUser(t *testing.T) {
@@ -37,20 +39,28 @@ func TestPlaygroundForwardsMetadataAsSimulatedUser(t *testing.T) {
 			if !reflect.DeepEqual(req.Params["_meta"], meta) {
 				t.Errorf("%s metadata = %#v, want %#v", req.Method, req.Params["_meta"], meta)
 			}
+			if req.Method == "prompts/get" {
+				want := map[string]any{"count": float64(2), "options": map[string]any{"brief": true}}
+				if !reflect.DeepEqual(req.Params["arguments"], want) {
+					t.Errorf("prompt arguments = %#v, want %#v", req.Params["arguments"], want)
+				}
+			}
 			writeJSONBody(w, http.StatusOK, map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": map[string]any{"_meta": meta}})
 		}
 	}))
 	defer server.Close()
 	registry := NewRegistry(RegistryOptions{GatewayBaseURL: server.URL, BearerToken: "management-must-not-leak"})
 	registry.store(&registryEntry{snapshot: ServerSnapshot{ID: "app", Status: ServerConnected, GatewayURL: server.URL + "/mcp/app"}})
-	request := PlaygroundRequest{
+	request := playground.Request{
 		ServerID: "app", ToolName: "app-tool", URI: "ui://app/view.html", PromptName: "greet",
-		Meta: meta, SimulatedUser: SimulatedUserCredential{Authorization: "Bearer simulated-user"}, RequestID: "request-1",
+		Meta: meta, SimulatedUser: playground.Credential{Authorization: "Bearer simulated-user"}, RequestID: "request-1",
+		PromptArguments: map[string]any{"count": 2, "options": map[string]any{"brief": true}},
 	}
+	service := playground.New(registry)
 	for _, tc := range []struct {
 		name string
-		call func(context.Context, PlaygroundRequest) (any, error)
-	}{{"tool", registry.CallTool}, {"resource", registry.ReadResource}, {"prompt", registry.GetPrompt}} {
+		call func(context.Context, playground.Request) (any, error)
+	}{{"tool", service.CallTool}, {"resource", service.ReadResource}, {"prompt", service.GetPrompt}} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := tc.call(t.Context(), request); err != nil {
 				t.Fatal(err)

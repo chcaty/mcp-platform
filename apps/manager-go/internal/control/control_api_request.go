@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/mcp-platform/manager/internal/playground"
 )
 
 // apiMaxJSONBodyBytesDefault mirrors the TypeScript readJson default
@@ -177,8 +178,8 @@ func apiRequestID(r *http.Request) string {
 // apiSimulatedUserCredential returns the explicit Playground identity. It
 // intentionally reads only the dedicated header and never the Manager session
 // cookie or the ordinary Authorization header.
-func apiSimulatedUserCredential(r *http.Request) SimulatedUserCredential {
-	return SimulatedUserCredential{Authorization: r.Header.Get("x-mcp-playground-authorization")}
+func apiSimulatedUserCredential(r *http.Request) playground.Credential {
+	return playground.Credential{Authorization: r.Header.Get("x-mcp-playground-authorization")}
 }
 
 // apiPositiveNumber reports whether a decoded JSON number is a finite positive

@@ -5,8 +5,8 @@ import (
 	"strconv"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/mcpclient"
 	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/playground"
 	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
@@ -269,7 +269,7 @@ func (api *ControlAPI) apiPlaygroundToolCall(w http.ResponseWriter, r *http.Requ
 			meta = provided
 		}
 	}
-	result, err := registry.CallTool(ctx, PlaygroundRequest{
+	result, err := playground.New(registry).CallTool(ctx, playground.Request{
 		ServerID:      serverID,
 		ToolName:      toolName,
 		Arguments:     arguments,
@@ -317,7 +317,7 @@ func (api *ControlAPI) apiPlaygroundResourceRead(w http.ResponseWriter, r *http.
 			meta = provided
 		}
 	}
-	result, err := registry.ReadResource(ctx, PlaygroundRequest{
+	result, err := playground.New(registry).ReadResource(ctx, playground.Request{
 		ServerID:      serverID,
 		URI:           uri,
 		Meta:          meta,
@@ -361,13 +361,13 @@ func (api *ControlAPI) apiPlaygroundPromptGet(w http.ResponseWriter, r *http.Req
 			arguments = provided
 		}
 	}
-	// The prompt arguments are forwarded verbatim: the shared playground request
-	// type narrows them to strings, which would drop a non-string argument the
-	// caller sent.
-	result, err := registry.WithSimulatedUserClient(ctx, serverID, apiSimulatedUserCredential(r), apiRequestID(r),
-		func(client *mcpclient.Client) (any, error) {
-			return client.GetPrompt(ctx, promptName, arguments)
-		})
+	result, err := playground.New(registry).GetPrompt(ctx, playground.Request{
+		ServerID:        serverID,
+		PromptName:      promptName,
+		PromptArguments: arguments,
+		SimulatedUser:   apiSimulatedUserCredential(r),
+		RequestID:       apiRequestID(r),
+	})
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return
