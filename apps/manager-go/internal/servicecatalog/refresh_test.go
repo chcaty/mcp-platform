@@ -1,4 +1,4 @@
-package control
+package servicecatalog
 
 import (
 	"context"
@@ -14,17 +14,17 @@ import (
 func TestServiceCatalogReconcileOnlyWritesOnChange(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "service-catalog.json")
-	store := database.NewFileDocStore(path, CreateDefaultServiceCatalog, NormalizeServiceCatalogDocument)
-	catalog := NewServiceCatalog(store)
+	store := database.NewFileDocStore(path, CreateDefault, NormalizeDocument)
+	catalog := New(store)
 	if err := catalog.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	first := CatalogCandidate{
+	first := Candidate{
 		ID: "first", DisplayName: "First",
 		DesiredState: contracts.DesiredEnabled, ObservedState: contracts.ObservedConnected,
 		Capabilities: &contracts.McpCapabilitySnapshot{CapturedAt: "2026-01-01T00:00:00Z", Tools: []any{"read"}},
 	}
-	if err := catalog.Reconcile(ctx, []CatalogCandidate{first}); err != nil {
+	if err := catalog.Reconcile(ctx, []Candidate{first}); err != nil {
 		t.Fatal(err)
 	}
 	before := catalog.Get("first")
@@ -39,7 +39,7 @@ func TestServiceCatalogReconcileOnlyWritesOnChange(t *testing.T) {
 	// A new observation time alone must not rewrite the catalog or change the
 	// timestamps shown in the Console.
 	first.Capabilities.CapturedAt = "2026-02-01T00:00:00Z"
-	if err := catalog.Reconcile(ctx, []CatalogCandidate{first}); err != nil {
+	if err := catalog.Reconcile(ctx, []Candidate{first}); err != nil {
 		t.Fatal(err)
 	}
 	unchanged := catalog.Get("first")
@@ -55,8 +55,8 @@ func TestServiceCatalogReconcileOnlyWritesOnChange(t *testing.T) {
 		t.Fatalf("unchanged catalog was written: mtime=%s", info.ModTime())
 	}
 
-	second := CatalogCandidate{ID: "second", DisplayName: "Second", ObservedState: contracts.ObservedStarting}
-	if err := catalog.Reconcile(ctx, []CatalogCandidate{first, second}); err != nil {
+	second := Candidate{ID: "second", DisplayName: "Second", ObservedState: contracts.ObservedStarting}
+	if err := catalog.Reconcile(ctx, []Candidate{first, second}); err != nil {
 		t.Fatal(err)
 	}
 	if catalog.Get("second") == nil {
@@ -75,7 +75,7 @@ func TestServiceCatalogReconcileOnlyWritesOnChange(t *testing.T) {
 
 	first.ObservedState = contracts.ObservedError
 	first.Error = "connection lost"
-	if err := catalog.Reconcile(ctx, []CatalogCandidate{first, second}); err != nil {
+	if err := catalog.Reconcile(ctx, []Candidate{first, second}); err != nil {
 		t.Fatal(err)
 	}
 	changed := catalog.Get("first")

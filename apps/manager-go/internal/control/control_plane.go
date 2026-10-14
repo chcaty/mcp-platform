@@ -10,6 +10,7 @@ import (
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
 )
 
@@ -28,7 +29,7 @@ type PlaneOptions struct {
 	LocalSources   *LocalSourceHost
 	SSHKeys        *sshkeys.SSHKeyStore
 	Publications   *ToolPublications
-	ServiceCatalog *ServiceCatalog
+	ServiceCatalog *servicecatalog.Catalog
 	Conformance    *ConformanceRunner
 	LocalRuntime   *runtime.LocalRuntimeConfigStore
 	Gateway        *GatewayControl
@@ -93,7 +94,9 @@ func (p *ControlPlane) SSHKeys() *sshkeys.SSHKeyStore { return p.options.SSHKeys
 func (p *ControlPlane) Publications() *ToolPublications { return p.options.Publications }
 
 // ServiceCatalog returns the unified service catalog, or nil.
-func (p *ControlPlane) ServiceCatalog() *ServiceCatalog { return p.options.ServiceCatalog }
+func (p *ControlPlane) ServiceCatalog() *servicecatalog.Catalog {
+	return p.options.ServiceCatalog
+}
 
 // Conformance returns the platform-native MCP check runner, or nil.
 func (p *ControlPlane) Conformance() *ConformanceRunner { return p.options.Conformance }

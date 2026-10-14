@@ -15,6 +15,7 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/servicecatalog"
 )
 
 // localProviderStub records the desired sets it was handed and answers with the
@@ -120,9 +121,9 @@ func TestLocalSourceHostExposesDiscoveredSourceWhileStarting(t *testing.T) {
 	host := NewLocalSourceHost(LocalSourceHostOptions{Directory: root, Provider: provider})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	serviceCatalog := NewServiceCatalog(database.NewFileDocStore(
+	serviceCatalog := servicecatalog.New(database.NewFileDocStore(
 		filepath.Join(t.TempDir(), "services.json"),
-		CreateDefaultServiceCatalog, NormalizeServiceCatalogDocument))
+		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
 	if err := serviceCatalog.Load(ctx); err != nil {
 		t.Fatalf("Load catalog: %v", err)
 	}

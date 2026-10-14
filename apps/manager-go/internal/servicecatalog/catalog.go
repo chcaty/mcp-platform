@@ -1,4 +1,4 @@
-package control
+package servicecatalog
 
 // This file ports the removed apps/manager/src/service-catalog.ts (plus the read shapes of
 // http/service-inventory-routes.ts) to Go. The catalog is the durable
@@ -21,8 +21,8 @@ import (
 	"github.com/mcp-platform/manager/internal/database"
 )
 
-// ServiceCatalogDocument is the persisted unified catalog.
-type ServiceCatalogDocument struct {
+// Document is the persisted unified catalog.
+type Document struct {
 	// Version is the document schema version; it is always 1.
 	Version int `json:"version"`
 	// Services holds every cataloged service, keyed by service id. The field
@@ -36,7 +36,7 @@ type ServiceCatalogDocument struct {
 // The collection was renamed to `services` to match the Node.js document shape;
 // a document written by an earlier Go build must not silently decode as empty,
 // so the old key is read when the new one is absent.
-func (d *ServiceCatalogDocument) UnmarshalJSON(data []byte) error {
+func (d *Document) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		Version  int                                         `json:"version"`
 		Services map[string]contracts.McpServiceCatalogEntry `json:"services"`
@@ -53,14 +53,14 @@ func (d *ServiceCatalogDocument) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// CreateDefaultServiceCatalog returns the empty catalog document.
-func CreateDefaultServiceCatalog() ServiceCatalogDocument {
-	return ServiceCatalogDocument{Version: 1, Services: map[string]contracts.McpServiceCatalogEntry{}}
+// CreateDefault returns the empty catalog document.
+func CreateDefault() Document {
+	return Document{Version: 1, Services: map[string]contracts.McpServiceCatalogEntry{}}
 }
 
-// NormalizeServiceCatalogDocument repairs a decoded document, forcing the schema
+// NormalizeDocument repairs a decoded document, forcing the schema
 // version and a non-nil entry map.
-func NormalizeServiceCatalogDocument(value ServiceCatalogDocument) ServiceCatalogDocument {
+func NormalizeDocument(value Document) Document {
 	if value.Services == nil {
 		value.Services = map[string]contracts.McpServiceCatalogEntry{}
 	}
@@ -68,8 +68,8 @@ func NormalizeServiceCatalogDocument(value ServiceCatalogDocument) ServiceCatalo
 	return value
 }
 
-// CatalogCandidate is one source's proposal for a service id.
-type CatalogCandidate struct {
+// Candidate is one source's proposal for a service id.
+type Candidate struct {
 	// ID is the service id the source claims.
 	ID string
 	// DisplayName is the name the source proposes for the service.
@@ -87,21 +87,21 @@ type CatalogCandidate struct {
 	Capabilities *contracts.McpCapabilitySnapshot
 }
 
-// ServiceCatalog is the durable control-plane view of every gateway route.
-type ServiceCatalog struct {
-	store database.StateStore[ServiceCatalogDocument]
+// Catalog is the durable control-plane view of every gateway route.
+type Catalog struct {
+	store database.StateStore[Document]
 }
 
 var errServiceCatalogUnchanged = errors.New("service catalog unchanged")
 
-// NewServiceCatalog wraps a state store with the catalog semantics.
-func NewServiceCatalog(store database.StateStore[ServiceCatalogDocument]) *ServiceCatalog {
-	return &ServiceCatalog{store: store}
+// New wraps a state store with the catalog semantics.
+func New(store database.StateStore[Document]) *Catalog {
+	return &Catalog{store: store}
 }
 
 // Load reads the persisted document. It must be called before Reconcile or
 // Remove.
-func (c *ServiceCatalog) Load(ctx context.Context) error {
+func (c *Catalog) Load(ctx context.Context) error {
 	document, err := c.store.Load(ctx)
 	if err != nil {
 		return err
@@ -111,7 +111,7 @@ func (c *ServiceCatalog) Load(ctx context.Context) error {
 }
 
 // List returns every catalog entry sorted by id.
-func (c *ServiceCatalog) List() []contracts.McpServiceCatalogEntry {
+func (c *Catalog) List() []contracts.McpServiceCatalogEntry {
 	document := c.store.Get()
 	entries := make([]contracts.McpServiceCatalogEntry, 0, len(document.Services))
 	for _, entry := range document.Services {
@@ -124,7 +124,7 @@ func (c *ServiceCatalog) List() []contracts.McpServiceCatalogEntry {
 }
 
 // Get returns one catalog entry, or nil when the id is unknown.
-func (c *ServiceCatalog) Get(id string) *contracts.McpServiceCatalogEntry {
+func (c *Catalog) Get(id string) *contracts.McpServiceCatalogEntry {
 	entry, ok := c.store.Get().Services[id]
 	if !ok {
 		return nil
@@ -143,13 +143,13 @@ func (c *ServiceCatalog) Get(id string) *contracts.McpServiceCatalogEntry {
 // The caller supplies the equivalent of the TS snapshot-derived candidates: a
 // Gateway route with no configured source must be passed as a candidate too
 // (with an "unknown" origin) or it will not appear in the catalog.
-func (c *ServiceCatalog) Reconcile(ctx context.Context, candidates []CatalogCandidate) error {
+func (c *Catalog) Reconcile(ctx context.Context, candidates []Candidate) error {
 	if err := database.EnsureLoaded(ctx, c.store); err != nil {
 		return err
 	}
 	now := serviceCatalogTimestamp()
 
-	grouped := map[string][]CatalogCandidate{}
+	grouped := map[string][]Candidate{}
 	order := make([]string, 0, len(candidates))
 	for _, candidate := range candidates {
 		id := strings.TrimSpace(candidate.ID)
@@ -161,7 +161,7 @@ func (c *ServiceCatalog) Reconcile(ctx context.Context, candidates []CatalogCand
 	}
 	sort.Strings(order)
 
-	_, err := c.store.Mutate(ctx, func(document *ServiceCatalogDocument) error {
+	_, err := c.store.Mutate(ctx, func(document *Document) error {
 		next := make(map[string]contracts.McpServiceCatalogEntry, len(grouped))
 		for _, id := range order {
 			previous, existed := document.Services[id]
@@ -184,7 +184,7 @@ func (c *ServiceCatalog) Reconcile(ctx context.Context, candidates []CatalogCand
 }
 
 // Remove forgets an entry. Removing an unknown id is a no-op.
-func (c *ServiceCatalog) Remove(ctx context.Context, id string) error {
+func (c *Catalog) Remove(ctx context.Context, id string) error {
 	serviceID := strings.TrimSpace(id)
 	if serviceID == "" {
 		return errors.New("id is required")
@@ -192,7 +192,7 @@ func (c *ServiceCatalog) Remove(ctx context.Context, id string) error {
 	if err := database.EnsureLoaded(ctx, c.store); err != nil {
 		return err
 	}
-	_, err := c.store.Mutate(ctx, func(document *ServiceCatalogDocument) error {
+	_, err := c.store.Mutate(ctx, func(document *Document) error {
 		delete(document.Services, serviceID)
 		return nil
 	})
@@ -201,7 +201,7 @@ func (c *ServiceCatalog) Remove(ctx context.Context, id string) error {
 
 // buildServiceCatalogEntry projects one service id from its candidate group,
 // preserving the stable identity of the previous entry when it exists.
-func buildServiceCatalogEntry(id string, group []CatalogCandidate, previous contracts.McpServiceCatalogEntry, existed bool, now string) contracts.McpServiceCatalogEntry {
+func buildServiceCatalogEntry(id string, group []Candidate, previous contracts.McpServiceCatalogEntry, existed bool, now string) contracts.McpServiceCatalogEntry {
 	origins := make([]contracts.McpServiceOrigin, 0, len(group))
 	seenOrigins := map[string]bool{}
 	owners := make([]string, 0, len(group))
@@ -291,7 +291,7 @@ func buildServiceCatalogEntry(id string, group []CatalogCandidate, previous cont
 // source that wants the service enabled wins, then any source that wants it
 // disabled, otherwise the state the entry already had is kept and the service
 // stays merely cataloged.
-func serviceCatalogDesiredState(group []CatalogCandidate, previous contracts.McpServiceCatalogEntry, existed bool) contracts.McpServiceDesiredState {
+func serviceCatalogDesiredState(group []Candidate, previous contracts.McpServiceCatalogEntry, existed bool) contracts.McpServiceDesiredState {
 	for _, candidate := range group {
 		if candidate.DesiredState == contracts.DesiredEnabled {
 			return contracts.DesiredEnabled
@@ -311,7 +311,7 @@ func serviceCatalogDesiredState(group []CatalogCandidate, previous contracts.Mcp
 // serviceCatalogObservedState mirrors observedState() in service-catalog.ts. The
 // Manager-side candidate carries the registry snapshot state, so a connected
 // candidate is reported first, followed by the TS precedence order.
-func serviceCatalogObservedState(group []CatalogCandidate) contracts.McpServiceObservedState {
+func serviceCatalogObservedState(group []Candidate) contracts.McpServiceObservedState {
 	states := make([]contracts.McpServiceObservedState, 0, len(group))
 	for _, candidate := range group {
 		if candidate.ObservedState != "" {

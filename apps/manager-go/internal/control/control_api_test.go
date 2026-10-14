@@ -38,6 +38,7 @@ import (
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
 )
 
@@ -385,9 +386,9 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	if err := publications.Load(context.Background()); err != nil {
 		t.Fatalf("load publications: %v", err)
 	}
-	serviceCatalog := NewServiceCatalog(database.NewFileDocStore(
+	serviceCatalog := servicecatalog.New(database.NewFileDocStore(
 		filepath.Join(dir, "service-catalog.json"),
-		CreateDefaultServiceCatalog, NormalizeServiceCatalogDocument))
+		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
 	if err := serviceCatalog.Load(context.Background()); err != nil {
 		t.Fatalf("load service catalog: %v", err)
 	}

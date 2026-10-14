@@ -1,4 +1,4 @@
-package control
+package servicecatalog
 
 import (
 	"encoding/json"
@@ -15,7 +15,7 @@ import (
 
 func TestServiceCatalogDocumentReadsCurrentShape(t *testing.T) {
 	raw := []byte(`{"version":1,"services":{"svc-1":{"id":"svc-1","displayName":"One"}}}`)
-	var document ServiceCatalogDocument
+	var document Document
 	if err := json.Unmarshal(raw, &document); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
@@ -26,7 +26,7 @@ func TestServiceCatalogDocumentReadsCurrentShape(t *testing.T) {
 
 func TestServiceCatalogDocumentReadsLegacyCollection(t *testing.T) {
 	raw := []byte(`{"version":1,"entries":{"svc-1":{"id":"svc-1","displayName":"One"}}}`)
-	var document ServiceCatalogDocument
+	var document Document
 	if err := json.Unmarshal(raw, &document); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
@@ -39,7 +39,7 @@ func TestServiceCatalogDocumentReadsLegacyCollection(t *testing.T) {
 }
 
 func TestServiceCatalogDocumentRoundTripsAsServices(t *testing.T) {
-	document := CreateDefaultServiceCatalog()
+	document := CreateDefault()
 	document.Services["svc-1"] = contracts.McpServiceCatalogEntry{ID: "svc-1"}
 
 	raw, err := json.Marshal(document)

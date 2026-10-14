@@ -6,6 +6,7 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -157,10 +158,10 @@ func TestReconcileCatalogBuildsEveryDesiredSource(t *testing.T) {
 		t.Fatalf("load catalog: %v", err)
 	}
 
-	serviceCatalog := NewServiceCatalog(database.NewFileDocStore(
+	serviceCatalog := servicecatalog.New(database.NewFileDocStore(
 		filepath.Join(t.TempDir(), "services.json"),
-		CreateDefaultServiceCatalog, NormalizeServiceCatalogDocument))
-	if _, err := serviceCatalog.store.Load(ctx); err != nil {
+		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
+	if err := serviceCatalog.Load(ctx); err != nil {
 		t.Fatalf("load service catalog: %v", err)
 	}
 
@@ -244,10 +245,10 @@ func TestReconcileCatalogIncludesRepositoryServices(t *testing.T) {
 	if err := catalogService.Load(ctx); err != nil {
 		t.Fatalf("load catalog: %v", err)
 	}
-	serviceCatalog := NewServiceCatalog(database.NewFileDocStore(
+	serviceCatalog := servicecatalog.New(database.NewFileDocStore(
 		filepath.Join(t.TempDir(), "services.json"),
-		CreateDefaultServiceCatalog, NormalizeServiceCatalogDocument))
-	if _, err := serviceCatalog.store.Load(ctx); err != nil {
+		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
+	if err := serviceCatalog.Load(ctx); err != nil {
 		t.Fatalf("load service catalog: %v", err)
 	}
 
@@ -317,10 +318,10 @@ func TestReconcileCatalogIncludesLocalSources(t *testing.T) {
 		t.Fatalf("Reconcile: %v", err)
 	}
 
-	serviceCatalog := NewServiceCatalog(database.NewFileDocStore(
+	serviceCatalog := servicecatalog.New(database.NewFileDocStore(
 		filepath.Join(t.TempDir(), "services.json"),
-		CreateDefaultServiceCatalog, NormalizeServiceCatalogDocument))
-	if _, err := serviceCatalog.store.Load(ctx); err != nil {
+		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
+	if err := serviceCatalog.Load(ctx); err != nil {
 		t.Fatalf("load service catalog: %v", err)
 	}
 	plane := NewControlPlane(PlaneOptions{ServiceCatalog: serviceCatalog, LocalSources: harness.host})

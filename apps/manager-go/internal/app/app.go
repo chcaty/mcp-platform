@@ -18,6 +18,7 @@ import (
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/server"
+	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
 )
 
@@ -107,9 +108,9 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	})
 
 	// State documents shared by every hosting mode.
-	serviceCatalog := control.NewServiceCatalog(bootstrap.Store(backend, "services.json",
+	serviceCatalog := servicecatalog.New(bootstrap.Store(backend, "services.json",
 		[]database.PgStateTable{{Table: "mcp_platform.service_catalog", MapKey: "Services"}},
-		control.CreateDefaultServiceCatalog, control.NormalizeServiceCatalogDocument))
+		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
 	publications := control.NewToolPublications(bootstrap.Store(backend, "tool-publications.json",
 		[]database.PgStateTable{{Table: "mcp_platform.tool_publications", MapKey: "Publications"}},
 		control.CreateDefaultPublications, control.NormalizePublicationsDocument))
