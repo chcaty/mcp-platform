@@ -15,6 +15,7 @@ func (r *Registry) scheduleReconnect(id string) {
 		return
 	}
 	r.mu.Lock()
+	generation := r.generations[id]
 	attempt := r.attempts[id]
 	index := attempt
 	if index >= len(r.options.ReconnectBackoff) {
@@ -24,7 +25,16 @@ func (r *Registry) scheduleReconnect(id string) {
 	r.mu.Unlock()
 
 	timer := time.AfterFunc(delay, func() {
+		unlock, err := r.lockRoute(context.Background(), id)
+		if err != nil {
+			return
+		}
+		defer unlock()
 		r.mu.Lock()
+		if r.generations[id] != generation {
+			r.mu.Unlock()
+			return
+		}
 		delete(r.timers, id)
 		entry, ok := r.entries[id]
 		if !ok || !entry.snapshot.Config.Enabled {
@@ -36,7 +46,7 @@ func (r *Registry) scheduleReconnect(id string) {
 		config := entry.snapshot.Config
 		r.mu.Unlock()
 
-		if _, err := r.Reload(context.Background(), id, config); err != nil {
+		if _, err := r.reloadRoute(context.Background(), id, config); err != nil {
 			slog.Debug("capability re-probe failed", "server", id, "error", err)
 		}
 	})
@@ -47,6 +57,8 @@ func (r *Registry) scheduleReconnect(id string) {
 
 func (r *Registry) cancelReconnect(id string) {
 	r.mu.Lock()
+	r.nextGeneration++
+	r.generations[id] = r.nextGeneration
 	timer, ok := r.timers[id]
 	if ok {
 		delete(r.timers, id)

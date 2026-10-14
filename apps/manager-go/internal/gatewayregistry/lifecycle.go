@@ -25,6 +25,17 @@ func (r *Registry) Load(ctx context.Context, config *contracts.PlatformConfig) e
 
 // Reload (re)connects one route and refreshes its capabilities.
 func (r *Registry) Reload(ctx context.Context, id string, config contracts.McpServerConfig) (*ServerSnapshot, error) {
+	unlock, err := r.lockRoute(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	return r.reloadRoute(ctx, id, config)
+}
+
+// reloadRoute requires the route gate. It also serves timer callbacks that
+// acquired the gate before reading the stored configuration.
+func (r *Registry) reloadRoute(ctx context.Context, id string, config contracts.McpServerConfig) (*ServerSnapshot, error) {
 	config = gatewaystate.CloneConfig(config)
 	r.cancelReconnect(id)
 	r.closeEntry(id)
@@ -113,10 +124,17 @@ func (r *Registry) Reload(ctx context.Context, id string, config contracts.McpSe
 
 // Remove forgets one route and closes its client.
 func (r *Registry) Remove(ctx context.Context, id string) error {
+	unlock, err := r.lockRoute(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	r.cancelReconnect(id)
 	r.closeEntry(id)
 	r.mu.Lock()
 	delete(r.entries, id)
+	delete(r.attempts, id)
+	delete(r.generations, id)
 	r.mu.Unlock()
 	r.notify()
 	return nil
@@ -132,11 +150,17 @@ func (r *Registry) CloseAll(ctx context.Context) error {
 	r.mu.Unlock()
 
 	for _, id := range ids {
+		unlock, err := r.lockRoute(ctx, id)
+		if err != nil {
+			return err
+		}
 		r.cancelReconnect(id)
 		r.closeEntry(id)
+		unlock()
 	}
 	r.mu.Lock()
 	r.attempts = make(map[string]int)
+	r.generations = make(map[string]uint64)
 	r.mu.Unlock()
 	return nil
 }

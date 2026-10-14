@@ -1,6 +1,7 @@
 package gatewayregistry
 
 import (
+	"context"
 	"net/http"
 	"sync"
 	"time"
@@ -38,6 +39,11 @@ type registryEntry struct {
 	client   *mcpclient.Client
 }
 
+type routeGate struct {
+	token chan struct{}
+	refs  int
+}
+
 // Registry is the Manager-side MCP client registry. Its only target is the
 // Gateway's standard MCP endpoint; the Manager never opens a connection to a
 // downstream MCP server.
@@ -49,11 +55,11 @@ type Registry struct {
 	listeners map[int]func()
 	nextID    int
 
-	timers   map[string]*time.Timer
-	attempts map[string]int
-
-	// gate serialises the connect/disconnect work of one route.
-	gate sync.Mutex
+	timers         map[string]*time.Timer
+	attempts       map[string]int
+	generations    map[string]uint64
+	nextGeneration uint64
+	gates          map[string]*routeGate
 }
 
 // NewRegistry creates an empty registry.
@@ -65,11 +71,13 @@ func NewRegistry(options RegistryOptions) *Registry {
 		options.ApplyTimeout = 15 * time.Second
 	}
 	return &Registry{
-		options:   options,
-		entries:   make(map[string]*registryEntry),
-		listeners: make(map[int]func()),
-		timers:    make(map[string]*time.Timer),
-		attempts:  make(map[string]int),
+		options:     options,
+		entries:     make(map[string]*registryEntry),
+		listeners:   make(map[int]func()),
+		timers:      make(map[string]*time.Timer),
+		attempts:    make(map[string]int),
+		generations: make(map[string]uint64),
+		gates:       make(map[string]*routeGate),
 	}
 }
 
@@ -143,5 +151,38 @@ func (r *Registry) notify() {
 	r.mu.RUnlock()
 	for _, listener := range listeners {
 		listener()
+	}
+}
+
+// lockRoute orders connection changes for one route without delaying unrelated
+// routes. Waiting honors the caller's context, and idle gates are discarded.
+func (r *Registry) lockRoute(ctx context.Context, id string) (func(), error) {
+	r.mu.Lock()
+	gate := r.gates[id]
+	if gate == nil {
+		gate = &routeGate{token: make(chan struct{}, 1)}
+		r.gates[id] = gate
+	}
+	gate.refs++
+	r.mu.Unlock()
+	releaseRef := func() {
+		r.mu.Lock()
+		gate.refs--
+		if gate.refs == 0 {
+			delete(r.gates, id)
+		}
+		r.mu.Unlock()
+	}
+	if err := ctx.Err(); err != nil {
+		releaseRef()
+		return nil, err
+	}
+	select {
+	case gate.token <- struct{}{}:
+		var once sync.Once
+		return func() { once.Do(func() { <-gate.token; releaseRef() }) }, nil
+	case <-ctx.Done():
+		releaseRef()
+		return nil, ctx.Err()
 	}
 }
