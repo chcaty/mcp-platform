@@ -33,6 +33,7 @@ Tasks 的 schema 在 `go-mcp-tasks/internal/taskwire` 中，Apps 的 schema 在 
 平台的 `AppResourceURIs` / `AppBaseURI` 处理旧元数据、资源路由和缓存 URI；它们与 Apps 契约检查承担不同职责，保留在 `go-contracts`。
 Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目录、仓库和清单分布在 `go-contracts/manager_*.go`；`CanonicalJSON` 与稳定序列化实现同在 `stable_json.go`。公开类型名和 JSON 字段保持不变。
 `go-contracts/identity` 的部门映射按解析与缓存、FastDB 查询/响应解码、配置校验分为 `department.go`、`department_query.go`、`department_config.go`；Gateway 继续通过同一个公开构造函数接入。
+共享 PostgreSQL DDL 的标识符校验与建表顺序在 `go-contracts/schema.go`，任务、资源与快照表 SQL 在 `schema_tables.go`，审计表与分区维护在 `schema_audit.go`。跨语言 SQL fixture 测试继续检查生成结果。
 
 ## Manager
 
@@ -97,6 +98,7 @@ HTTP API 暂时仍在 control 包中，这一步只按功能整理文件，不�
 
 ## Gateway
 
+- `internal/control` 的客户端测试按假 Manager 夹具、SSE 流与重连、快照校验/回退、LKG 持久化和配置辅助函数分文件；测试仍使用原包私有接口。
 - `internal/store/learned_resource.go` 保留本地资源归属缓存及公共端口；`learned_resource_layered.go`、`learned_resource_postgres.go`、`learned_resource_remote.go` 分别实现本地/远端组合、PostgreSQL 与 Manager HTTP 存储。保留本地写入优先、远端失败降级、TTL 和容量规则。
 - `internal/node/node.go`：Node 状态、依赖组装、启动和关闭。
 - `dependencies.go`、`identity.go`：基础设施依赖与身份认证器构造。
