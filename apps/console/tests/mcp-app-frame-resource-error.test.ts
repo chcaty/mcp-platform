@@ -1,7 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { McpAppFrame } from "../src/components/mcp-app-frame";
+import { McpAppFrame } from "../src/features/mcp-app/mcp-app-frame";
 import type { ServerSnapshot, Tool } from "../src/model";
 
 const appTool: Tool = {

@@ -3,8 +3,8 @@ import {
   McpUiResourceMetaSchema, McpUiToolMetaSchema,
   type McpUiDisplayMode, type McpUiHostContext, type McpUiResourceCsp, type McpUiResourceMeta,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
-import type { Tool } from "../model";
-import { appResourceContent } from "../mcp-capabilities";
+import type { Tool } from "../../model";
+import { appResourceContent } from "../../mcp-capabilities";
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;

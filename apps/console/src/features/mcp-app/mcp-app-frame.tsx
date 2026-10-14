@@ -4,14 +4,14 @@ import {
   AppBridge, PostMessageTransport, buildAllowAttribute, type McpUiDisplayMode,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { Check, ChevronDown, CircleAlert, Info, Play, ShieldCheck, Sparkles, Square } from "lucide-react";
-import type { ApiClient, ServerSnapshot, Tool } from "../model";
-import { auditMcpApp } from "../mcp-app-audit";
-import { appResourceContent, appResourceUri, MCP_APP_MIME, PLATFORM_CURRENT_USER_TOOL_NAME } from "../mcp-capabilities";
-import { initialArguments, schemaProperties } from "../schema";
-import { SelectBox } from "./common";
-import { ConfirmDialog } from "./confirm-dialog";
+import type { ApiClient, ServerSnapshot, Tool } from "../../model";
+import { auditMcpApp } from "./mcp-app-audit";
+import { appResourceContent, appResourceUri, MCP_APP_MIME, PLATFORM_CURRENT_USER_TOOL_NAME } from "../../mcp-capabilities";
+import { initialArguments, schemaProperties } from "../../schema";
+import { SelectBox } from "../../components/common";
+import { ConfirmDialog } from "../../components/confirm-dialog";
 import { downloadName, hostContext, injectCsp, isToolCallableByApp, resourceMeta } from "./mcp-app-host";
-import { SchemaArgumentsForm } from "./schema-arguments-form";
+import { SchemaArgumentsForm } from "../../components/schema-arguments-form";
 
 type AppEvent = { at: string; label: string; detail?: string };
 

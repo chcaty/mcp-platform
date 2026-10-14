@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { CallToolResult, ReadResourceResult } from "@modelcontextprotocol/client";
 import type { Resource, Tool } from "../src/model";
-import { auditMcpApp } from "../src/mcp-app-audit";
+import { auditMcpApp } from "../src/features/mcp-app/mcp-app-audit";
 import { MCP_APP_MIME } from "../src/mcp-capabilities";
-import { cspPolicy, injectCsp, isToolCallableByApp } from "../src/components/mcp-app-host";
+import { cspPolicy, injectCsp, isToolCallableByApp } from "../src/features/mcp-app/mcp-app-host";
 
 const uri = "ui://test/review.html?build=2";
 const tool: Tool = {

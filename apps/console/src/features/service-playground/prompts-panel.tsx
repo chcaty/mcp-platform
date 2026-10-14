@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { GetPromptResult } from "@modelcontextprotocol/client";
 import { MessageSquareText, Play } from "lucide-react";
-import type { ApiClient, Prompt } from "../model";
-import { SelectBox } from "./common";
-import { EmptyState } from "./empty-state";
+import type { ApiClient, Prompt } from "../../model";
+import { SelectBox } from "../../components/common";
+import { EmptyState } from "../../components/empty-state";
 
 export function PromptsPanel({ serverId, prompts, api, onError }: { serverId: string; prompts: Prompt[]; api: ApiClient; onError: (message?: string) => void }) {
   const [name, setName] = useState(prompts[0]?.name);

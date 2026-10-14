@@ -19,7 +19,7 @@ import { cx, primaryTabClass, primaryTabCountClass, primaryTabListClass } from "
 import { EmptyState } from "./components/empty-state";
 import { SimulatedUserDialog } from "./components/auth-token-dialog";
 import { ConsoleSidebar, type ConsoleSection } from "./components/console-sidebar";
-import { PromptsPanel } from "./components/prompts-panel";
+import { PromptsPanel } from "./features/service-playground/prompts-panel";
 import { ServiceCheckPanel, ServiceConnectionView } from "./components/service-connection-view";
 import { RemoveServerPanel } from "./components/remove-server-panel";
 import { PageHeader } from "./components/page-header";
@@ -28,14 +28,14 @@ import { PlatformConnectionState } from "./components/platform-connection-state"
 import type { DownstreamAuthentication, RepositoryView, ServerDeleteResult, ServerProvenance, ServerSnapshot, User } from "./model";
 import { initialArguments, schemaProperties } from "./schema";
 import { auditToolDeclarations } from "./tool-declaration-audit";
-import type { McpAppFrameHandle } from "./components/mcp-app-frame";
+import type { McpAppFrameHandle } from "./features/mcp-app/mcp-app-frame";
 import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER, useApi } from "./api";
 import { usePlatformAuth } from "./platform-auth";
 import { createSelectionRequests } from "./selection-requests";
 import { useServiceInventory } from "./service-inventory";
 import "./styles.css";
 
-const McpAppFrame = lazy(() => import("./components/mcp-app-frame").then((module) => ({ default: module.McpAppFrame })));
+const McpAppFrame = lazy(() => import("./features/mcp-app/mcp-app-frame").then((module) => ({ default: module.McpAppFrame })));
 const RepositoriesView = lazy(() => import("./features/repositories").then((module) => ({ default: module.RepositoriesView })));
 const ToolPublicationsView = lazy(() => import("./features/tool-publications").then((module) => ({ default: module.ToolPublicationsView })));
 const SettingsView = lazy(() => import("./features/settings").then((module) => ({ default: module.SettingsView })));
