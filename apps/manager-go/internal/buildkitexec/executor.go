@@ -1,4 +1,4 @@
-package runtime
+package buildkitexec
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mcp-platform/manager/internal/dockerconfig"
 	"github.com/mcp-platform/manager/internal/platform"
 	bkclient "github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/exporter/containerimage/exptypes"
@@ -16,8 +17,8 @@ import (
 	"github.com/tonistiigi/fsutil"
 )
 
-// BuildExecutionInput describes one image build.
-type BuildExecutionInput struct {
+// Input describes one image build.
+type Input struct {
 	JobID      string
 	ContextDir string
 	Dockerfile string
@@ -27,16 +28,16 @@ type BuildExecutionInput struct {
 	OnLog      func(line string)
 }
 
-// BuildExecutionResult is the outcome of a build.
-type BuildExecutionResult struct {
+// Result is the outcome of a build.
+type Result struct {
 	Digest string
 }
 
-// BuildkitStatus reports whether an image builder is usable, as one executor
+// Status reports whether an image builder is usable, as one executor
 // reads it. It is an internal type: the HTTP response uses
 // build.BuildkitStatus, which carries the {builder, status, detail, error} shape
 // the Console reads.
-type BuildkitStatus struct {
+type Status struct {
 	Available bool
 	Builder   string
 	// Detail is the human-readable builder line (endpoint + buildkit version).
@@ -44,14 +45,14 @@ type BuildkitStatus struct {
 	Error  string
 }
 
-// BuildExecutor executes container image builds.
-type BuildExecutor interface {
-	Build(ctx context.Context, input BuildExecutionInput) (BuildExecutionResult, error)
-	Status(ctx context.Context) (BuildkitStatus, error)
+// Executor executes container image builds.
+type Executor interface {
+	Build(ctx context.Context, input Input) (Result, error)
+	Status(ctx context.Context) (Status, error)
 }
 
-// BuildExecutorOptions configures the BuildKit-backed executor.
-type BuildExecutorOptions struct {
+// Options configures the BuildKit-backed executor.
+type Options struct {
 	// Builder is a display name for the builder (IMAGE_BUILDER, "mcp-builder").
 	// It survives only as the label in the Console's status strip: with the
 	// gateway protocol there is no named builder object to create or inspect.
@@ -76,7 +77,7 @@ const (
 	defaultDockerfileName = "Dockerfile"
 )
 
-// buildkitBuildExecutor drives BuildKit over its gateway API.
+// buildkitExecutor drives BuildKit over its gateway API.
 //
 // It replaces the `docker buildx build` invocation and the whole builder
 // bootstrap that went with it. buildx's "remote driver" existed to translate
@@ -84,24 +85,24 @@ const (
 // $HOME/.docker; speaking the protocol directly removes both, which is what let
 // the image drop the docker CLI, the buildx plugin and the writable home
 // directory they required.
-type buildkitBuildExecutor struct {
+type buildkitExecutor struct {
 	builder string
 	address string
 }
 
 // Interface assertion: the BuildKit executor implements the port.
-var _ BuildExecutor = (*buildkitBuildExecutor)(nil)
+var _ Executor = (*buildkitExecutor)(nil)
 
-// NewBuildExecutor returns the BuildKit-backed executor.
-func NewBuildExecutor(options BuildExecutorOptions) BuildExecutor {
-	return &buildkitBuildExecutor{
+// New returns the BuildKit-backed executor.
+func New(options Options) Executor {
+	return &buildkitExecutor{
 		builder: strings.TrimSpace(options.Builder),
 		address: strings.TrimSpace(options.Address),
 	}
 }
 
 // builderName is the label reported in the buildkit status object.
-func (e *buildkitBuildExecutor) builderName() string {
+func (e *buildkitExecutor) builderName() string {
 	if e.builder == "" {
 		return "default"
 	}
@@ -109,7 +110,7 @@ func (e *buildkitBuildExecutor) builderName() string {
 }
 
 // endpoint describes where builds go, for logs and error messages.
-func (e *buildkitBuildExecutor) endpoint() string {
+func (e *buildkitExecutor) endpoint() string {
 	if e.address == "" {
 		return "the Docker daemon's embedded BuildKit"
 	}
@@ -118,9 +119,9 @@ func (e *buildkitBuildExecutor) endpoint() string {
 
 // Build solves one Dockerfile build and pushes the result, streaming BuildKit's
 // progress to OnLog and returning the pushed manifest digest.
-func (e *buildkitBuildExecutor) Build(ctx context.Context, input BuildExecutionInput) (BuildExecutionResult, error) {
+func (e *buildkitExecutor) Build(ctx context.Context, input Input) (Result, error) {
 	if strings.TrimSpace(input.Image) == "" && len(input.Tags) == 0 {
-		return BuildExecutionResult{}, errors.New("build image is required")
+		return Result{}, errors.New("build image is required")
 	}
 	contextDir := strings.TrimSpace(input.ContextDir)
 	if contextDir == "" {
@@ -128,30 +129,30 @@ func (e *buildkitBuildExecutor) Build(ctx context.Context, input BuildExecutionI
 	}
 	absoluteContext, err := filepath.Abs(contextDir)
 	if err != nil {
-		return BuildExecutionResult{}, fmt.Errorf("resolving build context %q: %w", contextDir, err)
+		return Result{}, fmt.Errorf("resolving build context %q: %w", contextDir, err)
 	}
 	if info, err := os.Stat(absoluteContext); err != nil || !info.IsDir() {
-		return BuildExecutionResult{}, fmt.Errorf("build context %s is not a directory", absoluteContext)
+		return Result{}, fmt.Errorf("build context %s is not a directory", absoluteContext)
 	}
 	dockerfile, err := dockerfileName(absoluteContext, input.Dockerfile)
 	if err != nil {
-		return BuildExecutionResult{}, err
+		return Result{}, err
 	}
 
 	client, err := e.connect(ctx)
 	if err != nil {
-		return BuildExecutionResult{}, err
+		return Result{}, err
 	}
 	defer client.Close()
 	// client.New never dials: it returns before buildkitd has been reached, so
 	// this is where an unreachable daemon turns into an actionable error.
 	if err := client.client.Wait(ctx); err != nil {
-		return BuildExecutionResult{}, fmt.Errorf("BuildKit at %s is not serving builds: %w", e.endpoint(), err)
+		return Result{}, fmt.Errorf("BuildKit at %s is not serving builds: %w", e.endpoint(), err)
 	}
 
 	solveOptions, err := solveOptions(input, absoluteContext, dockerfile)
 	if err != nil {
-		return BuildExecutionResult{}, err
+		return Result{}, err
 	}
 
 	log := logSink(input.OnLog)
@@ -175,19 +176,19 @@ func (e *buildkitBuildExecutor) Build(ctx context.Context, input BuildExecutionI
 	output := pump.String()
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return BuildExecutionResult{}, ctxErr
+			return Result{}, ctxErr
 		}
 		combined := output + "\n" + err.Error()
 		if hint := buildFailureHint(combined); hint != "" {
 			log(hint + "\n")
-			return BuildExecutionResult{}, fmt.Errorf("%s\n\n%s", lastRunes(strings.TrimSpace(err.Error()), 2000), hint)
+			return Result{}, fmt.Errorf("%s\n\n%s", lastRunes(strings.TrimSpace(err.Error()), 2000), hint)
 		}
 		detail := lastRunes(strings.TrimSpace(platform.FirstNonEmpty(
 			pump.failureSummary(), strings.TrimSpace(err.Error()), output)), 2000)
 		if isRetryableBuildFailure(combined) {
-			return BuildExecutionResult{}, fmt.Errorf("image was built but pushing to the registry failed: %s", detail)
+			return Result{}, fmt.Errorf("image was built but pushing to the registry failed: %s", detail)
 		}
-		return BuildExecutionResult{}, errors.New(detail)
+		return Result{}, errors.New(detail)
 	}
 
 	digest := response.ExporterResponse[exptypes.ExporterImageDigestKey]
@@ -197,7 +198,7 @@ func (e *buildkitBuildExecutor) Build(ctx context.Context, input BuildExecutionI
 		// stream rather than recording an empty one.
 		digest = parseDigest(output)
 	}
-	return BuildExecutionResult{Digest: digest}, nil
+	return Result{Digest: digest}, nil
 }
 
 // solveOptions renders one build request as a gateway solve.
@@ -207,7 +208,7 @@ func (e *buildkitBuildExecutor) Build(ctx context.Context, input BuildExecutionI
 // dockerfile frontend (`filename`, `build-arg:`) or the image exporter (`name`,
 // `push`), and a typo in any of them fails only at build time, deep inside
 // buildkitd, on a path that no unit test would otherwise reach.
-func solveOptions(input BuildExecutionInput, contextDir, dockerfile string) (bkclient.SolveOpt, error) {
+func solveOptions(input Input, contextDir, dockerfile string) (bkclient.SolveOpt, error) {
 	contextMount, err := fsutil.NewFS(contextDir)
 	if err != nil {
 		return bkclient.SolveOpt{}, fmt.Errorf("mounting build context %s: %w", contextDir, err)
@@ -240,7 +241,7 @@ func solveOptions(input BuildExecutionInput, contextDir, dockerfile string) (bkc
 		// DOCKER_CONFIG/config.json the docker CLI used to read.
 		Session: []session.Attachable{
 			authprovider.NewDockerAuthProvider(authprovider.DockerAuthProviderConfig{
-				AuthConfigProvider: authprovider.LoadAuthConfig(loadDockerConfig()),
+				AuthConfigProvider: authprovider.LoadAuthConfig(dockerconfig.Load()),
 			}),
 		},
 	}, nil

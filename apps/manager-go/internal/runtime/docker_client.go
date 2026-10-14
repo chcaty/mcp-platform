@@ -7,16 +7,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 
 	cerrdefs "github.com/containerd/errdefs"
 	"github.com/distribution/reference"
-	"github.com/docker/cli/cli/config"
-	"github.com/docker/cli/cli/config/configfile"
 	"github.com/docker/go-units"
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/dockerconfig"
 	"github.com/moby/moby/api/types/container"
 	mobyclient "github.com/moby/moby/client"
 )
@@ -149,15 +147,6 @@ func dockerResourceLimits(resources *contracts.McpDockerResources) (container.Re
 	return limits, nil
 }
 
-// loadDockerConfig loads the Docker CLI's config.json, honouring DOCKER_CONFIG.
-//
-// It is the single source of registry credentials for both paths that need
-// them: image pulls for deployments (dockerRegistryAuth) and pushes performed by
-// BuildKit (the session auth provider the build executor attaches).
-func loadDockerConfig() *configfile.ConfigFile {
-	return config.LoadDefaultConfigFile(io.Discard)
-}
-
 // dockerRegistryAuth returns the base64url-encoded X-Registry-Auth value for an
 // image reference, read from the Docker CLI's own config.json.
 //
@@ -172,7 +161,7 @@ func dockerRegistryAuth(image string) string {
 	if err != nil {
 		return ""
 	}
-	authConfig, err := loadDockerConfig().GetAuthConfig(reference.Domain(named))
+	authConfig, err := dockerconfig.Load().GetAuthConfig(reference.Domain(named))
 	if err != nil {
 		return ""
 	}

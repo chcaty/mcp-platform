@@ -1,4 +1,4 @@
-package runtime
+package buildkitexec
 
 import (
 	"context"
@@ -39,8 +39,8 @@ func (c *buildkitConnection) Close() {
 // exited 0 while printing `Status: inactive` for an unreachable endpoint. The
 // gateway protocol has no such ambiguity — client.New never dials, and the
 // explicit Info round trip is what proves buildkitd is actually serving.
-func (e *buildkitBuildExecutor) Status(ctx context.Context) (BuildkitStatus, error) {
-	status := BuildkitStatus{Builder: e.builderName()}
+func (e *buildkitExecutor) Status(ctx context.Context) (Status, error) {
+	status := Status{Builder: e.builderName()}
 	connection, err := e.connect(ctx)
 	if err != nil {
 		status.Error = err.Error()
@@ -83,7 +83,7 @@ func buildkitDetail(endpoint string, info *bkclient.Info) string {
 }
 
 // connect opens the gateway client for the configured endpoint.
-func (e *buildkitBuildExecutor) connect(ctx context.Context) (*buildkitConnection, error) {
+func (e *buildkitExecutor) connect(ctx context.Context) (*buildkitConnection, error) {
 	if e.address != "" {
 		client, err := bkclient.New(ctx, e.address)
 		if err != nil {

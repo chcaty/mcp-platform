@@ -8,6 +8,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
+	"github.com/mcp-platform/manager/internal/buildkitexec"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/runtime"
@@ -15,12 +16,12 @@ import (
 
 // --- Build executor adapters ---------------------------------------------
 
-// buildExecutorAdapter adapts the docker/buildx executor in internal/runtime to
+// buildExecutorAdapter adapts the BuildKit executor to
 // the language-neutral build.Executor port.
 //
 // Repository builds use an independent snapshot pinned to the recorded commit.
 type buildExecutorAdapter struct {
-	executor runtime.BuildExecutor
+	executor buildkitexec.Executor
 	catalog  *catalog.Service
 	logger   *slog.Logger
 }
@@ -49,7 +50,7 @@ func (a buildExecutorAdapter) Build(ctx context.Context, input build.ExecutionIn
 		return build.ExecutionResult{}, err
 	}
 	defer cleanup()
-	result, err := a.executor.Build(ctx, runtime.BuildExecutionInput{
+	result, err := a.executor.Build(ctx, buildkitexec.Input{
 		ContextDir: contextDir,
 		Dockerfile: input.Dockerfile,
 		Image:      input.ImageRepository,
@@ -63,11 +64,11 @@ func (a buildExecutorAdapter) Build(ctx context.Context, input build.ExecutionIn
 	return build.ExecutionResult{Digest: result.Digest}, nil
 }
 
-// runtimeControlBuildExecutor adapts the docker/buildx executor to the Runtime
+// runtimeControlBuildExecutor adapts the BuildKit executor to the Runtime
 // Control protocol, whose build request is the JSON form of the TypeScript
 // BuildExecutionInput.
 type runtimeControlBuildExecutor struct {
-	executor runtime.BuildExecutor
+	executor buildkitexec.Executor
 	catalog  *catalog.Service
 	logger   *slog.Logger
 }
@@ -127,7 +128,7 @@ func (a runtimeControlBuildExecutor) Build(ctx context.Context, request map[stri
 		return nil, err
 	}
 	defer cleanup()
-	result, err := a.executor.Build(ctx, runtime.BuildExecutionInput{
+	result, err := a.executor.Build(ctx, buildkitexec.Input{
 		ContextDir: contextDir,
 		Dockerfile: input.Dockerfile,
 		Image:      input.ImageRepository,

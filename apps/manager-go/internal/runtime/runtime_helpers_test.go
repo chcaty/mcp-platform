@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/mcp-platform/contracts"
@@ -187,29 +186,13 @@ func TestReplaceRuntimeValues(t *testing.T) {
 	}
 }
 
-// TestBuildTags 已随构建执行器一起移到 build_executor_test.go（并补了空白 tag
+// TestBuildTags 已随构建执行器一起移到 buildkitexec/executor_test.go（并补了空白 tag
 // 的用例）。
-
-// TestParseDigest pins that the *last* digest in build output wins: buildx
-// prints intermediate digests before the pushed one.
-func TestParseDigest(t *testing.T) {
-	first := "sha256:" + strings.Repeat("a", 64)
-	last := "sha256:" + strings.Repeat("b", 64)
-	if got := parseDigest("writing image " + first + "\npushing manifest " + last + "\n"); got != last {
-		t.Fatalf("parseDigest() = %q, want %q", got, last)
-	}
-	if got := parseDigest("no digest here"); got != "" {
-		t.Fatalf("parseDigest() = %q, want empty", got)
-	}
-	if got := parseDigest("sha256:short"); got != "" {
-		t.Fatalf("parseDigest() = %q, want empty", got)
-	}
-}
 
 // TestBuildkitNodeStatuses / assertBuildkitReachable 已随 buildx 一起删除：
 // reachability 现在由 gateway 的 Info 往返证明，不再解析 `buildx inspect` 的
 // 文本（那段文本会打印 `Status: inactive` 却退出 0）。状态详情的构造与不可连接
-// 时的上报改由 build_executor_test.go 覆盖。
+// 时的上报改由 buildkitexec/executor_test.go 覆盖。
 
 // TestLineBufferAndWriter pins the bounded, non-blocking output capture.
 func TestLineBufferAndWriter(t *testing.T) {
@@ -235,7 +218,7 @@ func TestLineBufferAndWriter(t *testing.T) {
 }
 
 // TestBuildLogWriter 已随 dockerBuildExecutor 的 CLI 接缝删除：逐行转发与
-// String() 累积这两个断言移到了 build_executor_test.go 的 buildLogPump 用例。
+// String() 累积这两个断言移到了 buildkitexec/logs_test.go 的 buildLogPump 用例。
 
 // TestPodsFromPodItems pins the replica filtering: a Ready/Running Pod is
 // "ready", a terminating Pod with an IP is "draining", and a starting Pod is

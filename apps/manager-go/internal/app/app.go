@@ -12,6 +12,7 @@ import (
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/build"
+	"github.com/mcp-platform/manager/internal/buildkitexec"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
@@ -234,7 +235,7 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 			LogDirectory:    filepath.Join(config.DataDir, "deploy-logs"),
 		})
 
-		executor := runtime.NewBuildExecutor(runtime.BuildExecutorOptions{
+		executor := buildkitexec.New(buildkitexec.Options{
 			Builder: config.ImageBuilder,
 			// BUILDKIT_ADDRESS: the buildkitd endpoint. In Kubernetes the chart
 			// deploys buildkitd and points this at its Service; the executor speaks
