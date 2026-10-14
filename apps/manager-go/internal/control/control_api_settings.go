@@ -8,6 +8,7 @@ import (
 
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/sshkeys"
 )
 
 // --- Session, settings and inventory -------------------------------------
@@ -137,7 +138,7 @@ func (api *ControlAPI) apiSettingsSSHPublicKey(w http.ResponseWriter, r *http.Re
 			apiError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		publicKey, err := SSHPublicKeyLine(privateKey)
+		publicKey, err := sshkeys.SSHPublicKeyLine(privateKey)
 		if err != nil {
 			apiError(w, http.StatusBadRequest, err.Error())
 			return
@@ -153,7 +154,7 @@ func (api *ControlAPI) apiSettingsSSHPublicKey(w http.ResponseWriter, r *http.Re
 			apiError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		publicKey, err := SSHPublicKeyLine(privateKey)
+		publicKey, err := sshkeys.SSHPublicKeyLine(privateKey)
 		if err != nil {
 			apiError(w, http.StatusBadRequest, err.Error())
 			return

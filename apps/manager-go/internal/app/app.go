@@ -17,6 +17,7 @@ import (
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/server"
+	"github.com/mcp-platform/manager/internal/sshkeys"
 )
 
 // version is reported by the management API's health endpoint.
@@ -181,7 +182,7 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 		// only a mirror for ssh/git, so a repository's deploy key survives a lost
 		// or ephemeral data volume — the case where a Git host's pasted key would
 		// otherwise stop authenticating.
-		sshKeys := control.NewSSHKeyStore(control.SSHKeyStoreOptions{
+		sshKeys := sshkeys.NewSSHKeyStore(sshkeys.SSHKeyStoreOptions{
 			Root: config.SSHKeyDirectory,
 			DB:   state.Database,
 		})

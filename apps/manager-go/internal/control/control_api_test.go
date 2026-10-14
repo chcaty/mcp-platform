@@ -37,6 +37,7 @@ import (
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/sshkeys"
 )
 
 // --- fake Gateway --------------------------------------------------------
@@ -478,7 +479,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		Builds:         builds,
 		Pipelines:      pipelines,
 		Catalog:        catalogService,
-		SSHKeys:        NewSSHKeyStore(SSHKeyStoreOptions{Root: filepath.Join(dir, "ssh-keys")}),
+		SSHKeys:        sshkeys.NewSSHKeyStore(sshkeys.SSHKeyStoreOptions{Root: filepath.Join(dir, "ssh-keys")}),
 		Publications:   publications,
 		ServiceCatalog: serviceCatalog,
 		Conformance:    NewConformanceRunner(),
@@ -1462,11 +1463,16 @@ func TestSettingsSSHPublicKey(t *testing.T) {
 	}
 
 	// An explicit secretRef wins and is reported as unmanaged.
-	privateKey, err := sshKeyGeneratePEM()
+	operatorKeys := sshkeys.NewSSHKeyStore(sshkeys.SSHKeyStoreOptions{Root: t.TempDir()})
+	keyPath, err := operatorKeys.EnsurePrivateKeyPath(context.Background())
 	if err != nil {
 		t.Fatalf("generate key: %v", err)
 	}
-	t.Setenv("TEST_SSH_PRIVATE_KEY", privateKey)
+	privateKey, err := os.ReadFile(keyPath)
+	if err != nil {
+		t.Fatalf("read key: %v", err)
+	}
+	t.Setenv("TEST_SSH_PRIVATE_KEY", string(privateKey))
 	explicit := decodeObject(t, do(t, fixture.api, http.MethodPost, "/api/settings/ssh-public-key",
 		`{"secretRef":"env:TEST_SSH_PRIVATE_KEY"}`))
 	if explicit["managed"] != false || explicit["secretRef"] != "env:TEST_SSH_PRIVATE_KEY" {

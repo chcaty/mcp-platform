@@ -9,6 +9,7 @@ import (
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/sshkeys"
 )
 
 // PlaneOptions are the subsystems the control plane composes. Only Config and
@@ -24,7 +25,7 @@ type PlaneOptions struct {
 	// LocalSources hosts locally discovered source MCPs. Nil means this Manager
 	// does not supervise local services (the git hosting mode).
 	LocalSources   *LocalSourceHost
-	SSHKeys        *SSHKeyStore
+	SSHKeys        *sshkeys.SSHKeyStore
 	Publications   *ToolPublications
 	ServiceCatalog *ServiceCatalog
 	Conformance    *ConformanceRunner
@@ -85,7 +86,7 @@ func (p *ControlPlane) LocalSources() *LocalSourceHost { return p.options.LocalS
 func (p *ControlPlane) Catalog() *catalog.Service { return p.options.Catalog }
 
 // SSHKeys returns the deploy-key store, or nil.
-func (p *ControlPlane) SSHKeys() *SSHKeyStore { return p.options.SSHKeys }
+func (p *ControlPlane) SSHKeys() *sshkeys.SSHKeyStore { return p.options.SSHKeys }
 
 // Publications returns the tool-publication store, or nil.
 func (p *ControlPlane) Publications() *ToolPublications { return p.options.Publications }

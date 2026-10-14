@@ -1,4 +1,4 @@
-package control
+package sshkeys
 
 import (
 	"crypto/ed25519"
