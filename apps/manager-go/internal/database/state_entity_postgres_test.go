@@ -173,7 +173,8 @@ func TestManagerEntityPostgresStatementsAndRows(t *testing.T) {
 				t.Fatal(err)
 			}
 			assertManagerSQL(t, trace, 3, 1, 1)
-			fresh := NewPgDocStore(fixture.pool, store.tables, "", store.create, nil)
+			backend := store.backend.(*pgDocumentBackend[entityTestDoc])
+			fresh := NewPgDocStore(fixture.pool, backend.tables, "", backend.create, nil)
 			reloaded, err := fresh.Load(ctx)
 			if err != nil {
 				t.Fatal(err)

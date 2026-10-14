@@ -238,6 +238,31 @@ func TestSetCollectionEntitiesRoundTrips(t *testing.T) {
 	}
 }
 
+func TestCollectionEntitiesRejectsNonStringKeys(t *testing.T) {
+	type invalidDocument struct {
+		Items map[int]testItem
+	}
+	document := invalidDocument{Items: map[int]testItem{1: {Name: "A"}}}
+	if _, err := collectionEntities(&document, "Items"); err == nil {
+		t.Fatal("collection with non-string keys must be rejected")
+	}
+	if err := setCollectionEntities(&document, "Items", map[string]json.RawMessage{"1": json.RawMessage(`{"name":"A"}`)}); err == nil {
+		t.Fatal("loading into non-string map must return an error instead of panicking")
+	}
+}
+
+func TestCollectionEntitiesRejectsPrivateField(t *testing.T) {
+	document := struct {
+		items map[string]testItem
+	}{items: map[string]testItem{"a": {Name: "A"}}}
+	if _, err := collectionEntities(&document, "items"); err == nil {
+		t.Fatal("private collection field must return an error instead of panicking")
+	}
+	if err := setCollectionEntities(&document, "items", nil); err == nil {
+		t.Fatal("private collection field must not be mutated")
+	}
+}
+
 // ---------------------------------------------------------------------------
 // PgStateTable mapping
 // ---------------------------------------------------------------------------

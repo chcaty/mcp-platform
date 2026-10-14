@@ -2,12 +2,8 @@ package database
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
-	"os"
-	"path/filepath"
-	"reflect"
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -55,16 +51,15 @@ type DocStore[T any] struct {
 	writeMu   sync.Mutex
 	value     T
 	loaded    bool
-	create    func() T
 	normalize func(T) T
+	backend   documentBackend[T]
+}
 
-	// File backend.
-	path string
-
-	// PostgreSQL backend.
-	pool     *pgxpool.Pool
-	tables   []PgStateTable
-	seedFile string
+type documentBackend[T any] interface {
+	load(context.Context) (T, error)
+	persist(context.Context, T, T) error
+	validateCollection(string) error
+	persistEntity(context.Context, T, string, string, entityChange) error
 }
 
 // NewFileDocStore creates a JSON-file-backed document store.
@@ -72,7 +67,7 @@ func NewFileDocStore[T any](path string, createDefault func() T, normalize func(
 	if normalize == nil {
 		normalize = func(v T) T { return v }
 	}
-	return &DocStore[T]{path: path, create: createDefault, normalize: normalize}
+	return &DocStore[T]{backend: &fileDocumentBackend[T]{path: path, create: createDefault}, normalize: normalize}
 }
 
 // NewPgDocStore creates a PostgreSQL-backed document store. One row is written
@@ -82,7 +77,7 @@ func NewPgDocStore[T any](pool *pgxpool.Pool, tables []PgStateTable, seedFile st
 	if normalize == nil {
 		normalize = func(v T) T { return v }
 	}
-	return &DocStore[T]{pool: pool, tables: tables, seedFile: seedFile, create: createDefault, normalize: normalize}
+	return &DocStore[T]{backend: &pgDocumentBackend[T]{pool: pool, tables: tables, seedFile: seedFile, create: createDefault, normalize: normalize}, normalize: normalize}
 }
 
 // Load reads the document once.
@@ -107,19 +102,10 @@ func (s *DocStore[T]) Load(ctx context.Context) (T, error) {
 	}
 	s.mu.RUnlock()
 
-	var document T
-	if s.pool != nil {
-		loaded, err := s.loadFromPg(ctx)
-		if err != nil {
-			return document, err
-		}
-		document = loaded
-	} else {
-		loaded, err := s.loadFromFile()
-		if err != nil {
-			return document, err
-		}
-		document = loaded
+	document, err := s.backend.load(ctx)
+	if err != nil {
+		var zero T
+		return zero, err
 	}
 
 	normalized := s.normalize(document)
@@ -133,76 +119,6 @@ func (s *DocStore[T]) Load(ctx context.Context) (T, error) {
 	s.loaded = true
 	s.mu.Unlock()
 	return normalized, nil
-}
-
-func (s *DocStore[T]) loadFromFile() (T, error) {
-	var document T
-	if s.path == "" {
-		return s.create(), nil
-	}
-	data, err := os.ReadFile(s.path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return s.create(), nil
-		}
-		return document, err
-	}
-	if err := json.Unmarshal(data, &document); err != nil {
-		return document, err
-	}
-	return document, nil
-}
-
-func (s *DocStore[T]) loadFromPg(ctx context.Context) (T, error) {
-	document := s.create()
-	pointer := any(&document)
-	foundAnyRow := false
-
-	for _, table := range s.tables {
-		rows, err := s.pool.Query(ctx, fmt.Sprintf("SELECT id, payload FROM %s", table.Table))
-		if err != nil {
-			return document, fmt.Errorf("load %s: %w", table.Table, err)
-		}
-		entities := make(map[string]json.RawMessage)
-		for rows.Next() {
-			var id string
-			var payload []byte
-			if err := rows.Scan(&id, &payload); err != nil {
-				rows.Close()
-				return document, err
-			}
-			entities[id] = payload
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return document, err
-		}
-		if len(entities) > 0 {
-			foundAnyRow = true
-		}
-		if err := setCollectionEntities(pointer, table.MapKey, entities); err != nil {
-			return document, err
-		}
-	}
-
-	if !foundAnyRow && s.seedFile != "" {
-		// Legacy JSON file present but database empty: import once.
-		data, err := os.ReadFile(s.seedFile)
-		if err == nil {
-			var parsed T
-			if err := json.Unmarshal(data, &parsed); err != nil {
-				return document, err
-			}
-			normalized := s.normalize(parsed)
-			if err := s.persistDocument(ctx, any(&normalized), map[string]map[string]json.RawMessage{}); err != nil {
-				return document, err
-			}
-			return normalized, nil
-		} else if !os.IsNotExist(err) {
-			return document, fmt.Errorf("read legacy state seed %s: %w", s.seedFile, err)
-		}
-	}
-	return document, nil
 }
 
 // Get returns a deep copy of the current value. Load must have been called first.
@@ -277,146 +193,13 @@ func (s *DocStore[T]) Mutate(ctx context.Context, mutator func(*T) error) (T, er
 	if err := ctx.Err(); err != nil {
 		return zero, err
 	}
-	if s.pool != nil {
-		previous, err := s.collections(any(&current))
-		if err != nil {
-			return zero, err
-		}
-		if err := s.persistDocument(ctx, any(&published), previous); err != nil {
-			return zero, err
-		}
-	} else if err := s.writeFile(published); err != nil {
+	if err := s.backend.persist(ctx, current, published); err != nil {
 		return zero, err
 	}
 	s.mu.Lock()
 	s.value = published
 	s.mu.Unlock()
 	return snapshot, nil
-}
-
-func (s *DocStore[T]) writeFile(value T) error {
-	if s.path == "" {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return err
-	}
-	data = append(data, '\n')
-	temporary := fmt.Sprintf("%s.%d.tmp", s.path, os.Getpid())
-	if err := os.WriteFile(temporary, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(temporary, s.path)
-}
-
-// persistDocument upserts the entities whose value changed and deletes the ones
-// that disappeared, all in one transaction.
-func (s *DocStore[T]) persistDocument(ctx context.Context, document any, previous map[string]map[string]json.RawMessage) error {
-	after, err := s.collections(document)
-	if err != nil {
-		return err
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	for _, table := range s.tables {
-		before := previous[table.MapKey]
-		current := after[table.MapKey]
-		for id, payload := range current {
-			if existing, ok := before[id]; ok && string(existing) == string(payload) {
-				continue
-			}
-			if _, err := tx.Exec(ctx, fmt.Sprintf(
-				`INSERT INTO %s (id, payload, updated_at) VALUES ($1, $2, now())
-				 ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()`, table.Table),
-				id, payload); err != nil {
-				return err
-			}
-		}
-		for id := range before {
-			if _, ok := current[id]; ok {
-				continue
-			}
-			if _, err := tx.Exec(ctx, fmt.Sprintf("DELETE FROM %s WHERE id = $1", table.Table), id); err != nil {
-				return err
-			}
-		}
-	}
-	return tx.Commit(ctx)
-}
-
-func (s *DocStore[T]) collections(document any) (map[string]map[string]json.RawMessage, error) {
-	result := make(map[string]map[string]json.RawMessage, len(s.tables))
-	for _, table := range s.tables {
-		entities, err := collectionEntities(document, table.MapKey)
-		if err != nil {
-			return nil, err
-		}
-		result[table.MapKey] = entities
-	}
-	return result, nil
-}
-
-// --- reflection helpers ---
-
-func collectionEntities(document any, mapKey string) (map[string]json.RawMessage, error) {
-	value := reflect.ValueOf(document)
-	if value.Kind() == reflect.Pointer {
-		value = value.Elem()
-	}
-	if value.Kind() != reflect.Struct {
-		return nil, fmt.Errorf("document is not a struct")
-	}
-	field := value.FieldByName(mapKey)
-	if !field.IsValid() {
-		return nil, fmt.Errorf("document has no field %s", mapKey)
-	}
-	if field.Kind() != reflect.Map {
-		return nil, fmt.Errorf("field %s is not a map", mapKey)
-	}
-	result := make(map[string]json.RawMessage, field.Len())
-	iterator := field.MapRange()
-	for iterator.Next() {
-		raw, err := json.Marshal(iterator.Value().Interface())
-		if err != nil {
-			return nil, err
-		}
-		result[fmt.Sprint(iterator.Key().Interface())] = raw
-	}
-	return result, nil
-}
-
-func setCollectionEntities(document any, mapKey string, entities map[string]json.RawMessage) error {
-	value := reflect.ValueOf(document)
-	if value.Kind() != reflect.Pointer || value.Elem().Kind() != reflect.Struct {
-		return fmt.Errorf("document must be a pointer to struct")
-	}
-	field := value.Elem().FieldByName(mapKey)
-	if !field.IsValid() {
-		return fmt.Errorf("document has no field %s", mapKey)
-	}
-	if field.Kind() != reflect.Map {
-		return fmt.Errorf("field %s is not a map", mapKey)
-	}
-	if field.IsNil() {
-		field.Set(reflect.MakeMap(field.Type()))
-	}
-	elementType := field.Type().Elem()
-	for id, raw := range entities {
-		element := reflect.New(elementType)
-		if err := json.Unmarshal(raw, element.Interface()); err != nil {
-			return err
-		}
-		field.SetMapIndex(reflect.ValueOf(id), element.Elem())
-	}
-	return nil
 }
 
 func deepClone[T any](value T) (T, error) {
