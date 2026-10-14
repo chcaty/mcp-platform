@@ -1,4 +1,4 @@
-package control
+package mcpchecks
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/mcpclient"
 	"github.com/mcp-platform/mcpapps"
 	"github.com/mcp-platform/mcpconformance"
@@ -17,6 +18,12 @@ import (
 	"github.com/mcp-platform/mcptasks"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+// Gateway exposes only the SDK probe operations needed by the checks.
+type Gateway interface {
+	WithAppsSDKClient(context.Context, string, string, func(*mcp.ClientSession) (any, error)) (any, error)
+	ControlAuthorization() string
+}
 
 // ConformanceRunner runs read-only platform checks and the safe subset of
 // ported official server scenarios. It does not establish full conformance.
@@ -49,7 +56,7 @@ func (c *ConformanceRunner) Latest(serverID string) *contracts.McpConformanceRep
 	return &copy
 }
 
-func (c *ConformanceRunner) Run(ctx context.Context, snapshot ServerSnapshot, registry *Registry) contracts.McpConformanceReport {
+func (c *ConformanceRunner) Run(ctx context.Context, snapshot gatewaystate.ServerSnapshot, gateway Gateway) contracts.McpConformanceReport {
 	c.mu.Lock()
 	if existing, ok := c.running[snapshot.ID]; ok {
 		c.mu.Unlock()
@@ -64,7 +71,7 @@ func (c *ConformanceRunner) Run(ctx context.Context, snapshot ServerSnapshot, re
 	c.running[snapshot.ID] = state
 	c.mu.Unlock()
 
-	report := c.execute(ctx, snapshot, registry)
+	report := c.execute(ctx, snapshot, gateway)
 	c.mu.Lock()
 	state.report = report
 	c.reports[snapshot.ID] = report
@@ -74,9 +81,9 @@ func (c *ConformanceRunner) Run(ctx context.Context, snapshot ServerSnapshot, re
 	return report
 }
 
-func (c *ConformanceRunner) execute(ctx context.Context, snapshot ServerSnapshot, registry *Registry) contracts.McpConformanceReport {
+func (c *ConformanceRunner) execute(ctx context.Context, snapshot gatewaystate.ServerSnapshot, gateway Gateway) contracts.McpConformanceReport {
 	started := time.Now().UTC().Format(time.RFC3339)
-	if snapshot.Status != ServerConnected || snapshot.GatewayURL == "" || registry == nil {
+	if snapshot.Status != gatewaystate.ServerConnected || snapshot.GatewayURL == "" || gateway == nil {
 		return nativeUnavailableAt(snapshot.ID, started, "服务未连接或 Gateway MCP 地址不可用。")
 	}
 	runCtx, cancel := context.WithTimeout(ctx, conformanceTimeout())
@@ -85,7 +92,7 @@ func (c *ConformanceRunner) execute(ctx context.Context, snapshot ServerSnapshot
 	add := func(id, status, message string) {
 		checks = append(checks, map[string]string{"id": id, "status": status, "message": message})
 	}
-	_, err := registry.WithAppsSDKClient(runCtx, snapshot.ID, registry.ControlAuthorization(), func(session *mcp.ClientSession) (any, error) {
+	_, err := gateway.WithAppsSDKClient(runCtx, snapshot.ID, gateway.ControlAuthorization(), func(session *mcp.ClientSession) (any, error) {
 		if initialized := session.InitializeResult(); initialized == nil || initialized.ProtocolVersion == "" {
 			add("protocol", "fail", "MCP 协商未返回协议版本。")
 		} else {

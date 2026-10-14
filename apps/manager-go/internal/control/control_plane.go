@@ -7,6 +7,7 @@ import (
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
@@ -31,7 +32,7 @@ type PlaneOptions struct {
 	SSHKeys        *sshkeys.SSHKeyStore
 	Publications   *toolpublication.Store
 	ServiceCatalog *servicecatalog.Catalog
-	Conformance    *ConformanceRunner
+	Conformance    *mcpchecks.ConformanceRunner
 	LocalRuntime   *runtime.LocalRuntimeConfigStore
 	Gateway        *GatewayControl
 	Audit          *database.AuditStore
@@ -102,7 +103,7 @@ func (p *ControlPlane) ServiceCatalog() *servicecatalog.Catalog {
 }
 
 // Conformance returns the platform-native MCP check runner, or nil.
-func (p *ControlPlane) Conformance() *ConformanceRunner { return p.options.Conformance }
+func (p *ControlPlane) Conformance() *mcpchecks.ConformanceRunner { return p.options.Conformance }
 
 // LocalRuntime returns the local runtime configuration store, or nil.
 func (p *ControlPlane) LocalRuntime() *runtime.LocalRuntimeConfigStore { return p.options.LocalRuntime }

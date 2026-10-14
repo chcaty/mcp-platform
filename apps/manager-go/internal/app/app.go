@@ -16,6 +16,7 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/server"
@@ -268,7 +269,7 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 		planeOptions.Deployments = deployments
 		planeOptions.Builds = builds
 		planeOptions.Pipelines = pipelines
-		planeOptions.Conformance = control.NewConformanceRunner()
+		planeOptions.Conformance = mcpchecks.NewConformanceRunner()
 
 		runtimeControlOptions.Driver = driver
 		runtimeControlOptions.Builder = runtimeControlBuildExecutor{

@@ -35,6 +35,7 @@ import (
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
@@ -487,7 +488,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		SSHKeys:        sshkeys.NewSSHKeyStore(sshkeys.SSHKeyStoreOptions{Root: filepath.Join(dir, "ssh-keys")}),
 		Publications:   publications,
 		ServiceCatalog: serviceCatalog,
-		Conformance:    NewConformanceRunner(),
+		Conformance:    mcpchecks.NewConformanceRunner(),
 		LocalRuntime:   localRuntime,
 		LocalSources:   localSources,
 		Hosting:        gitHostingInfo(),
