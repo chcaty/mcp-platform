@@ -3,10 +3,13 @@ package control
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/database"
@@ -80,12 +83,12 @@ func TestManagementAuditCarriesTheAuthenticationRecord(t *testing.T) {
 	}
 }
 
-// TestHandlePipelineSettledReportsFailures pins the error contract: a failed
-// publish is returned so the pipeline manager can record it, rather than being
-// swallowed.
-func TestHandlePipelineSettledReportsFailures(t *testing.T) {
+// A failed pipeline still records its terminal status and error under the
+// system identity, even when no deployment was produced.
+func TestPipelineSettlementAuditsFailedPhase(t *testing.T) {
 	t.Parallel()
-	plane := NewControlPlane(PlaneOptions{Audit: database.NewFileAuditStore(filepath.Join(t.TempDir(), "audit.jsonl"))})
+	path := filepath.Join(t.TempDir(), "audit.jsonl")
+	plane := NewControlPlane(PlaneOptions{Audit: database.NewFileAuditStore(path)})
 
 	// A failed pipeline is recorded as not allowed and carries its error text.
 	if err := plane.HandlePipelineSettled(context.Background(), contracts.Pipeline{
@@ -93,5 +96,60 @@ func TestHandlePipelineSettledReportsFailures(t *testing.T) {
 		Error: "部署失败：port in use",
 	}, nil); err != nil {
 		t.Fatalf("HandlePipelineSettled: %v", err)
+	}
+	events := readAuditFile(t, path)
+	if len(events) != 1 || events[0].Allowed || events[0].Error != "部署失败：port in use" {
+		t.Fatalf("failed pipeline audit = %+v", events)
+	}
+}
+
+func TestPipelineSettlementReturnsAuditFailure(t *testing.T) {
+	plane := NewControlPlane(PlaneOptions{Audit: database.NewFileAuditStore("")})
+	err := plane.HandlePipelineSettled(context.Background(), seededPipeline(), nil)
+	if err == nil || !strings.Contains(err.Error(), "audit pipeline.finish") {
+		t.Fatalf("HandlePipelineSettled error = %v, want audit failure", err)
+	}
+}
+
+func TestPipelineSettlementRegistersHealthyDeployment(t *testing.T) {
+	gateway := newFakeGateway(t)
+	registry := NewRegistry(RegistryOptions{GatewayBaseURL: gateway.URL})
+	t.Cleanup(func() { _ = registry.CloseAll(context.Background()) })
+	plane := NewControlPlane(PlaneOptions{Registry: registry})
+	deployment := seededDeployment()
+
+	if err := plane.HandlePipelineSettled(context.Background(), seededPipeline(), &deployment); err != nil {
+		t.Fatalf("HandlePipelineSettled: %v", err)
+	}
+	snapshot, ok := registry.Get(deployment.ID)
+	if !ok {
+		t.Fatalf("pipeline settlement did not register %q", deployment.ID)
+	}
+	if snapshot.Status != ServerConnected {
+		t.Fatalf("registered server status = %q, want connected: %s", snapshot.Status, snapshot.Error)
+	}
+}
+
+func TestPipelineSettlementKeepsUnreachableDeploymentVisible(t *testing.T) {
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "route unavailable", http.StatusServiceUnavailable)
+	}))
+	defer gateway.Close()
+	registry := NewRegistry(RegistryOptions{GatewayBaseURL: gateway.URL})
+	defer func() { _ = registry.CloseAll(context.Background()) }()
+	plane := NewControlPlane(PlaneOptions{Registry: registry})
+	deployment := seededDeployment()
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := plane.HandlePipelineSettled(ctx, seededPipeline(), &deployment); err != nil {
+		t.Fatalf("HandlePipelineSettled: %v", err)
+	}
+	snapshot, ok := registry.Get(deployment.ID)
+	if !ok {
+		t.Fatalf("unreachable deployment %q disappeared from the registry", deployment.ID)
+	}
+	if snapshot.Status != ServerError || snapshot.Error == "" {
+		t.Fatalf("registered server = %+v, want a visible error snapshot", snapshot)
 	}
 }
