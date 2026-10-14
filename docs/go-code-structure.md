@@ -56,8 +56,10 @@ Tasks 的 schema 在 `go-mcp-tasks/internal/taskwire` 中，Apps 的 schema 在 
 - `control_api_inventory.go`：外部服务及服务目录查询、平台当前用户工具的独立模拟用户代理；该代理仍使用 Playground 凭据，不使用管理身份。
 - `control_api_server_auth.go`、`control_api_server_checks.go`：下游服务凭据管理，以及重载、检查和协议一致性诊断。
 - `control_api_server_runtime.go`：服务来源、容器日志和本地运行时配置。这批仅在原 control 包内搬移声明，路由、方法校验、能力限制和错误响应保持一致。
-- `control_api_plane.go` 保留配置投影与发布入口；`control_api_plane_deployments.go`、`control_api_plane_resources.go` 管理部署派生状态和资源校验，`control_api_plane_capabilities.go`、`control_api_plane_audit.go`、`control_api_plane_gateway.go` 分别管理能力门禁、身份审计及 Gateway 配置。
-- `gateway_registry.go` 负责 Registry 配置和通知；`gateway_registry_snapshots.go`、`gateway_registry_diagnostics.go`、`gateway_registry_lifecycle.go` 分别管理安全快照、协议诊断与连接生命周期，`gateway_registry_clients.go`、`gateway_registry_revision.go`、`gateway_registry_reconnect.go` 分别处理用户客户端、版本确认和重连。保留模拟用户凭据隔离及快照脱敏。
+- `control_api_plane.go` 保留 HTTP 所需的配置投影与发布适配；`control_api_plane_resources.go`、`control_api_plane_capabilities.go`、`control_api_plane_audit.go`、`control_api_plane_gateway.go` 分别处理资源校验、能力门禁、管理身份审计和 Gateway 配置。
+- `control_plane_deployment_sync.go`、`control_plane_pipeline.go` 负责部署服务注册、流水线完成后的路由发布和系统审计；后台流水线直接调用 `ControlPlane.HandlePipelineSettled`，不依赖 HTTP API。相关测试位于 `control_plane_pipeline_test.go`。
+- `control_api_fixture_test.go` 保存离线 Gateway 和部署 fixture；API 测试按账号、路由、响应契约、部署、设置和请求辅助函数分文件组织。
+- `internal/gatewayregistry/registry.go` 负责 Registry 状态和通知；`state.go`、`diagnostics.go`、`lifecycle.go` 分别管理快照类型、协议诊断与连接生命周期，`clients.go`、`revision.go`、`reconnect.go` 分别处理用户客户端、版本确认和重连。控制包的 `gateway_registry.go` 只保留类型别名和构造入口。
 - `runtime_control_server.go` 负责运行时控制服务入口；`runtime_control_operations.go`、`runtime_control_protocol.go`、`runtime_control_stream.go` 分别处理操作、协议校验和流式结果。
 - `tool_publications.go` 负责发布记录存储；`tool_publications_operations.go`、`tool_publications_resolution.go`、`tool_publications_validation.go`、`tool_publications_cloning.go` 分别处理修改、绑定和 MCP App 元数据解析、校验及复制。版本摘要与资源授权键保持一致。
 - `internal/runtime/deployment_manager.go`：部署管理器配置、状态读模型、端点解析和操作锁。
