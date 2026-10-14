@@ -14,6 +14,12 @@ import (
 	"golang.org/x/text/language"
 )
 
+// CanonicalJSON produces deterministic JSON for publication drift checks.
+// This must match the TypeScript canonicalJson in tool-publications.ts.
+func CanonicalJSON(v any) string {
+	return string(stableJSON(v))
+}
+
 // stableKeyCollator reproduces JavaScript's `a.localeCompare(b)`, which is what
 // the TypeScript `stableJson` uses to order object keys
 // (the removed packages/contracts/src/gateway-control.ts). localeCompare performs a
