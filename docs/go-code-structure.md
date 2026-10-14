@@ -1,6 +1,6 @@
-# Go 代码结构与重构边界
+# 项目代码结构与重构边界
 
-Go 是当前实现，TypeScript 旧实现仅作为外部行为参考。以下说明当前代码组织，不代表所有模块已经完成标准化。
+Go 是服务端当前实现，Console 使用 TypeScript。以下说明当前代码组织，不代表所有模块已经完成标准化。
 
 ## 目录层级
 
@@ -12,7 +12,7 @@ Go 是当前实现，TypeScript 旧实现仅作为外部行为参考。以下说
 | `examples/` | 可复制或独立运行的接入示例，包括 `platform-user/` 的 Python/TypeScript helper。 |
 | `docs/` | 需求、架构、接入和运维指南；快照、历史方案与基准记录分别归入 `changes/`、`archive/`、`benchmarks/`。 |
 
-Console 的 `src/components/` 仅放跨功能复用的界面组件；工具/资源结果展示归 `features/service-playground/`，仓库部署密钥和运行状态归 `features/settings/`。相关测试仍在 `apps/console/tests/`，按行为而非组件目录组织。
+Console 的 `src/components/` 仅放跨功能复用的界面组件；工具、资源和 Prompt 调试归 `features/service-playground/`，MCP App 的 iframe、Host 桥接与审查归 `features/mcp-app/`，仓库部署密钥和运行状态归 `features/settings/`。相关测试仍在 `apps/console/tests/`，按行为而非组件目录组织。
 
 `manager-go/internal/control`、`gateway-go/internal/node` 和 `go-mcp-conformance` 目前各有较多同包文件。移动 Go 文件到新目录会创建新包并改变可见性；后续只有在能定义明确的输入、输出和生命周期边界时才抽出子包。`catalog/gitrepo` 已是独立包，物化实现按写入、清理和状态标记分文件，不增加跨包接口。
 

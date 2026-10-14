@@ -6,7 +6,7 @@
 
 - [需求与发布验收](requirements.md)：功能范围、初始服务目标、待补充场景和发布记录模板。
 - [系统架构](architecture.md)：Console、Manager、Gateway 的职责、数据流、状态与密钥边界。
-- [Go 代码结构](go-code-structure.md)：模块职责与技术方案选型。
+- [项目代码结构](go-code-structure.md)：目录层级、模块职责与技术方案选型。
 
 ## MCP 接入
 
