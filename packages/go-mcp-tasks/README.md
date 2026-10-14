@@ -14,6 +14,6 @@ These functions validate observable wire shapes. They cannot prove that a task w
 
 `ValidateWire(generation, schemaName, value)` covers 26 V1 and 39 V2 SDK schemas from ext-tasks 0.2.2, commit `899c1bbc869567670093face3591b39c28ce3219`. Tests compare 2,009 official acceptance cases, including nested sampling/roots/elicitation shapes. `ContributeTaskFilter` and `ReadAcceptedTaskIDs` cover filter composition and acknowledgement reading, without owning a subscription lifecycle.
 
-The official requester session/controller, input routing, recovery and retention runtime, and V1 sampling/elicitation receiver are **not fully ported**. This package cannot yet be described as the complete official SDK rewritten in Go. See [the audit and API inventory](../../docs/go-code-structure.md#官方-sdk-对照审查).
+The official requester session/controller, input routing, recovery and retention runtime, and V1 sampling/elicitation receiver are **not fully ported**. This package cannot yet be described as the complete official SDK rewritten in Go. See [the audit and API inventory](../../docs/changes/mcp-sdk-review-2026-10-10.md).
 
 Tasks schemas and capability guards live in this module's `internal/taskwire`. Common schema execution is supplied by `go-mcp-protocol`. This SDK has no platform-contract dependency.

@@ -17,6 +17,7 @@ Tasks 的 schema 在 `go-mcp-tasks/internal/taskwire` 中，Apps 的 schema 在 
 `scripts/check-go.mjs` 检查 SDK 的完整模块依赖图，阻止直接或间接引入 `contracts`、`gateway`、`manager`。
 
 平台的 `AppResourceURIs` / `AppBaseURI` 处理旧元数据、资源路由和缓存 URI；它们与 Apps 契约检查承担不同职责，保留在 `go-contracts`。
+Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目录、仓库和清单分布在 `go-contracts/manager_*.go`；`CanonicalJSON` 与稳定序列化实现同在 `stable_json.go`。公开类型名和 JSON 字段保持不变。
 
 ## Manager
 
