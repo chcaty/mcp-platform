@@ -5,23 +5,21 @@ import {
   Tab, TabGroup, TabList, TabPanel, TabPanels, Transition, TransitionChild,
 } from "@headlessui/react";
 import {
-  Activity, AlertTriangle, Braces, Cable, CircleAlert, Code2, Database, ExternalLink,
-  FileCode2, Play, Plus,
+  Activity, AlertTriangle, Cable, CircleAlert, Code2, Database,
+  FileCode2, Plus,
   ShieldCheck, Sparkles,
 } from "lucide-react";
 import { appResourceUri, isAppOnlyTool } from "./mcp-capabilities";
 import { ServiceCatalogDetail, catalogDeletionGuidance } from "./features/service-catalog";
 import { ExternalServersDialog } from "./features/external-servers";
+import { ResourcePlaygroundPanel } from "./features/service-playground/resource-panel";
+import { ToolPlaygroundPanel } from "./features/service-playground/tool-panel";
 import { ToolDeclarationsView } from "./features/tool-declarations";
-import { cx, primaryTabClass, primaryTabCountClass, primaryTabListClass, SelectBox } from "./components/common";
+import { cx, primaryTabClass, primaryTabCountClass, primaryTabListClass } from "./components/common";
 import { EmptyState } from "./components/empty-state";
 import { SimulatedUserDialog } from "./components/auth-token-dialog";
 import { ConsoleSidebar, type ConsoleSection } from "./components/console-sidebar";
-import { SchemaArgumentsForm } from "./components/schema-arguments-form";
-import { ToolPicker } from "./components/tool-picker";
-import { ToolResultViewer } from "./components/tool-result-viewer";
 import { PromptsPanel } from "./components/prompts-panel";
-import { ResourceContentViewer } from "./components/resource-content-viewer";
 import { ServiceCheckPanel, ServiceConnectionView } from "./components/service-connection-view";
 import { RemoveServerPanel } from "./components/remove-server-panel";
 import { PageHeader } from "./components/page-header";
@@ -202,7 +200,6 @@ export default function App() {
   const serviceTabs = useMemo<ServiceTab[]>(() => hasMcpApp
     ? ["app", "tools", "resources", "prompts", "declarations", "connection"]
     : ["tools", "resources", "prompts", "declarations", "connection"], [hasMcpApp]);
-  const hasSchemaFields = Object.keys(schemaProperties(selectedTool).properties).length > 0;
   const selectedToolSchemaKey = JSON.stringify([selectedTool?.name, selectedTool?.inputSchema]);
   const toolRequests = useMemo(createSelectionRequests, []);
   const resourceRequests = useMemo(createSelectionRequests, []);
@@ -214,12 +211,6 @@ export default function App() {
   useEffect(() => { setToolBusy(false); setResult("等待调用工具…"); setToolDetailTab(0); }, [toolSelectionKey]);
   useEffect(() => { setResourceBusy(false); setResourceResult(undefined); }, [resourceSelectionKey]);
   useEffect(() => () => { toolRequests.invalidate(); resourceRequests.invalidate(); }, [toolRequests, resourceRequests]);
-  const parsedArguments = useMemo(() => {
-    try {
-      const value = JSON.parse(argumentsText);
-      return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-    } catch { return {}; }
-  }, [argumentsText]);
   const filteredRepos = useMemo(() => repos.filter((entry) =>
     `${entry.spec.id} ${entry.spec.displayName ?? ""} ${entry.spec.url}`.toLowerCase().includes(deferredRepoQuery.toLowerCase())), [deferredRepoQuery, repos]);
 
@@ -424,17 +415,17 @@ export default function App() {
             </TabList>
             <TabPanels className="lg:min-h-0 lg:flex-1 lg:overflow-hidden">
             {hasMcpApp && <TabPanel unmount={false} className={serviceTabPanelClass}><Suspense fallback={<div className="grid min-h-52 place-items-center rounded-card border border-border bg-surface text-sm text-muted">正在加载 MCP App Playground…</div>}><McpAppFrame ref={appFrameRef} key={`${selected.id}:${selectedAppTool?.name ?? "app"}`} resource={appResource} resourceError={appResourceError} server={selected} api={playgroundApi} tools={appTools} selectedTool={selectedAppTool} onSelect={(tool) => { void stopApp().then(() => setSelectedAppToolName(tool.name)); }} /></Suspense></TabPanel>}
-            <TabPanel className={serviceTabPanelClass}>{!tools.length ? <EmptyState icon={Code2} title="没有普通工具" text="该服务只提供 MCP App，或能力同步尚未完成。" /> : <div className="grid grid-cols-1 items-stretch gap-4 lg:h-full lg:min-h-0">
-              <TabGroup as="section" className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface p-0 shadow-card lg:static lg:max-h-none" selectedIndex={toolDetailTab} onChange={setToolDetailTab}>
-                <header className="flex items-start gap-3 border-b border-border p-5 max-md:flex-wrap max-sm:p-4"><span className="grid size-10 flex-none place-items-center rounded-ui bg-surface-muted text-copy"><Code2 size={18} /></span><div className="min-w-0 flex-1 [&>h2]:truncate [&>h2]:text-base [&>h2]:font-semibold [&>code]:mt-0.5 [&>code]:block [&>code]:truncate [&>code]:font-mono [&>code]:text-xs [&>code]:text-muted [&>p]:mt-1 [&>p]:max-w-[760px] [&>p]:text-[13px] [&>p]:leading-5 [&>p]:text-copy"><h2>{selectedTool?.title ?? selectedTool?.name ?? "工具调试"}</h2>{selectedTool?.title && <code>{selectedTool.name}</code>}<p>{selectedTool?.description ?? "该工具没有提供描述。"}</p></div><div className="flex min-w-fit flex-none items-center gap-2 max-md:w-full">{tools.length > 1 && <ToolPicker tools={tools} selectedName={selectedTool?.name} onSelect={setSelectedToolName} />}<button className="primary-button flex-none max-md:ml-auto" onClick={callTool} disabled={playgroundBusy}><Play size={15} fill="currentColor" />{toolBusy ? "调用中…" : "运行工具"}</button></div></header>
-                <TabList className="flex gap-1 border-b border-border px-6 py-2"><Tab className="inline-flex min-h-8 items-center gap-2 rounded-ui border-0 bg-transparent px-3 text-[13px] font-medium text-copy hover:bg-surface-subtle hover:text-ink data-selected:bg-surface-muted data-selected:text-ink [&>span]:text-xs [&>span]:text-muted">参数<span>{Object.keys(schemaProperties(selectedTool).properties).length}</span></Tab><Tab className="inline-flex min-h-8 items-center gap-2 rounded-ui border-0 bg-transparent px-3 text-[13px] font-medium text-copy hover:bg-surface-subtle hover:text-ink data-selected:bg-surface-muted data-selected:text-ink [&>span]:text-xs [&>span]:text-muted">响应</Tab></TabList>
-                <TabPanels className="min-h-0 flex-1">
-                  <TabPanel className="h-full overflow-auto p-6"><div className="mb-2 flex min-h-8 items-center gap-3 border-b border-border-subtle pb-2 text-xs font-medium text-copy [&>span]:mr-auto"><span>调用参数</span><div className="flex rounded-ui bg-surface-muted p-0.5 [&>button]:rounded-ui [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-2 [&>button]:py-1 [&>button]:text-xs [&>button]:text-copy [&>button.active]:bg-surface [&>button.active]:text-ink">{hasSchemaFields && <button className={argumentMode === "form" ? "active" : ""} onClick={() => selectArgumentMode("form")}>智能表单</button>}<button className={argumentMode === "json" ? "active" : ""} onClick={() => selectArgumentMode("json")}>原始 JSON</button></div>{argumentMode === "json" && <button className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-xs text-copy hover:text-accent" onClick={formatArguments}><Braces size={13} />格式化</button>}</div>{argumentMode === "form" && hasSchemaFields ? <SchemaArgumentsForm tool={selectedTool} fileInputs={selectedTool ? selected?.playground?.tools[selectedTool.name]?.fileInputs : undefined} value={parsedArguments} onChange={(value) => setArgumentsText(JSON.stringify(value, null, 2))} /> : <textarea className="min-h-52 w-full resize-y rounded-ui border border-border bg-surface-subtle p-4 font-mono text-xs leading-5 text-ink outline-none [tab-size:2]" aria-label="工具参数 JSON" spellCheck={false} value={argumentsText} onChange={(event) => setArgumentsText(event.target.value)} />}<div className="mt-3 flex items-center justify-between gap-2 [&>span]:font-mono [&>span]:text-xs [&>span]:text-muted"><span>{Object.keys(parsedArguments).length} 个参数 · {argumentsText.length} 字符</span></div></TabPanel>
-                  <TabPanel className="h-full overflow-auto p-6 max-sm:p-4"><ToolResultViewer result={result} /></TabPanel>
-                </TabPanels>
-              </TabGroup>
-            </div>}</TabPanel>
-            <TabPanel className={serviceTabPanelClass}>{!selected.resources.length ? <EmptyState icon={FileCode2} title="没有资源" text="该服务没有公开 Resource。" /> : <div className="grid min-h-0 grid-cols-[minmax(280px,0.75fr)_minmax(0,1.25fr)] items-start gap-4 max-lg:grid-cols-1"><section className="rounded-card border border-border bg-surface p-6 shadow-card max-sm:p-4"><div className="flex items-start justify-between gap-4 max-sm:flex-col"><div><span className="section-kicker">资源</span><h2 className="text-base font-semibold">读取资源</h2></div><SelectBox value={selectedResource} options={selected.resources} onChange={(resource) => { setSelectedResourceUri(resource.uri); setResourceResult(undefined); }} placeholder="选择资源" /></div><div className="mt-4 overflow-x-auto rounded-ui bg-surface-subtle px-3 py-2 font-mono text-xs leading-[18px] text-copy">{selectedResource?.uri}</div><p className="mt-3 text-[13px] leading-5 text-copy">{selectedResource?.description ?? "该资源没有提供说明。"}</p><div className="mt-2 text-xs text-muted">{selectedResource?.mimeType ?? "内容类型将在读取后识别"}</div><button className="primary-button mt-5" onClick={readResource} disabled={playgroundBusy}><ExternalLink size={16} />{resourceBusy ? "读取中…" : "读取资源"}</button></section><section className="min-h-[430px] rounded-card border border-border bg-surface p-6 shadow-card max-sm:p-4"><span className="section-kicker">内容</span><h2 className="mb-4 text-base font-semibold">资源预览</h2><ResourceContentViewer result={resourceResult} /></section></div>}</TabPanel>
+            <TabPanel className={serviceTabPanelClass}><ToolPlaygroundPanel
+              server={selected} tools={tools} selectedTool={selectedTool} onSelectTool={setSelectedToolName}
+              detailTab={toolDetailTab} onDetailTabChange={setToolDetailTab} onCallTool={() => void callTool()}
+              busy={playgroundBusy} toolBusy={toolBusy} argumentsText={argumentsText} onArgumentsChange={setArgumentsText}
+              argumentMode={argumentMode} onArgumentModeChange={selectArgumentMode} onFormatArguments={formatArguments} result={result}
+            /></TabPanel>
+            <TabPanel className={serviceTabPanelClass}><ResourcePlaygroundPanel
+              resources={selected.resources} selectedResource={selectedResource}
+              onSelectResource={(resource) => { setSelectedResourceUri(resource.uri); setResourceResult(undefined); }}
+              onReadResource={() => void readResource()} result={resourceResult} busy={playgroundBusy} resourceBusy={resourceBusy}
+            /></TabPanel>
             <TabPanel className={serviceTabPanelClass}><PromptsPanel serverId={selected.id} prompts={selected.prompts} api={playgroundApi} onError={setError} /></TabPanel>
             <TabPanel className={serviceTabPanelClass}><ToolDeclarationsView report={declarationReport} serviceCheck={<ServiceCheckPanel server={selected} api={api} />} /></TabPanel>
             <TabPanel className={serviceTabPanelClass}><ServiceConnectionView server={selected} api={api} platformMode={platformMode} authenticationType={downstreamAuthType} secretRef={downstreamSecretRef} header={downstreamHeader} busy={playgroundBusy} provenance={provenance} removeArmed={removeArmed} removing={removing} purgeStorage={purgeStorage} onPurgeStorageChange={setPurgeStorage} onAuthenticationTypeChange={setDownstreamAuthType} onSecretRefChange={setDownstreamSecretRef} onHeaderChange={setDownstreamHeader} onSaveAuthentication={() => void saveDownstreamAuthentication()} onRequestRemove={() => void loadProvenance(selected.id, true)} onConfirmRemove={() => void removeServer()} onCancelRemove={() => { setRemoveArmed(false); setPurgeStorage(false); }} /></TabPanel>
