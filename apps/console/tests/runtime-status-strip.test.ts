@@ -1,7 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { RuntimeStatusStrip } from "../src/components/runtime-status-strip";
+import { RuntimeStatusStrip } from "../src/features/settings/runtime-status-strip";
 import type { InfraStatus } from "../src/model";
 
 const infra: InfraStatus = {

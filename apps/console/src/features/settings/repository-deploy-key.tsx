@@ -1,5 +1,5 @@
 import { Copy, KeyRound } from "lucide-react";
-import type { RepositorySshKeyResult, SshPublicKeyResult } from "../model";
+import type { RepositorySshKeyResult, SshPublicKeyResult } from "../../model";
 
 /**
  * The SSH deploy key of the repository being registered.

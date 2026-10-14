@@ -2,7 +2,7 @@ import type { ReadResourceResult } from "@modelcontextprotocol/client";
 import { ExternalLink, FileCode2 } from "lucide-react";
 import { SelectBox } from "../../components/common";
 import { EmptyState } from "../../components/empty-state";
-import { ResourceContentViewer } from "../../components/resource-content-viewer";
+import { ResourceContentViewer } from "./resource-content-viewer";
 import type { Resource } from "../../model";
 
 type ResourcePlaygroundPanelProps = {

@@ -42,7 +42,7 @@ type Executor interface {
 //
 // It is the wire contract in the removed apps/manager/src/build/manager.ts and the Console
 // reads `status === "ok"` to decide between a green and a red indicator
-// (components/runtime-status-strip.tsx). An `available` boolean instead leaves
+// (features/settings/runtime-status-strip.tsx). An `available` boolean instead leaves
 // the strip showing a permanent "不可用" no matter how healthy the builder is.
 type BuildkitStatus struct {
 	// Builder is the builder instance used for image builds (IMAGE_BUILDER or

@@ -1,6 +1,6 @@
 import { Hammer, RefreshCw, Server } from "lucide-react";
-import type { InfraStatus } from "../model";
-import { cx } from "./common";
+import type { InfraStatus } from "../../model";
+import { cx } from "../../components/common";
 
 /**
  * Runtime status pinned above the Settings tabs: Gateway and BuildKit each get

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { RepositoryDeployKeyPanel } from "../src/components/repository-deploy-key";
+import { RepositoryDeployKeyPanel } from "../src/features/settings/repository-deploy-key";
 import { SettingsView } from "../src/features/settings";
 import type { PlatformMode, RepositorySshKeyResult, SshPublicKeyResult } from "../src/model";
 

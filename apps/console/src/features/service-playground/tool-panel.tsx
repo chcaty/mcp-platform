@@ -3,8 +3,8 @@ import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import { Braces, Code2, Play } from "lucide-react";
 import { EmptyState } from "../../components/empty-state";
 import { SchemaArgumentsForm } from "../../components/schema-arguments-form";
-import { ToolPicker } from "../../components/tool-picker";
-import { ToolResultViewer } from "../../components/tool-result-viewer";
+import { ToolPicker } from "./tool-picker";
+import { ToolResultViewer } from "./tool-result-viewer";
 import type { ServerSnapshot, Tool } from "../../model";
 import { schemaProperties } from "../../schema";
 
