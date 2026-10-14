@@ -37,8 +37,8 @@ it("ignores an old service response and polls without a busy flash or overlappin
   expect(pending).toHaveLength(1);
   await act(async () => root.render(React.createElement(Probe, { id: "new" })));
   expect(pending).toHaveLength(2);
-  await act(async () => pending[1]({ available: true, lines: ["new log"] }));
-  await act(async () => pending[0]({ available: true, lines: ["old log"] }));
+  await act(async () => pending[1]!({ available: true, lines: ["new log"] }));
+  await act(async () => pending[0]!({ available: true, lines: ["old log"] }));
   expect(state.logLines).toEqual(["new log"]);
 
   await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
@@ -46,6 +46,6 @@ it("ignores an old service response and polls without a busy flash or overlappin
   expect(state.logBusy).toBe(false);
   await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
   expect(pending).toHaveLength(3);
-  await act(async () => pending[2]({ available: true, lines: ["new log"] }));
+  await act(async () => pending[2]!({ available: true, lines: ["new log"] }));
   expect(state.logLines).toEqual(["new log"]);
 });
