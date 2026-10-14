@@ -32,6 +32,7 @@ Tasks 的 schema 在 `go-mcp-tasks/internal/taskwire` 中，Apps 的 schema 在 
 
 平台的 `AppResourceURIs` / `AppBaseURI` 处理旧元数据、资源路由和缓存 URI；它们与 Apps 契约检查承担不同职责，保留在 `go-contracts`。
 Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目录、仓库和清单分布在 `go-contracts/manager_*.go`；`CanonicalJSON` 与稳定序列化实现同在 `stable_json.go`。公开类型名和 JSON 字段保持不变。
+`go-contracts/identity` 的部门映射按解析与缓存、FastDB 查询/响应解码、配置校验分为 `department.go`、`department_query.go`、`department_config.go`；Gateway 继续通过同一个公开构造函数接入。
 
 ## Manager
 
@@ -77,6 +78,7 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - `runtime_control_server.go` 负责运行时控制服务入口；`runtime_control_operations.go`、`runtime_control_protocol.go`、`runtime_control_stream.go` 分别处理操作、协议校验和流式结果。
 - `internal/toolpublication/store.go` 负责发布记录存储；`operations.go`、`resolution.go`、`validation.go`、`cloning.go` 分别处理修改、绑定和 MCP App 元数据解析、校验及复制。
 - `internal/runtime/deployment_manager.go`：部署管理器配置、状态读模型、端点解析和操作锁。
+- 部署管理测试按公共夹具、部署操作、环境覆盖、Pod 观察、恢复和仓库同步分文件；测试仍在 runtime 包内，不额外暴露生产接口。
 - `deployment_operations.go`、`deployment_removal.go`：部署/重试/回滚与停止/删除；驱动失败和持久化错误保持原有处理语义。
 - `deployment_recovery.go`、`deployment_reconcile.go`：启动恢复、状态协调和副本刷新；恢复并发上限、刷新节流与拓扑比较规则保持一致。
 - `deployment_spec.go`、`deployment_logs.go`：资源/环境覆盖、密钥解析、配置摘要及部署日志。
