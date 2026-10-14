@@ -18,6 +18,7 @@ import { HistoryPagination } from "./history-pagination";
 import { McpPublishDialog } from "./mcp-publish-dialog";
 import { McpWorkspace } from "./mcp-workspace";
 import { RepositorySpecDialog } from "./repository-spec-dialog";
+import { repositorySyncNotice, type RepositorySyncNotice } from "./repository-sync";
 import { sourceRevisionState } from "./source-revision";
 import { TaskDialog, type WatchTask } from "./task-dialog";
 import { BUILD_PAGE_SIZE, DEPLOYMENT_PAGE_SIZE, useRepositoryRuntime } from "./use-repository-runtime";
@@ -58,10 +59,12 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   const [syncing, setSyncing] = useState(false);
   const [specOpen, setSpecOpen] = useState(false);
   const [task, setTask] = useState<WatchTask>();
-  const [syncNotice, setSyncNotice] = useState<{ tone: "success" | "warning"; text: string }>();
+  const [syncNotice, setSyncNotice] = useState<RepositorySyncNotice>();
   // Bumped on every (re)start so TaskDialog remounts and re-polls a retried run
   // even when it watches the same instance id.
   const [taskSeq, setTaskSeq] = useState(0);
+  const operationVersion = useRef(0);
+  const deploymentRequest = useRef(0);
 
   const selected = repos.find((entry) => entry.spec.id === repoId);
 
@@ -141,6 +144,12 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   // Switching repositories (or losing the selected MCP from the scan) must not
   // leave a publish dialog pointing at another repository's service.
   useEffect(() => {
+    operationVersion.current += 1;
+    deploymentRequest.current += 1;
+    setTask(undefined);
+    setBusy(false);
+    setSyncing(false);
+    setError(undefined);
     setPublishOpen(false);
     setPublishLoading(false);
     return () => {
@@ -153,67 +162,44 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
   }, [publishOpen, repoMcps, selectedMcpId]);
 
   const withError = async (action: () => Promise<void>) => {
+    const version = operationVersion.current;
     setBusy(true); setError(undefined);
     try { await action(); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
-    finally { setBusy(false); }
+    catch (reason) { if (version === operationVersion.current) setError(reason instanceof Error ? reason.message : String(reason)); }
+    finally { if (version === operationVersion.current) setBusy(false); }
   };
 
   const sync = async (id: string) => {
+    const version = operationVersion.current;
     setSyncing(true);
     try {
       await withError(async () => {
-        const previousCommit = selected?.checkout?.commit;
         const next = await api<RepositoryView>(`/api/repositories/${encodeURIComponent(id)}/sync`, { method: "POST" });
         await onReposChanged();
-        if (next.checkout?.error) {
-          setSyncNotice({ tone: "warning", text: `检查失败：${next.checkout.error}` });
-        } else if (!next.checkout?.commit) {
-          setSyncNotice({ tone: "warning", text: "未能确认远端源码版本。" });
-        } else if (previousCommit && previousCommit !== next.checkout.commit) {
-          const previousMcps = new Map((selected?.checkout?.mcps ?? []).map((mcp) => [mcp.id, mcp]));
-          const nextIds = new Set(next.checkout.mcps.map((mcp) => mcp.id));
-          const changed = next.checkout.mcps.filter((mcp) => {
-            const previous = previousMcps.get(mcp.id);
-            return !previous || Boolean(previous.sourceRevision && mcp.sourceRevision && previous.sourceRevision !== mcp.sourceRevision);
-          });
-          const removed = [...previousMcps.keys()].filter((id) => !nextIds.has(id));
-          const unknown = next.checkout.mcps.some((mcp) => {
-            const previous = previousMcps.get(mcp.id);
-            return Boolean(previous && (!previous.sourceRevision || !mcp.sourceRevision));
-          });
-          if (changed.length || removed.length) {
-            const parts = [changed.length && `${changed.length} 个 MCP 源码有变化`, removed.length && `${removed.length} 个 MCP 已移除`].filter(Boolean).join("，");
-            setSyncNotice({ tone: "warning", text: `${parts}（${next.checkout.commit.slice(0, 12)}）。` });
-          } else if (unknown) {
-            setSyncNotice({ tone: "warning", text: `仓库已更新至 ${next.checkout.commit.slice(0, 12)}；旧记录没有 MCP 源码指纹，请按需确认一次构建。` });
-          } else {
-            setSyncNotice({ tone: "success", text: `仓库有新提交 ${next.checkout.commit.slice(0, 12)}，当前 MCP 的构建内容没有变化。` });
-          }
-        } else {
-          setSyncNotice({ tone: "success", text: `已是最新版本 ${next.checkout.commit.slice(0, 12)}。` });
-        }
+        if (version === operationVersion.current) setSyncNotice(repositorySyncNotice(selected, next));
       });
     } finally {
-      setSyncing(false);
+      if (version === operationVersion.current) setSyncing(false);
     }
   };
 
   const fail = apiErrorMessage;
-  const deploymentRequest = useRef(0);
 
   // The synchronous POST owns completion. GET can still expose the previous
   // run during Git sync, so every deploy/rollback/retry carries its own gate.
   const startDeployment = (id: string, title: string, path: string, options: RequestInit = {}) => {
     const request = ++deploymentRequest.current;
+    const version = operationVersion.current;
     setBusy(true); setError(undefined);
     const completion = api<Deployment>(path, { ...options, method: "POST" });
     setTask(createDeploymentWatch(id, title, completion));
     void completion.catch((reason) => {
-      if (request === deploymentRequest.current) setError(fail(reason));
+      if (request === deploymentRequest.current && version === operationVersion.current) setError(fail(reason));
     }).finally(() => {
-      if (request === deploymentRequest.current) setBusy(false);
-      void loadRuntime();
+      if (request === deploymentRequest.current && version === operationVersion.current) {
+        setBusy(false);
+        void loadRuntime();
+      }
     });
   };
 
@@ -231,10 +217,11 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
     // Validation passed: hand the screen over to the live log dialog.
     setPublishOpen(false);
     setBusy(true); setError(undefined);
+    const version = operationVersion.current;
     void api<BuildJob>("/api/builds", { method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id }) })
-      .then((job) => setTask({ kind: "build", id: job.id, title: `构建 ${selectedMcp.displayName ?? selectedMcp.id}` }))
-      .catch((reason) => setError(fail(reason)))
-      .finally(() => { setBusy(false); void loadRuntime(); });
+      .then((job) => { if (version === operationVersion.current) setTask({ kind: "build", id: job.id, title: `构建 ${selectedMcp.displayName ?? selectedMcp.id}` }); })
+      .catch((reason) => { if (version === operationVersion.current) setError(fail(reason)); })
+      .finally(() => { if (version === operationVersion.current) { setBusy(false); void loadRuntime(); } });
   };
 
   const deployMcp = () => {
@@ -257,11 +244,12 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
     if (invalidSizes) { setError(invalidSizes); return; }
     setPublishOpen(false);
     setBusy(true); setError(undefined);
+    const version = operationVersion.current;
     void api<Pipeline>("/api/pipelines", {
       method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id, ...options.overrides }),
-    }).then((pipeline) => setTask({ kind: "pipeline", id: pipeline.id, title: `一键部署 ${selectedMcp.displayName ?? selectedMcp.id}` }))
-      .catch((reason) => setError(fail(reason)))
-      .finally(() => { setBusy(false); void loadRuntime(); });
+    }).then((pipeline) => { if (version === operationVersion.current) setTask({ kind: "pipeline", id: pipeline.id, title: `一键部署 ${selectedMcp.displayName ?? selectedMcp.id}` }); })
+      .catch((reason) => { if (version === operationVersion.current) setError(fail(reason)); })
+      .finally(() => { if (version === operationVersion.current) { setBusy(false); void loadRuntime(); } });
   };
 
   /** Deploy a successfully built image directly from its build record. */
@@ -298,6 +286,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
       return;
     }
     setBusy(true); setError(undefined);
+    const version = operationVersion.current;
     const run = async (): Promise<WatchTask> => {
       if (task.kind === "build") {
         const job = await api<BuildJob>(`/api/builds/${encodeURIComponent(task.id)}/retry`, { method: "POST" });
@@ -307,22 +296,24 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
       return { kind: "pipeline", id: pipeline.id, title: task.title };
     };
     run()
-      .then((next) => { setTask(next); setTaskSeq((seq) => seq + 1); void loadRuntime(); })
-      .catch((reason) => { setError(fail(reason)); })
-      .finally(() => { setBusy(false); });
+      .then((next) => { if (version === operationVersion.current) { setTask(next); setTaskSeq((seq) => seq + 1); void loadRuntime(); } })
+      .catch((reason) => { if (version === operationVersion.current) setError(fail(reason)); })
+      .finally(() => { if (version === operationVersion.current) setBusy(false); });
   };
 
   /** Retry a failed build record: a new build job reuses the warm BuildKit cache. */
   const retryBuild = (job: BuildJob) => {
     setBusy(true); setError(undefined);
+    const version = operationVersion.current;
     void api<BuildJob>(`/api/builds/${encodeURIComponent(job.id)}/retry`, { method: "POST" })
       .then((next) => {
+        if (version !== operationVersion.current) return;
         setTask({ kind: "build", id: next.id, title: `重新构建 ${job.mcpId}` });
         setTaskSeq((seq) => seq + 1);
         void loadRuntime();
       })
-      .catch((reason) => { setError(fail(reason)); })
-      .finally(() => { setBusy(false); });
+      .catch((reason) => { if (version === operationVersion.current) setError(fail(reason)); })
+      .finally(() => { if (version === operationVersion.current) setBusy(false); });
   };
 
   /** Retry a failed deployment from where it stopped (container kept if it runs the same image). */
