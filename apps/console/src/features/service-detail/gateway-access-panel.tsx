@@ -1,7 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { ServerProvenance } from "../model";
-import { cx } from "./common";
+import type { ServerProvenance } from "../../model";
+import { cx } from "../../components/common";
 
 export function gatewayServiceUrl(publicBaseUrl: string, serverId: string): string {
   return `${publicBaseUrl.replace(/\/+$/, "")}/mcp/${encodeURIComponent(serverId)}`;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Settings2 } from "lucide-react";
-import type { ApiClient, DeploymentEnvOverrides, LocalRuntimeConfig, ServerSnapshot } from "../model";
-import { FormDialog } from "./form-dialog";
+import type { ApiClient, DeploymentEnvOverrides, LocalRuntimeConfig, ServerSnapshot } from "../../model";
+import { FormDialog } from "../../components/form-dialog";
 
 export function LocalRuntimeConfigDialog({ open, server, api, onClose }: {
   open: boolean;

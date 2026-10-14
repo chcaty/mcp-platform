@@ -3,7 +3,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ApiClient } from "../src/model";
-import { useRuntimeLogs } from "../src/components/runtime-logs";
+import { useRuntimeLogs } from "../src/features/service-detail/runtime-logs";
 
 let root: Root;
 let host: HTMLDivElement;

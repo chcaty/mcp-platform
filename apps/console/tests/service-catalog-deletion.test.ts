@@ -1,7 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { RemoveServerPanel } from "../src/components/remove-server-panel";
+import { RemoveServerPanel } from "../src/features/service-detail/remove-server-panel";
 import { catalogDeletionGuidance } from "../src/features/service-catalog";
 import type { ServerProvenance, ServiceCatalogEntry, ServiceCatalogOrigin } from "../src/model";
 

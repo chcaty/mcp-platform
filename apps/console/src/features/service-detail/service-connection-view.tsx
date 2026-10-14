@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, KeyRound, RefreshCw, XCircle } from "lucide-react";
-import type { ApiClient, McpServiceCheckReport, PlatformMode, ServerProvenance, ServerSnapshot } from "../model";
-import { CATALOG_OBSERVED_LABEL, CATALOG_ORIGIN_LABEL } from "../features/service-catalog";
-import { SelectControl } from "./common";
+import type { ApiClient, McpServiceCheckReport, PlatformMode, ServerProvenance, ServerSnapshot } from "../../model";
+import { CATALOG_OBSERVED_LABEL, CATALOG_ORIGIN_LABEL } from "../service-catalog";
+import { SelectControl } from "../../components/common";
 import { GatewayAccessPanel } from "./gateway-access-panel";
-import { FormDialog } from "./form-dialog";
+import { FormDialog } from "../../components/form-dialog";
 import { RemoveServerPanel } from "./remove-server-panel";
 import { RUNTIME_STATE_LABELS, RuntimeInstancePanel } from "./runtime-instance-panel";
 

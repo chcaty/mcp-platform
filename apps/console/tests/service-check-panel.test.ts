@@ -2,7 +2,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ServiceCheckPanel } from "../src/components/service-connection-view";
+import { ServiceCheckPanel } from "../src/features/service-detail/service-connection-view";
 import type { ApiClient, McpServiceCheckReport, ServerSnapshot } from "../src/model";
 
 function deferred<T>() {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ApiClient } from "../model";
-import { retainUnchangedValue } from "../polling-state";
+import type { ApiClient } from "../../model";
+import { retainUnchangedValue } from "../../polling-state";
 
 type RuntimeLogResponse = {
   available: boolean;

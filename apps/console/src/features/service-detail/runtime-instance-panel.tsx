@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Check, Container, Copy, RefreshCw, ScrollText, Settings2 } from "lucide-react";
-import type { ApiClient, ServerProvenance, ServerSnapshot } from "../model";
+import type { ApiClient, ServerProvenance, ServerSnapshot } from "../../model";
 import { LocalRuntimeConfigDialog } from "./local-runtime-config-dialog";
-import { LogDialog } from "./log-dialog";
+import { LogDialog } from "../../components/log-dialog";
 import { useRuntimeLogs } from "./runtime-logs";
 
 export const RUNTIME_STATE_LABELS: Record<string, string> = {

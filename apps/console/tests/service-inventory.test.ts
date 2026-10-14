@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "../src/api";
 import type { ServiceCatalogEntry } from "../src/model";
-import { useServiceInventory } from "../src/service-inventory";
+import { useServiceInventory } from "../src/features/service-catalog/inventory";
 
 let root: Root;
 let host: HTMLDivElement;
