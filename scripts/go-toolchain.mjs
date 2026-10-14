@@ -15,6 +15,7 @@
 // step silently switches or downloads a different Go release. An explicitly
 // selected GO_BIN remains authoritative.
 
+import { constants } from "node:fs";
 import { access, readFile, readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -73,6 +74,16 @@ async function exists(path) {
   }
 }
 
+async function writable(path) {
+  if (!path) return false;
+  try {
+    await access(path, constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Orders `.go-sdk` directory names by version rather than by string: a plain
  * sort puts `go1.9` after `go1.26` and `go1.26.10` before `go1.26.9`.
@@ -108,13 +119,17 @@ export function compareToolchainNames(left, right) {
  * @returns {Promise<{ go: string, gofmt: string, env: NodeJS.ProcessEnv }>}
  */
 export async function resolveToolchain({ root, env = process.env } = {}) {
-  // A read-only or missing HOME makes Go's default cache unusable, so keep the
-  // caches inside the checkout unless the caller chose its own.
-  const envWithDefaults = {
-    ...env,
+  // Let Go use the native home cache when it is writable. On WSL a checkout on
+  // /mnt/c is much slower for the thousands of small compiler/cache files.
+  // Keep the checkout fallback for restricted or missing home directories.
+  const fallbackCache = await writable(env.HOME ?? env.USERPROFILE) ? {} : {
     GOCACHE: env.GOCACHE ?? join(root, ".go-cache", "build"),
     GOMODCACHE: env.GOMODCACHE ?? join(root, ".go-cache", "mod"),
     GOPATH: env.GOPATH ?? join(root, ".go-cache", "gopath"),
+  };
+  const envWithDefaults = {
+    ...env,
+    ...fallbackCache,
     GOTOOLCHAIN: env.GOTOOLCHAIN ?? "local",
   };
 
