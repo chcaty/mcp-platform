@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
-import { ArrowRight, Cloud, FolderCog, GitBranch, Plus, RefreshCw } from "lucide-react";
+import { ArrowRight, Cloud, FolderCog, GitBranch, Plus, RefreshCw, UsersRound } from "lucide-react";
 import { useApi } from "../../api";
-import { cx, primaryTabClass, primaryTabListClass, SelectControl, ToggleField } from "../../components/common";
+import { primaryTabClass, primaryTabListClass, SelectControl, ToggleField } from "../../components/common";
 import { FormDialog } from "../../components/form-dialog";
 import { EntityCard } from "../../components/entity-card";
 import { EmptyState } from "../../components/empty-state";
@@ -15,6 +15,8 @@ import { ExternalServersPanel } from "../external-servers";
 import type { PlatformMode, RepositorySpec, RepositoryView } from "../../model";
 import { useInfrastructureStatus } from "./infrastructure-status";
 import { REPOSITORY_ID_PATTERN, useRepositoryKeys } from "./repository-keys";
+
+const AccountsView = lazy(() => import("../accounts").then((module) => ({ default: module.AccountsView })));
 
 const emptySpec = (): RepositorySpec => ({
   id: "", url: "", auth: "ssh-key", ref: "main", enabled: true,
@@ -157,12 +159,13 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
       onRefresh={() => void loadInfra(true)}
     />}
     <TabGroup className="flex min-h-0 flex-1 flex-col">
-      <div className={cx("mb-4 flex flex-none items-center gap-3 max-sm:items-stretch", !repositoryEnabled && "sr-only")}>
+      <div className="mb-4 flex flex-none items-center gap-3 max-sm:items-stretch">
         <TabList className={`min-w-0 flex-1 ${primaryTabListClass}`} aria-label="平台设置分类">
           <Tab className={primaryTabClass}><Cloud size={15} />服务接入</Tab>
           {repositoryEnabled && <Tab className={primaryTabClass}><GitBranch size={15} />Git 仓库</Tab>}
+          <Tab className={primaryTabClass}><UsersRound size={15} />账号与权限</Tab>
         </TabList>
-        <span className="inline-flex min-h-9 flex-none items-center self-center rounded-control border border-border bg-surface px-3 text-xs font-medium text-accent shadow-sm max-sm:hidden">镜像部署模式</span>
+        <span className="inline-flex min-h-9 flex-none items-center self-center rounded-control border border-border bg-surface px-3 text-xs font-medium text-accent shadow-sm max-sm:hidden">{platformMode.mode === "git" ? "镜像部署模式" : "本地托管模式"}</span>
       </div>
       <TabPanels className="min-h-0 flex-1">
       <TabPanel className="h-full overflow-auto pb-1 outline-none">
@@ -251,6 +254,11 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
       ))}
     </section>}
     </TabPanel></>}
+    <TabPanel className="h-full overflow-auto pb-1 outline-none">
+      <Suspense fallback={<div className="grid min-h-52 place-items-center rounded-card border border-border bg-surface text-sm text-muted">正在加载账号管理…</div>}>
+        <AccountsView api={api} />
+      </Suspense>
+    </TabPanel>
     </TabPanels>
     </TabGroup>
     </>}

@@ -36,5 +36,8 @@ describe("management and Playground identities", () => {
     expect(html).toContain("Playground 模拟用户");
     expect(html).toContain("simulated-alice");
     expect(html).toContain("不影响平台账号权限");
+    const navigation = html.match(/<nav\b[^>]*>(.*?)<\/nav>/)?.[1];
+    expect(navigation).toContain("设置");
+    expect(navigation).not.toContain("账号");
   });
 });

@@ -28,7 +28,7 @@ function parseMCPIDs(value: string): string[] {
 }
 
 export function AccountsView({ api }: { api: ApiClient }) {
-  const { account: current, logout } = usePlatformAuth();
+  const { account: current } = usePlatformAuth();
   const [items, setItems] = useState<PlatformAccount[]>([]);
   const [draft, setDraft] = useState<AccountDraft>(emptyDraft());
   const [editingId, setEditingId] = useState<string>();
@@ -102,9 +102,9 @@ export function AccountsView({ api }: { api: ApiClient }) {
     } finally { setBusy(false); setPendingDelete(undefined); }
   };
 
-  return <div className="space-y-5 overflow-auto pb-1">
+  return <div className="space-y-5 pb-1">
     {error && <InlineNotice tone="danger">{error}</InlineNotice>}
-    <PageIntro title="平台账号" description="用于登录 Console 和控制管理权限。项目账号只可管理分配的 MCP；它不会作为 Playground 或 MCP 调用用户。" actions={<button className="secondary-button" onClick={() => void logout()}>退出 {current.username}</button>} />
+    <PageIntro title="账号与权限" description="管理 Console 登录账号及项目账号可访问的 MCP。这里的身份不用于 Playground 或 MCP 调用。" />
     <section className="panel">
       <SectionHeading title="账号列表" aside={<span className="text-xs text-muted">共 {items.length} 个</span>} />
       <div className="mt-4 divide-y divide-border-subtle">

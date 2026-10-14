@@ -358,6 +358,7 @@ npm/Python SDK；平台自身也没有对外发布的共享包，下游项目请
 Console 和 Manager 管理 API 使用平台自有账号体系。首次打开 Console 时创建管理员，后续通过
 Manager Session Cookie 登录。管理员可管理全部 MCP 和平台账号；项目账号只能查看和操作其
 `mcpIds` 中分配的 MCP。该账号体系独立于 Keycloak，不会被注入下游 MCP，也不能充当 MCP 调用者。
+管理员在 Console「设置 → 账号与权限」中创建账号并分配 MCP；当前登录账号和退出入口位于侧栏底部。
 
 Console 中单独配置的 **Playground 模拟用户** JWT 只用于工具、资源、Prompt、MCP App Playground
 以及 `platform_get_current_user` 调试，不参与服务列表、仓库、设置、部署等平台管理操作。清空该 JWT
