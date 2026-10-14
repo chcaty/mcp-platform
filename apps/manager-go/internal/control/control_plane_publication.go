@@ -7,7 +7,19 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/toolpublication"
 )
+
+// publicationSource exposes only the registry state needed to resolve a draft.
+func (p *ControlPlane) publicationSource(id string) (*toolpublication.SourceSnapshot, bool) {
+	snapshot, ok := p.GetServerRaw(id)
+	if !ok || snapshot == nil {
+		return nil, false
+	}
+	return &toolpublication.SourceSnapshot{
+		ID: snapshot.ID, Connected: snapshot.Status == ServerConnected, Tools: snapshot.Tools,
+	}, true
+}
 
 // --- Routes --------------------------------------------------------------
 

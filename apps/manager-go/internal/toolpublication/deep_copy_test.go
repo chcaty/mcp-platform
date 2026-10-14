@@ -1,4 +1,4 @@
-package control
+package toolpublication
 
 import (
 	"context"
@@ -15,16 +15,16 @@ import (
 // stricter than the real store: it is what makes a missing copy in the projection
 // observable.
 type staticPublicationStore struct {
-	document PublicationsDocument
+	document Document
 }
 
-func (s staticPublicationStore) Load(context.Context) (PublicationsDocument, error) {
+func (s staticPublicationStore) Load(context.Context) (Document, error) {
 	return s.document, nil
 }
 
-func (s staticPublicationStore) Get() PublicationsDocument { return s.document }
+func (s staticPublicationStore) Get() Document { return s.document }
 
-func (s staticPublicationStore) Mutate(context.Context, func(*PublicationsDocument) error) (PublicationsDocument, error) {
+func (s staticPublicationStore) Mutate(context.Context, func(*Document) error) (Document, error) {
 	return s.document, nil
 }
 
@@ -41,7 +41,7 @@ func TestActiveRoutesDeepCopiesDescriptors(t *testing.T) {
 		"name":        "export_excel",
 		"inputSchema": map[string]any{"type": "object"},
 	}
-	document := PublicationsDocument{Version: 1, Publications: map[string]contracts.ToolPublication{
+	document := Document{Version: 1, Publications: map[string]contracts.ToolPublication{
 		"report-tools": {
 			ID: "report-tools", DisplayName: "Report tools", Enabled: true,
 			ActiveRevision: &contracts.ToolPublicationRevision{
@@ -55,7 +55,7 @@ func TestActiveRoutesDeepCopiesDescriptors(t *testing.T) {
 			},
 		},
 	}}
-	publications := NewToolPublications(staticPublicationStore{document: document})
+	publications := New(staticPublicationStore{document: document})
 
 	routes := publications.ActiveRoutes()
 	route, ok := routes["report-tools"]
@@ -89,13 +89,13 @@ func TestActiveRoutesDeepCopiesDescriptors(t *testing.T) {
 // published revision with no tools must project to `"tools": []`, never
 // `"tools": null`.
 func TestActiveRoutesMarshalsAnEmptyToolListAsAnArray(t *testing.T) {
-	document := PublicationsDocument{Version: 1, Publications: map[string]contracts.ToolPublication{
+	document := Document{Version: 1, Publications: map[string]contracts.ToolPublication{
 		"empty-tools": {
 			ID: "empty-tools", DisplayName: "Empty tools", Enabled: true,
 			ActiveRevision: &contracts.ToolPublicationRevision{Revision: 1},
 		},
 	}}
-	publications := NewToolPublications(staticPublicationStore{document: document})
+	publications := New(staticPublicationStore{document: document})
 
 	route := publications.ActiveRoutes()["empty-tools"]
 	if route.Tools == nil {

@@ -1,4 +1,4 @@
-package control
+package toolpublication
 
 import (
 	"crypto/sha256"
@@ -12,12 +12,12 @@ import (
 	"github.com/mcp-platform/manager/internal/mcpclient"
 )
 
-// ResolvePublicationBindings resolves a publication's draft against the live
+// ResolveBindings resolves a publication's draft against the live
 // registry, producing the immutable bindings of a revision. The descriptor is
 // the source tool descriptor renamed to the exposed name, while
 // DescriptorSHA256 always hashes the untouched source descriptor, which is what
 // the Gateway compares against the downstream tool to detect drift.
-func ResolvePublicationBindings(publication contracts.ToolPublication, lookup ServerLookup) ([]contracts.ToolPublicationBinding, error) {
+func ResolveBindings(publication contracts.ToolPublication, lookup ServerLookup) ([]contracts.ToolPublicationBinding, error) {
 	if len(publication.Draft) == 0 {
 		return nil, errors.New("A publication must select at least one tool")
 	}
@@ -27,11 +27,11 @@ func ResolvePublicationBindings(publication contracts.ToolPublication, lookup Se
 	appResourceOwners := map[string]string{}
 	bindings := make([]contracts.ToolPublicationBinding, 0, len(publication.Draft))
 	for _, draft := range publication.Draft {
-		var snapshot *ServerSnapshot
+		var snapshot *SourceSnapshot
 		if lookup != nil {
 			snapshot, _ = lookup(draft.SourceServerID)
 		}
-		if snapshot == nil || snapshot.Status != ServerConnected {
+		if snapshot == nil || !snapshot.Connected {
 			return nil, fmt.Errorf("Source MCP server is not connected: %s", draft.SourceServerID)
 		}
 		sourceTool := findSnapshotTool(snapshot.Tools, draft.SourceToolName)

@@ -7,6 +7,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/mcpclient"
 	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
 // --- Tool publications ----------------------------------------------------
@@ -26,7 +27,7 @@ type apiPublicationBody struct {
 // apiPublicationInput is a validated publication request.
 type apiPublicationInput struct {
 	// Input is the store-level input with Enabled already resolved.
-	Input PublicationInput
+	Input toolpublication.Input
 	// EnabledSet reports whether the body carried an explicit `enabled`.
 	EnabledSet bool
 	// EnabledValue is the explicit value when EnabledSet is true.
@@ -48,7 +49,7 @@ func apiParsePublicationInput(value any, requireID bool) (apiPublicationInput, b
 	if body.DisplayName == nil {
 		return apiPublicationInput{}, false
 	}
-	parsed := apiPublicationInput{Input: PublicationInput{DisplayName: *body.DisplayName}}
+	parsed := apiPublicationInput{Input: toolpublication.Input{DisplayName: *body.DisplayName}}
 	if body.ID != nil {
 		parsed.Input.ID = *body.ID
 	}
@@ -187,7 +188,7 @@ func (api *ControlAPI) apiToolPublicationValidate(w http.ResponseWriter, r *http
 		apiError(w, http.StatusNotFound, "Unknown tool publication")
 		return
 	}
-	tools, err := ResolvePublicationBindings(*publication, api.plane.GetServerRaw)
+	tools, err := toolpublication.ResolveBindings(*publication, api.plane.publicationSource)
 	if err != nil {
 		apiWriteJSON(w, http.StatusConflict, map[string]any{"valid": false, "error": err.Error()})
 		return
@@ -212,7 +213,7 @@ func (api *ControlAPI) apiToolPublicationPublish(w http.ResponseWriter, r *http.
 		apiError(w, http.StatusNotFound, "Unknown tool publication")
 		return
 	}
-	tools, err := ResolvePublicationBindings(*publication, api.plane.GetServerRaw)
+	tools, err := toolpublication.ResolveBindings(*publication, api.plane.publicationSource)
 	if err != nil {
 		apiWriteJSON(w, http.StatusConflict, map[string]any{"valid": false, "error": err.Error()})
 		return

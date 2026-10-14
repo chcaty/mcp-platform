@@ -1,4 +1,4 @@
-package control
+package toolpublication
 
 import (
 	"crypto/sha256"
@@ -22,7 +22,7 @@ func TestPublicationPreservesWireDescriptorAndHashesBeforeAlias(t *testing.T) {
 	if err := json.Unmarshal(raw, &original); err != nil {
 		t.Fatal(err)
 	}
-	bindings, err := ResolvePublicationBindings(contracts.ToolPublication{
+	bindings, err := ResolveBindings(contracts.ToolPublication{
 		Draft: []contracts.ToolPublicationDraftBinding{{
 			ExposedName: "export", SourceServerID: "reports", SourceToolName: "render",
 		}},

@@ -12,6 +12,7 @@ import (
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
+	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
 // PlaneOptions are the subsystems the control plane composes. Only Config and
@@ -28,7 +29,7 @@ type PlaneOptions struct {
 	// does not supervise local services (the git hosting mode).
 	LocalSources   *LocalSourceHost
 	SSHKeys        *sshkeys.SSHKeyStore
-	Publications   *ToolPublications
+	Publications   *toolpublication.Store
 	ServiceCatalog *servicecatalog.Catalog
 	Conformance    *ConformanceRunner
 	LocalRuntime   *runtime.LocalRuntimeConfigStore
@@ -91,7 +92,9 @@ func (p *ControlPlane) Catalog() *catalog.Service { return p.options.Catalog }
 func (p *ControlPlane) SSHKeys() *sshkeys.SSHKeyStore { return p.options.SSHKeys }
 
 // Publications returns the tool-publication store, or nil.
-func (p *ControlPlane) Publications() *ToolPublications { return p.options.Publications }
+func (p *ControlPlane) Publications() *toolpublication.Store {
+	return p.options.Publications
+}
 
 // ServiceCatalog returns the unified service catalog, or nil.
 func (p *ControlPlane) ServiceCatalog() *servicecatalog.Catalog {

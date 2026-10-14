@@ -1,4 +1,4 @@
-package control
+package toolpublication
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 
 // Create stores a new publication from input, rejecting a duplicate id, an
 // invalid id or an invalid draft.
-func (p *ToolPublications) Create(ctx context.Context, input PublicationInput) (*contracts.ToolPublication, error) {
+func (p *Store) Create(ctx context.Context, input Input) (*contracts.ToolPublication, error) {
 	id, err := validatePublicationID(input.ID, "id")
 	if err != nil {
 		return nil, err
@@ -27,7 +27,7 @@ func (p *ToolPublications) Create(ctx context.Context, input PublicationInput) (
 		return nil, err
 	}
 	now := publicationTimestamp()
-	if _, err := p.store.Mutate(ctx, func(document *PublicationsDocument) error {
+	if _, err := p.store.Mutate(ctx, func(document *Document) error {
 		if _, exists := document.Publications[id]; exists {
 			return fmt.Errorf("Tool publication already exists: %s", id)
 		}
@@ -52,7 +52,7 @@ func (p *ToolPublications) Create(ctx context.Context, input PublicationInput) (
 
 // Update replaces the editable fields of an existing publication. Published
 // revisions are never touched: only Activate installs a new revision.
-func (p *ToolPublications) Update(ctx context.Context, id string, input PublicationInput) (*contracts.ToolPublication, error) {
+func (p *Store) Update(ctx context.Context, id string, input Input) (*contracts.ToolPublication, error) {
 	publicationID, err := validatePublicationID(id, "id")
 	if err != nil {
 		return nil, err
@@ -66,7 +66,7 @@ func (p *ToolPublications) Update(ctx context.Context, id string, input Publicat
 		return nil, err
 	}
 	now := publicationTimestamp()
-	if _, err := p.store.Mutate(ctx, func(document *PublicationsDocument) error {
+	if _, err := p.store.Mutate(ctx, func(document *Document) error {
 		current, exists := document.Publications[publicationID]
 		if !exists {
 			return fmt.Errorf("Unknown tool publication: %s", publicationID)
@@ -86,12 +86,12 @@ func (p *ToolPublications) Update(ctx context.Context, id string, input Publicat
 
 // Delete removes a publication. Deleting an unknown id is a no-op, matching the
 // TypeScript store, whose delete reports a boolean instead of throwing.
-func (p *ToolPublications) Delete(ctx context.Context, id string) error {
+func (p *Store) Delete(ctx context.Context, id string) error {
 	publicationID, err := validatePublicationID(id, "id")
 	if err != nil {
 		return err
 	}
-	_, err = p.store.Mutate(ctx, func(document *PublicationsDocument) error {
+	_, err = p.store.Mutate(ctx, func(document *Document) error {
 		delete(document.Publications, publicationID)
 		return nil
 	})
@@ -101,7 +101,7 @@ func (p *ToolPublications) Delete(ctx context.Context, id string) error {
 // Activate publishes a new immutable revision from the resolved bindings. The
 // previous active revision is preserved as PreviousRevision and the new
 // revision number is one greater than the one it replaces.
-func (p *ToolPublications) Activate(ctx context.Context, id string, tools []contracts.ToolPublicationBinding) (*contracts.ToolPublication, error) {
+func (p *Store) Activate(ctx context.Context, id string, tools []contracts.ToolPublicationBinding) (*contracts.ToolPublication, error) {
 	if len(tools) == 0 {
 		return nil, errors.New("A publication must contain at least one tool")
 	}
@@ -116,7 +116,7 @@ func (p *ToolPublications) Activate(ctx context.Context, id string, tools []cont
 		return nil, err
 	}
 	publishedAt := publicationTimestamp()
-	if _, err := p.store.Mutate(ctx, func(document *PublicationsDocument) error {
+	if _, err := p.store.Mutate(ctx, func(document *Document) error {
 		current, exists := document.Publications[publicationID]
 		if !exists {
 			return fmt.Errorf("Unknown tool publication: %s", publicationID)
@@ -146,7 +146,7 @@ func (p *ToolPublications) Activate(ctx context.Context, id string, tools []cont
 // ActiveRoutes returns the gateway route publications for every enabled
 // publication with an active revision, keyed by publication id. Disabled
 // publications and publications without a revision are omitted.
-func (p *ToolPublications) ActiveRoutes() map[string]contracts.RouteToolPublication {
+func (p *Store) ActiveRoutes() map[string]contracts.RouteToolPublication {
 	document := p.store.Get()
 	routes := make(map[string]contracts.RouteToolPublication, len(document.Publications))
 	for id, publication := range document.Publications {

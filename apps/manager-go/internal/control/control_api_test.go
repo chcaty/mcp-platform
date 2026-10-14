@@ -40,6 +40,7 @@ import (
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
+	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
 // --- fake Gateway --------------------------------------------------------
@@ -310,7 +311,7 @@ type apiFixture struct {
 	plane         *ControlPlane
 	gateway       *fakeGateway
 	registry      *Registry
-	publications  *ToolPublications
+	publications  *toolpublication.Store
 	pipelineStore database.StateStore[pipeline.PipelinesDocument]
 	dir           string
 }
@@ -351,7 +352,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	writeDocument(t, filepath.Join(dir, "pipelines.json"), pipeline.PipelinesDocument{
 		Version: 1, Pipelines: map[string]contracts.Pipeline{"pipe-1": seededPipeline()},
 	})
-	writeDocument(t, filepath.Join(dir, "tool-publications.json"), PublicationsDocument{
+	writeDocument(t, filepath.Join(dir, "tool-publications.json"), toolpublication.Document{
 		Version: 1, Publications: map[string]contracts.ToolPublication{"pub-1": seededPublication()},
 	})
 	writeDocument(t, filepath.Join(dir, "catalog.json"), catalog.CatalogDocument{
@@ -380,9 +381,9 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		ControlToken:   "test-control-token",
 	})
 
-	publications := NewToolPublications(database.NewFileDocStore(
+	publications := toolpublication.New(database.NewFileDocStore(
 		filepath.Join(dir, "tool-publications.json"),
-		CreateDefaultPublications, NormalizePublicationsDocument))
+		toolpublication.CreateDefault, toolpublication.NormalizeDocument))
 	if err := publications.Load(context.Background()); err != nil {
 		t.Fatalf("load publications: %v", err)
 	}

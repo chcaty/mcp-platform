@@ -1,4 +1,4 @@
-package control
+package toolpublication
 
 // This file ports the removed apps/manager/src/tool-publications.ts (plus the request
 // shapes of http/tool-publication-routes.ts) to Go. The store is Manager-owned:
@@ -12,24 +12,25 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/mcpclient"
 )
 
-// PublicationsDocument is the persisted publication state.
-type PublicationsDocument struct {
+// Document is the persisted publication state.
+type Document struct {
 	// Version is the document schema version; it is always 1.
 	Version int `json:"version"`
 	// Publications holds every authored publication, keyed by publication id.
 	Publications map[string]contracts.ToolPublication `json:"publications"`
 }
 
-// CreateDefaultPublications returns the empty publication document.
-func CreateDefaultPublications() PublicationsDocument {
-	return PublicationsDocument{Version: 1, Publications: map[string]contracts.ToolPublication{}}
+// CreateDefault returns the empty publication document.
+func CreateDefault() Document {
+	return Document{Version: 1, Publications: map[string]contracts.ToolPublication{}}
 }
 
-// NormalizePublicationsDocument repairs a decoded document, forcing the schema
+// NormalizeDocument repairs a decoded document, forcing the schema
 // version and a non-nil publication map.
-func NormalizePublicationsDocument(value PublicationsDocument) PublicationsDocument {
+func NormalizeDocument(value Document) Document {
 	if value.Publications == nil {
 		value.Publications = map[string]contracts.ToolPublication{}
 	}
@@ -37,13 +38,13 @@ func NormalizePublicationsDocument(value PublicationsDocument) PublicationsDocum
 	return value
 }
 
-// PublicationInput is a create/update request body. Mirrors the TS
+// Input is a create/update request body. Mirrors the TS
 // ToolPublicationInput.
 //
 // Enabled is authoritative: a Go bool cannot distinguish "field omitted" from
 // "false", so callers that want the TypeScript default of true for an omitted
 // `enabled` field must set it before calling Create or Update.
-type PublicationInput struct {
+type Input struct {
 	// ID is the publication id; it is required on Create and ignored on Update.
 	ID string
 	// DisplayName is the human-readable publication name; it is required.
@@ -56,22 +57,29 @@ type PublicationInput struct {
 	Draft []contracts.ToolPublicationDraftBinding
 }
 
-// ServerLookup resolves a server id to its snapshot. It returns false when the
-// id is unknown.
-type ServerLookup func(serverID string) (*ServerSnapshot, bool)
-
-// ToolPublications is the Manager-owned publication store.
-type ToolPublications struct {
-	store database.StateStore[PublicationsDocument]
+// SourceSnapshot is the capability data a publication needs from the registry.
+// The control plane adapts its full server snapshot at this boundary.
+type SourceSnapshot struct {
+	ID        string
+	Connected bool
+	Tools     []mcpclient.Tool
 }
 
-// NewToolPublications wraps a state store with the publication semantics.
-func NewToolPublications(store database.StateStore[PublicationsDocument]) *ToolPublications {
-	return &ToolPublications{store: store}
+// ServerLookup resolves a server id to its publication source.
+type ServerLookup func(serverID string) (*SourceSnapshot, bool)
+
+// Store is the Manager-owned publication store.
+type Store struct {
+	store database.StateStore[Document]
+}
+
+// New wraps a state store with the publication semantics.
+func New(store database.StateStore[Document]) *Store {
+	return &Store{store: store}
 }
 
 // Load reads the persisted document. It must be called before any mutating call.
-func (p *ToolPublications) Load(ctx context.Context) error {
+func (p *Store) Load(ctx context.Context) error {
 	document, err := p.store.Load(ctx)
 	if err != nil {
 		return err
@@ -81,7 +89,7 @@ func (p *ToolPublications) Load(ctx context.Context) error {
 }
 
 // List returns every publication sorted by id.
-func (p *ToolPublications) List() []contracts.ToolPublication {
+func (p *Store) List() []contracts.ToolPublication {
 	document := p.store.Get()
 	publications := make([]contracts.ToolPublication, 0, len(document.Publications))
 	for _, publication := range document.Publications {
@@ -94,7 +102,7 @@ func (p *ToolPublications) List() []contracts.ToolPublication {
 }
 
 // Get returns one publication, or nil when the id is unknown.
-func (p *ToolPublications) Get(id string) *contracts.ToolPublication {
+func (p *Store) Get(id string) *contracts.ToolPublication {
 	publication, ok := p.store.Get().Publications[id]
 	if !ok {
 		return nil

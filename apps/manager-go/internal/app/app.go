@@ -20,6 +20,7 @@ import (
 	"github.com/mcp-platform/manager/internal/server"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
+	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
 // version is reported by the management API's health endpoint.
@@ -111,9 +112,9 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	serviceCatalog := servicecatalog.New(bootstrap.Store(backend, "services.json",
 		[]database.PgStateTable{{Table: "mcp_platform.service_catalog", MapKey: "Services"}},
 		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
-	publications := control.NewToolPublications(bootstrap.Store(backend, "tool-publications.json",
+	publications := toolpublication.New(bootstrap.Store(backend, "tool-publications.json",
 		[]database.PgStateTable{{Table: "mcp_platform.tool_publications", MapKey: "Publications"}},
-		control.CreateDefaultPublications, control.NormalizePublicationsDocument))
+		toolpublication.CreateDefault, toolpublication.NormalizeDocument))
 	localRuntime := runtime.NewLocalRuntimeConfigStore(bootstrap.Store(backend, "local-runtime-configs.json",
 		[]database.PgStateTable{{Table: "mcp_platform.local_runtime_config", MapKey: "Services"}},
 		runtime.CreateDefaultLocalRuntimeConfig, runtime.NormalizeLocalRuntimeConfig))
