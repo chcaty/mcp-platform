@@ -194,6 +194,7 @@ func New(options ...Option) *Registry {
 // Takes the write lock only during the final map update; connection
 // establishment happens outside the lock.
 func (r *Registry) Reload(ctx context.Context, id string, config RouteConfig) error {
+	config = cloneRouteConfig(config)
 	r.topologyMu.RLock()
 	defer r.topologyMu.RUnlock()
 	unlock, err := r.lockRoute(ctx, id)
@@ -348,7 +349,9 @@ func (r *Registry) RemoveContext(ctx context.Context, id string) {
 	r.retireConnections(ctx, old, nil)
 }
 
-// Get returns the current snapshot of a server. RLock only.
+// Get returns the current snapshot of a server. Nested descriptors and config
+// are read-only views owned by the registry; callers must not mutate them.
+// Keeping this read path shallow avoids cloning all tool schemas per request.
 func (r *Registry) Get(id string) *ServerSnapshot {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -360,7 +363,7 @@ func (r *Registry) Get(id string) *ServerSnapshot {
 	return &snap
 }
 
-// List returns snapshots of all registered servers. RLock only.
+// List returns read-only snapshots of all registered servers. RLock only.
 func (r *Registry) List() []ServerSnapshot {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
