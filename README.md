@@ -70,7 +70,7 @@ Manager 持有控制面和执行面，Gateway 是 MCP 数据入口。
 ## 环境要求
 
 - Go `1.26.8` 或更新版本（以各 `go.mod` 为准）——Manager 与 Gateway 都是 Go 服务；
-  npm 脚本按 `GO_BIN` → 仓库内 `.go-sdk/` → PATH 查找工具链
+  npm 脚本优先使用 `GO_BIN`，随后从仓库内 `.go-sdk/`、PATH 和本机已缓存的 Go 自动工具链中选择满足版本要求的版本
 - Node.js `^22.22.2`、`^24.15.0` 或 `>=26.0.0` 与 npm——只用于 Console 前端、契约检查与仓库脚本；单独构建、运行和测试 Go 服务不需要 Node.js
 - Git
 - Docker Desktop 或 Docker Engine（仅在构建、部署镜像时需要）
@@ -552,8 +552,8 @@ docker CLI / buildx / git / openssh-client / kubectl，也没有 apt 层——�
 `/manager healthcheck`（它对 `127.0.0.1:$PORT/health` 发一次请求）；HTTP 端点仍是
 `/health`、`/health/live`、`/health/ready`。
 
-`scripts/check-go.mjs` 按 `GO_BIN` → 仓库内 `.go-sdk/` → PATH 的顺序查找工具链，并要求
-它满足 `go.mod` 声明的版本（模块使用 `GOTOOLCHAIN=local`，不会自动下载其它版本）。CI
+`scripts/check-go.mjs` 按 `GO_BIN` → 满足版本要求的 `.go-sdk/` → PATH → 本机已缓存的 Go 自动工具链的顺序选择工具链。
+验证时使用 `GOTOOLCHAIN=local`，构建过程不会自动下载其它版本。CI
 只需运行 `npm run go:check`。
 
 ### 记录在案的行为差异

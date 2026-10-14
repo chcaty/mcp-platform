@@ -11,8 +11,9 @@
 // is exactly what scripts/check-go.mjs uses:
 //
 //   1. GO_BIN, an explicit path to a `go` binary;
-//   2. the vendored toolchain in `.go-sdk/<version>/bin`, highest version first;
-//   3. `go` on PATH.
+//   2. the newest vendored toolchain satisfying every go.mod;
+//   3. `go` on PATH when it is new enough;
+//   4. an already-cached Go auto toolchain.
 //
 // The environment the helper returns is passed to every `go` process this
 // launcher starts. Development allows Go to select the patch release required
