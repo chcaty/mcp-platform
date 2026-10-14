@@ -94,6 +94,11 @@ func TestLocalSourceHostPublishesEachReadyService(t *testing.T) {
 	if got := registry.registered(); len(got) != 2 {
 		t.Fatalf("registered after both sources are ready = %v", got)
 	}
+	for _, id := range []string{"alpha", "beta"} {
+		if count := registry.countReloads(id); count != 1 {
+			t.Errorf("%s reloaded %d times during progressive publication, want once", id, count)
+		}
+	}
 }
 
 func (p *blockingLocalProvider) Reconcile(ctx context.Context, _ []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error) {
@@ -184,17 +189,28 @@ func writeLocalSource(t *testing.T, root, id, manifest string) {
 
 // fakeSourceRegistry records registration changes.
 type fakeSourceRegistry struct {
-	mu        sync.Mutex
-	reloads   map[string]contracts.McpServerConfig
-	removed   []string
-	removeErr error
+	mu          sync.Mutex
+	reloads     map[string]contracts.McpServerConfig
+	reloadCount map[string]int
+	removed     []string
+	removeErr   error
 }
 
 func (r *fakeSourceRegistry) Reload(_ context.Context, id string, config contracts.McpServerConfig) (*ServerSnapshot, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.reloads[id] = config
+	if r.reloadCount == nil {
+		r.reloadCount = map[string]int{}
+	}
+	r.reloadCount[id]++
 	return &ServerSnapshot{ID: id, Config: config}, nil
+}
+
+func (r *fakeSourceRegistry) countReloads(id string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.reloadCount[id]
 }
 
 func (r *fakeSourceRegistry) Remove(_ context.Context, id string) error {
@@ -587,5 +603,45 @@ func TestLocalSourceHostRetriesFailedPublicationAndRemoval(t *testing.T) {
 	}
 	if got := harness.registry.registered(); len(got) != 0 {
 		t.Fatalf("registered after retry = %v, want none", got)
+	}
+}
+
+func TestLocalSourceHostReloadsOnlyChangedLocalRegistration(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	root := t.TempDir()
+	manifest := "id: weather\ndisplayName: Weather\nruntime:\n  port: 8080\ndevelopment:\n  startCommand: [run]\n"
+	writeLocalSource(t, root, "weather", manifest)
+	harness := newLocalSourceHarness(t, root)
+	harness.host = NewLocalSourceHost(LocalSourceHostOptions{
+		Directory: root, Provider: harness.provider, Registry: harness.registry, Config: harness.config,
+	})
+	harness.reconcile(t, ctx)
+	harness.reconcile(t, ctx)
+	if count := harness.registry.countReloads("weather"); count != 1 {
+		t.Fatalf("unchanged source reloads = %d, want 1", count)
+	}
+
+	writeLocalSource(t, root, "weather", strings.Replace(manifest, "Weather", "Weather Updated", 1))
+	harness.reconcile(t, ctx)
+	if count := harness.registry.countReloads("weather"); count != 2 {
+		t.Fatalf("changed source reloads = %d, want 2", count)
+	}
+
+	if err := harness.config.SetServer(ctx, "weather", contracts.McpServerConfig{
+		DisplayName: "Operator Weather", Transport: "http", URL: "https://weather.example/mcp", Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	harness.reconcile(t, ctx)
+	if count := harness.registry.countReloads("weather"); count != 2 {
+		t.Fatalf("operator-owned service reloads = %d, want 2", count)
+	}
+	if err := harness.config.DeleteServer(ctx, "weather"); err != nil {
+		t.Fatal(err)
+	}
+	harness.reconcile(t, ctx)
+	if count := harness.registry.countReloads("weather"); count != 3 {
+		t.Fatalf("restored local service reloads = %d, want 3", count)
 	}
 }

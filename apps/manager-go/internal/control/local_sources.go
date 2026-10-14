@@ -2,10 +2,8 @@ package control
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -274,18 +272,9 @@ func (h *LocalSourceHost) Reconcile(ctx context.Context) (map[string]contracts.M
 			ready[source.ServiceID] = config
 			h.configs = ready
 			h.mu.Unlock()
-			if publishErr := h.synchronizeRegistry(ctx, ready); publishErr != nil {
+			if publishErr := h.publishState(ctx, sources, ready); publishErr != nil {
 				slog.Warn("[source-discovery] publishing ready source failed; final synchronization will retry",
 					"service", source.ServiceID, "error", publishErr)
-			}
-			if refresh := h.catalogRefresh(); refresh != nil {
-				if refreshErr := refresh(); refreshErr != nil {
-					slog.Warn("[source-discovery] refreshing ready source failed; final synchronization will retry",
-						"service", source.ServiceID, "error", refreshErr)
-				}
-			}
-			if h.onSynced != nil {
-				h.onSynced(sources, ready)
 			}
 		})
 	} else {
@@ -304,16 +293,7 @@ func (h *LocalSourceHost) Reconcile(ctx context.Context) (map[string]contracts.M
 	h.configs = configs
 	h.mu.Unlock()
 
-	syncErr := h.synchronizeRegistry(ctx, configs)
-	if refresh := h.catalogRefresh(); refresh != nil {
-		if err := refresh(); err != nil {
-			syncErr = errors.Join(syncErr, fmt.Errorf("refreshing service catalog: %w", err))
-		}
-	}
-	if h.onSynced != nil {
-		h.onSynced(sources, configs)
-	}
-	return configs, syncErr
+	return configs, h.publishState(ctx, sources, configs)
 }
 
 func localSourceServerConfig(source runtime.LocalProcessSource, discovered catalog.DiscoveredSource) contracts.McpServerConfig {
@@ -324,71 +304,6 @@ func localSourceServerConfig(source runtime.LocalProcessSource, discovered catal
 		Enabled:     true,
 		Expose:      true,
 	}
-}
-
-// synchronizeRegistry publishes the new snapshot, drops the registrations of
-// services that disappeared and registers the ones that appeared.
-//
-// A service the operator configured by hand always wins: the platform config is
-// authoritative for an id it names, so a discovered service with the same id is
-// neither registered nor published from here.
-func (h *LocalSourceHost) synchronizeRegistry(ctx context.Context, next map[string]contracts.McpServerConfig) error {
-	configured := func(id string) bool {
-		if h.config == nil {
-			return false
-		}
-		config := h.config.Get()
-		if config == nil {
-			return false
-		}
-		_, ok := config.MCPServers[id]
-		return ok
-	}
-
-	var syncErrors []error
-	if publish := h.publisher(); publish != nil {
-		if err := publish(ctx); err != nil {
-			syncErrors = append(syncErrors, fmt.Errorf("publishing local routes: %w", err))
-		}
-	}
-	if h.registry == nil {
-		return errors.Join(syncErrors...)
-	}
-
-	ids := make([]string, 0, len(h.registered))
-	for id := range h.registered {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		if _, kept := next[id]; kept || configured(id) {
-			continue
-		}
-		if err := h.registry.Remove(ctx, id); err != nil {
-			syncErrors = append(syncErrors, fmt.Errorf("removing local service %s: %w", id, err))
-		} else {
-			delete(h.registered, id)
-		}
-	}
-
-	ids = ids[:0]
-	for id := range next {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		if configured(id) {
-			// The platform config owns this id; registering the discovered
-			// endpoint too would race the operator's own definition.
-			continue
-		}
-		if _, err := h.registry.Reload(ctx, id, next[id]); err != nil {
-			syncErrors = append(syncErrors, fmt.Errorf("registering local service %s: %w", id, err))
-		} else {
-			h.registered[id] = next[id]
-		}
-	}
-	return errors.Join(syncErrors...)
 }
 
 // StartReconcileLoop reconciles on startup and source changes, retrying failures.
