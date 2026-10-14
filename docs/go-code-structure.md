@@ -12,7 +12,7 @@ Go 是服务端当前实现，Console 使用 TypeScript。以下说明当前代�
 | `examples/` | 可复制或独立运行的接入示例，包括 `platform-user/` 的 Python/TypeScript helper。 |
 | `docs/` | 需求、架构、接入和运维指南；快照、历史方案与基准记录分别归入 `changes/`、`archive/`、`benchmarks/`。 |
 
-Console 的 `src/components/` 仅放跨功能复用的界面组件；工具、资源和 Prompt 调试归 `features/service-playground/`，MCP App 的 iframe、Host 桥接与审查归 `features/mcp-app/`，仓库部署密钥和运行状态归 `features/settings/`。相关测试仍在 `apps/console/tests/`，按行为而非组件目录组织。
+Console 的 `src/components/` 仅放跨功能复用的界面组件；工具、资源和 Prompt 调试归 `features/service-playground/`，MCP App 的 iframe、Host 桥接与审查归 `features/mcp-app/`，服务列表刷新归 `features/service-catalog/inventory.ts`，连接检查、删除和运行实例详情归 `features/service-detail/`，仓库部署密钥和平台运行状态归 `features/settings/`。相关测试仍在 `apps/console/tests/`，按行为而非组件目录组织。
 
 `manager-go/internal/control`、`gateway-go/internal/node` 和 `go-mcp-conformance` 目前各有较多同包文件。移动 Go 文件到新目录会创建新包并改变可见性；后续只有在能定义明确的输入、输出和生命周期边界时才抽出子包。`catalog/gitrepo` 已是独立包，物化实现按写入、清理和状态标记分文件，不增加跨包接口。
 
@@ -41,6 +41,7 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - `internal/app`：应用组装根。`app.go` 连接各组件，`runtime.go` 管理运行时组装与后台任务，`adapters.go` 适配构建和部署端口，`dbcheck.go` 提供数据库检查。业务包不能反向依赖 app。
 - `internal/accounts/login_limiter.go`：管理登录和首次设置的来源、账号、并发与容量限制；零值可用。control 包只把拒绝结果转换为 HTTP 429 和 `Retry-After`。
 - `internal/server/server.go`：HTTP 服务依赖、监听及生命周期；`routing.go`、`middleware.go` 管理路由分发、鉴权与请求记录，`snapshots.go`、`registry.go`、`learned_resources.go` 分别处理快照、内部注册与资源归属接口。保留 SSE Flush、请求大小限制和内部服务凭据规则。
+- server 包测试按公共夹具、Console/API 路由、快照、资源、内部注册及运行时控制接口分文件，仍通过公开 HTTP 行为验证路由和鉴权。
 - `internal/catalog/catalog_service.go`：目录服务配置与初始化；`catalog_document.go` 管理持久化文档及旧数据兼容，`catalog_readers.go` 提供读模型，`catalog_operations.go` 负责注册、同步和删除。
 - catalog 包的 `scan.go`、`scan_walk.go`、`scan_entry.go`、`scan_endpoints.go`：扫描入口、目录遍历、清单投影与端点解析；保留清单优先级、构建上下文及 SourceRevision 规则。
 - catalog 扫描测试按清单、来源发现、仓库同步、SSH 凭据和来源监听分文件；共用扫描夹具在 `scan_fixture_test.go`，与生产包保持同一测试包。
