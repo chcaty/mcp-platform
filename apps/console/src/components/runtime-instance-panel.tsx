@@ -1,25 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Container, Copy, RefreshCw, ScrollText, Settings2 } from "lucide-react";
 import type { ApiClient, ServerProvenance, ServerSnapshot } from "../model";
 import { LocalRuntimeConfigDialog } from "./local-runtime-config-dialog";
 import { LogDialog } from "./log-dialog";
-
-type RuntimeLogResponse = {
-  available: boolean;
-  reason?: "local-process" | "not-managed";
-  lines: string[];
-  missing?: boolean;
-  deployment?: {
-    id: string;
-    state: string;
-    image?: string;
-    driver?: string;
-    containerId?: string;
-    internalUrl?: string;
-    updatedAt?: string;
-    shared?: boolean;
-  };
-};
+import { useRuntimeLogs } from "./runtime-logs";
 
 export const RUNTIME_STATE_LABELS: Record<string, string> = {
   starting: "启动中",
@@ -40,45 +24,14 @@ export function RuntimeInstancePanel({ server, provenance, api }: { server: Serv
   const deployment = provenance?.deployment;
   const localSource = provenance?.origin === "source" || server.catalog?.originTypes.includes("local") === true;
   const [logOpen, setLogOpen] = useState(false);
-  const [logLines, setLogLines] = useState<string[]>([]);
-  const [logBusy, setLogBusy] = useState(false);
-  const [logMissing, setLogMissing] = useState(false);
-  const [logError, setLogError] = useState<string>();
-  const [lineLimit, setLineLimit] = useState(500);
-  const [autoRefresh, setAutoRefresh] = useState(true);
+  const { logLines, logBusy, logMissing, logError, lineLimit, setLineLimit, autoRefresh, setAutoRefresh, loadLogs } =
+    useRuntimeLogs(api, server.id, deployment?.state, logOpen);
   const [copied, setCopied] = useState(false);
   const [localConfigOpen, setLocalConfigOpen] = useState(false);
-
-  const loadLogs = useCallback(async () => {
-    if (!deployment) return;
-    setLogBusy(true);
-    setLogError(undefined);
-    try {
-      const result = await api<RuntimeLogResponse>(`/api/servers/${encodeURIComponent(server.id)}/runtime-log?lines=${lineLimit}`);
-      setLogLines(result.lines ?? []);
-      setLogMissing(Boolean(result.missing));
-      if (!result.available) setLogError(result.reason === "local-process" ? "该服务由本地进程托管，不提供容器日志。" : "该服务不由平台容器运行时托管。");
-    } catch (reason) {
-      // Keep the last successful tail visible during a transient failure.
-      setLogError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setLogBusy(false);
-    }
-  }, [api, deployment, lineLimit, server.id]);
-
-  useEffect(() => {
-    if (!logOpen || !deployment) return;
-    void loadLogs();
-    if (!autoRefresh || deployment.state === "stopped") return;
-    const timer = window.setInterval(() => void loadLogs(), 3_000);
-    return () => window.clearInterval(timer);
-  }, [autoRefresh, deployment, loadLogs, logOpen]);
 
   useEffect(() => {
     setLogOpen(false);
     setLocalConfigOpen(false);
-    setLogLines([]);
-    setLogError(undefined);
     setCopied(false);
   }, [server.id]);
 

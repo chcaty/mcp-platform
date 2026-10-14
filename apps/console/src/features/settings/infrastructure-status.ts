@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient } from "../../api";
 import type { InfraStatus } from "../../model";
+import { retainUnchangedValue } from "../../polling-state";
 
 /** Polls platform health only while the settings page can display it. */
 export function useInfrastructureStatus(api: ApiClient, enabled: boolean) {
@@ -14,7 +15,8 @@ export function useInfrastructureStatus(api: ApiClient, enabled: boolean) {
     inFlight.current = true;
     if (manual) setInfraBusy(true);
     try {
-      setInfra(await api<InfraStatus>("/api/settings/infra-status"));
+      const result = await api<InfraStatus>("/api/settings/infra-status");
+      setInfra((previous) => retainUnchangedValue(previous, result));
       setInfraError(undefined);
     } catch (reason) {
       setInfraError(reason instanceof Error ? reason.message : String(reason));
