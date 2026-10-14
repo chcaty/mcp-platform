@@ -1,4 +1,4 @@
-package control
+package gatewayregistry
 
 import (
 	"context"
@@ -10,6 +10,12 @@ import (
 
 	"github.com/mcp-platform/manager/internal/playground"
 )
+
+func writeJSONBody(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
 
 func TestPlaygroundForwardsMetadataAsSimulatedUser(t *testing.T) {
 	meta := map[string]any{"vendor/trace": "kept", "ui": map[string]any{"resourceUri": "ui://app/view.html"}}

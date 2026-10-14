@@ -1,9 +1,6 @@
 package control
 
-import (
-	"github.com/mcp-platform/manager/internal/gatewaystate"
-	"github.com/mcp-platform/manager/internal/mcpclient"
-)
+import "github.com/mcp-platform/manager/internal/gatewaystate"
 
 // The control plane still uses these names while consumers adopt gatewaystate.
 type (
@@ -20,8 +17,4 @@ const (
 
 func SafeSnapshot(snapshot ServerSnapshot) ServerSnapshot {
 	return gatewaystate.SafeSnapshot(snapshot)
-}
-
-func DownstreamCapabilityTools(tools []mcpclient.Tool) []mcpclient.Tool {
-	return gatewaystate.DownstreamCapabilityTools(tools)
 }

@@ -1,4 +1,4 @@
-package control
+package gatewayregistry
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"net/url"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/mcpclient"
 )
 
@@ -93,7 +94,7 @@ func (r *Registry) Reload(ctx context.Context, id string, config contracts.McpSe
 		}
 	}
 
-	entry.snapshot.Tools = DownstreamCapabilityTools(tools.Items)
+	entry.snapshot.Tools = gatewaystate.DownstreamCapabilityTools(tools.Items)
 	entry.snapshot.Resources = resources.Items
 	entry.snapshot.ResourceTemplates = templates.Items
 	entry.snapshot.Prompts = prompts.Items
