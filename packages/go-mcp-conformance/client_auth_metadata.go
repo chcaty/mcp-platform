@@ -109,44 +109,7 @@ func runClientAuthMetadata(ctx context.Context, version string, config authMetad
 		switch {
 		case request.Method == http.MethodGet && request.URL.Path == config.metadataPath:
 			add(newCheck("authorization-server-metadata", "AuthorizationServerMetadata", "Client requested authorization server metadata", nil))
-			authMethods := []string{"none"}
-			if config.tokenAuthMethod != "" {
-				authMethods = []string{config.tokenAuthMethod}
-			}
-			if config.preRegistered {
-				authMethods = []string{"client_secret_basic"}
-			}
-			result := map[string]any{
-				"issuer": issuer, "authorization_endpoint": auth.URL + endpointPrefix + "/authorize", "token_endpoint": auth.URL + endpointPrefix + "/token",
-				"response_types_supported":         []string{"code"},
-				"grant_types_supported":            []string{"authorization_code", "refresh_token"},
-				"code_challenge_methods_supported": []string{"S256"}, "authorization_response_iss_parameter_supported": true,
-				"token_endpoint_auth_methods_supported": authMethods,
-			}
-			if !config.preRegistered {
-				result["registration_endpoint"] = auth.URL + endpointPrefix + "/register"
-			}
-			if config.issMode == "not-advertised" || config.issMode == "unexpected" {
-				delete(result, "authorization_response_iss_parameter_supported")
-			}
-			if strings.Contains(config.metadataPath, "openid-configuration") {
-				result["jwks_uri"] = auth.URL + "/.well-known/jwks.json"
-				result["subject_types_supported"] = []string{"public"}
-				result["id_token_signing_alg_values_supported"] = []string{"RS256"}
-			}
-			if config.cimd {
-				result["client_id_metadata_document_supported"] = true
-			}
-			if config.dpopMode != "" {
-				result["dpop_signing_alg_values_supported"] = []string{"ES256"}
-			}
-			if config.offlineAccess == "supported" {
-				result["scopes_supported"] = []string{"mcp:basic", "offline_access"}
-				result["client_id_metadata_document_supported"] = true
-			} else if config.offlineAccess == "unsupported" {
-				result["scopes_supported"] = []string{"mcp:basic", "mcp:read"}
-			}
-			writeJSON(writer, http.StatusOK, result)
+			writeJSON(writer, http.StatusOK, authorizationServerMetadata(config, auth.URL, issuer, endpointPrefix))
 		case request.Method == http.MethodGet && request.URL.Path == "/.well-known/oauth-authorization-server" && config.routePrefix != "":
 			check := newCheck("authorization-server-metadata-wrong-path", "AuthorizationServerMetadataWrongPath", "Client requested AS metadata at root instead of issuer path", nil)
 			check.Status = "FAILURE"
@@ -420,31 +383,10 @@ func runClientAuthMetadata(ctx context.Context, version string, config authMetad
 	protected = httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodGet && request.URL.Path == config.prmPath {
 			add(newCheck("prm-pathbased-requested", "PRMPathBasedRequested", "Client requested protected resource metadata", nil))
-			resource := protected.URL + "/mcp"
-			if config.prmPath == "/.well-known/oauth-protected-resource" {
-				resource = protected.URL
-			}
-			if config.resourceMismatch {
-				resource = "https://evil.example.com/mcp"
-			}
+			prm, resource := protectedResourceMetadata(config, protected.URL, auth.URL)
 			mu.Lock()
 			prmResource = resource
 			mu.Unlock()
-			prm := map[string]any{"resource": resource, "authorization_servers": []string{auth.URL + config.routePrefix}}
-			if config.scopeMode == "prm" {
-				prm["scopes_supported"] = []string{"mcp:basic", "mcp:read", "mcp:write"}
-			}
-			if config.stepUp {
-				prm["scopes_supported"] = []string{"mcp:profile"}
-			}
-			if config.retryLimit {
-				prm["scopes_supported"] = []string{"mcp:admin"}
-			}
-			if config.offlineAccess == "supported" {
-				prm["scopes_supported"] = []string{"mcp:basic"}
-			} else if config.offlineAccess == "unsupported" {
-				prm["scopes_supported"] = []string{"mcp:basic", "mcp:read"}
-			}
 			writeJSON(writer, http.StatusOK, prm)
 			return
 		}
@@ -597,159 +539,24 @@ func runClientAuthMetadata(ctx context.Context, version string, config authMetad
 	driveErr := drive(ctx, protected.URL+"/mcp", auth.URL)
 	mu.Lock()
 	defer mu.Unlock()
-	expected := []string{"authorization-server-metadata", "client-registration", "authorization-request", "token-request"}
-	if config.resourceMismatch || config.offlineAccess != "" || config.issMode != "" || config.metadataMismatch {
-		expected = nil
-	}
-	if config.preRegistered || config.cimd {
-		expected = []string{"authorization-server-metadata", "authorization-request", "token-request"}
-	}
-	if config.prmPath == "/.well-known/oauth-protected-resource/mcp" {
-		expected = append([]string{"prm-pathbased-requested"}, expected...)
-	}
-	for _, id := range expected {
-		found := false
-		for _, check := range checks {
-			if check.ID == id {
-				found = true
-				break
-			}
-		}
-		if !found {
-			check := newCheck(id, "ExpectedCheckMissing", "Expected check missing: "+id, nil)
-			check.Status, check.ErrorMessage = "FAILURE", "client did not complete OAuth metadata flow"
-			checks = append(checks, check)
-		}
-	}
-	if config.resourceMismatch {
-		check := newCheck("resource-mismatch-rejected", "ClientRejectsMismatchedResource", "Client rejects PRM resource from another origin", nil)
-		prmSeen := hasCheckID(checks, "prm-pathbased-requested")
-		check.Details = map[string]any{"prmRequested": prmSeen, "authorizationRequestMade": authAttempts > 0, "prmResource": "https://evil.example.com/mcp"}
-		if !prmSeen {
-			check.Status, check.ErrorMessage = "FAILURE", "Not testable: client did not request PRM"
-			check.Details["untestable"] = true
-		} else if authAttempts > 0 {
-			check.Status, check.ErrorMessage = "FAILURE", "client proceeded with authorization after mismatched PRM"
-		}
-		checks = append(checks, check)
-	} else if config.offlineAccess == "" && config.issMode == "" && !config.metadataMismatch && config.dpopMode == "" {
-		checks = append(checks, authResourceParameterChecks(authorizationResource, tokenResource, prmResource)...)
-	}
-	if config.issMode != "" {
-		id := issuerCheckID(config.issMode)
-		check := newCheck(id, "ClientValidatesISS", "Client validates issuer in authorization response", nil)
-		metadataSeen := hasCheckID(checks, "authorization-server-metadata")
-		authReached := authAttempts > 0
-		tokenSent := hasCheckID(checks, "token-request")
-		check.Details = map[string]any{"metadataRequested": metadataSeen, "authReached": authReached, "tokenRequestMade": tokenSent}
-		positive := config.issMode == "supported" || config.issMode == "not-advertised"
-		if positive && !tokenSent {
-			check.Status, check.ErrorMessage = "FAILURE", "client did not proceed to token exchange"
-		} else if !positive && (!metadataSeen || !authReached) {
-			check.Status, check.ErrorMessage = "FAILURE", "Not testable: client did not retrieve metadata or reach authorization endpoint"
-			check.Details["untestable"] = true
-		} else if !positive && tokenSent {
-			check.Status, check.ErrorMessage = "FAILURE", "client sent code to token endpoint despite invalid iss"
-		}
-		checks = append(checks, check)
-	}
-	if config.metadataMismatch {
-		check := newCheck("sep-2468-client-validate-metadata-issuer", "ClientValidatesMetadataIssuer", "Client rejects metadata whose issuer differs from well-known URL issuer", nil)
-		metadataSeen := hasCheckID(checks, "authorization-server-metadata")
-		endpointsUsed := hasCheckID(checks, "client-registration") || hasCheckID(checks, "authorization-request") || hasCheckID(checks, "token-request")
-		check.Details = map[string]any{"metadataRequested": metadataSeen, "metadataEndpointsUsed": endpointsUsed, "expectedIssuer": auth.URL, "metadataIssuer": "https://attacker.example.com"}
-		if !metadataSeen {
-			check.Status, check.ErrorMessage = "FAILURE", "Not testable: client did not retrieve authorization server metadata"
-			check.Details["untestable"] = true
-		} else if endpointsUsed {
-			check.Status, check.ErrorMessage = "FAILURE", "client used endpoints from mismatched metadata"
-		}
-		checks = append(checks, check)
-	}
-	if config.offlineAccess != "" {
-		id := "sep-2207-offline-access-requested"
-		if config.offlineAccess == "unsupported" {
-			id = "sep-2207-offline-access-not-requested"
-		}
-		if !hasCheckID(checks, id) {
-			check := newCheck(id, "ClientOfflineAccess", "Client did not complete authorization flow", nil)
-			check.Status, check.ErrorMessage = "FAILURE", "authorization request missing"
-			checks = append(checks, check)
-		}
-		if config.offlineAccess == "supported" && !grantTypesChecked {
-			check := newCheck("sep-2207-client-metadata-grant-types", "ClientMetadataGrantTypes", "Client metadata grant types could not be inspected", nil)
-			check.Status = "INFO"
-			check.Details = map[string]any{"registrationMethod": "unknown"}
-			checks = append(checks, check)
-		}
-	}
-	if config.stepUp {
-		for _, id := range []string{"scope-step-up-initial", "scope-step-up-escalation"} {
-			if !hasCheckID(checks, id) {
-				check := newCheck(id, id, "Client did not complete scope step-up", nil)
-				check.Status, check.ErrorMessage = "FAILURE", "authorization request missing"
-				checks = append(checks, check)
-			}
-		}
-		if version >= "2026-07-28" && !hasCheckID(checks, "sep-2350-scope-union-on-reauth") {
-			check := newCheck("sep-2350-scope-union-on-reauth", "ClientScopeUnion", "Client retains prior scope on reauthorization", nil)
-			check.Status, check.ErrorMessage = "FAILURE", "second authorization request missing"
-			checks = append(checks, check)
-		}
-	}
-	if config.retryLimit {
-		check := newCheck("scope-retry-limit", "ClientRetryLimit", "Client limits authorization retries to three", nil)
-		if authAttempts == 0 || authAttempts > 3 {
-			check.Status, check.ErrorMessage = "FAILURE", fmt.Sprintf("authorization attempts: %d", authAttempts)
-		}
-		check.Details = map[string]any{"authorizationAttempts": authAttempts, "maxAllowed": 3}
-		checks = append(checks, check)
-	}
-	if config.cimd || config.scopeMode != "" || config.tokenAuthMethod != "" || config.preRegistered {
-		id := "cimd-client-id-used"
-		if config.scopeMode != "" {
-			id = scopeCheckID(config.scopeMode)
-		} else if config.tokenAuthMethod != "" {
-			id = "token-endpoint-auth-method"
-		} else if config.preRegistered {
-			id = "pre-registration-auth"
-		}
-		found := false
-		for _, check := range checks {
-			if check.ID == id {
-				found = true
-				break
-			}
-		}
-		if !found {
-			check := newCheck(id, "ExpectedCheckMissing", "Client did not reach authorization request", nil)
-			check.Status, check.ErrorMessage = "FAILURE", "scope or CIMD behavior was not observed"
-			checks = append(checks, check)
-		}
-	}
-	if config.dpopMode != "" {
-		dpopCheck := func(id, name, description string, pass bool, message string) {
-			check := newCheck(id, name, description, nil)
-			if !pass {
-				check.Status, check.ErrorMessage = "FAILURE", message
-			}
-			checks = append(checks, check)
-		}
-		dpopCheck("sep-1932-client-token-request-proof", "DpopTokenRequestProof", "Token request carries a valid DPoP proof", dpopTokenObserved && dpopTokenValid && dpopProofError == "", "no valid DPoP token-request proof: "+dpopProofError)
-		dpopCheck("sep-1932-client-dpop-auth-scheme", "DpopAuthScheme", "Access token is presented using DPoP scheme", dpopRSAuthenticated && !dpopNonDPoPScheme, "client did not present token using DPoP scheme")
-		dpopCheck("sep-1932-client-fresh-proof", "DpopFreshProof", "MCP requests carry valid fresh DPoP proofs", dpopRSAuthenticated && dpopProofError == "" && !dpopReplay && len(dpopJTIs) > 0, "missing, malformed or reused DPoP proof: "+dpopProofError)
-		if config.dpopMode == "nonce" {
-			dpopCheck("sep-1932-client-as-nonce", "DpopAsNonce", "Client honors authorization server DPoP nonce", dpopASChallenge && dpopASHonored, "AS nonce challenge was not honored")
-			dpopCheck("sep-1932-client-rs-nonce", "DpopRsNonce", "Client honors MCP server DPoP nonce", dpopRSChallenge && dpopRSHonored, "RS nonce challenge was not honored")
-		}
-	}
-	if driveErr != nil && len(checks) > 0 {
-		if checks[0].Details == nil {
-			checks[0].Details = map[string]any{}
-		}
-		checks[0].Details["processError"] = driveErr.Error()
-	}
-	return checks
+	return finalizeAuthMetadataChecks(version, config, checks, authMetadataObservation{
+		authorizationResource: authorizationResource,
+		tokenResource:         tokenResource,
+		prmResource:           prmResource,
+		authAttempts:          authAttempts,
+		grantTypesChecked:     grantTypesChecked,
+		dpopTokenObserved:     dpopTokenObserved,
+		dpopTokenValid:        dpopTokenValid,
+		dpopProofError:        dpopProofError,
+		dpopRSAuthenticated:   dpopRSAuthenticated,
+		dpopNonDPoPScheme:     dpopNonDPoPScheme,
+		dpopReplay:            dpopReplay,
+		dpopJTICount:          len(dpopJTIs),
+		dpopASChallenge:       dpopASChallenge,
+		dpopASHonored:         dpopASHonored,
+		dpopRSChallenge:       dpopRSChallenge,
+		dpopRSHonored:         dpopRSHonored,
+	}, auth.URL, driveErr)
 }
 
 func issuerPath(prefix, suffix string) string { return prefix + suffix }
