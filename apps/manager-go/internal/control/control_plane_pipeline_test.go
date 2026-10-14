@@ -3,8 +3,6 @@ package control
 import (
 	"context"
 	"encoding/json"
-	"io"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -42,13 +40,9 @@ func TestManagementAuditCarriesTheAuthenticationRecord(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "audit.jsonl")
 	plane := NewControlPlane(PlaneOptions{Audit: database.NewFileAuditStore(path)})
-	api := NewControlAPI(ControlAPIOptions{
-		Plane:  plane,
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-	})
 
 	// A settled pipeline writes `pipeline.finish` without an HTTP request.
-	err := api.HandlePipelineSettled(context.Background(), contracts.Pipeline{
+	err := plane.HandlePipelineSettled(context.Background(), contracts.Pipeline{
 		ID: "pipe-1", RepoID: "repo", McpID: "weather", Tag: "20250907-193312",
 		Phase: contracts.PipelineDone,
 	}, nil)
@@ -92,13 +86,9 @@ func TestManagementAuditCarriesTheAuthenticationRecord(t *testing.T) {
 func TestHandlePipelineSettledReportsFailures(t *testing.T) {
 	t.Parallel()
 	plane := NewControlPlane(PlaneOptions{Audit: database.NewFileAuditStore(filepath.Join(t.TempDir(), "audit.jsonl"))})
-	api := NewControlAPI(ControlAPIOptions{
-		Plane:  plane,
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-	})
 
 	// A failed pipeline is recorded as not allowed and carries its error text.
-	if err := api.HandlePipelineSettled(context.Background(), contracts.Pipeline{
+	if err := plane.HandlePipelineSettled(context.Background(), contracts.Pipeline{
 		ID: "pipe-2", RepoID: "repo", McpID: "weather", Phase: contracts.PipelineFailed,
 		Error: "部署失败：port in use",
 	}, nil); err != nil {

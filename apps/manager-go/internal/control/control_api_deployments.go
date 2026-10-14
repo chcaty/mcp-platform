@@ -102,7 +102,7 @@ func (api *ControlAPI) apiDeployments(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	api.apiSyncDeploymentServers(ctx, deployment, deployment.State == contracts.DeploymentHealthy, previous)
+	api.plane.syncDeploymentServers(ctx, deployment, previous)
 	apiWriteJSON(w, http.StatusOK, deployment)
 }
 
@@ -132,7 +132,7 @@ func (api *ControlAPI) apiDeployment(w http.ResponseWriter, r *http.Request) {
 	// `?purgeStorage=true` also deletes the PVCs / named volumes behind the
 	// instance. Opt-in, because it destroys data the stopped record is otherwise
 	// kept for.
-	removal := api.apiRemoveDeployment(ctx, id, false, apiQueryBool(r.URL.Query(), "purgeStorage", false))
+	removal := api.plane.removeDeploymentAndServers(ctx, id, false, apiQueryBool(r.URL.Query(), "purgeStorage", false))
 	if removal.CleanupErr != nil {
 		api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "deployment.remove", ServerID: id, Failure: removal.CleanupErr})
 		apiError(w, http.StatusInternalServerError, removal.CleanupErr.Error())
@@ -143,7 +143,7 @@ func (api *ControlAPI) apiDeployment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// The registry and config cleanup for every endpoint server id happens
-	// inside apiRemoveDeployment; only the audit and the stopped record remain.
+	// inside removeDeploymentAndServers; only the audit and the stopped record remain.
 	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "deployment.remove", ServerID: id, Failure: removal.Err})
 	deployment, err := manager.Get(ctx, id)
 	if err != nil {
@@ -214,6 +214,6 @@ func (api *ControlAPI) apiDeploymentAction(w http.ResponseWriter, r *http.Reques
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	api.apiSyncDeploymentServers(ctx, deployment, deployment.State == contracts.DeploymentHealthy, previous)
+	api.plane.syncDeploymentServers(ctx, deployment, previous)
 	apiWriteJSON(w, http.StatusOK, deployment)
 }

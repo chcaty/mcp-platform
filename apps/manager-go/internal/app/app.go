@@ -309,10 +309,9 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 
 	// A pipeline that finishes must publish the routes and register the servers
 	// it produced, record `pipeline.finish`, and surface a failure to do so on
-	// the pipeline itself. The hook needs the HTTP layer, so it is installed here
-	// rather than at pipeline construction.
+	// the pipeline itself. This background work belongs to the control plane.
 	if pipelines := plane.Pipelines(); pipelines != nil {
-		pipelines.SetOnSettled(api.HandlePipelineSettled)
+		pipelines.SetOnSettled(plane.HandlePipelineSettled)
 	}
 	runtimeControl := control.NewRuntimeControlServer(runtimeControlOptions)
 
