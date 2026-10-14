@@ -1,4 +1,4 @@
-package control
+package pipeline
 
 import (
 	"context"
@@ -49,7 +49,7 @@ var pipelineTerminalPhases = map[contracts.PipelinePhase]bool{
 // persisted pipeline in a non-terminal phase. Pipelines that never started are
 // re-enqueued; pipelines that were mid-flight are closed out as failed, which
 // the retry path then resumes from the recorded tag where possible.
-func (m *ComboManager) PrepareRecovery(ctx context.Context) error {
+func (m *Manager) PrepareRecovery(ctx context.Context) error {
 	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return err
 	}

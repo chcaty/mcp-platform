@@ -1,4 +1,4 @@
-package control
+package pipeline
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 
 // runQueuedPipeline runs one queued pipeline. It is the handler
 // platform.JobQueue calls for every id it pops.
-func (m *ComboManager) runQueuedPipeline(ctx context.Context, id string) {
+func (m *Manager) runQueuedPipeline(ctx context.Context, id string) {
 	pipeline, err := m.Get(ctx, id)
 	if err != nil {
 		slog.Error("pipeline: cannot load queued pipeline", "pipelineId", id, "error", err)
@@ -27,7 +27,7 @@ func (m *ComboManager) runQueuedPipeline(ctx context.Context, id string) {
 }
 
 // execute runs one pipeline and records its terminal phase.
-func (m *ComboManager) execute(ctx context.Context, initial contracts.Pipeline) {
+func (m *Manager) execute(ctx context.Context, initial contracts.Pipeline) {
 	if err := m.run(ctx, initial); err != nil {
 		m.fail(ctx, initial.ID, err)
 	}

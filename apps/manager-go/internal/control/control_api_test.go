@@ -35,6 +35,7 @@ import (
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/sshkeys"
@@ -190,11 +191,11 @@ func (fakeDriver) ListPods(context.Context, string, contracts.McpRuntimeSpec) ([
 	return nil, nil
 }
 
-// pipelineDeployments adapts *runtime.DeploymentManager to the ComboManager's
+// pipelineDeployments adapts *runtime.DeploymentManager to the Manager's
 // PipelineDeployments port, exactly like the composition root does.
 type pipelineDeployments struct{ manager *runtime.DeploymentManager }
 
-func (a pipelineDeployments) Deploy(ctx context.Context, options PipelineDeployOptions) (*contracts.Deployment, error) {
+func (a pipelineDeployments) Deploy(ctx context.Context, options pipeline.PipelineDeployOptions) (*contracts.Deployment, error) {
 	return a.manager.Deploy(ctx, runtime.DeployOptions{
 		RepoID:       options.RepoID,
 		McpID:        options.McpID,
@@ -304,12 +305,13 @@ func writeDocument(t *testing.T, path string, document any) {
 
 // apiFixture is one fully composed control API over offline fakes.
 type apiFixture struct {
-	api          *ControlAPI
-	plane        *ControlPlane
-	gateway      *fakeGateway
-	registry     *Registry
-	publications *ToolPublications
-	dir          string
+	api           *ControlAPI
+	plane         *ControlPlane
+	gateway       *fakeGateway
+	registry      *Registry
+	publications  *ToolPublications
+	pipelineStore database.StateStore[pipeline.PipelinesDocument]
+	dir           string
 }
 
 func gitHostingInfo() platform.HostingModeInfo {
@@ -345,7 +347,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	writeDocument(t, filepath.Join(dir, "builds.json"), build.BuildsDocument{
 		Version: 1, Jobs: map[string]contracts.BuildJob{"job-1": seededBuildJob()},
 	})
-	writeDocument(t, filepath.Join(dir, "pipelines.json"), PipelinesDocument{
+	writeDocument(t, filepath.Join(dir, "pipelines.json"), pipeline.PipelinesDocument{
 		Version: 1, Pipelines: map[string]contracts.Pipeline{"pipe-1": seededPipeline()},
 	})
 	writeDocument(t, filepath.Join(dir, "tool-publications.json"), PublicationsDocument{
@@ -405,10 +407,11 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		Catalog:      fakeCatalog{},
 		LogDirectory: filepath.Join(dir, "deploy-logs"),
 	})
-	pipelines := NewComboManager(ComboOptions{
-		Store: database.NewFileDocStore(
-			filepath.Join(dir, "pipelines.json"),
-			CreateDefaultPipelines, NormalizePipelinesDocument),
+	pipelineStore := database.NewFileDocStore(
+		filepath.Join(dir, "pipelines.json"),
+		pipeline.CreateDefaultPipelines, pipeline.NormalizePipelinesDocument)
+	pipelines := pipeline.NewManager(pipeline.Options{
+		Store:       pipelineStore,
 		Builds:      builds,
 		Deployments: pipelineDeployments{manager: deployments},
 	})
@@ -491,7 +494,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 
 	fixture := &apiFixture{
 		api: api, plane: plane, gateway: gateway,
-		registry: registry, publications: publications, dir: dir,
+		registry: registry, publications: publications, pipelineStore: pipelineStore, dir: dir,
 	}
 
 	ctx := context.Background()

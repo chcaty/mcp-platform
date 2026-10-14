@@ -1,4 +1,4 @@
-package control
+package pipeline
 
 import (
 	"context"
@@ -59,8 +59,8 @@ const defaultPipelinePollInterval = 800 * time.Millisecond
 // defaultBuildTimeout bounds how long a pipeline waits for its build.
 const defaultBuildTimeout = 20 * time.Minute
 
-// ComboOptions configures the pipeline manager.
-type ComboOptions struct {
+// Options configures the pipeline manager.
+type Options struct {
 	// Store persists the pipelines.
 	Store database.StateStore[PipelinesDocument]
 	// Builds triggers and observes build jobs.
@@ -81,11 +81,11 @@ type ComboOptions struct {
 	OnSettled func(ctx context.Context, pipeline contracts.Pipeline, deployment *contracts.Deployment) error
 }
 
-// ComboManager builds and deploys MCP instances as one pipeline: it triggers
+// Manager builds and deploys MCP instances as one pipeline: it triggers
 // the BuildKit build, waits for its terminal state, then deploys the produced
 // image tag and records the deployment. It executes in the background and
 // persists its state.
-type ComboManager struct {
+type Manager struct {
 	store        database.StateStore[PipelinesDocument]
 	builds       PipelineBuilds
 	deployments  PipelineDeployments
@@ -120,8 +120,8 @@ type TriggerOptions struct {
 	VolumeSizes contracts.DeploymentVolumeSizes
 }
 
-// NewComboManager creates a pipeline manager.
-func NewComboManager(options ComboOptions) *ComboManager {
+// NewManager creates a pipeline manager.
+func NewManager(options Options) *Manager {
 	pollInterval := options.PollInterval
 	if pollInterval <= 0 {
 		pollInterval = defaultPipelinePollInterval
@@ -130,7 +130,7 @@ func NewComboManager(options ComboOptions) *ComboManager {
 	if concurrency < 1 {
 		concurrency = 1
 	}
-	manager := &ComboManager{
+	manager := &Manager{
 		store:        options.Store,
 		builds:       options.Builds,
 		deployments:  options.Deployments,
@@ -148,7 +148,7 @@ func NewComboManager(options ComboOptions) *ComboManager {
 // HTTP layer (route publication, server registration and audit), which is built
 // after the pipeline manager. Setting it later is the only ordering that lets
 // the composition root wire all three.
-func (m *ComboManager) SetOnSettled(fn func(ctx context.Context, pipeline contracts.Pipeline, deployment *contracts.Deployment) error) {
+func (m *Manager) SetOnSettled(fn func(ctx context.Context, pipeline contracts.Pipeline, deployment *contracts.Deployment) error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.onSettled = fn

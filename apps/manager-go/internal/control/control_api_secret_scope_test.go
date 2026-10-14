@@ -12,6 +12,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 
@@ -127,14 +128,14 @@ func TestPipelineRetryRevalidatesTargetAndHistoricalSecrets(t *testing.T) {
 			f := newAPIFixture(t, false)
 			f.api.accounts = &accounts.Service{}
 			manager := f.plane.Pipelines()
-			if _, err := manager.store.Load(context.Background()); err != nil {
+			if _, err := f.pipelineStore.Load(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			mcp := "svc-1"
 			if foreign {
 				mcp = "demo"
 			}
-			_, err := manager.store.Mutate(context.Background(), func(doc *PipelinesDocument) error {
+			_, err := f.pipelineStore.Mutate(context.Background(), func(doc *pipeline.PipelinesDocument) error {
 				p := doc.Pipelines["pipe-1"]
 				p.McpID = mcp
 				p.DeployID = "dep-1"

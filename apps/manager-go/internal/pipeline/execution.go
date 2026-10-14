@@ -1,4 +1,4 @@
-package control
+package pipeline
 
 import (
 	"context"
@@ -18,7 +18,7 @@ var pipelineWaitingBuildPhases = map[contracts.BuildPhase]bool{
 }
 
 // run advances one pipeline from queued to done and returns the first error.
-func (m *ComboManager) run(ctx context.Context, initial contracts.Pipeline) error {
+func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
 	id := initial.ID
 	setPhase := func(apply func(*contracts.Pipeline)) error {
 		_, err := m.store.Mutate(ctx, func(document *PipelinesDocument) error {
@@ -132,7 +132,7 @@ func (m *ComboManager) run(ctx context.Context, initial contracts.Pipeline) erro
 }
 
 // fail records a pipeline failure and settles it.
-func (m *ComboManager) fail(ctx context.Context, id string, cause error) {
+func (m *Manager) fail(ctx context.Context, id string, cause error) {
 	message := cause.Error()
 	if _, err := m.store.Mutate(ctx, func(document *PipelinesDocument) error {
 		current, ok := document.Pipelines[id]
@@ -155,7 +155,7 @@ func (m *ComboManager) fail(ctx context.Context, id string, cause error) {
 // A hook failure marks the pipeline failed while retaining the built image and
 // healthy deployment. Retry then resumes with the same artifact and republishes
 // the route without rebuilding.
-func (m *ComboManager) settle(ctx context.Context, id string, deployment *contracts.Deployment) {
+func (m *Manager) settle(ctx context.Context, id string, deployment *contracts.Deployment) {
 	pipeline, err := m.Get(ctx, id)
 	if err != nil {
 		slog.Error("pipeline: cannot load settled pipeline", "pipelineId", id, "error", err)
@@ -191,7 +191,7 @@ func (m *ComboManager) settle(ctx context.Context, id string, deployment *contra
 // waitForBuild polls a build job until it leaves the waiting phases. A build
 // that outlives the configured timeout is reported as a failed job carrying
 // "build timed out", mirroring the TS result.
-func (m *ComboManager) waitForBuild(ctx context.Context, buildID string) (*contracts.BuildJob, error) {
+func (m *Manager) waitForBuild(ctx context.Context, buildID string) (*contracts.BuildJob, error) {
 	deadline := time.Now().Add(m.buildTimeout)
 	for time.Now().Before(deadline) {
 		job, err := m.builds.Job(ctx, buildID)

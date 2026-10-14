@@ -1,4 +1,4 @@
-package control
+package pipeline
 
 import (
 	"context"
@@ -14,7 +14,7 @@ func TestPipelineBuildTimeoutStopsBeforeDeployment(t *testing.T) {
 	builds := newFakePipelineBuilds()
 	deployments := &fakePipelineDeployments{}
 	settled := make(chan pipelineSettledCall, 1)
-	manager := NewComboManager(ComboOptions{
+	manager := NewManager(Options{
 		Store: newPipelineTestStore(t), Builds: builds, Deployments: deployments,
 		PollInterval: time.Millisecond,
 		OnSettled: func(_ context.Context, pipeline contracts.Pipeline, deployment *contracts.Deployment) error {

@@ -15,6 +15,7 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/server"
 	"github.com/mcp-platform/manager/internal/sshkeys"
@@ -32,16 +33,16 @@ const shutdownTimeout = 30 * time.Second
 // the deployment manager are structural ports (declared in their consumer's
 // package), so a signature drift would otherwise only show up at run time.
 var (
-	_ runtime.CatalogLookup       = (*catalog.Service)(nil)
-	_ build.CatalogLookup         = (*catalog.Service)(nil)
-	_ control.PipelineBuilds      = (*build.Manager)(nil)
-	_ control.SnapshotStore       = (*bootstrap.FileSnapshotStore)(nil)
-	_ server.SnapshotSource       = (*control.GatewayControl)(nil)
-	_ server.APIHandler           = (*control.ControlAPI)(nil)
-	_ server.LearnedResourceStore = (*database.LearnedResourceStore)(nil)
-	_ build.Executor              = buildExecutorAdapter{}
-	_ control.BuildExecutor       = runtimeControlBuildExecutor{}
-	_ control.PipelineDeployments = pipelineDeploymentsAdapter{}
+	_ runtime.CatalogLookup        = (*catalog.Service)(nil)
+	_ build.CatalogLookup          = (*catalog.Service)(nil)
+	_ pipeline.PipelineBuilds      = (*build.Manager)(nil)
+	_ control.SnapshotStore        = (*bootstrap.FileSnapshotStore)(nil)
+	_ server.SnapshotSource        = (*control.GatewayControl)(nil)
+	_ server.APIHandler            = (*control.ControlAPI)(nil)
+	_ server.LearnedResourceStore  = (*database.LearnedResourceStore)(nil)
+	_ build.Executor               = buildExecutorAdapter{}
+	_ control.BuildExecutor        = runtimeControlBuildExecutor{}
+	_ pipeline.PipelineDeployments = pipelineDeploymentsAdapter{}
 )
 
 // Run composes the Manager and serves until ctx is canceled.
@@ -250,10 +251,10 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 			Executor:     buildExecutorAdapter{executor: executor, catalog: catalogService, logger: logger},
 			Concurrency:  config.BuildConcurrency,
 		})
-		pipelines := control.NewComboManager(control.ComboOptions{
+		pipelines := pipeline.NewManager(pipeline.Options{
 			Store: bootstrap.Store(backend, "pipelines.json",
 				[]database.PgStateTable{{Table: "mcp_platform.pipelines", MapKey: "Pipelines"}},
-				control.CreateDefaultPipelines, control.NormalizePipelinesDocument),
+				pipeline.CreateDefaultPipelines, pipeline.NormalizePipelinesDocument),
 			Builds:      builds,
 			Deployments: pipelineDeploymentsAdapter{manager: deployments},
 			Concurrency: config.BuildConcurrency,

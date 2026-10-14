@@ -1,4 +1,4 @@
-package control
+package pipeline
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 )
 
 // List returns every pipeline, newest first.
-func (m *ComboManager) List(ctx context.Context) ([]contracts.Pipeline, error) {
+func (m *Manager) List(ctx context.Context) ([]contracts.Pipeline, error) {
 	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (m *ComboManager) List(ctx context.Context) ([]contracts.Pipeline, error) {
 }
 
 // Get returns one pipeline, or nil when it is unknown.
-func (m *ComboManager) Get(ctx context.Context, id string) (*contracts.Pipeline, error) {
+func (m *Manager) Get(ctx context.Context, id string) (*contracts.Pipeline, error) {
 	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
@@ -44,7 +44,7 @@ func (m *ComboManager) Get(ctx context.Context, id string) (*contracts.Pipeline,
 }
 
 // Trigger starts a build→deploy pipeline and returns the queued record.
-func (m *ComboManager) Trigger(ctx context.Context, options TriggerOptions) (*contracts.Pipeline, error) {
+func (m *Manager) Trigger(ctx context.Context, options TriggerOptions) (*contracts.Pipeline, error) {
 	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
@@ -77,7 +77,7 @@ func (m *ComboManager) Trigger(ctx context.Context, options TriggerOptions) (*co
 // stage re-runs build + deploy; the persistent BuildKit cache and the shared
 // checkout make that cheap. A pipeline that is not failed is returned as-is,
 // and an unknown id returns nil.
-func (m *ComboManager) Retry(ctx context.Context, id string) (*contracts.Pipeline, error) {
+func (m *Manager) Retry(ctx context.Context, id string) (*contracts.Pipeline, error) {
 	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}

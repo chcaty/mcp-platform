@@ -1,4 +1,4 @@
-package control
+package pipeline
 
 import (
 	"context"
@@ -207,7 +207,7 @@ func TestPipelineRunsBuildThenDeploy(t *testing.T) {
 		result: contracts.Deployment{ID: "dep-1", State: contracts.DeploymentHealthy},
 	}
 	settled := make(chan pipelineSettledCall, 4)
-	manager := NewComboManager(ComboOptions{
+	manager := NewManager(Options{
 		Store:        newPipelineTestStore(t),
 		Builds:       builds,
 		Deployments:  deployments,
@@ -339,7 +339,7 @@ func TestPipelineFailsWhenBuildFails(t *testing.T) {
 	builds := newFakePipelineBuilds()
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-1", State: contracts.DeploymentHealthy}}
 	settled := make(chan pipelineSettledCall, 4)
-	manager := NewComboManager(ComboOptions{
+	manager := NewManager(Options{
 		Store:        newPipelineTestStore(t),
 		Builds:       builds,
 		Deployments:  deployments,
@@ -403,7 +403,7 @@ func TestPipelineFailsWhenDeploymentFails(t *testing.T) {
 	ctx := context.Background()
 	builds := newFakePipelineBuilds()
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-1", State: contracts.DeploymentError, Error: "port in use"}}
-	manager := NewComboManager(ComboOptions{
+	manager := NewManager(Options{
 		Store:        newPipelineTestStore(t),
 		Builds:       builds,
 		Deployments:  deployments,
@@ -460,7 +460,7 @@ func TestPipelinePrepareRecovery(t *testing.T) {
 	builds := newFakePipelineBuilds()
 	builds.autoCompleteTag = "tag-2"
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-9", State: contracts.DeploymentHealthy}}
-	manager := NewComboManager(ComboOptions{
+	manager := NewManager(Options{
 		Store:        database.NewFileDocStore(path, CreateDefaultPipelines, NormalizePipelinesDocument),
 		Builds:       builds,
 		Deployments:  deployments,
@@ -540,7 +540,7 @@ func TestPipelineRetryResumesFromRecordedTag(t *testing.T) {
 		Phase:    contracts.BuildDone,
 	}
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-2", State: contracts.DeploymentHealthy}}
-	manager := NewComboManager(ComboOptions{
+	manager := NewManager(Options{
 		Store:        store,
 		Builds:       builds,
 		Deployments:  deployments,
@@ -618,7 +618,7 @@ func TestPipelineListReturnsNewestFirst(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Mutate() error = %v", err)
 	}
-	manager := NewComboManager(ComboOptions{Store: store})
+	manager := NewManager(Options{Store: store})
 	pipelines, err := manager.List(ctx)
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
@@ -660,7 +660,7 @@ func TestSettleHookFailureIsRecordedOnThePipeline(t *testing.T) {
 	ctx := context.Background()
 	builds := newFakePipelineBuilds()
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-1", State: contracts.DeploymentHealthy}}
-	manager := NewComboManager(ComboOptions{
+	manager := NewManager(Options{
 		Store:        newPipelineTestStore(t),
 		Builds:       builds,
 		Deployments:  deployments,
