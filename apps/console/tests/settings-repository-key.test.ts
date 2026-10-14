@@ -146,7 +146,8 @@ describe("Repository credential form", () => {
   });
 
   it("reads the fallback key from the settings API and hands it to the panel", () => {
-    expect(settings).toContain('api<SshPublicKeyResult>("/api/settings/ssh-public-key"');
+    expect(source("../src/features/settings/repository-keys.ts"))
+      .toContain('api<SshPublicKeyResult>("/api/settings/ssh-public-key"');
     expect(settings).toContain("platformKey={platformKey}");
     expect(settings).toContain("onCopyPlatformKey=");
   });

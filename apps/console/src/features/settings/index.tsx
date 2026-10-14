@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import { ArrowRight, Cloud, FolderCog, GitBranch, Plus, RefreshCw } from "lucide-react";
 import { useApi } from "../../api";
-import { copyText, cx, primaryTabClass, primaryTabListClass, SelectControl, ToggleField } from "../../components/common";
+import { cx, primaryTabClass, primaryTabListClass, SelectControl, ToggleField } from "../../components/common";
 import { FormDialog } from "../../components/form-dialog";
 import { EntityCard } from "../../components/entity-card";
 import { EmptyState } from "../../components/empty-state";
@@ -12,13 +12,13 @@ import { PageIntro } from "../../components/page-intro";
 import { RepositoryDeployKeyPanel } from "../../components/repository-deploy-key";
 import { RuntimeStatusStrip } from "../../components/runtime-status-strip";
 import { ExternalServersPanel } from "../external-servers";
-import type { InfraStatus, PlatformMode, RepositorySshKeyResult, RepositorySpec, RepositoryView, SshPublicKeyResult } from "../../model";
+import type { PlatformMode, RepositorySpec, RepositoryView } from "../../model";
+import { useInfrastructureStatus } from "./infrastructure-status";
+import { REPOSITORY_ID_PATTERN, useRepositoryKeys } from "./repository-keys";
 
 const emptySpec = (): RepositorySpec => ({
   id: "", url: "", auth: "ssh-key", ref: "main", enabled: true,
 });
-/** Repository ids double as directory names; mirrors the server-side validation. */
-const REPOSITORY_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 
 export function SettingsView({ platformMode, onOpenServices, onExternalServersChanged, onRepositoriesChanged }: {
   platformMode?: PlatformMode;
@@ -43,33 +43,19 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
   const [editingId, setEditingId] = useState<string>();
   const [repositoryEditorOpen, setRepositoryEditorOpen] = useState(false);
 
-  // Deploy key of the repository currently in the form. A Git host scopes a
-  // deploy key to one repository (Gitea rejects reusing one), so the key pair is
-  // generated per repository and belongs to this form rather than a settings page.
-  const [repoKey, setRepoKey] = useState<RepositorySshKeyResult>();
-  const [repoKeyBusy, setRepoKeyBusy] = useState(false);
-  const [repoKeyError, setRepoKeyError] = useState<string>();
-  const [repoKeyNotice, setRepoKeyNotice] = useState<string>();
-  const [repoKeyCopied, setRepoKeyCopied] = useState(false);
-
-  // Public half of the platform-wide fallback key. Without it an operator who
-  // does not generate a per-repository key has nothing to paste into the Git
-  // host, because removing the SSH 公钥 tab removed the only page that showed it.
-  const [platformKey, setPlatformKey] = useState<SshPublicKeyResult>();
-  const [platformKeyBusy, setPlatformKeyBusy] = useState(false);
-  const [platformKeyError, setPlatformKeyError] = useState<string>();
-  const [platformCopied, setPlatformCopied] = useState(false);
-
-  const [infra, setInfra] = useState<InfraStatus>();
-  const [infraBusy, setInfraBusy] = useState(false);
-  const [infraError, setInfraError] = useState<string>();
-
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const repositoryEnabled = platformMode?.capabilities.repositories === true;
   const repositoriesManaged = platformMode?.repositoriesManaged === true;
   const localSupervisorEnabled = platformMode?.capabilities.localSupervisor === true;
   const runtimeInfrastructureEnabled = platformMode?.capabilities.runtimeInfrastructure === true;
+  const { infra, infraBusy, infraError, loadInfra } = useInfrastructureStatus(api, runtimeInfrastructureEnabled);
+  const {
+    repoKey, repoKeyBusy, repoKeyError, repoKeyNotice, repoKeyCopied,
+    platformKey, platformKeyBusy, platformKeyError, platformCopied,
+    clearRepoKey, generateRepoKey, copyRepoKey, copyPlatformKey,
+  } = useRepositoryKeys(api, draft.id.trim(), draft.auth === "ssh-key",
+    entries.some((entry) => entry.spec.id === draft.id.trim()), repositoryEditorOpen);
 
   const loadRepos = useCallback(async () => {
     try {
@@ -87,114 +73,10 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
     await onRepositoriesChanged();
   };
 
-  // Load the repository's own key when the form points at one that already has
-  // it. Unknown/unregistered ids are left alone so typing an id does not spam
-  // the API with 404s; the operator clicks 生成密钥对 instead.
-  const loadRepoKey = useCallback(async (repoId: string) => {
-    setRepoKeyBusy(true); setRepoKeyError(undefined); setRepoKeyNotice(undefined); setRepoKeyCopied(false);
-    try {
-      setRepoKey(await api<RepositorySshKeyResult>(`/api/repositories/${encodeURIComponent(repoId)}/ssh-key`));
-    } catch {
-      // 404 means "this repository has no dedicated key yet" — not an error.
-      setRepoKey(undefined);
-    } finally { setRepoKeyBusy(false); }
-  }, [api]);
-
-  /**
-   * Read the platform-wide fallback key. It is the credential an ssh-key
-   * repository without a key of its own is pulled with, so its public half must
-   * be reachable from the repository form (the SSH 公钥 page used to show it).
-   */
-  const loadPlatformKey = useCallback(async () => {
-    setPlatformKeyBusy(true); setPlatformKeyError(undefined); setPlatformCopied(false);
-    try {
-      setPlatformKey(await api<SshPublicKeyResult>("/api/settings/ssh-public-key", { method: "GET" }));
-    } catch (reason) {
-      setPlatformKey(undefined);
-      setPlatformKeyError(reason instanceof Error ? reason.message : String(reason));
-    } finally { setPlatformKeyBusy(false); }
-  }, [api]);
-
   useEffect(() => {
     if (!repositoryEnabled) return;
     void loadRepos();
   }, [repositoryEnabled, loadRepos]);
-
-  useEffect(() => {
-    const id = draft.id.trim();
-    if (draft.auth !== "ssh-key" || !entries.some((entry) => entry.spec.id === id)) return;
-    void loadRepoKey(id);
-  }, [draft.id, draft.auth, entries, loadRepoKey]);
-
-  // Fetch the fallback key as soon as an ssh-key repository is open without a
-  // key of its own: that is exactly when the operator has to copy it.
-  useEffect(() => {
-    if (!repositoryEditorOpen || draft.auth !== "ssh-key" || repoKey) return;
-    void loadPlatformKey();
-  }, [repositoryEditorOpen, draft.auth, repoKey, loadPlatformKey]);
-
-  // Gateway / BuildKit runtime status: refreshed while the page is visible, so
-  // a multi-node gateway shows per-node health without a manual reload.
-  const loadInfra = useCallback(async (manual = false) => {
-    if (manual) setInfraBusy(true);
-    try {
-      setInfra(await api<InfraStatus>("/api/settings/infra-status"));
-      setInfraError(undefined);
-    } catch (reason) {
-      setInfraError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      if (manual) setInfraBusy(false);
-    }
-  }, [api]);
-
-  useEffect(() => {
-    if (!runtimeInfrastructureEnabled) return;
-    void loadInfra();
-    const timer = setInterval(() => void loadInfra(), 5_000);
-    return () => clearInterval(timer);
-  }, [runtimeInfrastructureEnabled, loadInfra]);
-
-  /**
-   * Generate (or rotate) the repository's own deploy key. Generating before the
-   * repository is saved is allowed, so the public key can be configured on the
-   * Git host first.
-   */
-  const generateRepoKey = async (regenerate: boolean) => {
-    const id = draft.id.trim();
-    if (!REPOSITORY_ID_PATTERN.test(id)) { setRepoKeyError("请先填写合法的仓库 ID（字母/数字开头，可含 - 和 _）。"); return; }
-    setRepoKeyBusy(true); setRepoKeyError(undefined); setRepoKeyCopied(false);
-    try {
-      const key = await api<RepositorySshKeyResult>(`/api/repositories/${encodeURIComponent(id)}/ssh-key`, {
-        method: "POST", body: JSON.stringify({ regenerate }),
-      });
-      setRepoKey(key);
-      setRepoKeyNotice(regenerate
-        ? "已生成新的密钥对：Git 服务上该仓库的旧公钥已失效，请粘贴下面的新公钥。"
-        : key.created === false ? "该仓库已有专属密钥，已直接复用；如需更换请点“重新生成”。" : undefined);
-    } catch (reason) {
-      setRepoKeyError(reason instanceof Error ? reason.message : String(reason));
-    } finally { setRepoKeyBusy(false); }
-  };
-
-  const copyRepoKey = async () => {
-    if (!repoKey?.publicKey) return;
-    if (await copyText(repoKey.publicKey)) {
-      setRepoKeyCopied(true);
-      setTimeout(() => setRepoKeyCopied(false), 1500);
-    } else {
-      setRepoKeyError("浏览器不允许自动复制，请手动选中公钥文本复制。");
-    }
-  };
-
-  const copyPlatformKey = async () => {
-    if (!platformKey?.publicKey) return;
-    if (await copyText(platformKey.publicKey)) {
-      setPlatformCopied(true);
-      setTimeout(() => setPlatformCopied(false), 1500);
-    } else {
-      setPlatformKeyError("浏览器不允许自动复制，请手动选中公钥文本复制。");
-    }
-  };
 
   const startEdit = (spec: RepositorySpec) => {
     setError(undefined);
@@ -206,9 +88,7 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
   const reset = () => {
     setDraft(emptySpec());
     setEditingId(undefined);
-    setRepoKey(undefined);
-    setRepoKeyError(undefined);
-    setRepoKeyNotice(undefined);
+    clearRepoKey();
     setRepositoryEditorOpen(false);
   };
 
@@ -216,12 +96,7 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
     setError(undefined);
     setDraft(emptySpec());
     setEditingId(undefined);
-    // A fresh form must not inherit the deploy key of the repository that was
-    // last edited: the key is per repository, and the load effect only fills it
-    // in again once the typed id matches an already registered repository.
-    setRepoKey(undefined);
-    setRepoKeyError(undefined);
-    setRepoKeyNotice(undefined);
+    clearRepoKey();
     setRepositoryEditorOpen(true);
   };
 
