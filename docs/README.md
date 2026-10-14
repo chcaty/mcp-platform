@@ -6,7 +6,7 @@
 
 - [需求与发布验收](requirements.md)：功能范围、初始服务目标、待补充场景和发布记录模板。
 - [系统架构](architecture.md)：Console、Manager、Gateway 的职责、数据流、状态与密钥边界。
-- [Go 代码结构](go-code-structure.md)：模块职责、技术方案选型及官方 SDK 对照审查。
+- [Go 代码结构](go-code-structure.md)：模块职责与技术方案选型。
 
 ## MCP 接入
 
@@ -24,4 +24,4 @@
 - [Console UI 设计](design.md)：组件、布局和交互约定。
 - [跨服务契约](../contracts/README.md)：OpenAPI 与 JSON Schema。
 
-历史迁移方案见 [archive/](archive/)，性能测量见 [benchmarks/](benchmarks/)，审计变更记录见 [changes/](changes/)。这些记录不代表当前需求或发布验收结果。
+固定版本的 [MCP 官方 SDK 审查快照](changes/mcp-sdk-review-2026-10-10.md)记录对照结果及当时的未完成项。历史迁移方案见 [archive/](archive/)，性能测量见 [benchmarks/](benchmarks/)，其他审计变更记录见 [changes/](changes/)。这些记录不代表当前需求或发布验收结果。
