@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -91,6 +92,8 @@ type ServiceCatalog struct {
 	store database.StateStore[ServiceCatalogDocument]
 }
 
+var errServiceCatalogUnchanged = errors.New("service catalog unchanged")
+
 // NewServiceCatalog wraps a state store with the catalog semantics.
 func NewServiceCatalog(store database.StateStore[ServiceCatalogDocument]) *ServiceCatalog {
 	return &ServiceCatalog{store: store}
@@ -163,14 +166,20 @@ func (c *ServiceCatalog) Reconcile(ctx context.Context, candidates []CatalogCand
 		for _, id := range order {
 			previous, existed := document.Services[id]
 			entry := buildServiceCatalogEntry(id, grouped[id], previous, existed, now)
-			if len(entry.Conflicts) > 0 {
+			if len(entry.Conflicts) > 0 && (!existed || !reflect.DeepEqual(entry.Conflicts, previous.Conflicts)) {
 				slog.Warn("service catalog source conflict", "service", id, "conflicts", entry.Conflicts)
 			}
 			next[id] = entry
 		}
+		if reflect.DeepEqual(document.Services, next) {
+			return errServiceCatalogUnchanged
+		}
 		document.Services = next
 		return nil
 	})
+	if errors.Is(err, errServiceCatalogUnchanged) {
+		return nil
+	}
 	return err
 }
 
@@ -224,6 +233,15 @@ func buildServiceCatalogEntry(id string, group []CatalogCandidate, previous cont
 		// successful capability snapshot instead of losing it.
 		capabilities = previous.Capabilities
 	}
+	if capabilities != nil && existed && previous.Capabilities != nil {
+		currentSnapshot := *capabilities
+		previousSnapshot := *previous.Capabilities
+		currentSnapshot.CapturedAt = ""
+		previousSnapshot.CapturedAt = ""
+		if reflect.DeepEqual(currentSnapshot, previousSnapshot) {
+			capabilities = previous.Capabilities
+		}
+	}
 
 	state := serviceCatalogObservedState(group)
 	displayName := strings.TrimSpace(group[0].DisplayName)
@@ -253,12 +271,18 @@ func buildServiceCatalogEntry(id string, group []CatalogCandidate, previous cont
 			entry.FirstSeenAt = previous.FirstSeenAt
 		}
 		entry.LastConnectedAt = previous.LastConnectedAt
+		entry.LastSeenAt = previous.LastSeenAt
+		entry.UpdatedAt = previous.UpdatedAt
 	}
-	if state == contracts.ObservedConnected {
+	if state == contracts.ObservedConnected && (!existed || previous.ObservedState != contracts.ObservedConnected || previous.LastConnectedAt == "") {
 		entry.LastConnectedAt = now
 	}
 	if len(owners) > 1 {
 		entry.Conflicts = []string{fmt.Sprintf("服务 ID %s 同时由 %d 个来源占用", id, len(owners))}
+	}
+	if existed && !reflect.DeepEqual(entry, previous) {
+		entry.LastSeenAt = now
+		entry.UpdatedAt = now
 	}
 	return entry
 }

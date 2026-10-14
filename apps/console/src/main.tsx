@@ -34,6 +34,7 @@ import type { McpAppFrameHandle } from "./components/mcp-app-frame";
 import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER, useApi } from "./api";
 import { usePlatformAuth } from "./platform-auth";
 import { createSelectionRequests } from "./selection-requests";
+import { retainUnchangedEntries, retainUnchangedValue } from "./polling-state";
 import "./styles.css";
 
 const McpAppFrame = lazy(() => import("./components/mcp-app-frame").then((module) => ({ default: module.McpAppFrame })));
@@ -112,9 +113,9 @@ export default function App() {
         api<ServiceCatalogEntry[]>("/api/service-catalog"),
       ]);
       if (!current()) return;
-      setServers(list);
-      setCatalogEntries(catalog);
-      setPlatformMode(mode);
+      setServers((previous) => retainUnchangedEntries(previous, list));
+      setCatalogEntries((previous) => retainUnchangedEntries(previous, catalog));
+      setPlatformMode((previous) => retainUnchangedValue(previous, mode));
       setSelectedId((current) => list.some((item) => item.id === current) || catalog.some((item) => item.id === current) ? current : list[0]?.id ?? catalog[0]?.id);
     } catch (reason) {
       if (current() && !silent) setConnectionError(reason instanceof Error ? reason.message : String(reason));
