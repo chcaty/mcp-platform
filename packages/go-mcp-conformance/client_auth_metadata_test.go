@@ -147,6 +147,35 @@ func TestClientAuthMetadataFixtures(t *testing.T) {
 	}
 }
 
+func TestAuthMetadataFixtureLegacyInitializeServerInfo(t *testing.T) {
+	fixture := newAuthMetadataFixture("2025-11-25", authMetadataConfigs["auth/metadata-default"])
+	defer fixture.close()
+	request, err := http.NewRequest(http.MethodPost, fixture.protected.URL+"/mcp", bytes.NewBufferString(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Authorization", "Bearer test-token")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("initialize status = %d", response.StatusCode)
+	}
+	var body struct {
+		Result struct {
+			ServerInfo map[string]string `json:"serverInfo"`
+		} `json:"result"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if got := body.Result.ServerInfo["version"]; got != "1.0.0" {
+		t.Fatalf("serverInfo.version = %q, want 1.0.0", got)
+	}
+}
+
 func TestClientResourceMismatchRequiresPRMRead(t *testing.T) {
 	config := authMetadataConfigs["auth/resource-mismatch"]
 	checks := runClientAuthMetadata(context.Background(), "2026-07-28", config, func(ctx context.Context, endpoint, _ string) error {
