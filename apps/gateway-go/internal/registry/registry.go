@@ -64,9 +64,9 @@ type Registry struct {
 	//   - exchange applies this bound to the downstream `initialize` handshake
 	//     too (capabilities.go), so a value below MCP_CONNECT_TIMEOUT_MS wins and
 	//     prevents connecting at all.
-	//   - gateway/resources.go and gateway/prompts.go still wrap `resources/read`
-	//     and `prompts/get` in their own hard-coded 30s context, so those two
-	//     methods keep a 30s ceiling even when this knob is raised above it.
+	//   - Resource and prompt forwarding pass the caller context through, so
+	//     exchange's configurable deadline is their only downstream time cap.
+	//     Tool calls and Tasks retain separate outer operation deadlines.
 	requestTimeout time.Duration
 }
 

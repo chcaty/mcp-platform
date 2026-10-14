@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"sort"
@@ -62,10 +61,7 @@ func (h *Handler) handlePromptsGet(w http.ResponseWriter, httpReq *http.Request,
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(httpReq.Context(), 30*time.Second)
-	defer cancel()
-
-	result, err := h.registry.RawRequest(ctx, entry.ID, "", "prompts/get", mcpmeta.DownstreamParams(params, user, requestID), req.ID)
+	result, err := h.registry.RawRequest(httpReq.Context(), entry.ID, "", "prompts/get", mcpmeta.DownstreamParams(params, user, requestID), req.ID)
 	if err != nil {
 		h.writeError(w, -32603, err.Error(), req.ID)
 		h.auditWrite(requestID, user, "prompt.get", name, false, time.Since(started), err.Error())
