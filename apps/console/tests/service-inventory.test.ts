@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ApiClient } from "../src/api";
+import type { ServiceCatalogEntry } from "../src/model";
+import { useServiceInventory } from "../src/service-inventory";
+
+let root: Root;
+let host: HTMLDivElement;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  vi.useRealTimers();
+});
+
+describe("service inventory", () => {
+  it("shows each new service without reloading mode or replacing the selection", async () => {
+    let catalog = [{ id: "first" }] as ServiceCatalogEntry[];
+    let inventory: ReturnType<typeof useServiceInventory>;
+    const calls: string[] = [];
+    const api = (async <T,>(path: string): Promise<T> => {
+      calls.push(path);
+      if (path === "/api/settings/mode") return { capabilities: { repositories: true } } as T;
+      if (path === "/api/service-catalog") return structuredClone(catalog) as T;
+      return [] as T;
+    }) as ApiClient;
+    function Probe() {
+      inventory = useServiceInventory(api, true);
+      return React.createElement("div", null, inventory.selectedId);
+    }
+
+    await act(async () => root.render(React.createElement(Probe)));
+    expect(host.textContent).toBe("first");
+    expect(calls).toEqual(["/api/servers", "/api/settings/mode", "/api/service-catalog"]);
+
+    catalog = [...catalog, { id: "second" } as ServiceCatalogEntry];
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(inventory!.catalogEntries.map((entry) => entry.id)).toEqual(["first", "second"]);
+    expect(inventory!.selectedId).toBe("first");
+    expect(calls.slice(3)).toEqual(["/api/servers", "/api/service-catalog"]);
+  });
+});

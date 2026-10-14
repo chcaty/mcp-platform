@@ -25,14 +25,14 @@ import { RemoveServerPanel } from "./components/remove-server-panel";
 import { PageHeader } from "./components/page-header";
 import { InlineNotice } from "./components/inline-notice";
 import { PlatformConnectionState } from "./components/platform-connection-state";
-import type { DownstreamAuthentication, PlatformMode, RepositoryView, ServerDeleteResult, ServerProvenance, ServerSnapshot, ServiceCatalogEntry, User } from "./model";
+import type { DownstreamAuthentication, RepositoryView, ServerDeleteResult, ServerProvenance, ServerSnapshot, User } from "./model";
 import { initialArguments, schemaProperties } from "./schema";
 import { auditToolDeclarations } from "./tool-declaration-audit";
 import type { McpAppFrameHandle } from "./components/mcp-app-frame";
 import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER, useApi } from "./api";
 import { usePlatformAuth } from "./platform-auth";
 import { createSelectionRequests } from "./selection-requests";
-import { retainUnchangedEntries, retainUnchangedValue } from "./polling-state";
+import { useServiceInventory } from "./service-inventory";
 import "./styles.css";
 
 const McpAppFrame = lazy(() => import("./components/mcp-app-frame").then((module) => ({ default: module.McpAppFrame })));
@@ -51,10 +51,6 @@ export default function App() {
   const [simulationToken, setSimulationToken] = useState(() => localStorage.getItem("mcp-playground-token") ?? localStorage.getItem("mcp-token") ?? "");
   const [simulationTokenDraft, setSimulationTokenDraft] = useState(simulationToken);
   const [simulatedUser, setSimulatedUser] = useState<User>();
-  const [platformMode, setPlatformMode] = useState<PlatformMode>();
-  const [servers, setServers] = useState<ServerSnapshot[]>([]);
-  const [catalogEntries, setCatalogEntries] = useState<ServiceCatalogEntry[]>([]);
-  const [selectedId, setSelectedId] = useState<string>();
   const [repos, setRepos] = useState<RepositoryView[]>([]);
   const [selectedRepoId, setSelectedRepoId] = useState<string>();
   const [repoQuery, setRepoQuery] = useState("");
@@ -74,8 +70,6 @@ export default function App() {
   const [toolBusy, setToolBusy] = useState(false);
   const [resourceBusy, setResourceBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [connecting, setConnecting] = useState(true);
-  const [connectionError, setConnectionError] = useState<string>();
   const [simulationOpen, setSimulationOpen] = useState(false);
   const [externalOpen, setExternalOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -94,49 +88,10 @@ export default function App() {
   const stopApp = useCallback(() => appFrameRef.current?.stop() ?? Promise.resolve(), []);
 
   const api = useApi();
+  const { platformMode, servers, catalogEntries, selectedId, setSelectedId, connecting, connectionError, connect } =
+    useServiceInventory(api, section === "servers");
   const playgroundApi = useMemo(() => createApiClient(simulationToken, fetch, "/api", PLAYGROUND_AUTHORIZATION_HEADER), [simulationToken]);
-  const connectionRequests = useMemo(createSelectionRequests, []);
   const repositoryRequests = useMemo(createSelectionRequests, []);
-
-  const connect = useCallback(async (silent = false) => {
-    const current = connectionRequests.begin();
-    if (!silent) {
-      setConnecting(true);
-      setConnectionError(undefined);
-    }
-    try {
-      const [list, mode, catalog] = await Promise.all([
-        api<ServerSnapshot[]>("/api/servers"),
-        api<PlatformMode>("/api/settings/mode"),
-        api<ServiceCatalogEntry[]>("/api/service-catalog"),
-      ]);
-      if (!current()) return;
-      setServers((previous) => retainUnchangedEntries(previous, list));
-      setCatalogEntries((previous) => retainUnchangedEntries(previous, catalog));
-      setPlatformMode((previous) => retainUnchangedValue(previous, mode));
-      setSelectedId((current) => list.some((item) => item.id === current) || catalog.some((item) => item.id === current) ? current : list[0]?.id ?? catalog[0]?.id);
-    } catch (reason) {
-      if (current() && !silent) setConnectionError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      if (current() && !silent) setConnecting(false);
-    }
-  }, [api, connectionRequests]);
-
-  useEffect(() => {
-    void connect();
-    return () => connectionRequests.invalidate();
-  }, [connect, connectionRequests]);
-
-  // Local source discovery and supervisor startup happen after Manager begins
-  // serving. Refresh the inventory while viewing services so newly added MCPs
-  // appear without leaving the page or reloading the browser.
-  useEffect(() => {
-    if (section !== "servers" || !platformMode || connecting) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void connect(true);
-    }, 5_000);
-    return () => window.clearInterval(timer);
-  }, [connect, connecting, platformMode, section]);
 
   useEffect(() => {
     let active = true;
