@@ -25,6 +25,7 @@ func (r *Registry) Load(ctx context.Context, config *contracts.PlatformConfig) e
 
 // Reload (re)connects one route and refreshes its capabilities.
 func (r *Registry) Reload(ctx context.Context, id string, config contracts.McpServerConfig) (*ServerSnapshot, error) {
+	config = gatewaystate.CloneConfig(config)
 	r.cancelReconnect(id)
 	r.closeEntry(id)
 

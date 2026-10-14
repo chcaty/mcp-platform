@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/mcpclient"
 )
 
@@ -52,5 +53,45 @@ func TestSafeSnapshotCopiesCapabilityLists(t *testing.T) {
 	safe.Tools[0].Name = "mutated"
 	if snapshot.Tools[0].Name != "echo" {
 		t.Error("SafeSnapshot aliased the caller's tools slice")
+	}
+}
+
+func TestSafeSnapshotDoesNotShareNestedCapabilityData(t *testing.T) {
+	snapshot := ServerSnapshot{
+		Config: contracts.McpServerConfig{Transport: "http", Headers: map[string]string{"Authorization": "secret"}},
+		Tools: []mcpclient.Tool{{Name: "echo", InputSchema: map[string]any{
+			"properties": map[string]any{"value": map[string]any{"type": "string"}},
+		}}},
+		Resources:         []mcpclient.Resource{{Meta: map[string]any{"ui": map[string]any{"theme": "light"}}}},
+		ResourceTemplates: []mcpclient.ResourceTemplate{{Icons: []map[string]any{{"src": "original"}}}},
+		Prompts:           []mcpclient.Prompt{{Arguments: []mcpclient.PromptArgument{{Name: "original"}}}},
+		Protocol: &contracts.McpProtocolDiagnostics{Capabilities: map[string]any{
+			"tools": map[string]any{"listChanged": true},
+		}},
+	}
+	safe := SafeSnapshot(snapshot)
+	safe.Tools[0].InputSchema["properties"].(map[string]any)["value"].(map[string]any)["type"] = "number"
+	safe.Resources[0].Meta["ui"].(map[string]any)["theme"] = "dark"
+	safe.ResourceTemplates[0].Icons[0]["src"] = "changed"
+	safe.Prompts[0].Arguments[0].Name = "changed"
+	safe.Protocol.Capabilities["tools"].(map[string]any)["listChanged"] = false
+	safe.Config.Headers["Authorization"] = "changed"
+	if got := snapshot.Tools[0].InputSchema["properties"].(map[string]any)["value"].(map[string]any)["type"]; got != "string" {
+		t.Errorf("original tool schema changed: %v", got)
+	}
+	if got := snapshot.Resources[0].Meta["ui"].(map[string]any)["theme"]; got != "light" {
+		t.Errorf("original resource metadata changed: %v", got)
+	}
+	if got := snapshot.ResourceTemplates[0].Icons[0]["src"]; got != "original" {
+		t.Errorf("original icon changed: %v", got)
+	}
+	if got := snapshot.Prompts[0].Arguments[0].Name; got != "original" {
+		t.Errorf("original prompt argument changed: %v", got)
+	}
+	if got := snapshot.Protocol.Capabilities["tools"].(map[string]any)["listChanged"]; got != true {
+		t.Errorf("original protocol capabilities changed: %v", got)
+	}
+	if got := snapshot.Config.Headers["Authorization"]; got != "secret" {
+		t.Errorf("original config headers changed: %v", got)
 	}
 }

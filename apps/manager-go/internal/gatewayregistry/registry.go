@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/mcpclient"
 )
 
@@ -76,11 +77,12 @@ func NewRegistry(options RegistryOptions) *Registry {
 func (r *Registry) Get(id string) (*ServerSnapshot, bool) {
 	r.mu.RLock()
 	entry, ok := r.entries[id]
-	r.mu.RUnlock()
 	if !ok {
+		r.mu.RUnlock()
 		return nil, false
 	}
-	snapshot := entry.snapshot
+	snapshot := gatewaystate.CloneSnapshot(entry.snapshot)
+	r.mu.RUnlock()
 	return &snapshot, true
 }
 
@@ -90,7 +92,7 @@ func (r *Registry) List() []ServerSnapshot {
 	defer r.mu.RUnlock()
 	snapshots := make([]ServerSnapshot, 0, len(r.entries))
 	for _, entry := range r.entries {
-		snapshots = append(snapshots, entry.snapshot)
+		snapshots = append(snapshots, gatewaystate.CloneSnapshot(entry.snapshot))
 	}
 	return snapshots
 }
@@ -110,8 +112,10 @@ func (r *Registry) Subscribe(listener func()) func() {
 }
 
 func (r *Registry) store(entry *registryEntry) {
+	owned := *entry
+	owned.snapshot = gatewaystate.CloneSnapshot(entry.snapshot)
 	r.mu.Lock()
-	r.entries[entry.snapshot.ID] = entry
+	r.entries[owned.snapshot.ID] = &owned
 	r.mu.Unlock()
 }
 
@@ -126,7 +130,7 @@ func (r *Registry) closeEntry(id string) {
 
 func (r *Registry) finish(entry *registryEntry) *ServerSnapshot {
 	r.notify()
-	snapshot := entry.snapshot
+	snapshot := gatewaystate.CloneSnapshot(entry.snapshot)
 	return &snapshot
 }
 

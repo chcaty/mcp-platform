@@ -54,20 +54,7 @@ func DownstreamCapabilityTools(tools []mcpclient.Tool) []mcpclient.Tool {
 // SafeSnapshot redacts credentials before a snapshot is returned by the
 // management API. Mirrors safeSnapshot in server-validation.ts.
 func SafeSnapshot(snapshot ServerSnapshot) ServerSnapshot {
-	redacted := snapshot
-	// Copy with make+copy, not append([]T(nil), ...): appending zero elements onto
-	// a nil slice returns nil, which encoding/json renders as null. The management
-	// API contract declares tools/resources/prompts as required arrays, and the
-	// Console dereferences them directly (`.find`, `.filter`, `.length`), so an
-	// empty capability list has to stay an empty array. make([]T, 0) is non-nil.
-	redacted.Tools = make([]mcpclient.Tool, len(snapshot.Tools))
-	copy(redacted.Tools, snapshot.Tools)
-	redacted.Resources = make([]mcpclient.Resource, len(snapshot.Resources))
-	copy(redacted.Resources, snapshot.Resources)
-	redacted.ResourceTemplates = make([]mcpclient.ResourceTemplate, len(snapshot.ResourceTemplates))
-	copy(redacted.ResourceTemplates, snapshot.ResourceTemplates)
-	redacted.Prompts = make([]mcpclient.Prompt, len(snapshot.Prompts))
-	copy(redacted.Prompts, snapshot.Prompts)
+	redacted := CloneSnapshot(snapshot)
 
 	if snapshot.Config.Transport == "stdio" && snapshot.Config.Env != nil {
 		env := make(map[string]string, len(snapshot.Config.Env))
