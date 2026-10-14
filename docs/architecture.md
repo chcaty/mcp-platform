@@ -22,7 +22,7 @@ MCP Client ───────────► Gateway :8090 ──► 下游 M
 
 ## 控制面同步
 
-Manager 保存平台状态，并把路由、授权和工具发布集等转换成带 revision 与 checksum 的版本化快照。Gateway 优先订阅 `GET /internal/snapshot/stream` 的 SSE；连接失败时使用 `GET /internal/snapshot` 轮询，并定期重试 SSE。Gateway 校验快照契约后应用新版本，保留 last-known-good 快照以支持控制面短时不可用；没有可用快照时就绪探针返回 503。
+Manager 保存平台状态，并把路由、授权和工具发布集等转换成带 revision 与 checksum 的版本化快照；只有路由内容变化才生成新 revision，`generatedAt` 时间戳变化不会单独触发发布。Gateway 优先订阅 `GET /internal/snapshot/stream` 的 SSE；连接失败时使用 `GET /internal/snapshot` 轮询，并定期重试 SSE。Gateway 校验快照契约后应用新版本，保留 last-known-good 快照以支持控制面短时不可用；没有可用快照时就绪探针返回 503。
 
 快照契约位于 `contracts/jsonschema/gateway-snapshot/v1/`，Go 类型位于 `packages/go-contracts`。Manager 与 Gateway 仅通过该契约和受服务间凭据保护的内部接口交换控制数据。动态资源归属由 Gateway 本地缓存、可选共享存储和 Manager 镜像端点共同支持，具体持久化范围见下文[状态与密钥边界](#状态与密钥边界)。
 

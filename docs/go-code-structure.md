@@ -46,7 +46,8 @@ Tasks 的 schema 在 `go-mcp-tasks/internal/taskwire` 中，Apps 的 schema 在 
 - `internal/control/control_plane.go`：控制平面配置、组件访问器和发布版本读模型。
 - `control_plane_lifecycle.go`、`control_plane_servers.go`：启动恢复与关闭，以及服务读写、重载；恢复顺序和锁语义保持一致。
 - `control_plane_publication.go`：路由发布、副本刷新和协调入口；保留来源优先级、凭据覆盖与发布确认语义。
-- `control_plane_catalog.go`：多来源服务目录协调、期望/观察状态及能力摘要。这批仅在 control 包内拆分文件，未改变协调策略。
+- `control_plane_catalog.go`：多来源服务目录协调、期望/观察状态及能力摘要；本地来源在一次协调中只读取一次配置快照。
+- `local_sources.go` 负责发现、环境覆盖和监督器协调；`local_sources_publication.go` 统一渐进就绪与最终同步的发布步骤，只对配置变化的本地服务重连。新发现的服务在准备进程前进入目录，显示为“启动中”。`gateway_control.go` 按路由内容而非协调次数生成修订号。
 - `internal/control/ssh_key_store.go`：SSH 密钥存储配置、路径及仓库 ID 校验。
 - `ssh_key_platform.go`、`ssh_key_repositories.go`：平台密钥与仓库部署密钥的读取、创建和再生成；并发创建仍复用同一个密钥身份。
 - `ssh_key_persistence.go`、`ssh_key_files.go`：数据库权威存储与文件镜像、OpenSSH 格式生成/旧格式迁移及文件权限处理；保留镜像失败和独占创建的处理语义。
@@ -81,7 +82,7 @@ HTTP API 暂时仍在 control 包中，这一步只按功能整理文件，不�
 - `internal/store/learned_resource.go` 保留本地资源归属缓存及公共端口；`learned_resource_layered.go`、`learned_resource_postgres.go`、`learned_resource_remote.go` 分别实现本地/远端组合、PostgreSQL 与 Manager HTTP 存储。保留本地写入优先、远端失败降级、TTL 和容量规则。
 - `internal/node/node.go`：Node 状态、依赖组装、启动和关闭。
 - `dependencies.go`、`identity.go`：基础设施依赖与身份认证器构造。
-- `http.go`：路由注册、请求鉴权、限流及 MCP 分发。
+- `http.go`：路由注册和 MCP 请求编排；`http_download.go` 解析签名下载来源，`http_mcp_auth.go` 处理身份、限流与审计，`http_mcp_target.go` 解析服务、主机路由和发布集目标。准入成功后才解析目标并转发。
 - `snapshot.go`：应用身份/权限快照，调用拓扑协调，记录孤立任务宽限期。
 - `route_reconciler.go`：独立的拓扑协调组件，仅通过消费方接口更新路由和清理离线副本任务；不依赖 Node、HTTP 或进程生命周期。
 - `admission.go`：并发准入、副本选择、任务负载缓存。
