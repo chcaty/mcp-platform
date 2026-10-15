@@ -1,14 +1,16 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
+import { Tab } from "@headlessui/react";
 import { ArrowRight, Cloud, FolderCog, GitBranch, Plus, RefreshCw, UsersRound } from "lucide-react";
 import { useApi } from "../../api";
-import { primaryTabClass, primaryTabListClass, SelectControl, ToggleField } from "../../components/common";
+import { primaryTabClass, SelectControl, ToggleField } from "../../components/common";
 import { FormDialog } from "../../components/form-dialog";
 import { EntityCard } from "../../components/entity-card";
 import { EmptyState } from "../../components/empty-state";
 import { TextField } from "../../components/form-fields";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
+import { PageBody } from "../../components/page-shell";
+import { PageTabBar, PageTabGroup, PageTabPanel, PageTabPanels } from "../../components/page-tabs";
 import { RepositoryDeployKeyPanel } from "./repository-deploy-key";
 import { RuntimeStatusStrip } from "./runtime-status-strip";
 import { ExternalServersPanel } from "../external-servers";
@@ -148,7 +150,7 @@ export function SettingsView({ platformMode, initialTab = "services", onOpenServ
     } finally { setBusy(false); }
   };
 
-  return <div className="flex min-h-0 w-full flex-1 flex-col">
+  return <PageBody>
     {error && !repositoryEditorOpen && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
     {!platformMode && <div className="flex min-w-0 items-center gap-2 rounded-card border border-border bg-surface p-6 text-copy shadow-card"><RefreshCw size={17} className="spin" /><span>正在识别平台部署模式…</span></div>}
 
@@ -162,31 +164,30 @@ export function SettingsView({ platformMode, initialTab = "services", onOpenServ
       error={infraError}
       onRefresh={() => void loadInfra(true)}
     />}
-    <TabGroup className="flex min-h-0 flex-1 flex-col" selectedIndex={activeTab === "services" ? 0 : activeTab === "repositories" && repositoryEnabled ? 1 : repositoryEnabled ? 2 : 1} onChange={(index) => setActiveTab(index === 0 ? "services" : repositoryEnabled && index === 1 ? "repositories" : "accounts")}>
+    <PageTabGroup selectedIndex={activeTab === "services" ? 0 : activeTab === "repositories" && repositoryEnabled ? 1 : repositoryEnabled ? 2 : 1} onChange={(index) => setActiveTab(index === 0 ? "services" : repositoryEnabled && index === 1 ? "repositories" : "accounts")}>
       <div className="mb-4 flex flex-none items-center gap-3 max-sm:items-stretch">
-        <TabList className={`min-w-0 flex-1 ${primaryTabListClass}`} aria-label="平台设置分类">
+        <PageTabBar className="!mb-0 min-w-0 flex-1" label="平台设置分类">
           <Tab className={primaryTabClass}><Cloud size={15} />服务接入</Tab>
           {repositoryEnabled && <Tab className={primaryTabClass}><GitBranch size={15} />Git 仓库</Tab>}
           <Tab className={primaryTabClass}><UsersRound size={15} />账号与权限</Tab>
-        </TabList>
+        </PageTabBar>
         <span className="inline-flex min-h-9 flex-none items-center self-center rounded-control border border-border bg-surface px-3 text-xs font-medium text-accent shadow-sm max-sm:hidden">{platformMode.mode === "git" ? "镜像部署模式" : "本地托管模式"}</span>
       </div>
-      <TabPanels className="min-h-0 flex-1">
-      <TabPanel className="h-full overflow-auto pb-1 outline-none">
+      <PageTabPanels>
+      <PageTabPanel className="pb-1">
       <ExternalServersPanel
         api={api}
         onChanged={onExternalServersChanged}
-        eyebrow={<span className="flex items-center gap-2">服务接入{localSupervisorEnabled && <span className="rounded-full border border-accent/20 bg-accent-soft px-2 py-0.5 font-sans text-[11px] font-medium text-accent">本地托管模式</span>}</span>}
         leading={localSupervisorEnabled ? <div className="mb-3 flex min-w-0 items-center gap-3 rounded-card border border-border bg-surface px-5 py-4 shadow-card max-sm:flex-wrap">
           <span className="grid size-9 flex-none place-items-center rounded-ui border border-border bg-surface-subtle text-copy"><FolderCog aria-hidden="true" size={17} /></span>
           <div className="min-w-0 flex-1"><strong className="text-sm font-semibold">本地源码</strong><p className="mt-0.5 text-xs leading-5 text-copy">平台从本机目录扫描得到的服务。</p></div>
           <button className="secondary-button max-sm:w-full" onClick={onOpenServices}>查看服务<ArrowRight aria-hidden="true" size={15} /></button>
         </div> : undefined}
       />
-    </TabPanel>
+    </PageTabPanel>
 
     {repositoryEnabled && <>
-    <TabPanel className="h-full overflow-auto pb-1 outline-none">
+    <PageTabPanel className="pb-1">
 
     <PageIntro id="repository-settings" className="mb-4" eyebrow="源码部署 · Git 仓库" title="仓库列表" actions={repositoriesManaged ? undefined : <button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={15} />新增仓库</button>} />
     {repositoriesManaged && <InlineNotice tone="info">仓库定义由配置文件管理。修改文件并重启 Manager 后生效；这里仍可手动同步。</InlineNotice>}
@@ -257,14 +258,14 @@ export function SettingsView({ platformMode, initialTab = "services", onOpenServ
         />
       ))}
     </section>}
-    </TabPanel></>}
-    <TabPanel className="h-full overflow-auto pb-1 outline-none">
+    </PageTabPanel></>}
+    <PageTabPanel className="pb-1">
       <Suspense fallback={<div className="grid min-h-52 place-items-center rounded-card border border-border bg-surface text-sm text-muted">正在加载账号管理…</div>}>
         <AccountsView api={api} />
       </Suspense>
-    </TabPanel>
-    </TabPanels>
-    </TabGroup>
+    </PageTabPanel>
+    </PageTabPanels>
+    </PageTabGroup>
     </>}
-  </div>;
+  </PageBody>;
 }

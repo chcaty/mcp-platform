@@ -35,7 +35,7 @@ export function McpWorkspace({ repoMcps, builds, deployments, selectedMcpId, onS
   const selected = repoMcps.find((mcp) => mcp.id === selectedMcpId);
 
   if (checkoutError) return <EmptyState title="同步失败" text={checkoutError} />;
-  if (!repoMcps.length) return <EmptyState title="还没有扫描到 MCP" text="点击顶部“检查更新”拉取仓库并扫描子目录。" />;
+  if (!repoMcps.length) return <EmptyState title="还没有扫描到 MCP" text={canManage ? "点击顶部“检查更新”拉取仓库并扫描子目录。" : "请联系平台管理员检查仓库同步与 mcp.yaml。"} />;
 
   return <div className="flex min-h-0 flex-col gap-4">
     <section className="rounded-card border border-border bg-surface shadow-card">

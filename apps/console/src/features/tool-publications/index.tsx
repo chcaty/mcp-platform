@@ -10,6 +10,7 @@ import { FormDialog } from "../../components/form-dialog";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
+import { PageBody } from "../../components/page-shell";
 
 type PublicationForm = {
   id: string;
@@ -239,7 +240,7 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
   if (loading && publications.length === 0) return <div className="grid min-h-72 flex-1 place-items-center text-xs text-muted"><span className="inline-flex items-center gap-2"><RefreshCw className="animate-spin" size={15} />正在加载发布集…</span></div>;
 
   return <>
-    <div className="flex min-h-0 w-full flex-1 flex-col">
+    <PageBody>
       <PageIntro className="mb-4" title="独立 MCP 入口" description="将已注册服务的普通工具组合为可独立访问的发布集。" actions={publications.length > 0 ? <button className="primary-button" onClick={startCreate} disabled={selectableServers.length === 0}><Plus aria-hidden="true" size={15} />新建发布集</button> : undefined} />
       {error && !editorOpen && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
       {message && !editorOpen && <InlineNotice className="mb-4" tone="success" onDismiss={dismissMessage} autoDismissMs={4_000}>{message}</InlineNotice>}
@@ -252,7 +253,7 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
           actions={<>{publication.activeRevision && <button className="secondary-button max-sm:flex-1" onClick={() => void copyAddress(publication)}><Clipboard aria-hidden="true" size={14} />{copiedId === publication.id ? "已复制" : "复制地址"}</button>}<button className="secondary-button max-sm:flex-1" onClick={() => selectPublication(publication)}><PencilLine aria-hidden="true" size={14} />编辑</button></>}
           meta={<><code className="mono" translate="no">{publication.id}</code><span>{publication.draft.length} 个工具</span><span>{publication.enabled ? "入口已启用" : "入口已停用"}</span>{publication.activeRevision && <code className="mono min-w-0 truncate" translate="no">{publicationAddress(publication, platformMode)}</code>}</>}
         />)}</section>}
-    </div>
+    </PageBody>
 
     <FormDialog
       open={editorOpen}
