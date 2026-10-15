@@ -12,11 +12,12 @@ const TERMINAL_BUILD_PHASES: ReadonlySet<string> = new Set(["done", "failed", "c
 const LOG_POLL_MS = 1_200;
 
 /** 构建记录 + 日志：只保留日志列表；成功的记录可直接“部署”，失败的记录可“重试”。 */
-export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog }: {
+export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog, canManage = true }: {
   jobs: BuildJob[];
   busy: boolean;
   onDeploy: (job: BuildJob) => void;
   onRetry?: (job: BuildJob) => void;
+  canManage?: boolean;
   /** Reads the log lines after `offset`, so the popup can be tailed. */
   readLog: (jobId: string, offset: number, cursor?: ByteLogCursor, signal?: AbortSignal) => Promise<LogSlice>;
 }) {
@@ -115,8 +116,8 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog }: {
             {job.finishedAt && <span>结束于 {new Date(job.finishedAt).toLocaleString()}</span>}
           </div>
           <div className="repo-actions ml-auto flex-wrap justify-end">
-            {job.phase === "done" && <button className="secondary-button compact" onClick={() => onDeploy(job)} disabled={busy} title={`部署 ${job.imageRepository}:${job.tag}`}><Rocket size={15} />部署</button>}
-            {(job.phase === "failed" || job.phase === "canceled") && onRetry && <button className="secondary-button compact" onClick={() => onRetry(job)} disabled={busy} title="从失败处重试：复用 BuildKit 缓存（推送失败时镜像不会全量重建），可实时看日志"><RefreshCw size={15} />重试</button>}
+            {canManage && job.phase === "done" && <button className="secondary-button compact" onClick={() => onDeploy(job)} disabled={busy} title={`部署 ${job.imageRepository}:${job.tag}`}><Rocket size={15} />部署</button>}
+            {canManage && (job.phase === "failed" || job.phase === "canceled") && onRetry && <button className="secondary-button compact" onClick={() => onRetry(job)} disabled={busy} title="从失败处重试：复用 BuildKit 缓存（推送失败时镜像不会全量重建），可实时看日志"><RefreshCw size={15} />重试</button>}
             <button className="secondary-button compact" onClick={() => openLog(job)} title="查看该次构建的输出"><ScrollText size={15} />查看日志</button>
           </div>
         </div>

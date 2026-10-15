@@ -22,8 +22,9 @@ const emptySpec = (): RepositorySpec => ({
   id: "", url: "", auth: "ssh-key", ref: "main", enabled: true,
 });
 
-export function SettingsView({ platformMode, onOpenServices, onExternalServersChanged, onRepositoriesChanged }: {
+export function SettingsView({ platformMode, initialTab = "services", onOpenServices, onExternalServersChanged, onRepositoriesChanged }: {
   platformMode?: PlatformMode;
+  initialTab?: "services" | "repositories" | "accounts";
   onOpenServices: () => void;
   /**
    * Refresh the console's service overview after an external service is saved or
@@ -44,6 +45,7 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
   const [draft, setDraft] = useState<RepositorySpec>(emptySpec());
   const [editingId, setEditingId] = useState<string>();
   const [repositoryEditorOpen, setRepositoryEditorOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -52,6 +54,8 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
   const localSupervisorEnabled = platformMode?.capabilities.localSupervisor === true;
   const runtimeInfrastructureEnabled = platformMode?.capabilities.runtimeInfrastructure === true;
   const { infra, infraBusy, infraError, loadInfra } = useInfrastructureStatus(api, runtimeInfrastructureEnabled);
+
+  useEffect(() => setActiveTab(initialTab), [initialTab]);
   const {
     repoKey, repoKeyBusy, repoKeyError, repoKeyNotice, repoKeyCopied,
     platformKey, platformKeyBusy, platformKeyError, platformCopied,
@@ -158,7 +162,7 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
       error={infraError}
       onRefresh={() => void loadInfra(true)}
     />}
-    <TabGroup className="flex min-h-0 flex-1 flex-col">
+    <TabGroup className="flex min-h-0 flex-1 flex-col" selectedIndex={activeTab === "services" ? 0 : activeTab === "repositories" && repositoryEnabled ? 1 : repositoryEnabled ? 2 : 1} onChange={(index) => setActiveTab(index === 0 ? "services" : repositoryEnabled && index === 1 ? "repositories" : "accounts")}>
       <div className="mb-4 flex flex-none items-center gap-3 max-sm:items-stretch">
         <TabList className={`min-w-0 flex-1 ${primaryTabListClass}`} aria-label="平台设置分类">
           <Tab className={primaryTabClass}><Cloud size={15} />服务接入</Tab>

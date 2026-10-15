@@ -108,10 +108,10 @@
   --ui-avatar-border: #e3e3e3;
   --ui-avatar-text: var(--ui-text-primary);
 
-  --ui-action-primary: #171717;
-  --ui-action-primary-hover: #2b2b2b;
-  --ui-action-primary-pressed: #000000;
-  --ui-action-primary-text: #ffffff;
+  --ui-action-primary: #e3e3e3;
+  --ui-action-primary-hover: #d5d5d5;
+  --ui-action-primary-pressed: #c7c7c7;
+  --ui-action-primary-text: #212121;
 
   --ui-radius-element: 8px;
   --ui-radius-control: 9px;
@@ -180,7 +180,7 @@
   --ui-icon-md: 20px;
   --ui-icon-lg: 24px;
   --ui-content-max: 1280px;
-  --ui-page-gutter: 20px;
+  --ui-page-gutter: 24px;
   /* 详情页内容的最小宽度:窗口窄于它时整个详情页左右滑动,内容不被压扁。
      卡片详情页(数字员工/雇佣流程/模板详情/市场模板)共用一个值,一处可调。 */
   --ui-detail-min: 880px;
@@ -317,8 +317,8 @@
   --z-toast: var(--ui-z-toast);
 
   /* 布局 */
-  --topbar-h: 52px;
-  --roster-w: 216px;
+  --topbar-h: 56px;
+  --roster-w: 260px;
   --sidebar-collapsed-w: 56px;
   --tool-navigator-w: 240px;
   --workspace-panel-min: 320px;
@@ -379,10 +379,10 @@
   --ui-avatar-border: #424242;
   --ui-avatar-text: var(--ui-text-primary);
 
-  --ui-action-primary: #eeeeee;
-  --ui-action-primary-hover: #ffffff;
-  --ui-action-primary-pressed: #d8d8d8;
-  --ui-action-primary-text: #171717;
+  --ui-action-primary: #424242;
+  --ui-action-primary-hover: #525252;
+  --ui-action-primary-pressed: #626262;
+  --ui-action-primary-text: #ececec;
 
   --ui-shadow-card: none;
   --ui-shadow-card-hover: none;

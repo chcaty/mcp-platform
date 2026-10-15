@@ -19,7 +19,7 @@ function serviceState(mcp: CatalogMcp, builds: BuildJob[], deployments: Deployme
  * is an explicit card action so reading/selecting a row never unexpectedly
  * opens a modal.
  */
-export function McpWorkspace({ repoMcps, builds, deployments, selectedMcpId, onSelect, checkoutError, issues, loadingMcpId, buildsComplete = true, deploymentsComplete = true }: {
+export function McpWorkspace({ repoMcps, builds, deployments, selectedMcpId, onSelect, checkoutError, issues, loadingMcpId, buildsComplete = true, deploymentsComplete = true, canManage = true }: {
   repoMcps: CatalogMcp[];
   builds: BuildJob[];
   deployments: Deployment[];
@@ -27,6 +27,7 @@ export function McpWorkspace({ repoMcps, builds, deployments, selectedMcpId, onS
   loadingMcpId?: string;
   buildsComplete?: boolean;
   deploymentsComplete?: boolean;
+  canManage?: boolean;
   onSelect: (mcp: CatalogMcp) => void;
   checkoutError?: string;
   issues: Array<{ subdir: string; message: string }>;
@@ -53,7 +54,7 @@ export function McpWorkspace({ repoMcps, builds, deployments, selectedMcpId, onS
           return <article key={mcp.id} className={cx("flex min-w-0 items-start gap-3 rounded-ui border bg-surface px-4 py-3 text-left transition-colors hover:border-border-strong [content-visibility:auto] [contain-intrinsic-size:auto_92px]", selected?.id === mcp.id ? "border-accent/50 bg-accent-soft shadow-sm" : "border-border-subtle")}>
             <span className={cx("mt-0.5 grid size-9 flex-none place-items-center rounded-ui", selected?.id === mcp.id ? "bg-surface-strong text-ink" : "bg-surface-muted text-copy")}><Gamepad2 size={17} /></span>
             <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-ink">{mcp.displayName}</span><span className="mt-0.5 block truncate font-mono text-xs text-muted">{mcp.id} · {mcp.subdir || "仓库根目录"}</span><span className="mt-2 flex flex-wrap gap-1.5"><StatePill tone={buildTone}>{buildLabel}</StatePill><StatePill tone={deployTone}>{deployLabel}</StatePill>{mcp.endpoints?.length ? <StatePill tone="neutral">{mcp.endpoints.length} 个端点</StatePill> : null}</span></span>
-            <button className="secondary-button compact flex-none" onClick={() => onSelect(mcp)} disabled={loadingMcpId === mcp.id}><Rocket size={14} />{loadingMcpId === mcp.id ? "读取配置…" : "发布"}</button>
+            {canManage && <button className="secondary-button compact flex-none" onClick={() => onSelect(mcp)} disabled={loadingMcpId === mcp.id}><Rocket size={14} />{loadingMcpId === mcp.id ? "读取配置…" : "发布"}</button>}
           </article>;
         })}
       </div>

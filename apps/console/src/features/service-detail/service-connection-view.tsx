@@ -95,6 +95,7 @@ export function ServiceConnectionView({
   server,
   api,
   platformMode,
+  canManage,
   authenticationType,
   secretRef,
   header,
@@ -115,6 +116,7 @@ export function ServiceConnectionView({
   server: ServerSnapshot;
   api: ApiClient;
   platformMode?: PlatformMode;
+  canManage: boolean;
   authenticationType: AuthenticationType;
   secretRef: string;
   header: string;
@@ -148,9 +150,9 @@ export function ServiceConnectionView({
       provenance={provenance}
     />
 
-    <RuntimeInstancePanel server={server} provenance={provenance} api={api} />
+    <RuntimeInstancePanel server={server} provenance={provenance} api={api} canManage={canManage} />
 
-    {server.config.transport === "http" && <>
+    {canManage && server.config.transport === "http" && <>
       <section className="col-span-full flex min-w-0 items-center gap-3 rounded-card border border-border bg-surface p-4 shadow-card max-sm:flex-wrap">
         <span className="grid size-10 flex-none place-items-center rounded-ui bg-surface-muted text-copy"><KeyRound size={18} /></span>
         <div className="min-w-0 flex-1"><span className="section-kicker">下游认证</span><h2 className="text-[14px] font-semibold">平台访问下游 MCP 的凭据</h2><p className="mt-0.5 truncate text-xs text-copy">{authenticationType === "none" ? "当前无认证" : authenticationType === "bearer" ? `Bearer Token · ${secretRef || "尚未配置 Secret"}` : `API Key · ${header || "X-API-Key"} · ${secretRef || "尚未配置 Secret"}`}</p></div>
@@ -173,6 +175,6 @@ export function ServiceConnectionView({
       </FormDialog>
     </>}
 
-    <RemoveServerPanel provenance={provenance} armed={removeArmed} removing={removing} purgeStorage={purgeStorage} onPurgeStorageChange={onPurgeStorageChange} onRequest={onRequestRemove} onConfirm={onConfirmRemove} onCancel={onCancelRemove} />
+    {canManage && <RemoveServerPanel provenance={provenance} armed={removeArmed} removing={removing} purgeStorage={purgeStorage} onPurgeStorageChange={onPurgeStorageChange} onRequest={onRequestRemove} onConfirm={onConfirmRemove} onCancel={onCancelRemove} />}
   </div>;
 }

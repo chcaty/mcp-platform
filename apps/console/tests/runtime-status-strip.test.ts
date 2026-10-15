@@ -65,4 +65,11 @@ describe("Settings runtime status strip", () => {
   it("disables the refresh control while a probe is in flight", () => {
     expect(render({ busy: true })).toContain("disabled");
   });
+
+  it("keeps healthy node details collapsed until requested", () => {
+    const html = render({ infra: { ...infra, gateway: { nodes: [infra.gateway.nodes[0]!] } } });
+    expect(html).toContain("查看详情");
+    expect(html).not.toContain("runtime-status-details\" class=");
+    expect(html).toContain("1/1");
+  });
 });

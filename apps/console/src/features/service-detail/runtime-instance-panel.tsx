@@ -20,7 +20,7 @@ function runtimeStateClass(state: string): string {
 }
 
 /** Runtime details are server-centric: Manager resolves endpoint ids back to the owning container. */
-export function RuntimeInstancePanel({ server, provenance, api }: { server: ServerSnapshot; provenance?: ServerProvenance; api: ApiClient }) {
+export function RuntimeInstancePanel({ server, provenance, api, canManage }: { server: ServerSnapshot; provenance?: ServerProvenance; api: ApiClient; canManage: boolean }) {
   const deployment = provenance?.deployment;
   const localSource = provenance?.origin === "source" || server.catalog?.originTypes.includes("local") === true;
   const [logOpen, setLogOpen] = useState(false);
@@ -55,7 +55,7 @@ export function RuntimeInstancePanel({ server, provenance, api }: { server: Serv
         <div className="min-w-0"><span className="section-kicker">运行实例</span><div className="flex flex-wrap items-center gap-2"><h2 className="text-base font-semibold">{deployment ? deployment.id ?? server.id : "未关联容器"}</h2>{deployment && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${runtimeStateClass(deployment.state)}`}>{RUNTIME_STATE_LABELS[deployment.state] ?? deployment.state}</span>}{deployment?.shared && <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">共享运行实例</span>}</div>{!deployment && <p className="mt-1 text-[13px] leading-5 text-copy">{unavailableText}</p>}</div>
       </div>
       <div className="flex flex-wrap gap-2">
-        {localSource && <button className="secondary-button" onClick={() => setLocalConfigOpen(true)}><Settings2 size={15} />编辑环境变量</button>}
+        {canManage && localSource && <button className="secondary-button" onClick={() => setLocalConfigOpen(true)}><Settings2 size={15} />编辑环境变量</button>}
         {deployment && <button className="secondary-button" onClick={() => setLogOpen(true)}><ScrollText size={15} />查看容器日志</button>}
       </div>
     </div>
@@ -87,6 +87,6 @@ export function RuntimeInstancePanel({ server, provenance, api }: { server: Serv
         <button className="secondary-button compact" onClick={() => void copyLogs()} disabled={!logLines.length}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "已复制" : "复制"}</button>
       </>}
     />}
-    {localSource && <LocalRuntimeConfigDialog open={localConfigOpen} server={server} api={api} onClose={() => setLocalConfigOpen(false)} />}
+    {canManage && localSource && <LocalRuntimeConfigDialog open={localConfigOpen} server={server} api={api} onClose={() => setLocalConfigOpen(false)} />}
   </section>;
 }

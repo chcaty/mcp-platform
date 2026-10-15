@@ -29,10 +29,11 @@ import { BUILD_PAGE_SIZE, DEPLOYMENT_PAGE_SIZE, useRepositoryRuntime } from "./u
  * in the left sidebar (managed by the shell); this component renders the
  * selected repository's MCP list, builds and deployments.
  */
-export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpenSettings }: {
+export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged = false, onReposChanged, onOpenSettings }: {
   repos: RepositoryView[];
   repoId?: string;
   isAdmin: boolean;
+  repositoriesManaged?: boolean;
   onReposChanged: () => Promise<void>;
   onOpenSettings: () => void;
 }) {
@@ -324,7 +325,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
 
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-[1024px]:overflow-visible">
     {(error || runtimeError) && <InlineNotice className="mb-4" tone="danger">{error || runtimeError}</InlineNotice>}
-    {!selected ? <EmptyState icon={BookOpen} title="还没有可访问的仓库" text={isAdmin ? "先在平台设置中注册 Git 仓库，之后这里会列出扫描到的 MCP。" : "请让平台管理员为当前账号分配仓库中的 MCP。"} action={<>{isAdmin && <button className="primary-button" onClick={onOpenSettings}>前往平台设置</button>}<button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button></>} /> : <>
+    {!selected ? <EmptyState icon={BookOpen} title="还没有可访问的仓库" text={isAdmin ? repositoriesManaged ? "仓库由配置文件管理。配置并重启 Manager 后，在这里同步仓库。" : "先在平台设置中注册 Git 仓库，之后这里会列出扫描到的 MCP。" : "请让平台管理员为当前账号分配仓库中的 MCP。"} action={<>{isAdmin && <button className="primary-button" onClick={onOpenSettings}>{repositoriesManaged ? "查看仓库配置" : "注册仓库"}</button>}<button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button></>} /> : <>
       <PageIntro
         className="border-b border-border-subtle pb-4"
         eyebrow={<>{selected.spec.auth === "ssh-key" ? "SSH Key" : "HTTPS Token"} · {selected.spec.ref}</>}
@@ -358,16 +359,16 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
         </TabList>
 
         <TabPanels className="min-h-0 flex-1">
-          <TabPanel className="h-full overflow-auto outline-none"><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} selectedMcpId={selectedMcp?.id} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} /></TabPanel>
+          <TabPanel className="h-full overflow-auto outline-none"><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} selectedMcpId={selectedMcp?.id} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} canManage={isAdmin} /></TabPanel>
           <TabPanel className="h-full overflow-auto outline-none">
-            <section><SectionHeading className="mb-3" eyebrow="镜像构建" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} readLog={readBuildLog} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></section>
+            <section><SectionHeading className="mb-3" eyebrow="镜像构建" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} readLog={readBuildLog} canManage={isAdmin} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></section>
           </TabPanel>
-          <TabPanel className="h-full overflow-auto outline-none"><DeploymentsPanel deployments={visibleDeployments} builds={repoBuilds} mcps={repoMcps} busy={busy} act={act} onRetry={retryDeployment} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={setDeploymentPage} /></TabPanel>
+          <TabPanel className="h-full overflow-auto outline-none"><DeploymentsPanel deployments={visibleDeployments} builds={repoBuilds} mcps={repoMcps} busy={busy} act={act} onRetry={retryDeployment} canManage={isAdmin} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={setDeploymentPage} /></TabPanel>
           <TabPanel className="h-full overflow-auto outline-none">
             <section className="rounded-card border border-border bg-surface shadow-card">
               <div className="border-b border-border-subtle px-6 py-5 max-sm:px-4"><span className="section-kicker">仓库设置</span><h2 className="mt-1 text-lg font-semibold text-ink">仓库连接与同步</h2></div>
               <dl className="grid grid-cols-[140px_minmax(0,1fr)] gap-x-5 gap-y-4 px-6 py-5 text-[13px] max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:px-4 [&_dt]:text-muted [&_dd]:min-w-0 [&_dd]:break-all [&_dd]:text-ink"><dt>仓库 ID</dt><dd className="font-mono">{selected.spec.id}</dd><dt>Git URL</dt><dd className="font-mono">{selected.spec.url}</dd><dt>跟踪分支</dt><dd className="font-mono">{selected.spec.ref}</dd><dt>认证方式</dt><dd>{selected.spec.auth}</dd><dt>自动同步</dt><dd>{selected.spec.enabled ? "已启用" : "已停用"}</dd></dl>
-              <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle px-6 py-4 max-sm:px-4"><button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button>{isAdmin && <button className="primary-button" onClick={onOpenSettings}><Settings2 size={15} />编辑仓库设置</button>}</div>
+              <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle px-6 py-4 max-sm:px-4"><button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button>{isAdmin && <button className="primary-button" onClick={onOpenSettings}><Settings2 size={15} />{repositoriesManaged ? "查看仓库配置" : "管理仓库"}</button>}</div>
             </section>
           </TabPanel>
         </TabPanels>

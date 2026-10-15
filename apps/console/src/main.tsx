@@ -6,7 +6,7 @@ import {
 } from "@headlessui/react";
 import {
   Activity, AlertTriangle, Cable, CircleAlert, Code2, Database,
-  FileCode2, Plus,
+  FileCode2, Plus, UserRound,
   ShieldCheck, Sparkles,
 } from "lucide-react";
 import { appResourceUri, isAppOnlyTool } from "./mcp-capabilities";
@@ -74,6 +74,7 @@ export default function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("mcp-sidebar-collapsed") === "true");
   const [section, setSection] = useState<ConsoleSection>("servers");
+  const [settingsTab, setSettingsTab] = useState<"services" | "repositories" | "accounts">("services");
   const [downstreamAuthType, setDownstreamAuthType] = useState<"none" | "bearer" | "api-key">("none");
   const [downstreamSecretRef, setDownstreamSecretRef] = useState("");
   const [downstreamHeader, setDownstreamHeader] = useState("X-API-Key");
@@ -326,17 +327,16 @@ export default function App() {
     repos={repos} filteredRepos={filteredRepos} selectedRepoId={selectedRepoId} repoQuery={repoQuery}
     collapsed={collapsed} onToggle={onToggle}
     mobile={mobile}
-    simulatedUser={simulatedUser}
     isAdmin={account.role === "admin"}
     platformUsername={account.username}
     platformRole={account.role}
     onLogout={() => void logout()}
-    onOpenSimulation={() => { setMobileOpen(false); setSimulationTokenDraft(simulationToken); setSimulationOpen(true); }}
-    onSectionChange={selectSection}
+    onSectionChange={(next) => { if (next === "settings") setSettingsTab("services"); void selectSection(next); }}
     onSelectServer={(id) => { void selectServer(id); }}
     onQueryChange={setQuery}
     onSelectRepo={(id) => { setSelectedRepoId(id); setMobileOpen(false); }}
     onRepoQueryChange={setRepoQuery}
+    onManageRepositories={() => { if (account.role !== "admin") return; setSettingsTab("repositories"); setSection("settings"); setMobileOpen(false); }}
   />;
   return <div className="min-h-full bg-canvas">
     <a href="#main-content" className="fixed left-3 top-3 z-[calc(var(--ui-z-modal)+1)] -translate-y-20 rounded-control bg-accent px-3 py-2 text-sm font-medium text-[var(--ui-text-inverse)] shadow-float transition-transform focus:translate-y-0 motion-reduce:transition-none">跳到主要内容</a>
@@ -350,12 +350,16 @@ export default function App() {
       <PageHeader
         title={section === "servers" ? selected?.config.displayName ?? selectedCatalog?.displayName ?? "服务概览" : SECTION_TITLES[section]}
         status={section === "servers" ? selected?.status : undefined}
+        actions={section === "servers" ? <>
+          {selected && ["app", "tools", "resources", "prompts"].includes(serviceTab) && <button className="secondary-button compact max-sm:px-2" onClick={() => { setSimulationTokenDraft(simulationToken); setSimulationOpen(true); }} title="设置 Playground 模拟用户"><UserRound aria-hidden="true" size={15} /><span className="max-sm:hidden">模拟用户：{simulatedUser?.username ?? simulatedUser?.subject ?? "匿名用户"}</span></button>}
+          {account.role === "admin" && <button className="primary-button compact max-sm:px-2" onClick={() => setExternalOpen(true)} title="注册外部 MCP 服务"><Plus aria-hidden="true" size={15} /><span className="max-sm:hidden">注册外部服务</span></button>}
+        </> : undefined}
         onOpenNavigation={() => setMobileOpen(true)}
       />
       <div id="main-content" tabIndex={-1} className={cx("m-0 w-full scroll-mt-[var(--topbar-h)] p-[var(--ui-page-gutter)] outline-none max-sm:p-4 lg:flex lg:h-[calc(100vh-var(--topbar-h))] lg:flex-col lg:overflow-hidden", section === "servers" ? "max-w-none" : "mx-auto max-w-[1280px]")}>
         <PlatformConnectionState connecting={connecting} error={connectionError} hasContent={servers.length > 0 || catalogEntries.length > 0} onRetry={() => void connect()} />
         {error && <InlineNotice className="mb-4" tone="danger" onDismiss={() => setError(undefined)}>{error}</InlineNotice>}
-        {!(connecting && servers.length === 0 && catalogEntries.length === 0) && !(connectionError && servers.length === 0 && catalogEntries.length === 0) && (section === "servers" ? (!selected ? selectedCatalog ? <div className="flex min-h-0 flex-col gap-4 lg:h-full lg:overflow-y-auto"><ServiceCatalogDetail entry={selectedCatalog} onOpenRepository={(id) => { setSelectedRepoId(id); setSection("repositories"); }} onOpenSettings={() => { if (account.role === "admin") setSection("settings"); }} /><RemoveServerPanel provenance={provenance} armed={removeArmed} removing={removing} onRequest={() => void loadProvenance(selectedCatalog.id, true)} onConfirm={() => void removeServer(selectedCatalog.id)} onCancel={() => { setRemoveArmed(false); setPurgeStorage(false); }} guidance={catalogDeletionGuidance(selectedCatalog)} /></div> : <EmptyState icon={Database} title="还没有可访问的 MCP" text={account.role === "admin" ? "注册本平台构建部署的服务，或添加外部 MCP 服务。" : "请让平台管理员为当前项目账号分配 MCP。"} action={account.role === "admin" ? <button className="secondary-button" onClick={() => setExternalOpen(true)}><Plus size={15} />注册外部 MCP 服务</button> : undefined} /> : <>
+        {!(connecting && servers.length === 0 && catalogEntries.length === 0) && !(connectionError && servers.length === 0 && catalogEntries.length === 0) && (section === "servers" ? (!selected ? selectedCatalog ? <div className="flex min-h-0 flex-col gap-4 lg:h-full lg:overflow-y-auto"><ServiceCatalogDetail entry={selectedCatalog} canManage={account.role === "admin"} onOpenRepository={(id) => { setSelectedRepoId(id); setSection("repositories"); }} onOpenSettings={() => { if (account.role === "admin") { setSettingsTab("services"); setSection("settings"); } }} />{account.role === "admin" && <RemoveServerPanel provenance={provenance} armed={removeArmed} removing={removing} onRequest={() => void loadProvenance(selectedCatalog.id, true)} onConfirm={() => void removeServer(selectedCatalog.id)} onCancel={() => { setRemoveArmed(false); setPurgeStorage(false); }} guidance={catalogDeletionGuidance(selectedCatalog)} />}</div> : <EmptyState icon={Database} title="还没有可访问的 MCP" text={account.role === "admin" ? platformMode?.capabilities.repositories ? platformMode.repositoriesManaged ? "仓库由配置文件管理。同步仓库并构建部署 MCP，或直接接入外部服务。" : "先注册并同步仓库、构建部署 MCP，或直接接入外部服务。" : "本地服务会自动发现，也可以注册外部 MCP 服务。" : "请让平台管理员为当前项目账号分配 MCP。"} action={account.role === "admin" ? <><button className="secondary-button" onClick={() => setExternalOpen(true)}><Plus size={15} />注册外部 MCP 服务</button>{platformMode?.capabilities.repositories && <button className="primary-button" onClick={() => { setSettingsTab("repositories"); setSection("settings"); }}>{platformMode.repositoriesManaged ? "查看仓库配置" : "注册仓库"}</button>}</> : undefined} /> : <>
           {selected.error && <div className="mb-3 flex items-center gap-2 text-[13px] text-danger"><CircleAlert size={16} /><span>{selected.error}</span></div>}
           {selected.catalog?.conflicts.map((conflict) => <div className="mb-3 flex items-center gap-2 rounded-ui border border-warning-border bg-warning-soft px-3 py-2 text-[13px] text-warning" key={conflict}><AlertTriangle size={16} /><span>{conflict}，请调整其中一个来源的服务 ID。</span></div>)}
           <TabGroup as="section" className="min-h-0 lg:flex lg:flex-1 lg:flex-col lg:overflow-hidden" selectedIndex={Math.max(0, serviceTabs.indexOf(serviceTab))} onChange={(index) => setServiceTab(serviceTabs[index] ?? "tools")}>
@@ -382,13 +386,13 @@ export default function App() {
             /></TabPanel>
             <TabPanel className={serviceTabPanelClass}><PromptsPanel serverId={selected.id} prompts={selected.prompts} api={playgroundApi} onError={setError} /></TabPanel>
             <TabPanel className={serviceTabPanelClass}><ToolDeclarationsView report={declarationReport} serviceCheck={<ServiceCheckPanel server={selected} api={api} />} /></TabPanel>
-            <TabPanel className={serviceTabPanelClass}><ServiceConnectionView server={selected} api={api} platformMode={platformMode} authenticationType={downstreamAuthType} secretRef={downstreamSecretRef} header={downstreamHeader} busy={playgroundBusy} provenance={provenance} removeArmed={removeArmed} removing={removing} purgeStorage={purgeStorage} onPurgeStorageChange={setPurgeStorage} onAuthenticationTypeChange={setDownstreamAuthType} onSecretRefChange={setDownstreamSecretRef} onHeaderChange={setDownstreamHeader} onSaveAuthentication={() => void saveDownstreamAuthentication()} onRequestRemove={() => void loadProvenance(selected.id, true)} onConfirmRemove={() => void removeServer()} onCancelRemove={() => { setRemoveArmed(false); setPurgeStorage(false); }} /></TabPanel>
+            <TabPanel className={serviceTabPanelClass}><ServiceConnectionView server={selected} api={api} platformMode={platformMode} canManage={account.role === "admin"} authenticationType={downstreamAuthType} secretRef={downstreamSecretRef} header={downstreamHeader} busy={playgroundBusy} provenance={provenance} removeArmed={removeArmed} removing={removing} purgeStorage={purgeStorage} onPurgeStorageChange={setPurgeStorage} onAuthenticationTypeChange={setDownstreamAuthType} onSecretRefChange={setDownstreamSecretRef} onHeaderChange={setDownstreamHeader} onSaveAuthentication={() => void saveDownstreamAuthentication()} onRequestRemove={() => void loadProvenance(selected.id, true)} onConfirmRemove={() => void removeServer()} onCancelRemove={() => { setRemoveArmed(false); setPurgeStorage(false); }} /></TabPanel>
           </TabPanels></TabGroup>
         </>)
         : <Suspense fallback={<div className="grid min-h-52 place-items-center rounded-card border border-border bg-surface text-sm text-muted">正在加载页面…</div>}>
-          {section === "publications" && <ToolPublicationsView api={api} servers={servers} platformMode={platformMode} onServersChanged={connect} />}
-          {section === "repositories" && <RepositoriesView repos={repos} repoId={selectedRepoId} isAdmin={account.role === "admin"} onReposChanged={loadRepos} onOpenSettings={() => { if (account.role === "admin") setSection("settings"); }} />}
-          {section === "settings" && <SettingsView platformMode={platformMode} onOpenServices={() => setSection("servers")} onExternalServersChanged={async () => { await stopApp(); await connect(); }} onRepositoriesChanged={loadRepos} />}
+          {section === "publications" && <ToolPublicationsView api={api} servers={servers} platformMode={platformMode} onServersChanged={connect} onOpenServices={() => void selectSection("servers")} onOpenRepositories={() => void selectSection("repositories")} />}
+          {section === "repositories" && <RepositoriesView repos={repos} repoId={selectedRepoId} isAdmin={account.role === "admin"} repositoriesManaged={platformMode?.repositoriesManaged} onReposChanged={loadRepos} onOpenSettings={() => { if (account.role === "admin") { setSettingsTab("repositories"); setSection("settings"); } }} />}
+          {section === "settings" && <SettingsView platformMode={platformMode} initialTab={settingsTab} onOpenServices={() => setSection("servers")} onExternalServersChanged={async () => { await stopApp(); await connect(); }} onRepositoriesChanged={loadRepos} />}
         </Suspense>)}
       </div>
     </main>
