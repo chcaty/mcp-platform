@@ -238,7 +238,7 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
 
   return <>
     <div className="flex min-h-0 w-full flex-1 flex-col">
-      {publications.length > 0 && <PageIntro className="mb-4 px-1" title="独立 MCP 入口" actions={<button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={15} />新建发布集</button>} />}
+      <PageIntro className="mb-4" title="独立 MCP 入口" description="将已注册服务的工具组合为可独立访问的发布集。" actions={publications.length > 0 ? <button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={15} />新建发布集</button> : undefined} />
       {error && !editorOpen && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
       {message && !editorOpen && <InlineNotice className="mb-4" tone="success" onDismiss={dismissMessage} autoDismissMs={4_000}>{message}</InlineNotice>}
       {publications.length === 0 ? <EmptyState icon={Boxes} title="还没有发布集" text="选择已有 MCP 工具，组合为独立入口。" action={<button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={14} />新建发布集</button>} />

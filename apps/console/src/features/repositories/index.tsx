@@ -8,6 +8,7 @@ import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
 import { EmptyState } from "../../components/empty-state";
 import { SectionHeading } from "../../components/section-heading";
+import { MetricStrip } from "../../components/metric-strip";
 import type { BuildJob, CatalogMcp, Deployment, DeploymentEnvOverrides, Pipeline, RepositoryView } from "../../model";
 import { BuildsPanel } from "./builds-panel";
 import { createDeploymentWatch } from "./deployment-watch";
@@ -332,14 +333,18 @@ export function RepositoriesView({ repos, repoId, isAdmin, onReposChanged, onOpe
         actions={isAdmin ? <button className="secondary-button" onClick={() => void sync(selected.spec.id)} disabled={busy || !selected.spec.enabled}><RefreshCw aria-hidden="true" className={syncing ? "animate-spin" : undefined} size={15} />{syncing ? "检查中…" : "检查更新"}</button> : undefined}
       />
 
-      <section className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-card border border-border bg-surface px-4 py-3 text-xs text-copy shadow-card" aria-label="仓库版本概览">
-        <span className="inline-flex items-center gap-2"><span className="text-muted">源码</span><strong className="font-mono font-medium text-ink">{currentCommit ? currentCommit.slice(0, 12) : selected.checkout?.error ? "检查失败" : "尚未检查"}</strong></span>
-        <span className="inline-flex items-center gap-2"><span className="text-muted">服务</span><strong className="font-medium text-ink">{repoMcps.length}</strong></span>
-        <span className="inline-flex items-center gap-2"><span className="text-muted">当前源码已构建</span><strong className="font-medium text-ink">{currentBuildMcpIds.size}</strong></span>
-        <span className="inline-flex items-center gap-2"><span className="text-muted">当前版本运行中</span><strong className="font-medium text-ink">{currentDeploymentMcpIds.size}</strong></span>
-        {outdatedDeploymentMcpIds.size > 0 && <span className="rounded-full bg-warning-soft px-2 py-0.5 font-medium text-warning">{outdatedDeploymentMcpIds.size} 个待更新</span>}
-        {unknownDeploymentMcpIds.size > 0 && <span className="rounded-full bg-warning-soft px-2 py-0.5 font-medium text-warning">{unknownDeploymentMcpIds.size} 个版本来源未知</span>}
-        <span className="ml-auto whitespace-nowrap text-muted max-sm:ml-0">{selected.checkout?.syncedAt ? `同步于 ${new Date(selected.checkout.syncedAt).toLocaleString()}` : `跟踪 ${selected.spec.ref}`}</span>
+      <section className="mt-4" aria-label="仓库版本概览">
+        <MetricStrip label="仓库版本数据" items={[
+          { label: "源码版本", value: currentCommit ? currentCommit.slice(0, 12) : selected.checkout?.error ? "检查失败" : "尚未检查", title: currentCommit, valueClassName: "font-mono text-base text-ink" },
+          { label: "服务", value: repoMcps.length },
+          { label: "当前源码已构建", value: currentBuildMcpIds.size },
+          { label: "当前版本运行中", value: currentDeploymentMcpIds.size },
+        ]} />
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+          {outdatedDeploymentMcpIds.size > 0 && <span className="text-warning">{outdatedDeploymentMcpIds.size} 个待更新</span>}
+          {unknownDeploymentMcpIds.size > 0 && <span className="text-warning">{unknownDeploymentMcpIds.size} 个版本来源未知</span>}
+          <span className="sm:ml-auto">{selected.checkout?.syncedAt ? `同步于 ${new Date(selected.checkout.syncedAt).toLocaleString()}` : `跟踪 ${selected.spec.ref}`}</span>
+        </div>
       </section>
       <p className="mt-2 text-xs text-muted">概览基于最近 {BUILD_PAGE_SIZE} 条构建和 {DEPLOYMENT_PAGE_SIZE} 条部署记录；未出现在这些记录中的服务状态待确认。历史可在下方分页查看。</p>
       {syncNotice && <InlineNotice className="mt-3" tone={syncNotice.tone} onDismiss={dismissSyncNotice} autoDismissMs={syncNotice.tone === "success" ? 4_000 : undefined}>{syncNotice.text}</InlineNotice>}
