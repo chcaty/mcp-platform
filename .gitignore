@@ -1,77 +1,41 @@
+# Dependencies, build output and local runtime state.
 node_modules/
 dist/
-data/audit.jsonl
-data/source-runtime.json
-data/*.tmp
-.env
-.env.local
-config/platform.json
-/apps/manager-go/config/platform.json
-deploy/docker/.env
-# Legacy location for operator-supplied secret files. No longer shipped, but
-# keep it ignored so an existing file cannot be committed by accident.
-deploy/docker/secrets/
+data/
 *.log
 .npm-cache/
-# Local DOCKER_CONFIG used when the default ~/.docker is not writable (it holds a
-# copy of config.json, i.e. registry credentials — never commit it).
-.docker-build/
-# Same for the push DOCKER_CONFIG used to publish verification images: it holds a
-# copy of config.json with registry credentials.
-.docker-push/
-data/
-mcp-services/*
-tmp-review/
-/mcp-services
-deploy/helm/mcp-platform/mcp-pg-values.yaml
-deploy/helm/mcp-platform/Secret.yaml
-.go-sdk/
-# The offline toolchain archive is fetched locally, not shipped: 64 MB of
-# toolchain has no business in git history.
-.go-sdk.tar.gz
 .go-cache/
-apps/gateway-go/dist/
-apps/gateway-go/data/
-apps/manager-go/dist/
-apps/manager-go/data/
+.go-sdk/
+.go-sdk.tar.gz
 .goenv.sh
-# Scratch copies used while auditing against the Node.js implementation. They
-# are working trees, not sources.
+
+# Local MCP sources and scratch work are not repository inputs.
+/mcp-services
+tmp-review/
 tmp-verify/
 .tmp-probe/
-# Cluster-test material and mocks. These are used against a real cluster and
-# embed that environment's details — internal addresses, the private image
-# registry, namespace and node port, plus mock MCP sources that exist only to
-# exercise the platform. They stay local, out of the repository.
-tests/go-k8s/
-
-# 本地一次性审阅报告：只留在工作区，不入库。
-docs/go-rewrite-audit-*.md
 .tmp-go/
+docs/go-rewrite-audit-*.md
 
-# Local credentials and runtime state must never be committed.
+# Local and deployment credentials. Keep old secret locations ignored so an
+# existing operator file cannot enter a commit after the layout changes.
 .env
 .env.*
 !.env.example
 !.env.*.example
-**/.env
-**/.env.*
-!**/.env.example
-!**/.env.*.example
+config/platform.json
+/apps/manager-go/config/platform.json
 .aws/
 .ssh/
-.docker-build/
-.docker-push/
 **/secrets/
 *.pem
 *.key
 *.p12
 *.pfx
-.go-cache/
-.go-sdk/
-.npm-cache/
-data/
-**/data/
+.docker-build/
+.docker-push/
 deploy/helm/mcp-platform/mcp-pg-values.yaml
 deploy/helm/mcp-platform/Secret.yaml
+
+# Local cluster tests contain private registry and network details.
 tests/go-k8s/
