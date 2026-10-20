@@ -108,6 +108,8 @@ type TriggerOptions struct {
 	RepoID string
 	// McpID is the MCP inside that repository.
 	McpID string
+	// Ref pins a pipeline to the source commit the operator reviewed.
+	Ref string
 	// DeployID is the optional instance id for the deployment (defaults to
 	// McpID).
 	DeployID string

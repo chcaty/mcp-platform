@@ -18,6 +18,7 @@ type Pipeline struct {
 	ID           string                 `json:"id"`
 	RepoID       string                 `json:"repoId"`
 	McpID        string                 `json:"mcpId"`
+	Ref          string                 `json:"ref,omitempty"`
 	DeployID     string                 `json:"deployId,omitempty"`
 	BuildID      string                 `json:"buildId,omitempty"`
 	DeploymentID string                 `json:"deploymentId,omitempty"`

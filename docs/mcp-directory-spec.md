@@ -261,6 +261,7 @@ runtime:
 
 - 镜像命名：`<IMAGE_NAMESPACE>/<mcp-id>`，例如 `registry.example.com/mcp/weather`。
 - tag：构建默认用构建时刻的时间戳作为 tag（如 `20250907-193312`，每条构建可直接部署），再加上 mcp.yaml 声明的 tags；**不自动打 git 短 commit 与 `latest`**（控制镜像 tag 数量）。
+- Console 发起“仅构建”或“构建并部署”时，会把当前显示的完整 Git commit 固定到任务中；即使随后跟踪分支前进，本次构建和失败重试仍使用该 commit。直接调用构建或流水线 API 时可传 `ref`（40 位 Git commit）；不传则沿用仓库跟踪分支。
 - 实例**只加入平台内部网络（不对外暴露端口）**，健康检查通过后才登记进网关路由；
   外部 agent 只通过平台 `/mcp` 或 `/mcp/<mcp-id>` 访问。
 - 运行期 env 由 mcp.yaml `runtime.env` 与部署覆盖合并后注入（见 §2「运行期环境变量」小节）；

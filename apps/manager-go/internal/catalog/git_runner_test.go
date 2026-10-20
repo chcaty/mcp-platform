@@ -50,6 +50,27 @@ func TestSyncMaterializesTheSelectedDirectories(t *testing.T) {
 	}
 }
 
+func TestSyncUsesLocallyAvailablePinnedCommitWithoutFetch(t *testing.T) {
+	git := newFakeGit()
+	git.cloned = 1
+	git.remoteURL = "https://example.com/repo.git"
+	service, _ := seededSyncService(t, git)
+	if err := service.Sync(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	fetched := git.fetched
+	entry := service.syncCheckout(context.Background(), contracts.RepositorySpec{
+		ID: "repo", URL: git.remoteURL, Ref: fakeCommit,
+		Auth: contracts.RepositoryAuthHTTPSToken, Enabled: true,
+	})
+	if entry.Error != "" || entry.Checkout == nil || entry.Checkout.Commit != fakeCommit {
+		t.Fatalf("pinned checkout = %+v", entry)
+	}
+	if git.fetched != fetched {
+		t.Fatalf("pinned commit caused another fetch: before=%d after=%d", fetched, git.fetched)
+	}
+}
+
 // TestSyncWithoutSelectionMaterializesEverything checks that clearing
 // mcpSelection hands Materialize no filter, which is what restores a full
 // checkout.

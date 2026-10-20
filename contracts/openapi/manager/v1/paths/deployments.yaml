@@ -26,6 +26,7 @@
                 $ref: ../openapi.yaml#/components/schemas/BuildJob
   post:
     summary: Create a build
+    description: Optional `ref` must be a full Git commit hash. When supplied, the build uses that exact reviewed source version; a retry keeps it.
     operationId: createBuild
     requestBody:
       $ref: ../openapi.yaml#/components/requestBodies/JsonObject
@@ -221,6 +222,7 @@
         $ref: ../openapi.yaml#/components/responses/JsonArray
   post:
     summary: Create a build and deployment pipeline
+    description: Optional `ref` must be a full Git commit hash. When supplied, build and retry stay pinned to that source version.
     operationId: createPipeline
     requestBody:
       $ref: ../openapi.yaml#/components/requestBodies/JsonObject

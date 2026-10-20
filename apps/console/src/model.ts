@@ -227,6 +227,7 @@ export type Pipeline = {
   id: string;
   repoId: string;
   mcpId: string;
+  ref?: string;
   deployId?: string;
   buildId?: string;
   deploymentId?: string;

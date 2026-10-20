@@ -48,6 +48,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
   // The publish panel is a modal (same 880×620 box as the log dialogs) rather
   // than an inline expansion under the roster.
   const [publishOpen, setPublishOpen] = useState(false);
+  const [publishMcp, setPublishMcp] = useState<CatalogMcp>();
   const [publishLoading, setPublishLoading] = useState(false);
   const publishRequests = useRef(createSelectionRequests());
   const publishController = useRef<AbortController | undefined>(undefined);
@@ -92,7 +93,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
   const selectedMcp = repoMcps.find((mcp) => mcp.id === selectedMcpId) ?? repoMcps[0];
   const latestCurrentBuildTag = useMemo(() => repoBuilds.find((job) => job.mcpId === selectedMcp?.id && sourceRevisionState(selectedMcp, job) === "current")?.tag, [repoBuilds, selectedMcp]);
   // The edited deploy id: fall back to the yml-derived MCP id when cleared/changed-back.
-  const activeDeployId = mcpIdDraft.trim() || selectedMcp?.id || "";
+  const activeDeployId = mcpIdDraft.trim() || publishMcp?.id || selectedMcp?.id || "";
 
   const openPublish = async (mcp: CatalogMcp, tag?: string) => {
     if (!repoId) return;
@@ -108,7 +109,11 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
       // A bounded history page cannot prove that no older/custom-ID instance
       // exists. Resolve this service before prefilling resource/env settings.
       const instances = await api<Deployment[]>(`/api/deployments?repoId=${encodeURIComponent(repoId)}&mcpId=${encodeURIComponent(mcp.id)}&current=true`, { signal: controller.signal });
-      if (!isCurrent() || !currentCatalog.current.some((item) => item.id === mcp.id && item.repoId === repoId)) return;
+      if (!isCurrent()) return;
+      if (!currentCatalog.current.some((item) => item.id === mcp.id && item.repoId === repoId && item.commit === mcp.commit && item.sourceRevision === mcp.sourceRevision)) {
+        setError("仓库源码在读取发布配置期间发生变化，请重新打开发布设置。");
+        return;
+      }
       if (instances.some((item) => item.repoId !== repoId || item.mcpId !== mcp.id)) throw new Error("部署配置查询返回了其他服务的记录，请刷新后重试。");
       const previous = instances[0];
       setMcpIdDraft(previous?.id ?? mcp.id);
@@ -117,6 +122,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
       setDeployVolumeSizes(deployedVolumeSizes(previous?.runtime?.docker?.volumes));
       setDeployEnvOverrides(structuredClone(previous?.envOverrides ?? {}));
       setDeployTag(tag ?? repoBuilds.find((job) => job.mcpId === mcp.id && sourceRevisionState(mcp, job) === "current")?.tag ?? "");
+      setPublishMcp(mcp);
       setPublishOpen(true);
     } catch (reason) {
       if (isCurrent()) setError(`无法读取现有部署配置：${apiErrorMessage(reason)}`);
@@ -155,6 +161,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
     setSyncing(false);
     setError(undefined);
     setPublishOpen(false);
+    setPublishMcp(undefined);
     setPublishLoading(false);
     return () => {
       publishRequests.current.invalidate();
@@ -217,41 +224,41 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
     : undefined;
 
   const buildMcp = () => {
-    if (!repoId || !selectedMcp) { setError("请选择要构建的 MCP。"); return; }
+    if (!repoId || !publishMcp) { setError("请选择要构建的 MCP。"); return; }
     // Validation passed: hand the screen over to the live log dialog.
     setPublishOpen(false);
     setBusy(true); setError(undefined);
     const version = operationVersion.current;
-    void api<BuildJob>("/api/builds", { method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id }) })
-      .then((job) => { if (version === operationVersion.current) setTask({ kind: "build", id: job.id, title: `构建 ${selectedMcp.displayName ?? selectedMcp.id}` }); })
+    void api<BuildJob>("/api/builds", { method: "POST", body: JSON.stringify({ repoId, mcpId: publishMcp.id, ref: publishMcp.commit }) })
+      .then((job) => { if (version === operationVersion.current) setTask({ kind: "build", id: job.id, title: `构建 ${publishMcp.displayName ?? publishMcp.id}` }); })
       .catch((reason) => { if (version === operationVersion.current) setError(fail(reason)); })
       .finally(() => { if (version === operationVersion.current) { setBusy(false); void loadRuntime(); } });
   };
 
   const deployMcp = () => {
-    if (!repoId || !selectedMcp) { setError("请选择要部署的 MCP。"); return; }
+    if (!repoId || !publishMcp) { setError("请选择要部署的 MCP。"); return; }
     if (!deployTag.trim()) { setError("请填写镜像 tag（默认使用构建生成的时间戳 tag）。"); return; }
-    const options = deploymentOverrides({ mcp: selectedMcp, activeDeployId, cpus: deployCpus, memory: deployMemory, volumeSizes: deployVolumeSizes, envOverrides: deployEnvOverrides });
+    const options = deploymentOverrides({ mcp: publishMcp, activeDeployId, cpus: deployCpus, memory: deployMemory, volumeSizes: deployVolumeSizes, envOverrides: deployEnvOverrides });
     const invalidSizes = volumeSizeError(options.invalidVolumeSizes);
     if (invalidSizes) { setError(invalidSizes); return; }
     setPublishOpen(false);
-    const watchId = options.overrides.id ?? selectedMcp.id;
-    startDeployment(watchId, `部署 ${selectedMcp.displayName ?? selectedMcp.id} @ ${deployTag.trim()}`, "/api/deployments", {
-      method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id, tag: deployTag.trim(), ...options.overrides }),
+    const watchId = options.overrides.id ?? publishMcp.id;
+    startDeployment(watchId, `部署 ${publishMcp.displayName ?? publishMcp.id} @ ${deployTag.trim()}`, "/api/deployments", {
+      method: "POST", body: JSON.stringify({ repoId, mcpId: publishMcp.id, tag: deployTag.trim(), ...options.overrides }),
     });
   };
 
   const pipelineMcp = () => {
-    if (!repoId || !selectedMcp) { setError("请选择要发布的 MCP。"); return; }
-    const options = deploymentOverrides({ mcp: selectedMcp, activeDeployId, cpus: deployCpus, memory: deployMemory, volumeSizes: deployVolumeSizes, envOverrides: deployEnvOverrides });
+    if (!repoId || !publishMcp) { setError("请选择要发布的 MCP。"); return; }
+    const options = deploymentOverrides({ mcp: publishMcp, activeDeployId, cpus: deployCpus, memory: deployMemory, volumeSizes: deployVolumeSizes, envOverrides: deployEnvOverrides });
     const invalidSizes = volumeSizeError(options.invalidVolumeSizes);
     if (invalidSizes) { setError(invalidSizes); return; }
     setPublishOpen(false);
     setBusy(true); setError(undefined);
     const version = operationVersion.current;
     void api<Pipeline>("/api/pipelines", {
-      method: "POST", body: JSON.stringify({ repoId, mcpId: selectedMcp.id, ...options.overrides }),
-    }).then((pipeline) => { if (version === operationVersion.current) setTask({ kind: "pipeline", id: pipeline.id, title: `一键部署 ${selectedMcp.displayName ?? selectedMcp.id}` }); })
+      method: "POST", body: JSON.stringify({ repoId, mcpId: publishMcp.id, ref: publishMcp.commit, ...options.overrides }),
+    }).then((pipeline) => { if (version === operationVersion.current) setTask({ kind: "pipeline", id: pipeline.id, title: `一键部署 ${publishMcp.displayName ?? publishMcp.id}` }); })
       .catch((reason) => { if (version === operationVersion.current) setError(fail(reason)); })
       .finally(() => { if (version === operationVersion.current) { setBusy(false); void loadRuntime(); } });
   };
@@ -378,7 +385,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
     </>}
 
     {specOpen && <RepositorySpecDialog onClose={() => setSpecOpen(false)} />}
-    {publishOpen && selectedMcp && <McpPublishDialog mcp={selectedMcp} mcpIdDraft={mcpIdDraft} setMcpIdDraft={setMcpIdDraft} deployTag={deployTag} setDeployTag={setDeployTag} deployCpus={deployCpus} setDeployCpus={setDeployCpus} deployMemory={deployMemory} setDeployMemory={setDeployMemory} deployVolumeSizes={deployVolumeSizes} setDeployVolumeSizes={setDeployVolumeSizes} invalidVolumeSizeNames={invalidVolumeSizes(deployVolumeSizes)} envOverrides={deployEnvOverrides} setEnvOverrides={setDeployEnvOverrides} build={buildMcp} deploy={deployMcp} oneClick={pipelineMcp} busy={busy} syncedAt={selected?.checkout?.syncedAt} onClose={() => setPublishOpen(false)} />}
+    {publishOpen && publishMcp && <McpPublishDialog mcp={publishMcp} mcpIdDraft={mcpIdDraft} setMcpIdDraft={setMcpIdDraft} deployTag={deployTag} setDeployTag={setDeployTag} deployCpus={deployCpus} setDeployCpus={setDeployCpus} deployMemory={deployMemory} setDeployMemory={setDeployMemory} deployVolumeSizes={deployVolumeSizes} setDeployVolumeSizes={setDeployVolumeSizes} invalidVolumeSizeNames={invalidVolumeSizes(deployVolumeSizes)} envOverrides={deployEnvOverrides} setEnvOverrides={setDeployEnvOverrides} build={buildMcp} deploy={deployMcp} oneClick={pipelineMcp} busy={busy} syncedAt={selected?.checkout?.syncedAt} onClose={() => setPublishOpen(false)} />}
     {task && <TaskDialog key={`${task.kind}:${task.kind === "deploy" ? task.operation.id : task.id}:${taskSeq}`} api={api} task={task} onClose={() => { setTask(undefined); void loadRuntime(); }} onRetry={retryTask} />}
   </PageBody>;
 }

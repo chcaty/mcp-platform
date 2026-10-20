@@ -47,7 +47,7 @@ func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
 		}); err != nil {
 			return err
 		}
-		build, err := m.builds.Trigger(ctx, initial.RepoID, initial.McpID, "")
+		build, err := m.builds.Trigger(ctx, initial.RepoID, initial.McpID, initial.Ref)
 		if err != nil {
 			return fmt.Errorf("构建失败：%w", err)
 		}

@@ -133,8 +133,15 @@ func (s *Service) syncCheckout(ctx context.Context, spec contracts.RepositorySpe
 			}
 		}
 	}
-	if err := repository.Fetch(ctx, spec.Ref, credentials.auth); err != nil {
-		return fail(fmt.Sprintf("git fetch failed: %s", err))
+	// A reviewed SHA is already in this checkout after discovery. Re-fetching a
+	// raw SHA is rejected by some Git hosts, and a moving branch must not change
+	// the exact object an operator approved. If the object has disappeared, let
+	// resolveCommit fail rather than silently building another revision.
+	_, pinErr := repository.Resolve(spec.Ref)
+	if !fullCommitPattern.MatchString(spec.Ref) || pinErr != nil {
+		if err := repository.Fetch(ctx, spec.Ref, credentials.auth); err != nil {
+			return fail(fmt.Sprintf("git fetch failed: %s", err))
+		}
 	}
 	commit, err := resolveCommit(repository, spec.Ref)
 	if err != nil {

@@ -77,7 +77,7 @@ func (m *Manager) Retry(ctx context.Context, id string) (*contracts.BuildJob, er
 	if job == nil || (job.Phase != contracts.BuildFailed && job.Phase != contracts.BuildCanceled) {
 		return nil, nil
 	}
-	return m.Trigger(ctx, job.RepoID, job.McpID, "")
+	return m.Trigger(ctx, job.RepoID, job.McpID, job.Ref)
 }
 
 // Status probes the configured builder. It never panics: a missing executor is

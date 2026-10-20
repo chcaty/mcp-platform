@@ -611,7 +611,10 @@ export interface paths {
         /** List builds */
         get: operations["listBuilds"];
         put?: never;
-        /** Create a build */
+        /**
+         * Create a build
+         * @description Optional `ref` must be a full Git commit hash. When supplied, the build uses that exact reviewed source version; a retry keeps it.
+         */
         post: operations["createBuild"];
         delete?: never;
         options?: never;
@@ -800,7 +803,10 @@ export interface paths {
         /** List build and deployment pipelines */
         get: operations["listPipelines"];
         put?: never;
-        /** Create a build and deployment pipeline */
+        /**
+         * Create a build and deployment pipeline
+         * @description Optional `ref` must be a full Git commit hash. When supplied, build and retry stay pinned to that source version.
+         */
         post: operations["createPipeline"];
         delete?: never;
         options?: never;

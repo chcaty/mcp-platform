@@ -2,9 +2,12 @@ package control
 
 import (
 	"net/http"
+	"regexp"
 
 	"github.com/mcp-platform/contracts"
 )
+
+var apiFullCommitPattern = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 
 // --- Builds ---------------------------------------------------------------
 
@@ -74,7 +77,16 @@ func (api *ControlAPI) apiBuilds(w http.ResponseWriter, r *http.Request) {
 	if !api.requireMCP(w, r, mcpID) {
 		return
 	}
-	job, err := manager.Trigger(ctx, repoID, mcpID, "")
+	ref := ""
+	if value, present := object["ref"]; present {
+		var ok bool
+		ref, ok = value.(string)
+		if !ok || !apiFullCommitPattern.MatchString(ref) {
+			apiError(w, http.StatusBadRequest, "ref must be a full Git commit hash")
+			return
+		}
+	}
+	job, err := manager.Trigger(ctx, repoID, mcpID, ref)
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return

@@ -56,6 +56,15 @@ func (api *ControlAPI) apiPipelines(w http.ResponseWriter, r *http.Request) {
 	if !api.requireMCP(w, r, mcpID) {
 		return
 	}
+	ref := ""
+	if value, present := object["ref"]; present {
+		var ok bool
+		ref, ok = value.(string)
+		if !ok || !apiFullCommitPattern.MatchString(ref) {
+			apiError(w, http.StatusBadRequest, "ref must be a full Git commit hash")
+			return
+		}
+	}
 	deployID := ""
 	if value, isString := apiStringField(object, "id"); isString && strings.TrimSpace(value) != "" {
 		deployID = strings.TrimSpace(value)
@@ -100,6 +109,7 @@ func (api *ControlAPI) apiPipelines(w http.ResponseWriter, r *http.Request) {
 	pipeline, err := manager.Trigger(ctx, pipeline.TriggerOptions{
 		RepoID:       repoID,
 		McpID:        mcpID,
+		Ref:          ref,
 		DeployID:     deployID,
 		Resources:    resources,
 		EnvOverrides: envOverrides,

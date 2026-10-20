@@ -603,7 +603,7 @@ func TestRetryStartsAFreshJob(t *testing.T) {
 		t.Fatalf("Load() error = %v", err)
 	}
 	if _, err := store.Mutate(ctx, func(document *BuildsDocument) error {
-		document.Jobs["failed"] = contracts.BuildJob{ID: "failed", RepoID: "repo", McpID: "mcp", Phase: contracts.BuildFailed, CreatedAt: "2025-01-01T00:00:00.000Z"}
+		document.Jobs["failed"] = contracts.BuildJob{ID: "failed", RepoID: "repo", McpID: "mcp", Ref: "reviewed-commit", Phase: contracts.BuildFailed, CreatedAt: "2025-01-01T00:00:00.000Z"}
 		document.Jobs["done"] = contracts.BuildJob{ID: "done", RepoID: "repo", McpID: "mcp", Phase: contracts.BuildDone, CreatedAt: "2025-01-01T00:00:00.000Z"}
 		return nil
 	}); err != nil {
@@ -623,7 +623,7 @@ func TestRetryStartsAFreshJob(t *testing.T) {
 	if retried == nil || retried.ID == "failed" || retried.Phase != contracts.BuildQueued {
 		t.Fatalf("Retry() = %+v, want a fresh queued job", retried)
 	}
-	if retried.RepoID != "repo" || retried.McpID != "mcp" {
+	if retried.RepoID != "repo" || retried.McpID != "mcp" || retried.Ref != "reviewed-commit" {
 		t.Fatalf("Retry() did not copy the target: %+v", retried)
 	}
 

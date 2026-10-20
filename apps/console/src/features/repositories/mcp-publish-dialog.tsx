@@ -91,6 +91,7 @@ export function McpPublishDialog({ mcp, mcpIdDraft, setMcpIdDraft, deployTag, se
               <span>构建上下文 {mcp.build?.context ?? "."}</span>
             </div>
             {syncedAt && <p className="mt-2 text-xs text-muted">源码更新于 {new Date(syncedAt).toLocaleString()}</p>}
+            <p className="mt-2 text-xs text-muted">本次构建锁定源码版本 <code className="font-mono text-ink" title={mcp.commit}>{mcp.commit.slice(0, 12)}</code>；“部署已有镜像”仍使用所选镜像的构建版本。</p>
           </div>
 
           <section className="mt-5">
