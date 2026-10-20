@@ -689,7 +689,10 @@ export interface paths {
         /** List deployments */
         get: operations["listDeployments"];
         put?: never;
-        /** Create a deployment */
+        /**
+         * Create a deployment
+         * @description The tag must identify one successful platform build for the requested repository and MCP. Deployment uses that build's saved manifest and image digest rather than the current repository checkout. Unknown, ambiguous or legacy builds without a consistent manifest are rejected.
+         */
         post: operations["createDeployment"];
         delete?: never;
         options?: never;

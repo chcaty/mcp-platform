@@ -91,14 +91,14 @@ export function McpPublishDialog({ mcp, mcpIdDraft, setMcpIdDraft, deployTag, se
               <span>构建上下文 {mcp.build?.context ?? "."}</span>
             </div>
             {syncedAt && <p className="mt-2 text-xs text-muted">源码更新于 {new Date(syncedAt).toLocaleString()}</p>}
-            <p className="mt-2 text-xs text-muted">本次构建锁定源码版本 <code className="font-mono text-ink" title={mcp.commit}>{mcp.commit.slice(0, 12)}</code>；“部署已有镜像”仍使用所选镜像的构建版本。</p>
+            <p className="mt-2 text-xs text-muted">仅构建和构建并部署锁定当前源码 <code className="font-mono text-ink" title={mcp.commit}>{mcp.commit.slice(0, 12)}</code>；部署已有镜像使用该镜像的构建清单和运行配置。</p>
           </div>
 
           <section className="mt-5">
             <div className="flex items-center gap-2 text-[13px] font-medium text-ink"><Settings2 size={15} />高级发布设置</div>
             <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <TextField label="MCP ID（部署 / 路由 ID）" hint={multiEndpoint ? `多端点 MCP 固定为 ${mcp.id}` : idChanged ? `将部署为 ${mcpIdDraft.trim()}` : `默认来自 mcp.yaml：${mcp.id}`} value={mcpIdDraft} onChange={(event) => setMcpIdDraft(event.target.value)} placeholder={mcp.id} disabled={multiEndpoint} spellCheck={false} />
-              <TextField label="已有镜像 Tag" hint="仅“部署已有镜像”使用；构建会自动生成 Tag。" value={deployTag} onChange={(event) => setDeployTag(event.target.value)} placeholder="例如 20250907-193312" spellCheck={false} />
+              <TextField label="已有镜像 Tag" hint="仅支持平台成功构建的 Tag；找不到构建清单时不会部署。上方配置展示的是当前源码。" value={deployTag} onChange={(event) => setDeployTag(event.target.value)} placeholder="填写构建列表中的 Tag" spellCheck={false} />
               <TextField label="CPU 核数" hint="留空使用 mcp.yaml 声明值或平台默认。" value={deployCpus} onChange={(event) => setDeployCpus(event.target.value)} placeholder={declaredResources?.cpus ? String(declaredResources.cpus) : "1"} inputMode="decimal" spellCheck={false} />
               <TextField label="内存上限" hint="留空使用默认；格式如 512m / 2g。" value={deployMemory} onChange={(event) => setDeployMemory(event.target.value)} placeholder={declaredResources?.memory ?? "512m"} spellCheck={false} />
             </div>

@@ -144,9 +144,18 @@ MANAGER=http://<manager>:30080
 GW=http://<gateway>:30090
 
 # ① 注册并同步（§3.1）
-# ② 构建并部署
+# ② 先构建，等待构建任务 phase=done，再使用该任务的唯一 tag 部署
+BUILD_ID=$(curl -s -X POST "$MANAGER/api/builds" -H 'content-type: application/json' \
+  -d '{"repoId":"weather","mcpId":"weather"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+while true; do
+  BUILD=$(curl -s "$MANAGER/api/builds/$BUILD_ID")
+  PHASE=$(printf '%s' "$BUILD" | python3 -c 'import json,sys; print(json.load(sys.stdin)["phase"])')
+  case "$PHASE" in done) break;; failed|canceled) echo "构建未成功: $BUILD"; exit 1;; esac
+  sleep 2
+done
+TAG=$(printf '%s' "$BUILD" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag"])')
 curl -X POST "$MANAGER/api/deployments" -H 'content-type: application/json' \
-  -d '{"repoId":"weather","mcpId":"weather","tag":"latest"}'
+  -d "{\"repoId\":\"weather\",\"mcpId\":\"weather\",\"tag\":\"$TAG\"}"
 
 # ③ 看部署是否健康
 curl -s "$MANAGER/api/deployments" | python3 -m json.tool | grep -E '"id"|"state"'

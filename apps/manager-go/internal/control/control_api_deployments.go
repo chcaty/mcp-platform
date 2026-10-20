@@ -37,7 +37,7 @@ func (api *ControlAPI) apiDeployments(w http.ResponseWriter, r *http.Request) {
 	repoID, repoOK := apiStringField(object, "repoId")
 	mcpID, mcpOK := apiStringField(object, "mcpId")
 	tag, tagOK := apiStringField(object, "tag")
-	if !repoOK || !mcpOK || !tagOK {
+	if !repoOK || !mcpOK || !tagOK || strings.TrimSpace(tag) == "" {
 		apiError(w, http.StatusBadRequest, "repoId, mcpId and tag are required")
 		return
 	}
@@ -79,10 +79,27 @@ func (api *ControlAPI) apiDeployments(w http.ResponseWriter, r *http.Request) {
 	if !api.requireDeploymentSecretScope(w, r, repoID, mcpID, targetID, envOverrides) {
 		return
 	}
+	builds := api.plane.Builds()
+	if builds == nil {
+		api.apiSubsystemUnavailable(w, "Build manager")
+		return
+	}
+	jobs, err := builds.List(ctx)
+	if err != nil {
+		apiError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	artifact, err := deploymentBuildForTag(jobs, repoID, mcpID, tag)
+	if err != nil {
+		apiError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	deployment, err := manager.Deploy(ctx, runtime.DeployOptions{
 		RepoID:       repoID,
 		McpID:        mcpID,
 		Tag:          tag,
+		Digest:       artifact.Digest,
+		Manifest:     artifact.Manifest,
 		DeployID:     deployID,
 		Resources:    resources,
 		EnvOverrides: envOverrides,
