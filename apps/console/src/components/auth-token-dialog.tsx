@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { KeyRound, Play, UserRoundSearch } from "lucide-react";
 import { FormDialog } from "./form-dialog";
 
-export function SimulatedUserDialog({ open, draft, onDraftChange, onClose, onClear, onSave, onTestCurrentUser }: {
+export function SimulatedUserDialog({ open, draft, identityError, onDraftChange, onClose, onClear, onSave, onTestCurrentUser }: {
   open: boolean;
   draft: string;
+  identityError?: string;
   onDraftChange: (value: string) => void;
   onClose: () => void;
   onClear: () => void;
@@ -62,7 +63,7 @@ export function SimulatedUserDialog({ open, draft, onDraftChange, onClose, onCle
             <div className="min-w-0 flex-1"><strong className="block text-[13px] font-medium">验证模拟用户</strong><span className="block text-xs leading-5 text-muted">调用 <code className="font-mono">platform_get_current_user</code> 查看网关实际解析并透传给 MCP 的用户。</span></div>
             <button className="secondary-button flex-none max-sm:w-full" onClick={() => void testCurrentUser()} disabled={testing}><Play size={14} />{testing ? "验证中…" : "验证模拟用户"}</button>
           </div>
-          {testError && <p className="mx-3 mb-3 break-words rounded-ui bg-danger-soft px-3 py-2 text-xs leading-5 text-danger">{testError}</p>}
+          {(testError || identityError) && <p className="mx-3 mb-3 break-words rounded-ui bg-danger-soft px-3 py-2 text-xs leading-5 text-danger">身份查询失败：{testError || identityError}</p>}
           {testResult !== undefined && <div className="border-t border-border-subtle p-3"><div className="mb-2 text-xs font-medium text-copy">解析结果</div><pre className="m-0 max-h-44 overflow-auto whitespace-pre-wrap break-words rounded-ui bg-surface-muted p-3 font-mono text-xs leading-5 text-copy">{JSON.stringify(testResult, null, 2)}</pre></div>}
         </section>
   </FormDialog>;

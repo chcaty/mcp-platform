@@ -26,13 +26,14 @@ import { PageShell } from "./components/page-shell";
 import { PageTabBar, PageTabPanels } from "./components/page-tabs";
 import { InlineNotice } from "./components/inline-notice";
 import { PlatformConnectionState } from "./components/platform-connection-state";
-import type { DownstreamAuthentication, RepositoryView, ServerDeleteResult, ServerProvenance, ServerSnapshot, User } from "./model";
+import type { DownstreamAuthentication, RepositoryView, ServerDeleteResult, ServerProvenance, ServerSnapshot } from "./model";
 import { initialArguments, schemaProperties } from "./schema";
 import { auditToolDeclarations } from "./tool-declaration-audit";
 import type { McpAppFrameHandle } from "./features/mcp-app/mcp-app-frame";
 import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER, useApi } from "./api";
 import { usePlatformAuth } from "./platform-auth";
 import { createSelectionRequests } from "./selection-requests";
+import { playgroundIdentityLabel, resolvedPlaygroundUser, type PlaygroundIdentity } from "./playground-identity";
 import { useServiceInventory } from "./features/service-catalog/inventory";
 import "./styles.css";
 
@@ -50,7 +51,9 @@ export default function App() {
   const { account, logout } = usePlatformAuth();
   const [simulationToken, setSimulationToken] = useState(() => localStorage.getItem("mcp-playground-token") ?? localStorage.getItem("mcp-token") ?? "");
   const [simulationTokenDraft, setSimulationTokenDraft] = useState(simulationToken);
-  const [simulatedUser, setSimulatedUser] = useState<User>();
+  const [playgroundIdentity, setPlaygroundIdentity] = useState<PlaygroundIdentity>({ status: "loading" });
+  const [identityRevision, setIdentityRevision] = useState(0);
+  const identityRequest = useRef(0);
   const [repos, setRepos] = useState<RepositoryView[]>([]);
   const [selectedRepoId, setSelectedRepoId] = useState<string>();
   const [repoQuery, setRepoQuery] = useState("");
@@ -93,18 +96,21 @@ export default function App() {
     useServiceInventory(api, section === "servers");
   const playgroundApi = useMemo(() => createApiClient(simulationToken, fetch, "/api", PLAYGROUND_AUTHORIZATION_HEADER), [simulationToken]);
   const repositoryRequests = useMemo(createSelectionRequests, []);
+  const simulatedUserLabel = playgroundIdentityLabel(playgroundIdentity, Boolean(simulationToken));
 
   useEffect(() => {
-    let active = true;
-    void playgroundApi<{ structuredContent?: User }>("/api/platform/tools/platform_get_current_user/call", {
+    if (connecting) return;
+    const request = ++identityRequest.current;
+    setPlaygroundIdentity({ status: "loading" });
+    void playgroundApi<unknown>("/api/platform/tools/platform_get_current_user/call", {
       method: "POST", body: "{}",
     }).then((result) => {
-      if (active) setSimulatedUser(result.structuredContent);
-    }).catch(() => {
-      if (active) setSimulatedUser(undefined);
+      if (request === identityRequest.current) setPlaygroundIdentity({ status: "ready", user: resolvedPlaygroundUser(result) });
+    }).catch((reason: unknown) => {
+      if (request === identityRequest.current) setPlaygroundIdentity({ status: "error", message: reason instanceof Error ? reason.message : String(reason) });
     });
-    return () => { active = false; };
-  }, [playgroundApi]);
+    return () => { identityRequest.current++; };
+  }, [connecting, identityRevision, playgroundApi]);
 
   const loadRepos = useCallback(async () => {
     const current = repositoryRequests.begin();
@@ -353,7 +359,7 @@ export default function App() {
         title={section === "servers" ? selected?.config.displayName ?? selectedCatalog?.displayName ?? "服务概览" : SECTION_TITLES[section]}
         status={section === "servers" ? selected?.status : undefined}
         actions={section === "servers" ? <>
-          {selected && ["app", "tools", "resources", "prompts"].includes(serviceTab) && <button type="button" className="secondary-button compact cursor-pointer border-border-strong bg-surface max-sm:px-2" onClick={() => { setSimulationTokenDraft(simulationToken); setSimulationOpen(true); }} aria-label={`配置模拟用户，当前为 ${simulatedUser?.username ?? simulatedUser?.subject ?? "匿名用户"}`} title="配置 Playground 模拟用户"><UserRound aria-hidden="true" size={15} /><span className="max-sm:hidden">模拟用户：{simulatedUser?.username ?? simulatedUser?.subject ?? "匿名用户"}</span><span className="flex items-center gap-1 border-l border-border-subtle pl-2 text-copy max-sm:border-0 max-sm:pl-0"><Settings2 aria-hidden="true" size={14} /><span className="max-sm:hidden">配置</span></span></button>}
+          {selected && ["app", "tools", "resources", "prompts"].includes(serviceTab) && <button type="button" className="secondary-button compact cursor-pointer border-border-strong bg-surface max-sm:px-2" onClick={() => { setSimulationTokenDraft(simulationToken); setSimulationOpen(true); setIdentityRevision((value) => value + 1); }} aria-label={`配置模拟用户，当前为 ${simulatedUserLabel}`} title={playgroundIdentity.status === "error" ? `身份查询失败：${playgroundIdentity.message}` : "配置 Playground 模拟用户"}><UserRound aria-hidden="true" size={15} /><span className="max-sm:hidden">模拟用户：{simulatedUserLabel}</span><span className="flex items-center gap-1 border-l border-border-subtle pl-2 text-copy max-sm:border-0 max-sm:pl-0"><Settings2 aria-hidden="true" size={14} /><span className="max-sm:hidden">配置</span></span></button>}
         </> : undefined}
         onOpenNavigation={() => setMobileOpen(true)}
       >
@@ -400,13 +406,30 @@ export default function App() {
     <SimulatedUserDialog
       open={simulationOpen}
       draft={simulationTokenDraft}
+      identityError={simulationTokenDraft.trim() === simulationToken && playgroundIdentity.status === "error" ? playgroundIdentity.message : undefined}
       onDraftChange={setSimulationTokenDraft}
       onClose={() => setSimulationOpen(false)}
-      onClear={() => { void stopApp().then(() => { localStorage.removeItem("mcp-token"); localStorage.removeItem("mcp-playground-token"); setSimulationTokenDraft(""); setSimulationToken(""); setSimulationOpen(false); }); }}
-      onSave={() => { void stopApp().then(() => { localStorage.removeItem("mcp-token"); if (simulationTokenDraft.trim()) localStorage.setItem("mcp-playground-token", simulationTokenDraft.trim()); else localStorage.removeItem("mcp-playground-token"); setSimulationToken(simulationTokenDraft.trim()); setSimulationOpen(false); }); }}
-      onTestCurrentUser={(candidateToken) => createApiClient(candidateToken, fetch, "/api", PLAYGROUND_AUTHORIZATION_HEADER)<unknown>("/api/platform/tools/platform_get_current_user/call", {
-        method: "POST", body: "{}",
-      })}
+      onClear={() => { void stopApp().then(() => { localStorage.removeItem("mcp-token"); localStorage.removeItem("mcp-playground-token"); setSimulationTokenDraft(""); setSimulationToken(""); setIdentityRevision((value) => value + 1); setSimulationOpen(false); }); }}
+      onSave={() => { void stopApp().then(() => { localStorage.removeItem("mcp-token"); if (simulationTokenDraft.trim()) localStorage.setItem("mcp-playground-token", simulationTokenDraft.trim()); else localStorage.removeItem("mcp-playground-token"); setSimulationToken(simulationTokenDraft.trim()); setIdentityRevision((value) => value + 1); setSimulationOpen(false); }); }}
+      onTestCurrentUser={async (candidateToken) => {
+        try {
+          const result = await createApiClient(candidateToken, fetch, "/api", PLAYGROUND_AUTHORIZATION_HEADER)<unknown>("/api/platform/tools/platform_get_current_user/call", {
+            method: "POST", body: "{}",
+          });
+          const user = resolvedPlaygroundUser(result);
+          if (candidateToken === simulationToken) {
+            identityRequest.current++;
+            setPlaygroundIdentity({ status: "ready", user });
+          }
+          return result;
+        } catch (reason) {
+          if (candidateToken === simulationToken) {
+            identityRequest.current++;
+            setPlaygroundIdentity({ status: "error", message: reason instanceof Error ? reason.message : String(reason) });
+          }
+          throw reason;
+        }
+      }}
     />
     <ExternalServersDialog open={externalOpen} onClose={() => setExternalOpen(false)} api={api} onChanged={async () => { await stopApp(); await connect(); }} />
   </div>;
