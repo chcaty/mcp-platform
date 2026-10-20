@@ -865,7 +865,8 @@ mcp-platform/
 统一安装；Console 通过 `@mcp-platform/ui-tokens` 的公开 exports 使用设计 token，不直接引用
 `packages/*/src`。`npm run go:check` 覆盖七个 Go module（五个共享包和两个服务）；
 `apps/manager-go/tools` 还有一个工具模块。两个服务通过 `replace` 引用共享包，所以它们的 Docker 构建上下文必须是
-仓库根。
+仓库根；镜像入口统一放在 `deploy/docker/Dockerfile.manager-go` 和 `deploy/docker/Dockerfile.gateway-go`，
+不要从 `apps/manager-go` 或 `apps/gateway-go` 目录直接构建。
 
 目录边界约定：`apps/` 只放可部署角色，目录名与角色名一致；`packages/` 只放可复用的代码
 （Go 契约 module 与 Console 的设计 token）；`contracts/` 保存与实现语言无关的 OpenAPI 和

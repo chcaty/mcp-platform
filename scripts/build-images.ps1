@@ -72,7 +72,7 @@ foreach ($name in @("INTERNAL_SERVICE_TOKEN", "GATEWAY_CONTROL_TOKEN")) {
 }
 
 $composeArguments = @("compose", "--env-file", $EnvFile, "-f", $ComposeFile, "build") + $Service
-Write-Host "Building image tag: $ImagePrefix/platform:$Tag and $ImagePrefix/gateway:$Tag"
+Write-Host "Building image tag: $ImagePrefix/manager-go:$Tag and $ImagePrefix/gateway-go:$Tag"
 Write-Host "docker $($composeArguments -join ' ')"
 if ($DryRun) { return }
 
@@ -94,5 +94,5 @@ try {
 }
 
 Write-Host "Built images:"
-Write-Host "  $ImagePrefix/platform:$Tag"
-Write-Host "  $ImagePrefix/gateway:$Tag"
+Write-Host "  $ImagePrefix/manager-go:$Tag"
+Write-Host "  $ImagePrefix/gateway-go:$Tag"
