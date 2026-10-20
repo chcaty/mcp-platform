@@ -9,11 +9,13 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/servicecatalog"
 )
 
 // localProviderStub records the desired sets it was handed and answers with the
@@ -24,6 +26,123 @@ type localProviderStub struct {
 	errors   map[string]error
 	// fail, when set, makes Reconcile answer with it.
 	fail error
+}
+
+type blockingLocalProvider struct {
+	entered chan struct{}
+	release chan struct{}
+}
+
+type stagedLocalProvider struct {
+	firstReady chan struct{}
+	release    chan struct{}
+}
+
+func (*stagedLocalProvider) Reconcile(context.Context, []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error) {
+	return nil, errors.New("progressive reconciliation was not used")
+}
+
+func (*stagedLocalProvider) ReconcileError(string) error { return nil }
+
+func (p *stagedLocalProvider) ReconcileWithProgress(ctx context.Context, sources []runtime.LocalProcessSource, onReady func(runtime.LocalProcessSource)) ([]runtime.LocalProcessSource, error) {
+	active := make([]runtime.LocalProcessSource, 0, len(sources))
+	for index, source := range sources {
+		source.URL = "http://127.0.0.1:4711" + source.Spec.McpPath
+		onReady(source)
+		active = append(active, source)
+		if index == 0 {
+			close(p.firstReady)
+			select {
+			case <-p.release:
+			case <-ctx.Done():
+				return active, ctx.Err()
+			}
+		}
+	}
+	return active, nil
+}
+
+func TestLocalSourceHostPublishesEachReadyService(t *testing.T) {
+	root := t.TempDir()
+	for _, id := range []string{"alpha", "beta"} {
+		writeLocalSource(t, root, id, "id: "+id+"\nruntime:\n  port: 8080\ndevelopment:\n  startCommand: [run]\n")
+	}
+	provider := &stagedLocalProvider{firstReady: make(chan struct{}), release: make(chan struct{})}
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(func() { close(provider.release) }) }
+	defer release()
+	registry := &fakeSourceRegistry{reloads: map[string]contracts.McpServerConfig{}}
+	host := NewLocalSourceHost(LocalSourceHostOptions{Directory: root, Provider: provider, Registry: registry})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { _, err := host.Reconcile(ctx); done <- err }()
+	select {
+	case <-provider.firstReady:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first source did not become ready")
+	}
+	if got := registry.registered(); len(got) != 1 || got[0] != "alpha" {
+		t.Fatalf("registered while beta is starting = %v, want alpha", got)
+	}
+	if _, ok := host.Configs()["alpha"]; !ok {
+		t.Fatal("alpha must be published before beta finishes")
+	}
+	release()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if got := registry.registered(); len(got) != 2 {
+		t.Fatalf("registered after both sources are ready = %v", got)
+	}
+	for _, id := range []string{"alpha", "beta"} {
+		if count := registry.countReloads(id); count != 1 {
+			t.Errorf("%s reloaded %d times during progressive publication, want once", id, count)
+		}
+	}
+}
+
+func (p *blockingLocalProvider) Reconcile(ctx context.Context, _ []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error) {
+	close(p.entered)
+	select {
+	case <-p.release:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	return nil, nil
+}
+
+func (*blockingLocalProvider) ReconcileError(string) error { return nil }
+
+func TestLocalSourceHostExposesDiscoveredSourceWhileStarting(t *testing.T) {
+	root := t.TempDir()
+	writeLocalSource(t, root, "weather", "id: weather\nruntime:\n  port: 8080\ndevelopment:\n  startCommand: [run]\n")
+	provider := &blockingLocalProvider{entered: make(chan struct{}), release: make(chan struct{})}
+	host := NewLocalSourceHost(LocalSourceHostOptions{Directory: root, Provider: provider})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	serviceCatalog := servicecatalog.New(database.NewFileDocStore(
+		filepath.Join(t.TempDir(), "services.json"),
+		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
+	if err := serviceCatalog.Load(ctx); err != nil {
+		t.Fatalf("Load catalog: %v", err)
+	}
+	plane := NewControlPlane(PlaneOptions{ServiceCatalog: serviceCatalog, LocalSources: host})
+	host.SetCatalogRefresh(func() error { return plane.reconcileCatalog(ctx) })
+	done := make(chan error, 1)
+	go func() { _, err := host.Reconcile(ctx); done <- err }()
+	<-provider.entered
+	if _, ok := host.Sources()["weather"]; !ok {
+		t.Error("discovered source must be visible while its process is preparing")
+	}
+	entry, ok := findServiceEntry(serviceCatalog.List(), "weather")
+	if !ok || entry.ObservedState != contracts.ObservedStarting {
+		t.Errorf("catalog entry = %+v, found = %t; want weather starting", entry, ok)
+	}
+	close(provider.release)
+	if err := <-done; err != nil {
+		t.Fatalf("Reconcile: %v", err)
+	}
 }
 
 func (s *localProviderStub) Reconcile(_ context.Context, sources []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error) {
@@ -69,17 +188,28 @@ func writeLocalSource(t *testing.T, root, id, manifest string) {
 
 // fakeSourceRegistry records registration changes.
 type fakeSourceRegistry struct {
-	mu        sync.Mutex
-	reloads   map[string]contracts.McpServerConfig
-	removed   []string
-	removeErr error
+	mu          sync.Mutex
+	reloads     map[string]contracts.McpServerConfig
+	reloadCount map[string]int
+	removed     []string
+	removeErr   error
 }
 
 func (r *fakeSourceRegistry) Reload(_ context.Context, id string, config contracts.McpServerConfig) (*ServerSnapshot, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.reloads[id] = config
+	if r.reloadCount == nil {
+		r.reloadCount = map[string]int{}
+	}
+	r.reloadCount[id]++
 	return &ServerSnapshot{ID: id, Config: config}, nil
+}
+
+func (r *fakeSourceRegistry) countReloads(id string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.reloadCount[id]
 }
 
 func (r *fakeSourceRegistry) Remove(_ context.Context, id string) error {
@@ -211,8 +341,8 @@ func TestLocalSourceHostPublishesDiscoveredServices(t *testing.T) {
 	if spec.McpPath != "/rpc" {
 		t.Errorf("mcpPath = %q, want the manifest path", spec.McpPath)
 	}
-	if harness.publishes != 1 || harness.catalogs != 1 {
-		t.Errorf("publishes = %d, catalogs = %d; want one of each", harness.publishes, harness.catalogs)
+	if harness.publishes != 1 || harness.catalogs != 2 {
+		t.Errorf("publishes = %d, catalogs = %d; want discovery and ready-state catalog updates", harness.publishes, harness.catalogs)
 	}
 	if len(harness.synced) != 1 {
 		t.Errorf("the synced callback saw %+v", harness.synced)
@@ -472,5 +602,45 @@ func TestLocalSourceHostRetriesFailedPublicationAndRemoval(t *testing.T) {
 	}
 	if got := harness.registry.registered(); len(got) != 0 {
 		t.Fatalf("registered after retry = %v, want none", got)
+	}
+}
+
+func TestLocalSourceHostReloadsOnlyChangedLocalRegistration(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	root := t.TempDir()
+	manifest := "id: weather\ndisplayName: Weather\nruntime:\n  port: 8080\ndevelopment:\n  startCommand: [run]\n"
+	writeLocalSource(t, root, "weather", manifest)
+	harness := newLocalSourceHarness(t, root)
+	harness.host = NewLocalSourceHost(LocalSourceHostOptions{
+		Directory: root, Provider: harness.provider, Registry: harness.registry, Config: harness.config,
+	})
+	harness.reconcile(t, ctx)
+	harness.reconcile(t, ctx)
+	if count := harness.registry.countReloads("weather"); count != 1 {
+		t.Fatalf("unchanged source reloads = %d, want 1", count)
+	}
+
+	writeLocalSource(t, root, "weather", strings.Replace(manifest, "Weather", "Weather Updated", 1))
+	harness.reconcile(t, ctx)
+	if count := harness.registry.countReloads("weather"); count != 2 {
+		t.Fatalf("changed source reloads = %d, want 2", count)
+	}
+
+	if err := harness.config.SetServer(ctx, "weather", contracts.McpServerConfig{
+		DisplayName: "Operator Weather", Transport: "http", URL: "https://weather.example/mcp", Enabled: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	harness.reconcile(t, ctx)
+	if count := harness.registry.countReloads("weather"); count != 2 {
+		t.Fatalf("operator-owned service reloads = %d, want 2", count)
+	}
+	if err := harness.config.DeleteServer(ctx, "weather"); err != nil {
+		t.Fatal(err)
+	}
+	harness.reconcile(t, ctx)
+	if count := harness.registry.countReloads("weather"); count != 3 {
+		t.Fatalf("restored local service reloads = %d, want 3", count)
 	}
 }

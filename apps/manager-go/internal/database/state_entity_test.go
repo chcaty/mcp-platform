@@ -159,7 +159,7 @@ func TestMutateEntityFailuresPreserveJSONAndDoNotResurrect(t *testing.T) {
 	if err := os.WriteFile(blocker, []byte("block"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	store.path = filepath.Join(blocker, "state.json")
+	store.backend.(*fileDocumentBackend[entityTestDoc]).path = filepath.Join(blocker, "state.json")
 	if _, err := updateEntityTestItem(ctx, store, "existing", func(item *entityTestItem) (*entityTestItem, error) {
 		item.Count = 99
 		item.Nested["key"][0] = "bad"
@@ -167,7 +167,7 @@ func TestMutateEntityFailuresPreserveJSONAndDoNotResurrect(t *testing.T) {
 	}); err == nil {
 		t.Fatal("expected write failure")
 	}
-	store.path = path
+	store.backend.(*fileDocumentBackend[entityTestDoc]).path = path
 	after, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

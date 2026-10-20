@@ -1,11 +1,11 @@
-import { Boxes, GitBranch, LogOut, PanelLeftClose, PanelLeftOpen, Server, Settings, UserRound, Users, X } from "lucide-react";
-import type { PlatformMode, RepositoryView, ServerSnapshot, ServiceCatalogEntry, User } from "../model";
+import { Boxes, GitBranch, LogOut, PanelLeftClose, PanelLeftOpen, Server, Settings, X } from "lucide-react";
+import type { PlatformMode, RepositoryView, ServerSnapshot, ServiceCatalogEntry } from "../model";
 import { cx } from "./common";
 import { PlatformLogo } from "./platform-logo";
 import { RepositoriesSidebarSection } from "./sidebar/repositories-sidebar-section";
 import { ServicesSidebarSection } from "./sidebar/services-sidebar-section";
 
-export type ConsoleSection = "servers" | "publications" | "repositories" | "accounts" | "settings";
+export type ConsoleSection = "servers" | "publications" | "repositories" | "settings";
 
 type ConsoleSidebarProps = {
   section: ConsoleSection;
@@ -25,9 +25,8 @@ type ConsoleSidebarProps = {
   onQueryChange: (value: string) => void;
   onSelectRepo: (id: string) => void;
   onRepoQueryChange: (value: string) => void;
+  onManageRepositories: () => void;
   mobile?: boolean;
-  simulatedUser?: User;
-  onOpenSimulation: () => void;
   isAdmin: boolean;
   platformUsername: string;
   platformRole: "admin" | "project";
@@ -39,7 +38,6 @@ const WORKSPACE_ITEMS = [
   ["publications", Boxes, "发布集"],
   ["repositories", GitBranch, "仓库"],
   ["settings", Settings, "设置"],
-  ["accounts", Users, "账号"],
 ] as const;
 
 function SidebarHeader({ collapsed, mobile, onToggle }: { collapsed: boolean; mobile: boolean; onToggle?: () => void }) {
@@ -70,7 +68,7 @@ function WorkspaceNavigation({ section, gitMode, collapsed, isAdmin, onChange }:
   isAdmin: boolean;
   onChange: (section: ConsoleSection) => void;
 }) {
-  const items = WORKSPACE_ITEMS.filter(([key]) => (key !== "repositories" || gitMode) && (isAdmin || !["publications","settings","accounts"].includes(key)));
+  const items = WORKSPACE_ITEMS.filter(([key]) => (key !== "repositories" || gitMode) && (isAdmin || !["publications", "settings"].includes(key)));
 
   return <nav className={cx("mb-3 flex flex-col gap-0.5 border-b border-border-subtle pb-3", collapsed && "items-center")} aria-label="主导航">
     {items.map(([key, Icon, label]) => <button
@@ -108,15 +106,13 @@ export function ConsoleSidebar({
   onQueryChange,
   onSelectRepo,
   onRepoQueryChange,
+  onManageRepositories,
   mobile = false,
-  simulatedUser,
-  onOpenSimulation,
   isAdmin,
   platformUsername,
   platformRole,
   onLogout,
 }: ConsoleSidebarProps) {
-  const simulatedIdentity = simulatedUser?.username ?? simulatedUser?.subject ?? "匿名用户";
   return <div className="flex h-full flex-col bg-surface-subtle">
     <SidebarHeader collapsed={collapsed} mobile={mobile} onToggle={onToggle} />
     <div className={cx("flex min-h-0 flex-1 flex-col", collapsed ? "p-2.5" : "px-3 pb-3 pt-2")}>
@@ -131,6 +127,7 @@ export function ConsoleSidebar({
         onSelect={onSelectServer}
         onQueryChange={onQueryChange}
         onManage={() => onSectionChange("settings")}
+        canManage={isAdmin}
       />}
       {section === "repositories" && <RepositoriesSidebarSection
         repos={repos}
@@ -140,23 +137,13 @@ export function ConsoleSidebar({
         collapsed={collapsed}
         onSelect={onSelectRepo}
         onQueryChange={onRepoQueryChange}
+        onManage={onManageRepositories}
+        canManage={isAdmin}
       />}
       <div className={cx("mt-auto flex flex-none items-center border-t border-border-subtle pt-3", collapsed ? "justify-center" : "gap-2 px-2")}>
-        {!collapsed && <span className="min-w-0 flex-1"><small className="block text-[10px] font-medium uppercase tracking-wide text-muted">平台账号</small><strong className="block truncate text-xs font-medium text-ink">{platformUsername}</strong><small className="text-[10px] leading-4 text-muted">{platformRole === "admin" ? "平台管理员" : "项目账号"}</small></span>}
+        {!collapsed && <span className="min-w-0 flex-1"><small className="block text-xs text-muted">{platformRole === "admin" ? "平台管理员" : "项目账号"}</small><strong className="block truncate text-[13px] font-medium text-ink">{platformUsername}</strong></span>}
         <button className="grid size-8 flex-none place-items-center rounded-ui border-0 bg-transparent text-muted hover:bg-surface-muted hover:text-ink" onClick={onLogout} aria-label={`退出平台账号 ${platformUsername}`} title="退出平台账号"><LogOut aria-hidden="true" size={15} /></button>
       </div>
-      <button
-        className={cx(
-          "mt-1 flex flex-none items-center border-0 bg-transparent text-left text-copy hover:text-ink",
-          collapsed ? "h-10 justify-center px-0" : "w-full gap-2.5 rounded-ui px-2 py-2 hover:bg-surface-muted",
-        )}
-        onClick={onOpenSimulation}
-        aria-label={`设置 Playground 模拟用户：${simulatedIdentity}`}
-        title={collapsed ? `模拟用户：${simulatedIdentity}` : "设置 Playground 模拟用户"}
-      >
-        <span className="grid size-7 flex-none place-items-center rounded-full border border-[var(--ui-avatar-border)] bg-[var(--ui-avatar-bg)] text-[var(--ui-avatar-text)]"><UserRound aria-hidden="true" size={13} /></span>
-        {!collapsed && <span className="flex min-w-0 flex-1 flex-col"><small className="text-[10px] font-medium text-muted">Playground 模拟用户</small><strong className="truncate text-xs font-medium text-ink">{simulatedIdentity}</strong><small className="text-[10px] leading-4 text-muted">不影响平台账号权限</small></span>}
-      </button>
     </div>
   </div>;
 }

@@ -58,7 +58,7 @@ func TestGoodCrewTokenFromMCPBody(t *testing.T) {
 // TestDownstreamHeadersResolvesSecretRefs covers the downstream credential
 // resolution contract: DownstreamHeaders resolves `authentication.secretRef`
 // (env:/file:/secret:/plain), NOT a "token" field — DownstreamAuthentication is
-// the {type, secretRef, header?} wire shape (packages/go-contracts/manager.go:13).
+// the {type, secretRef, header?} wire shape (packages/go-contracts/manager_config.go).
 func TestDownstreamHeadersResolvesSecretRefs(t *testing.T) {
 	// No t.Parallel: t.Setenv forbids it.
 	t.Setenv("TEST_DOWNSTREAM_TOKEN", "env-secret-value")
@@ -237,7 +237,7 @@ func TestDownstreamHeadersPlainHeaders(t *testing.T) {
 
 // TestPinnedAuthenticationUsesSecretRefNotToken pins the wire shape: there is no
 // `token` field to resolve, the single source of truth is
-// {type, secretRef, header?} (packages/go-contracts/manager.go:9-17).
+// {type, secretRef, header?} (packages/go-contracts/manager_config.go).
 func TestPinnedAuthenticationUsesSecretRefNotToken(t *testing.T) {
 	t.Parallel()
 	auth := &contracts.DownstreamAuthentication{Type: "bearer", SecretRef: "my-ref"}

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
 func TestInitDoesNotPublishWhenPublicationsCannotLoad(t *testing.T) {
@@ -15,8 +16,8 @@ func TestInitDoesNotPublishWhenPublicationsCannotLoad(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{invalid"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	publications := NewToolPublications(database.NewFileDocStore(path,
-		CreateDefaultPublications, NormalizePublicationsDocument))
+	publications := toolpublication.New(database.NewFileDocStore(path,
+		toolpublication.CreateDefault, toolpublication.NormalizeDocument))
 	gateway := NewGatewayControl(nil)
 	plane := NewControlPlane(PlaneOptions{Publications: publications, Gateway: gateway})
 	if err := plane.Init(context.Background()); err == nil || !strings.Contains(err.Error(), "publications") {

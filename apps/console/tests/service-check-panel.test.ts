@@ -2,7 +2,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ServiceCheckPanel } from "../src/components/service-connection-view";
+import { ServiceCheckPanel } from "../src/features/service-detail/service-connection-view";
 import type { ApiClient, McpServiceCheckReport, ServerSnapshot } from "../src/model";
 
 function deferred<T>() {
@@ -44,6 +44,8 @@ describe("service check request ownership", () => {
     await act(async () => root.render(React.createElement(ServiceCheckPanel, { server: server("first"), api })));
     await act(async () => root.render(React.createElement(ServiceCheckPanel, { server: server("second"), api })));
     await act(async () => second.resolve(report("second")));
+    expect(host.textContent).toContain("已完成 1 项检查");
+    await act(async () => { [...host.querySelectorAll("button")].find((button) => button.textContent === "查看检查项")?.click(); });
     expect(host.textContent).toContain("second passed");
     await act(async () => first.resolve(report("first")));
     expect(host.textContent).toContain("second passed");
@@ -58,9 +60,19 @@ describe("service check request ownership", () => {
     await act(async () => root.render(React.createElement(ServiceCheckPanel, { server: server("service"), api })));
     await act(async () => { host.querySelector("button")?.click(); });
     await act(async () => manual.resolve(report("manual")));
+    await act(async () => { [...host.querySelectorAll("button")].find((button) => button.textContent === "查看检查项")?.click(); });
     expect(host.textContent).toContain("manual passed");
     await act(async () => initial.resolve(report("initial")));
     expect(host.textContent).toContain("manual passed");
     expect(host.textContent).not.toContain("initial passed");
+  });
+
+  it("keeps passing checks compact until their details are requested", async () => {
+    const api = vi.fn(async () => report("service")) as unknown as ApiClient;
+    await act(async () => root.render(React.createElement(ServiceCheckPanel, { server: server("service"), api })));
+    expect(host.textContent).toContain("已完成 1 项检查");
+    expect(host.textContent).not.toContain("service passed");
+    await act(async () => { [...host.querySelectorAll("button")].find((button) => button.textContent === "查看检查项")?.click(); });
+    expect(host.textContent).toContain("service passed");
   });
 });

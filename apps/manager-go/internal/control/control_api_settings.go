@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/manager/internal/catalog"
+	"github.com/mcp-platform/manager/internal/gatewaynodes"
 	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/sshkeys"
 )
 
 // --- Session, settings and inventory -------------------------------------
@@ -72,7 +74,7 @@ type apiInfraStatusView struct {
 
 // apiInfraGatewayView nests the probed Gateway nodes.
 type apiInfraGatewayView struct {
-	Nodes []GatewayNodeStatus `json:"nodes"`
+	Nodes []gatewaynodes.GatewayNodeStatus `json:"nodes"`
 }
 
 // apiSettingsInfraStatus answers GET /api/settings/infra-status.
@@ -89,7 +91,7 @@ func (api *ControlAPI) apiSettingsInfraStatus(w http.ResponseWriter, r *http.Req
 		return
 	}
 	ctx := r.Context()
-	nodes := ProbeGatewayNodes(ctx, apiGatewayProbeInputs(ctx), 0)
+	nodes := gatewaynodes.ProbeGatewayNodes(ctx, apiGatewayProbeInputs(ctx), 0)
 	status, err := builds.Status(ctx)
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())
@@ -137,7 +139,7 @@ func (api *ControlAPI) apiSettingsSSHPublicKey(w http.ResponseWriter, r *http.Re
 			apiError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		publicKey, err := SSHPublicKeyLine(privateKey)
+		publicKey, err := sshkeys.SSHPublicKeyLine(privateKey)
 		if err != nil {
 			apiError(w, http.StatusBadRequest, err.Error())
 			return
@@ -153,7 +155,7 @@ func (api *ControlAPI) apiSettingsSSHPublicKey(w http.ResponseWriter, r *http.Re
 			apiError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		publicKey, err := SSHPublicKeyLine(privateKey)
+		publicKey, err := sshkeys.SSHPublicKeyLine(privateKey)
 		if err != nil {
 			apiError(w, http.StatusBadRequest, err.Error())
 			return

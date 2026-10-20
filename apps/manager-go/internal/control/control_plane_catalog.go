@@ -10,6 +10,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/mcpclient"
+	"github.com/mcp-platform/manager/internal/servicecatalog"
 )
 
 // reconcileCatalog rebuilds the unified service catalog from every *desired*
@@ -25,7 +26,7 @@ func (p *ControlPlane) reconcileCatalog(ctx context.Context) error {
 	if p.options.ServiceCatalog == nil {
 		return nil
 	}
-	candidates := make([]CatalogCandidate, 0)
+	candidates := make([]servicecatalog.Candidate, 0)
 	seen := map[string]bool{}
 	observations := map[string]catalogObservation{}
 
@@ -63,7 +64,7 @@ func (p *ControlPlane) reconcileCatalog(ctx context.Context) error {
 				continue
 			}
 			seen[id] = true
-			candidates = append(candidates, CatalogCandidate{
+			candidates = append(candidates, servicecatalog.Candidate{
 				ID:          id,
 				DisplayName: platform.FirstNonEmpty(deployment.McpID, id),
 				Origins: []contracts.McpServiceOrigin{{
@@ -93,7 +94,7 @@ func (p *ControlPlane) reconcileCatalog(ctx context.Context) error {
 					continue
 				}
 				seen[id] = true
-				candidates = append(candidates, CatalogCandidate{
+				candidates = append(candidates, servicecatalog.Candidate{
 					ID:            id,
 					DisplayName:   platform.FirstNonEmpty(server.DisplayName, id),
 					Origins:       []contracts.McpServiceOrigin{{Type: "external", Transport: server.Transport, Target: catalogExternalTarget(server)}},
@@ -108,21 +109,23 @@ func (p *ControlPlane) reconcileCatalog(ctx context.Context) error {
 	// actually supervising, so a source whose process failed to start is not
 	// reported as an available service.
 	if p.options.LocalSources != nil {
-		for id, source := range p.options.LocalSources.Sources() {
+		localSources := p.options.LocalSources.Sources()
+		localConfigs := p.options.LocalSources.Configs()
+		for id, source := range localSources {
 			if seen[id] {
 				continue
 			}
 			seen[id] = true
 			observed := contracts.ObservedStarting
 			serviceError := ""
-			if config, ok := p.options.LocalSources.Configs()[id]; ok && config.URL != "" {
+			if config, ok := localConfigs[id]; ok && config.URL != "" {
 				observed = contracts.ObservedConnected
 			}
 			if err := p.options.LocalSources.ServiceError(id); err != nil {
 				observed = contracts.ObservedError
 				serviceError = err.Error()
 			}
-			candidates = append(candidates, CatalogCandidate{
+			candidates = append(candidates, servicecatalog.Candidate{
 				ID:          id,
 				DisplayName: platform.FirstNonEmpty(source.DisplayName, id),
 				Origins: []contracts.McpServiceOrigin{{
@@ -151,7 +154,7 @@ func (p *ControlPlane) reconcileCatalog(ctx context.Context) error {
 							continue
 						}
 						seen[service.id] = true
-						candidates = append(candidates, CatalogCandidate{
+						candidates = append(candidates, servicecatalog.Candidate{
 							ID:          service.id,
 							DisplayName: service.displayName,
 							Origins: []contracts.McpServiceOrigin{{
@@ -193,7 +196,7 @@ func (p *ControlPlane) reconcileCatalog(ctx context.Context) error {
 			}
 			seen[snapshot.ID] = true
 			observations[snapshot.ID] = observed
-			candidates = append(candidates, CatalogCandidate{
+			candidates = append(candidates, servicecatalog.Candidate{
 				ID:            snapshot.ID,
 				DisplayName:   platform.FirstNonEmpty(snapshot.Config.DisplayName, snapshot.ID),
 				Origins:       []contracts.McpServiceOrigin{{Type: "unknown"}},

@@ -103,10 +103,3 @@ func apiManagementAuthentication(authenticated bool) *contracts.AuthenticationAu
 		SignatureVerifiedByPlatform: false,
 	}
 }
-
-// apiSystemAuthentication marks an internal control-plane action such as a
-// pipeline completion. It represents neither a management account nor a
-// simulated MCP user.
-func apiSystemAuthentication() *contracts.AuthenticationAudit {
-	return &contracts.AuthenticationAudit{Mode: "manager-system", Result: "accepted"}
-}

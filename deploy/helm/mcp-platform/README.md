@@ -207,8 +207,8 @@ helm install mcp deploy/helm/mcp-platform \
   默认 60000）。网关只有一条转发路径，所以这一个值同时约束 SDK 风格调用与 Tasks 的原始请求；
   非正值或非数字回退到 60000，而不是取消超时。它还管住下游的 `initialize` 握手，所以必须保持
   ≥ `gateway.connectTimeoutMs`（默认 10000），否则下游服务永远连不上；注意共享的下游 HTTP
-  transport 不再单独设 30s 的响应头上限（这一个值确实管住整次调用），而 `resources/read` 与
-  `prompts/get` 仍各自带硬编码的 30s context 上限，调大它只对其它路径有效。
+  transport 不再单独设 30s 的响应头上限。`resources/read` 与 `prompts/get` 也使用这一请求超时，
+  不再被额外的 30s 上限截断；`tools/call` 和 Tasks 仍有 5 分钟的外层操作上限。
 - `runtime.imagePullSecret` / `runtime.storageClassName` / `runtime.namespace`：MCP 实例
   Deployment 的拉取密钥、存储类与目标命名空间（留空 = release 命名空间）。
 - `runtime.pvcStorage`：MCP 实例每个 mcp.yaml 卷的默认 PVC 容量（`MCP_PVC_STORAGE`，默认

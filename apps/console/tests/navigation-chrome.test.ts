@@ -6,6 +6,7 @@ import { PageHeader } from "../src/components/page-header";
 const renderHeader = (overrides: Partial<React.ComponentProps<typeof PageHeader>> = {}) => renderToStaticMarkup(
   React.createElement(PageHeader, {
     title: "Excel Template Export",
+    kind: "workspace",
     status: "connected",
     onOpenNavigation: () => undefined,
     ...overrides,

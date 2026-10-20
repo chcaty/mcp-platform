@@ -167,5 +167,5 @@ func TestDockerRemoveDistinguishesMissingContainerAndRuntimeFailure(t *testing.T
 // （TestBuildExecutorFlushesFinalOutputOnSuccessAndFailure、
 // TestBuildLogFlushIsIdempotent）：CLI 接缝与那个行缓冲写入器都已删除。它们
 // 断言的两件事——输出末尾未换行的残片在成功与失败路径上都会被刷出、flush 可以重复
-// 调用——现在由 build_executor_test.go 里的 buildLogPump 用例覆盖
+// 调用——现在由 buildkitexec/logs_test.go 里的 buildLogPump 用例覆盖
 // （未终止的尾部由 flush() 写出，且 flush() 幂等）。

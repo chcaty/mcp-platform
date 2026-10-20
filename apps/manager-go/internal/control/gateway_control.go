@@ -96,6 +96,12 @@ func (gc *GatewayControl) SnapshotAndWatch() (*contracts.GatewaySnapshot, <-chan
 func (gc *GatewayControl) Publish(ctx context.Context, doc *contracts.RoutesDocument) error {
 	gc.mu.Lock()
 	defer gc.mu.Unlock()
+	// generatedAt describes a publish, not a route change. Compare the rest of
+	// the document before allocating a revision or waking Gateway subscribers.
+	if gc.current != nil && gc.current.APIVersion == contracts.GatewayControlAPIVersion &&
+		gc.current.Kind == contracts.GatewaySnapshotKind && sameRoutes(gc.current.Document, *doc) {
+		return nil
+	}
 	newRevision := gc.revision + 1
 	checksum := contracts.RoutesChecksum(doc)
 
@@ -128,4 +134,10 @@ func (gc *GatewayControl) Publish(ctx context.Context, doc *contracts.RoutesDocu
 		"grants", len(doc.Grants),
 	)
 	return nil
+}
+
+func sameRoutes(previous, incoming contracts.RoutesDocument) bool {
+	previous.GeneratedAt = ""
+	incoming.GeneratedAt = ""
+	return contracts.RoutesChecksum(&previous) == contracts.RoutesChecksum(&incoming)
 }

@@ -1,27 +1,32 @@
-import { useCallback, useEffect, useState } from "react";
-import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
-import { ArrowRight, Cloud, FolderCog, GitBranch, Plus, RefreshCw } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { Tab } from "@headlessui/react";
+import { ArrowRight, Cloud, FolderCog, GitBranch, Plus, RefreshCw, UsersRound } from "lucide-react";
 import { useApi } from "../../api";
-import { copyText, cx, primaryTabClass, primaryTabListClass, SelectControl, ToggleField } from "../../components/common";
+import { primaryTabClass, SelectControl, ToggleField } from "../../components/common";
 import { FormDialog } from "../../components/form-dialog";
 import { EntityCard } from "../../components/entity-card";
 import { EmptyState } from "../../components/empty-state";
 import { TextField } from "../../components/form-fields";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
-import { RepositoryDeployKeyPanel } from "../../components/repository-deploy-key";
-import { RuntimeStatusStrip } from "../../components/runtime-status-strip";
+import { PageBody } from "../../components/page-shell";
+import { PageTabBar, PageTabGroup, PageTabPanel, PageTabPanels } from "../../components/page-tabs";
+import { RepositoryDeployKeyPanel } from "./repository-deploy-key";
+import { RuntimeStatusStrip } from "./runtime-status-strip";
 import { ExternalServersPanel } from "../external-servers";
-import type { InfraStatus, PlatformMode, RepositorySshKeyResult, RepositorySpec, RepositoryView, SshPublicKeyResult } from "../../model";
+import type { PlatformMode, RepositorySpec, RepositoryView } from "../../model";
+import { useInfrastructureStatus } from "./infrastructure-status";
+import { REPOSITORY_ID_PATTERN, useRepositoryKeys } from "./repository-keys";
+
+const AccountsView = lazy(() => import("../accounts").then((module) => ({ default: module.AccountsView })));
 
 const emptySpec = (): RepositorySpec => ({
   id: "", url: "", auth: "ssh-key", ref: "main", enabled: true,
 });
-/** Repository ids double as directory names; mirrors the server-side validation. */
-const REPOSITORY_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 
-export function SettingsView({ platformMode, onOpenServices, onExternalServersChanged, onRepositoriesChanged }: {
+export function SettingsView({ platformMode, initialTab = "services", onOpenServices, onExternalServersChanged, onRepositoriesChanged }: {
   platformMode?: PlatformMode;
+  initialTab?: "services" | "repositories" | "accounts";
   onOpenServices: () => void;
   /**
    * Refresh the console's service overview after an external service is saved or
@@ -42,27 +47,7 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
   const [draft, setDraft] = useState<RepositorySpec>(emptySpec());
   const [editingId, setEditingId] = useState<string>();
   const [repositoryEditorOpen, setRepositoryEditorOpen] = useState(false);
-
-  // Deploy key of the repository currently in the form. A Git host scopes a
-  // deploy key to one repository (Gitea rejects reusing one), so the key pair is
-  // generated per repository and belongs to this form rather than a settings page.
-  const [repoKey, setRepoKey] = useState<RepositorySshKeyResult>();
-  const [repoKeyBusy, setRepoKeyBusy] = useState(false);
-  const [repoKeyError, setRepoKeyError] = useState<string>();
-  const [repoKeyNotice, setRepoKeyNotice] = useState<string>();
-  const [repoKeyCopied, setRepoKeyCopied] = useState(false);
-
-  // Public half of the platform-wide fallback key. Without it an operator who
-  // does not generate a per-repository key has nothing to paste into the Git
-  // host, because removing the SSH 公钥 tab removed the only page that showed it.
-  const [platformKey, setPlatformKey] = useState<SshPublicKeyResult>();
-  const [platformKeyBusy, setPlatformKeyBusy] = useState(false);
-  const [platformKeyError, setPlatformKeyError] = useState<string>();
-  const [platformCopied, setPlatformCopied] = useState(false);
-
-  const [infra, setInfra] = useState<InfraStatus>();
-  const [infraBusy, setInfraBusy] = useState(false);
-  const [infraError, setInfraError] = useState<string>();
+  const [activeTab, setActiveTab] = useState(initialTab);
 
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -70,6 +55,15 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
   const repositoriesManaged = platformMode?.repositoriesManaged === true;
   const localSupervisorEnabled = platformMode?.capabilities.localSupervisor === true;
   const runtimeInfrastructureEnabled = platformMode?.capabilities.runtimeInfrastructure === true;
+  const { infra, infraBusy, infraError, loadInfra } = useInfrastructureStatus(api, runtimeInfrastructureEnabled);
+
+  useEffect(() => setActiveTab(initialTab), [initialTab]);
+  const {
+    repoKey, repoKeyBusy, repoKeyError, repoKeyNotice, repoKeyCopied,
+    platformKey, platformKeyBusy, platformKeyError, platformCopied,
+    clearRepoKey, generateRepoKey, copyRepoKey, copyPlatformKey,
+  } = useRepositoryKeys(api, draft.id.trim(), draft.auth === "ssh-key",
+    entries.some((entry) => entry.spec.id === draft.id.trim()), repositoryEditorOpen);
 
   const loadRepos = useCallback(async () => {
     try {
@@ -87,114 +81,10 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
     await onRepositoriesChanged();
   };
 
-  // Load the repository's own key when the form points at one that already has
-  // it. Unknown/unregistered ids are left alone so typing an id does not spam
-  // the API with 404s; the operator clicks 生成密钥对 instead.
-  const loadRepoKey = useCallback(async (repoId: string) => {
-    setRepoKeyBusy(true); setRepoKeyError(undefined); setRepoKeyNotice(undefined); setRepoKeyCopied(false);
-    try {
-      setRepoKey(await api<RepositorySshKeyResult>(`/api/repositories/${encodeURIComponent(repoId)}/ssh-key`));
-    } catch {
-      // 404 means "this repository has no dedicated key yet" — not an error.
-      setRepoKey(undefined);
-    } finally { setRepoKeyBusy(false); }
-  }, [api]);
-
-  /**
-   * Read the platform-wide fallback key. It is the credential an ssh-key
-   * repository without a key of its own is pulled with, so its public half must
-   * be reachable from the repository form (the SSH 公钥 page used to show it).
-   */
-  const loadPlatformKey = useCallback(async () => {
-    setPlatformKeyBusy(true); setPlatformKeyError(undefined); setPlatformCopied(false);
-    try {
-      setPlatformKey(await api<SshPublicKeyResult>("/api/settings/ssh-public-key", { method: "GET" }));
-    } catch (reason) {
-      setPlatformKey(undefined);
-      setPlatformKeyError(reason instanceof Error ? reason.message : String(reason));
-    } finally { setPlatformKeyBusy(false); }
-  }, [api]);
-
   useEffect(() => {
     if (!repositoryEnabled) return;
     void loadRepos();
   }, [repositoryEnabled, loadRepos]);
-
-  useEffect(() => {
-    const id = draft.id.trim();
-    if (draft.auth !== "ssh-key" || !entries.some((entry) => entry.spec.id === id)) return;
-    void loadRepoKey(id);
-  }, [draft.id, draft.auth, entries, loadRepoKey]);
-
-  // Fetch the fallback key as soon as an ssh-key repository is open without a
-  // key of its own: that is exactly when the operator has to copy it.
-  useEffect(() => {
-    if (!repositoryEditorOpen || draft.auth !== "ssh-key" || repoKey) return;
-    void loadPlatformKey();
-  }, [repositoryEditorOpen, draft.auth, repoKey, loadPlatformKey]);
-
-  // Gateway / BuildKit runtime status: refreshed while the page is visible, so
-  // a multi-node gateway shows per-node health without a manual reload.
-  const loadInfra = useCallback(async (manual = false) => {
-    if (manual) setInfraBusy(true);
-    try {
-      setInfra(await api<InfraStatus>("/api/settings/infra-status"));
-      setInfraError(undefined);
-    } catch (reason) {
-      setInfraError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      if (manual) setInfraBusy(false);
-    }
-  }, [api]);
-
-  useEffect(() => {
-    if (!runtimeInfrastructureEnabled) return;
-    void loadInfra();
-    const timer = setInterval(() => void loadInfra(), 5_000);
-    return () => clearInterval(timer);
-  }, [runtimeInfrastructureEnabled, loadInfra]);
-
-  /**
-   * Generate (or rotate) the repository's own deploy key. Generating before the
-   * repository is saved is allowed, so the public key can be configured on the
-   * Git host first.
-   */
-  const generateRepoKey = async (regenerate: boolean) => {
-    const id = draft.id.trim();
-    if (!REPOSITORY_ID_PATTERN.test(id)) { setRepoKeyError("请先填写合法的仓库 ID（字母/数字开头，可含 - 和 _）。"); return; }
-    setRepoKeyBusy(true); setRepoKeyError(undefined); setRepoKeyCopied(false);
-    try {
-      const key = await api<RepositorySshKeyResult>(`/api/repositories/${encodeURIComponent(id)}/ssh-key`, {
-        method: "POST", body: JSON.stringify({ regenerate }),
-      });
-      setRepoKey(key);
-      setRepoKeyNotice(regenerate
-        ? "已生成新的密钥对：Git 服务上该仓库的旧公钥已失效，请粘贴下面的新公钥。"
-        : key.created === false ? "该仓库已有专属密钥，已直接复用；如需更换请点“重新生成”。" : undefined);
-    } catch (reason) {
-      setRepoKeyError(reason instanceof Error ? reason.message : String(reason));
-    } finally { setRepoKeyBusy(false); }
-  };
-
-  const copyRepoKey = async () => {
-    if (!repoKey?.publicKey) return;
-    if (await copyText(repoKey.publicKey)) {
-      setRepoKeyCopied(true);
-      setTimeout(() => setRepoKeyCopied(false), 1500);
-    } else {
-      setRepoKeyError("浏览器不允许自动复制，请手动选中公钥文本复制。");
-    }
-  };
-
-  const copyPlatformKey = async () => {
-    if (!platformKey?.publicKey) return;
-    if (await copyText(platformKey.publicKey)) {
-      setPlatformCopied(true);
-      setTimeout(() => setPlatformCopied(false), 1500);
-    } else {
-      setPlatformKeyError("浏览器不允许自动复制，请手动选中公钥文本复制。");
-    }
-  };
 
   const startEdit = (spec: RepositorySpec) => {
     setError(undefined);
@@ -206,9 +96,7 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
   const reset = () => {
     setDraft(emptySpec());
     setEditingId(undefined);
-    setRepoKey(undefined);
-    setRepoKeyError(undefined);
-    setRepoKeyNotice(undefined);
+    clearRepoKey();
     setRepositoryEditorOpen(false);
   };
 
@@ -216,12 +104,7 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
     setError(undefined);
     setDraft(emptySpec());
     setEditingId(undefined);
-    // A fresh form must not inherit the deploy key of the repository that was
-    // last edited: the key is per repository, and the load effect only fills it
-    // in again once the typed id matches an already registered repository.
-    setRepoKey(undefined);
-    setRepoKeyError(undefined);
-    setRepoKeyNotice(undefined);
+    clearRepoKey();
     setRepositoryEditorOpen(true);
   };
 
@@ -267,7 +150,7 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
     } finally { setBusy(false); }
   };
 
-  return <div className="flex min-h-0 w-full flex-1 flex-col">
+  return <PageBody>
     {error && !repositoryEditorOpen && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
     {!platformMode && <div className="flex min-w-0 items-center gap-2 rounded-card border border-border bg-surface p-6 text-copy shadow-card"><RefreshCw size={17} className="spin" /><span>正在识别平台部署模式…</span></div>}
 
@@ -281,32 +164,32 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
       error={infraError}
       onRefresh={() => void loadInfra(true)}
     />}
-    <TabGroup className="flex min-h-0 flex-1 flex-col">
-      <div className={cx("mb-4 flex flex-none items-center gap-3 max-sm:items-stretch", !repositoryEnabled && "sr-only")}>
-        <TabList className={`min-w-0 flex-1 ${primaryTabListClass}`} aria-label="平台设置分类">
+    <PageTabGroup selectedIndex={activeTab === "services" ? 0 : activeTab === "repositories" && repositoryEnabled ? 1 : repositoryEnabled ? 2 : 1} onChange={(index) => setActiveTab(index === 0 ? "services" : repositoryEnabled && index === 1 ? "repositories" : "accounts")}>
+      <div className="mb-4 flex flex-none items-center gap-3 max-sm:items-stretch">
+        <PageTabBar className="!mb-0 min-w-0 flex-1" label="平台设置分类">
           <Tab className={primaryTabClass}><Cloud size={15} />服务接入</Tab>
           {repositoryEnabled && <Tab className={primaryTabClass}><GitBranch size={15} />Git 仓库</Tab>}
-        </TabList>
-        <span className="inline-flex min-h-9 flex-none items-center self-center rounded-control border border-border bg-surface px-3 text-xs font-medium text-accent shadow-sm max-sm:hidden">镜像部署模式</span>
+          <Tab className={primaryTabClass}><UsersRound size={15} />账号与权限</Tab>
+        </PageTabBar>
+        <span className="inline-flex min-h-9 flex-none items-center self-center rounded-control border border-border bg-surface px-3 text-xs font-medium text-accent shadow-sm max-sm:hidden">{platformMode.mode === "git" ? "镜像部署模式" : "本地托管模式"}</span>
       </div>
-      <TabPanels className="min-h-0 flex-1">
-      <TabPanel className="h-full overflow-auto pb-1 outline-none">
+      <PageTabPanels>
+      <PageTabPanel className="pb-1">
       <ExternalServersPanel
         api={api}
         onChanged={onExternalServersChanged}
-        eyebrow={<span className="flex items-center gap-2">服务接入{localSupervisorEnabled && <span className="rounded-full border border-accent/20 bg-accent-soft px-2 py-0.5 font-sans text-[11px] font-medium text-accent">本地托管模式</span>}</span>}
         leading={localSupervisorEnabled ? <div className="mb-3 flex min-w-0 items-center gap-3 rounded-card border border-border bg-surface px-5 py-4 shadow-card max-sm:flex-wrap">
           <span className="grid size-9 flex-none place-items-center rounded-ui border border-border bg-surface-subtle text-copy"><FolderCog aria-hidden="true" size={17} /></span>
           <div className="min-w-0 flex-1"><strong className="text-sm font-semibold">本地源码</strong><p className="mt-0.5 text-xs leading-5 text-copy">平台从本机目录扫描得到的服务。</p></div>
           <button className="secondary-button max-sm:w-full" onClick={onOpenServices}>查看服务<ArrowRight aria-hidden="true" size={15} /></button>
         </div> : undefined}
       />
-    </TabPanel>
+    </PageTabPanel>
 
     {repositoryEnabled && <>
-    <TabPanel className="h-full overflow-auto pb-1 outline-none">
+    <PageTabPanel className="pb-1">
 
-    <PageIntro id="repository-settings" className="mb-4 px-1" eyebrow="源码部署 · Git 仓库" title="仓库列表" actions={repositoriesManaged ? undefined : <button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={15} />新增仓库</button>} />
+    <PageIntro id="repository-settings" className="mb-4" eyebrow="源码部署 · Git 仓库" title="仓库列表" actions={repositoriesManaged ? undefined : <button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={15} />新增仓库</button>} />
     {repositoriesManaged && <InlineNotice tone="info">仓库定义由配置文件管理。修改文件并重启 Manager 后生效；这里仍可手动同步。</InlineNotice>}
 
     <FormDialog open={repositoryEditorOpen} onClose={() => { if (!busy) reset(); }} icon={GitBranch} title={editingId ? `编辑仓库 ${editingId}` : "新增源码仓库"} description="配置代码来源、访问凭据和自动同步。" closeLabel="关闭仓库配置" panelClassName="max-w-[760px]" footer={<><button type="button" className="secondary-button" onClick={reset} disabled={busy}>取消</button><button type="button" className="primary-button" onClick={() => void save()} disabled={busy}>{busy ? "处理中…" : editingId ? "保存更新" : "注册仓库"}</button></>}>
@@ -375,9 +258,14 @@ export function SettingsView({ platformMode, onOpenServices, onExternalServersCh
         />
       ))}
     </section>}
-    </TabPanel></>}
-    </TabPanels>
-    </TabGroup>
+    </PageTabPanel></>}
+    <PageTabPanel className="pb-1">
+      <Suspense fallback={<div className="grid min-h-52 place-items-center rounded-card border border-border bg-surface text-sm text-muted">正在加载账号管理…</div>}>
+        <AccountsView api={api} />
+      </Suspense>
+    </PageTabPanel>
+    </PageTabPanels>
+    </PageTabGroup>
     </>}
-  </div>;
+  </PageBody>;
 }

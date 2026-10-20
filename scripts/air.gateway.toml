@@ -1,0 +1,18 @@
+root = "."
+tmp_dir = ".go-cache/air-gateway"
+
+[build]
+cmd = "cd apps/gateway-go && go build -o ../../.go-cache/air-gateway/gateway ./cmd/gateway"
+entrypoint = ["./.go-cache/air-gateway/gateway"]
+include_ext = ["go", "mod", "sum"]
+include_dir = ["apps/gateway-go", "packages/go-contracts", "packages/go-mcp-protocol", "packages/go-mcp-apps", "packages/go-mcp-tasks"]
+exclude_dir = [".git", ".go-cache", "node_modules", "data", "mcp-services"]
+exclude_regex = ["_test\\.go"]
+poll = true
+poll_interval = 1000
+delay = 500
+stop_on_error = false
+send_interrupt = true
+
+[misc]
+clean_on_exit = true

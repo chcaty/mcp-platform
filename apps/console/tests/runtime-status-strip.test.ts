@@ -1,7 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { RuntimeStatusStrip } from "../src/components/runtime-status-strip";
+import { RuntimeStatusStrip } from "../src/features/settings/runtime-status-strip";
 import type { InfraStatus } from "../src/model";
 
 const infra: InfraStatus = {
@@ -64,5 +64,12 @@ describe("Settings runtime status strip", () => {
 
   it("disables the refresh control while a probe is in flight", () => {
     expect(render({ busy: true })).toContain("disabled");
+  });
+
+  it("keeps healthy node details collapsed until requested", () => {
+    const html = render({ infra: { ...infra, gateway: { nodes: [infra.gateway.nodes[0]!] } } });
+    expect(html).toContain("查看详情");
+    expect(html).not.toContain("runtime-status-details\" class=");
+    expect(html).toContain("1/1");
   });
 });

@@ -76,7 +76,7 @@ func (api *ControlAPI) apiPlatformCurrentUserCall(w http.ResponseWriter, r *http
 		return
 	}
 	ctx := r.Context()
-	result, err := registry.WithAggregateSimulatedUserClient(ctx, apiSimulatedUserCredential(r), apiRequestID(r),
+	result, err := registry.WithAggregateUserClient(ctx, apiSimulatedUserCredential(r).Authorization, apiRequestID(r),
 		func(client *mcpclient.Client) (any, error) {
 			return client.CallTool(ctx, PlatformCurrentUserToolName, map[string]any{})
 		})

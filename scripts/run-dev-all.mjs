@@ -11,14 +11,14 @@
 // is exactly what scripts/check-go.mjs uses:
 //
 //   1. GO_BIN, an explicit path to a `go` binary;
-//   2. the vendored toolchain in `.go-sdk/<version>/bin`, highest version first;
-//   3. `go` on PATH.
+//   2. the newest vendored toolchain satisfying every go.mod;
+//   3. `go` on PATH when it is new enough;
+//   4. an already-cached Go auto toolchain.
 //
-// The environment the helper returns (GOTOOLCHAIN=local plus the in-checkout
-// caches) is passed to every `go` process this launcher starts, so `npm run
-// dev:all` builds the modules with the same toolchain and the same refusal to
-// auto-download another one that CI does.
-import { existsSync } from "node:fs";
+// The environment the helper returns is passed to every `go` process this
+// launcher starts. Development allows Go to select the patch release required
+// by go.mod; scripts/check-go.mjs retains GOTOOLCHAIN=local for CI.
+import { constants, copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { spawnManagedProcess, stopProcessTree } from "./process-tree.mjs";
@@ -35,19 +35,56 @@ try {
   if (error?.code !== "ENOENT") throw error;
 }
 
+// Older launchers ran Manager with apps/manager-go as PLATFORM_ROOT. Carry its
+// local documents forward once, without replacing state already at the actual
+// repository root. Runtime snapshots and process state are rebuilt on startup.
+const legacyManagerRoot = resolve(root, "apps/manager-go");
+function copyLegacyDocument(source, destination) {
+  if (!existsSync(source) || existsSync(destination)) return;
+  mkdirSync(dirname(destination), { recursive: true });
+  try {
+    copyFileSync(source, destination, constants.COPYFILE_EXCL);
+    console.log(`[dev:all] Migrated local state: ${destination}`);
+  } catch (error) {
+    if (error?.code !== "EEXIST") throw error;
+  }
+}
+if ([undefined, "", "data", "./data"].includes(process.env.MCP_DATA_DIR)) {
+  for (const name of ["platform-accounts.json", "services.json", "tool-publications.json", "local-runtime-configs.json"]) {
+    copyLegacyDocument(resolve(legacyManagerRoot, "data", name), resolve(root, "data", name));
+  }
+}
+if ([undefined, "", "config/platform.json", "./config/platform.json"].includes(process.env.PLATFORM_CONFIG_PATH)) {
+  copyLegacyDocument(resolve(legacyManagerRoot, "config/platform.json"), resolve(root, "config/platform.json"));
+}
+
 // Resolved after `.env` is loaded, so a GO_BIN/GOCACHE/GOTOOLCHAIN set there is
 // honoured rather than overwritten by the defaults.
-const { go, env: goEnv } = await resolveToolchain({ root });
+const { go, env: goEnv } = await resolveToolchain({
+  root,
+  env: { ...process.env, GOTOOLCHAIN: process.env.GOTOOLCHAIN ?? "auto" },
+});
+const air = process.env.AIR_BIN?.trim();
 const viteCli = resolve(root, "node_modules/vite/bin/vite.js");
 const managerDirectory = resolve(root, "apps/manager-go");
 const gatewayDirectory = resolve(root, "apps/gateway-go");
 
 // The Console is the only npm workspace left, and its dev server is the only
-// JavaScript process this launcher starts.
-if (!existsSync(viteCli)) {
-  console.log("[dev:all] Console dependencies are missing; running npm run bootstrap...");
+// JavaScript process this launcher starts. A checkout can carry node_modules
+// installed on the other OS, so verify native Vite/Tailwind bindings before
+// reusing it. A clean npm ci rebuilds those optional packages for this OS.
+function consoleDependenciesReady() {
+  if (!existsSync(viteCli)) return false;
+  const probe = spawnSync(process.execPath, [
+    "--input-type=module", "-e", "await import('vite'); await import('@tailwindcss/vite');",
+  ], { cwd: root, env: process.env, stdio: "ignore" });
+  return probe.status === 0;
+}
+
+if (!consoleDependenciesReady()) {
+  console.log("[dev:all] Console dependencies are missing or built for another OS; running npm ci...");
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-  const bootstrap = spawnSync(npm, ["run", "bootstrap"], {
+  const bootstrap = spawnSync(npm, ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--no-progress"], {
     cwd: root,
     env: process.env,
     stdio: "inherit",
@@ -56,7 +93,7 @@ if (!existsSync(viteCli)) {
   if (bootstrap.status !== 0) {
     throw new Error(`Dependency bootstrap failed${bootstrap.signal ? ` (${bootstrap.signal})` : ` (exit ${bootstrap.status ?? "unknown"})`}.`);
   }
-  if (!existsSync(viteCli)) throw new Error(`Dependency bootstrap completed but ${viteCli} is still missing.`);
+  if (!consoleDependenciesReady()) throw new Error("Console dependencies are still unusable after npm ci.");
 }
 
 async function availablePort(requested, label, host) {
@@ -148,8 +185,8 @@ const consoleAccessToken = process.env.MANAGER_CONSOLE_TOKEN?.trim() || randomBy
 // accepted by the matching Gateway without requiring local .env setup.
 const downloadSecret = process.env.GATEWAY_DOWNLOAD_SECRET?.trim() || randomBytes(32).toString("hex");
 
-const managerArgs = ["run", "./cmd/manager"];
-start("Manager", go, managerArgs, {
+start("Manager", air || go, air ? ["-c", "scripts/air.manager.toml"] : ["run", "./cmd/manager"], {
+  PLATFORM_ROOT: root,
   PORT: platformPort,
   MANAGER_HOST: "127.0.0.1",
   MANAGER_CONSOLE_TOKEN: consoleAccessToken,
@@ -161,7 +198,7 @@ start("Manager", go, managerArgs, {
   GATEWAY_DOWNLOAD_SECRET: downloadSecret,
   AUTH_MODE: authMode,
   ...(localSourcesEnabled ? { ENABLE_SOURCE_MCP: "true" } : {}),
-}, managerDirectory, goEnv);
+}, air ? root : managerDirectory, goEnv);
 
 try {
   await waitForManager(platformUrl);
@@ -170,15 +207,15 @@ try {
   await shutdown(1);
 }
 
-// `go run` has no hot reload: restart this process to pick up Go changes.
-start("Gateway", go, ["run", "./cmd/gateway"], {
+start("Gateway", air || go, air ? ["-c", "scripts/air.gateway.toml"] : ["run", "./cmd/gateway"], {
+  PLATFORM_ROOT: root,
   GATEWAY_PORT: gatewayPort,
   GATEWAY_CONTROL_ADDRESS: platformUrl,
   GATEWAY_PUBLIC_BASE_URL: gatewayUrl,
   GATEWAY_CONTROL_TOKEN: controlToken,
   GATEWAY_DOWNLOAD_SECRET: downloadSecret,
   AUTH_MODE: authMode,
-}, gatewayDirectory, goEnv);
+}, air ? root : gatewayDirectory, goEnv);
 
 start("Console", process.execPath, [
   viteCli,

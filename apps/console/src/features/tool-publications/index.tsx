@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Boxes, Check, ChevronDown, Clipboard, Code2, PencilLine, Plus, RefreshCw, Rocket, Save, Search, Sparkles, Trash2 } from "lucide-react";
+import { ArrowRight, Boxes, Check, ChevronDown, Clipboard, Code2, GitBranch, PencilLine, Plus, RefreshCw, Rocket, Save, Search, Sparkles, Trash2 } from "lucide-react";
 import type { ApiClient, PlatformMode, ServerSnapshot, ToolPublication, ToolPublicationDraftBinding } from "../../model";
 import { appResourceUri, isAppOnlyTool } from "../../mcp-capabilities";
 import { cx, ToggleField } from "../../components/common";
@@ -10,6 +10,7 @@ import { FormDialog } from "../../components/form-dialog";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
+import { PageBody } from "../../components/page-shell";
 
 type PublicationForm = {
   id: string;
@@ -46,11 +47,13 @@ function publicationAddress(publication: ToolPublication, platformMode?: Platfor
   return base ? `${base.replace(/\/+$/, "")}${path}` : path;
 }
 
-export function ToolPublicationsView({ api, servers, platformMode, onServersChanged }: {
+export function ToolPublicationsView({ api, servers, platformMode, onServersChanged, onOpenServices, onOpenRepositories }: {
   api: ApiClient;
   servers: ServerSnapshot[];
   platformMode?: PlatformMode;
   onServersChanged: () => Promise<void>;
+  onOpenServices: () => void;
+  onOpenRepositories: () => void;
 }) {
   const [publications, setPublications] = useState<ToolPublication[]>([]);
   const [selectedId, setSelectedId] = useState<string>();
@@ -237,11 +240,12 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
   if (loading && publications.length === 0) return <div className="grid min-h-72 flex-1 place-items-center text-xs text-muted"><span className="inline-flex items-center gap-2"><RefreshCw className="animate-spin" size={15} />正在加载发布集…</span></div>;
 
   return <>
-    <div className="flex min-h-0 w-full flex-1 flex-col">
-      {publications.length > 0 && <PageIntro className="mb-4 px-1" title="独立 MCP 入口" actions={<button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={15} />新建发布集</button>} />}
+    <PageBody>
+      <PageIntro className="mb-4" title="独立 MCP 入口" description="将已注册服务的普通工具组合为可独立访问的发布集。" actions={publications.length > 0 ? <button className="primary-button" onClick={startCreate} disabled={selectableServers.length === 0}><Plus aria-hidden="true" size={15} />新建发布集</button> : undefined} />
       {error && !editorOpen && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
       {message && !editorOpen && <InlineNotice className="mb-4" tone="success" onDismiss={dismissMessage} autoDismissMs={4_000}>{message}</InlineNotice>}
-      {publications.length === 0 ? <EmptyState icon={Boxes} title="还没有发布集" text="选择已有 MCP 工具，组合为独立入口。" action={<button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={14} />新建发布集</button>} />
+      {selectableServers.length === 0 && publications.length > 0 && <InlineNotice className="mb-4" tone="info">当前没有可发布的普通工具。已有发布集仍可查看；接入提供普通工具的服务后可以新建。</InlineNotice>}
+      {publications.length === 0 ? <EmptyState icon={Boxes} title={selectableServers.length ? "还没有发布集" : "暂无可发布的工具"} text={selectableServers.length ? "选择已有 MCP 工具，组合为独立入口。" : platformMode?.capabilities.repositories ? "先从仓库同步、构建并部署提供普通工具的 MCP，或接入外部服务。" : "当前连接的服务没有普通工具。请先接入或启动提供普通工具的 MCP 服务。"} action={selectableServers.length ? <button className="primary-button" onClick={startCreate}><Plus aria-hidden="true" size={14} />新建发布集</button> : platformMode?.capabilities.repositories ? <><button className="primary-button" onClick={onOpenRepositories}><GitBranch aria-hidden="true" size={15} />查看仓库</button><button className="secondary-button" onClick={onOpenServices}>查看服务<ArrowRight aria-hidden="true" size={15} /></button></> : <button className="secondary-button" onClick={onOpenServices}>查看服务<ArrowRight aria-hidden="true" size={15} /></button>} />
         : <section className="flex flex-col gap-3">{publications.map((publication) => <EntityCard key={publication.id} className="[content-visibility:auto] [contain-intrinsic-size:auto_152px]"
           eyebrow={<><span className={cx("size-2 flex-none rounded-full", publication.enabled && publication.activeRevision ? "bg-success" : "bg-disabled")} />{publication.activeRevision ? `已发布 v${publication.activeRevision.revision}` : "草稿"}</>}
           title={publication.displayName}
@@ -249,7 +253,7 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
           actions={<>{publication.activeRevision && <button className="secondary-button max-sm:flex-1" onClick={() => void copyAddress(publication)}><Clipboard aria-hidden="true" size={14} />{copiedId === publication.id ? "已复制" : "复制地址"}</button>}<button className="secondary-button max-sm:flex-1" onClick={() => selectPublication(publication)}><PencilLine aria-hidden="true" size={14} />编辑</button></>}
           meta={<><code className="mono" translate="no">{publication.id}</code><span>{publication.draft.length} 个工具</span><span>{publication.enabled ? "入口已启用" : "入口已停用"}</span>{publication.activeRevision && <code className="mono min-w-0 truncate" translate="no">{publicationAddress(publication, platformMode)}</code>}</>}
         />)}</section>}
-    </div>
+    </PageBody>
 
     <FormDialog
       open={editorOpen}

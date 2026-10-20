@@ -114,10 +114,7 @@ func (h *Handler) handleResourcesRead(w http.ResponseWriter, httpReq *http.Reque
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(httpReq.Context(), 30*time.Second)
-	defer cancel()
-
-	result, err := h.registry.RawRequest(ctx, entry.ID, "", "resources/read", mcpmeta.DownstreamParams(params, user, requestID), req.ID)
+	result, err := h.registry.RawRequest(httpReq.Context(), entry.ID, "", "resources/read", mcpmeta.DownstreamParams(params, user, requestID), req.ID)
 	if err != nil {
 		h.writeError(w, -32603, err.Error(), req.ID)
 		h.auditWrite(requestID, user, "resource.read", uri, false, time.Since(started), err.Error())

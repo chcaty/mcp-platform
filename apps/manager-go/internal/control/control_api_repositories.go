@@ -7,6 +7,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/catalog"
+	"github.com/mcp-platform/manager/internal/sshkeys"
 )
 
 // --- Repositories ---------------------------------------------------------
@@ -254,7 +255,7 @@ func (api *ControlAPI) apiRepositorySSHKey(w http.ResponseWriter, r *http.Reques
 			rotate = value
 		}
 	}
-	var key *RepositorySSHKey
+	var key *sshkeys.RepositorySSHKey
 	var err error
 	if rotate {
 		key, err = keys.RegenerateRepositoryKey(ctx, repoID)

@@ -131,7 +131,7 @@ export function ExternalServersDialog({ open, onClose, api, onChanged, inline = 
   if (inline) {
     return <>
       <PageIntro
-        className="mb-4 px-1"
+        className="mb-4"
         eyebrow={eyebrow}
         title="接入方式"
         actions={<button className="primary-button" onClick={beginNew} disabled={busy}><Plus aria-hidden="true" size={15} />注册外部服务</button>}

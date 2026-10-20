@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Search, Settings2 } from "lucide-react";
 import type { PlatformMode, ServerSnapshot, ServiceCatalogEntry } from "../../model";
 import { cx } from "../common";
 import {
@@ -43,15 +43,15 @@ function ServiceFilters({ value, counts, onChange }: {
   counts: Record<ServiceFilter, number>;
   onChange: (value: ServiceFilter) => void;
 }) {
-  return <div className="mb-2 flex gap-3 border-b border-border-subtle px-1" role="group" aria-label="服务筛选">
+  return <div className="mb-2 flex gap-1 rounded-ui bg-surface-muted p-1" role="group" aria-label="服务筛选">
     {(["all", "online", "error"] as const).map((key) => {
       const active = value === key;
       return <button
         key={key}
         aria-pressed={active}
         className={cx(
-          "relative flex min-h-8 min-w-0 items-center justify-center gap-1 whitespace-nowrap border-0 bg-transparent px-0 text-[11px] font-medium text-copy outline-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:scale-x-0 after:bg-ink after:transition-transform hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/30",
-          active && "text-ink after:scale-x-100",
+          "flex min-h-8 min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-ui border-0 bg-transparent px-1 text-xs font-medium text-copy outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/30",
+          active && "bg-surface text-ink shadow-sm",
         )}
         onClick={() => onChange(key)}
       >
@@ -102,7 +102,7 @@ function ServiceRow({ item, selected, collapsed, onSelect }: {
         <strong className="truncate text-[13px] font-medium leading-5">{item.displayName}</strong>
         <small className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
           <span className="truncate font-mono">{item.id}</span>
-          {origin && <em className="flex-none rounded bg-surface-muted px-1 py-0.5 text-[10px] not-italic leading-none">{serviceOriginLabel[origin]}</em>}
+          {origin && <em className="flex-none rounded bg-surface-muted px-1 py-0.5 text-xs not-italic leading-none">{serviceOriginLabel[origin]}</em>}
         </small>
       </span>
       <span className={cx("size-2 flex-none rounded-full", statusDotClass(status, conflict))} title={serviceStatusLabel(status, conflict)} aria-label={serviceStatusLabel(status, conflict)} />
@@ -120,6 +120,7 @@ export function ServicesSidebarSection({
   onSelect,
   onQueryChange,
   onManage,
+  canManage,
 }: {
   platformMode?: PlatformMode;
   servers: ServerSnapshot[];
@@ -130,6 +131,7 @@ export function ServicesSidebarSection({
   onSelect: (id: string) => void;
   onQueryChange: (value: string) => void;
   onManage: () => void;
+  canManage: boolean;
 }) {
   const [filter, setFilter] = useState<ServiceFilter>("all");
   const deferredQuery = useDeferredValue(query);
@@ -164,7 +166,7 @@ export function ServicesSidebarSection({
           <Search size={15} />
           <input className="min-w-0 flex-1 border-0 bg-transparent text-xs outline-none" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={`搜索 ${counts.all} 个服务…`} aria-label="搜索 MCP 服务" />
         </label>
-        <button className="grid size-9 flex-none place-items-center rounded-control border border-border bg-transparent text-copy hover:border-border-strong hover:bg-surface-muted hover:text-ink" onClick={onManage} aria-label="添加或管理服务" title={platformMode?.capabilities.repositories ? "管理 Git 源码部署与外部接入" : "管理本地托管与外部接入"}><Plus size={15} /></button>
+        {canManage && <button className="grid size-9 flex-none place-items-center rounded-control border border-border bg-transparent text-copy hover:border-border-strong hover:bg-surface-muted hover:text-ink" onClick={onManage} aria-label="服务接入设置" title={platformMode?.capabilities.repositories ? "管理 Git 源码部署与外部接入" : "管理本地托管与外部接入"}><Settings2 aria-hidden="true" size={15} /></button>}
       </div>
       <ServiceFilters value={filter} counts={counts} onChange={setFilter} />
     </>}

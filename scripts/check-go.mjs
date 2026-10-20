@@ -1,17 +1,16 @@
 // Verify every Go module the platform contains.
 //
 // The platform has shared contracts and extension SDK modules plus two Go
-// services. None of them is built by any other automated step: the
-// Console's npm build does not touch Go, and the Dockerfiles and the Helm chart
-// only describe how to package the already-built binaries. Without this script
-// the Go code is not compiled or tested anywhere except on a developer's machine.
+// services. The Console's npm build does not touch Go. Docker image builds
+// compile the two services, but do not vet or test all seven modules; this
+// script is the shared source-level verification gate for local runs and CI.
 //
 // It is a Node script rather than shell so it runs identically in CI, in a
 // container, and on Windows, and so it can share the toolchain discovery the
 // rest of the repository already relies on.
 //
 // Toolchain: the Go version in go.mod is newer than what many images ship, so the
-// lookup (GO_BIN, then `.go-sdk/<version>/bin`, then `go` on PATH) lives in
+// lookup (GO_BIN, eligible vendored SDK, PATH, then cached Go toolchain) lives in
 // scripts/go-toolchain.mjs, shared with the development launcher.
 //
 // Whatever it finds must satisfy go.mod: the modules never download a toolchain

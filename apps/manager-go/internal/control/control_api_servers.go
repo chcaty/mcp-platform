@@ -154,7 +154,7 @@ func (api *ControlAPI) apiServerDelete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := r.PathValue("id")
 	purgeStorage := apiQueryBool(r.URL.Query(), "purgeStorage", false)
-	removal := api.apiRemoveDeployment(ctx, id, true, purgeStorage)
+	removal := api.plane.removeDeploymentAndServers(ctx, id, true, purgeStorage)
 	if removal.CleanupErr != nil {
 		api.apiAuditWrite(ctx, r, apiAuditEntry{
 			Action: "server.delete", ServerID: id, Failure: removal.CleanupErr,

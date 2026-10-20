@@ -70,21 +70,20 @@ Manager 持有控制面和执行面，Gateway 是 MCP 数据入口。
 ## 环境要求
 
 - Go `1.26.8` 或更新版本（以各 `go.mod` 为准）——Manager 与 Gateway 都是 Go 服务；
-  npm 脚本按 `GO_BIN` → 仓库内 `.go-sdk/` → PATH 查找工具链
+  npm 脚本优先使用 `GO_BIN`，随后从仓库内 `.go-sdk/`、PATH 和本机已缓存的 Go 自动工具链中选择满足版本要求的版本
 - Node.js `^22.22.2`、`^24.15.0` 或 `>=26.0.0` 与 npm——只用于 Console 前端、契约检查与仓库脚本；单独构建、运行和测试 Go 服务不需要 Node.js
 - Git
 - Docker Desktop 或 Docker Engine（仅在构建、部署镜像时需要）
 - 可选：PostgreSQL、Kubernetes、Helm
 
-Windows PowerShell 与 WSL 不应共用同一份 `node_modules`。切换运行环境时，请在目标环境中重新安装依赖。
+Windows PowerShell 与 WSL 不应共用同一份 `node_modules`。完整开发环境中的 Go、Node 和 npm 均在 WSL 运行。
 
 ## 本地启动
 
-### 1. 安装依赖
+### 1. 可选配置
 
-```powershell
-Copy-Item .env.example .env
-npm run bootstrap
+```bash
+cp .env.example .env
 ```
 
 如果本地没有 Keycloak，请将 `.env` 中的 Keycloak 三项同时清空，并显式启用本地开发身份：
@@ -101,18 +100,22 @@ KEYCLOAK_JWKS_URI=
 
 ### 2. 启动完整开发环境
 
-```powershell
-npm run dev
+```bash
+bash scripts/run-dev.sh
 ```
 
-`npm run dev:all` 是同一个完整开发入口的兼容别名。只调试 Console 时可运行 `npm run dev:console`
-（需要另有一个 Manager 在 `VITE_PLATFORM_URL` 指定的地址上）。
+启动器会在 WSL 中安装缺失的 Console 依赖。`npm run dev` 和 `npm run dev:all` 是直接调用底层启动器的兼容入口；
+只调试 Console 时可运行 `npm run dev:console`（需要另有一个 Manager 在 `VITE_PLATFORM_URL` 指定的地址上）。
 
-也可以运行：
+Windows PowerShell 可直接调用 WSL 内的 Go、Node 和 npm 启动完整开发环境：
 
 ```powershell
 .\scripts\run-dev.ps1
 ```
+
+两个入口共用同一套启动器；若
+`node_modules` 来自另一个操作系统，启动器会按当前 WSL 环境执行 `npm ci` 重装。
+旧版脚本误将本地状态写入 `apps/manager-go/data`；启动时会把根目录尚不存在的状态文档复制到 `data`，保留原文件。
 
 默认地址：
 
@@ -122,9 +125,9 @@ npm run dev
 | Manager（控制面 + 管理 API） | `http://localhost:8080` |
 | Gateway MCP | `http://localhost:8090` |
 
-`dev:all` 会启动 Go Manager、Go Gateway 和 Vite Console；Console 使用 Vite HMR，两个 Go 进程用
-`go run` 从源码启动（首次会编译，改 Go 代码需重启对应进程），本地源码 MCP 由 Local Supervisor
-按服务监听并无损重启。管理操作统一从 Console 进入，直接请求 Manager `/api` 会因缺少 Console
+`dev:all` 会启动 Go Manager、Go Gateway 和 Vite Console。通过 WSL 一键脚本启动时，首次会在 WSL
+安装固定版本的 Air；Air 轮询 Go 源码并自动重编译、重启 Manager 和 Gateway，Console 使用 Vite HMR。
+本地源码 MCP 由 Local Supervisor 按服务监听并重启。管理操作统一从 Console 进入，直接请求 Manager `/api` 会因缺少 Console
 内部凭据被拒绝。端口被占用时脚本会自动选择空闲端口，并打印最终地址。
 
 只运行 Manager（仅用于定向调试；Gateway 需另行启动）：
@@ -299,8 +302,10 @@ runtime:
   mcpPath: /mcp
 ```
 
-把仓库格式的服务放在 `mcp-services/` 后，Manager 读取 `development` 并通过 Runtime Control
+把仓库格式的服务放在仓库根目录的 `mcp-services/` 后，Manager 读取 `development` 并通过 Runtime Control
 下发期望状态，Manager 进程内的执行面直接启动 Node、Python 或普通命令，不构建开发镜像。`${PORT}` 会替换为平台分配的端口；`runtime.env` 是本地和生产共用的非敏感环境变量，`development.env` 可以覆盖本地值。
+
+新发现的服务在安装依赖期间会先显示为“启动中”；Console 服务页每 5 秒刷新列表与状态。
 
 源码、依赖、`.env.local` 或清单变化时，只重启对应服务。`development` 不参与 Git 镜像构建和正式部署；没有该段的服务只参与仓库构建，不会作为本地源码进程启动。旧的 `mcp.json` 和 `.mcp.json` 不再用于本地发现。
 
@@ -344,8 +349,8 @@ Gateway 支持 MCP 2026-07-28 的官方 Tasks 扩展（`io.modelcontextprotocol/
 
 Platform 会将已验证的当前用户和请求 ID 绑定到下游调用上下文。下游接入方式见
 [MCP 下游用户身份接入指南](docs/mcp-user-identity-guide.md)：Python 服务使用
-[Python 用户上下文参考代码](docs/platform_user.py)，TypeScript 服务使用
-[TypeScript 用户上下文参考代码](docs/platform_user.ts)。平台当前没有对外发布的
+[Python 用户上下文参考代码](examples/platform-user/platform_user.py)，TypeScript 服务使用
+[TypeScript 用户上下文参考代码](examples/platform-user/platform_user.ts)。平台当前没有对外发布的
 npm/Python SDK；平台自身也没有对外发布的共享包，下游项目请直接复制上面的参考代码。
 
 ## 认证与权限
@@ -353,6 +358,7 @@ npm/Python SDK；平台自身也没有对外发布的共享包，下游项目请
 Console 和 Manager 管理 API 使用平台自有账号体系。首次打开 Console 时创建管理员，后续通过
 Manager Session Cookie 登录。管理员可管理全部 MCP 和平台账号；项目账号只能查看和操作其
 `mcpIds` 中分配的 MCP。该账号体系独立于 Keycloak，不会被注入下游 MCP，也不能充当 MCP 调用者。
+管理员在 Console「设置 → 账号与权限」中创建账号并分配 MCP；当前登录账号和退出入口位于侧栏底部。
 
 Console 中单独配置的 **Playground 模拟用户** JWT 只用于工具、资源、Prompt、MCP App Playground
 以及 `platform_get_current_user` 调试，不参与服务列表、仓库、设置、部署等平台管理操作。清空该 JWT
@@ -547,8 +553,8 @@ docker CLI / buildx / git / openssh-client / kubectl，也没有 apt 层——�
 `/manager healthcheck`（它对 `127.0.0.1:$PORT/health` 发一次请求）；HTTP 端点仍是
 `/health`、`/health/live`、`/health/ready`。
 
-`scripts/check-go.mjs` 按 `GO_BIN` → 仓库内 `.go-sdk/` → PATH 的顺序查找工具链，并要求
-它满足 `go.mod` 声明的版本（模块使用 `GOTOOLCHAIN=local`，不会自动下载其它版本）。CI
+`scripts/check-go.mjs` 按 `GO_BIN` → 满足版本要求的 `.go-sdk/` → PATH → 本机已缓存的 Go 自动工具链的顺序选择工具链。
+验证时使用 `GOTOOLCHAIN=local`，构建过程不会自动下载其它版本。CI
 只需运行 `npm run go:check`。
 
 ### 记录在案的行为差异
@@ -859,7 +865,8 @@ mcp-platform/
 统一安装；Console 通过 `@mcp-platform/ui-tokens` 的公开 exports 使用设计 token，不直接引用
 `packages/*/src`。`npm run go:check` 覆盖七个 Go module（五个共享包和两个服务）；
 `apps/manager-go/tools` 还有一个工具模块。两个服务通过 `replace` 引用共享包，所以它们的 Docker 构建上下文必须是
-仓库根。
+仓库根；镜像入口统一放在 `deploy/docker/Dockerfile.manager-go` 和 `deploy/docker/Dockerfile.gateway-go`，
+不要从 `apps/manager-go` 或 `apps/gateway-go` 目录直接构建。
 
 目录边界约定：`apps/` 只放可部署角色，目录名与角色名一致；`packages/` 只放可复用的代码
 （Go 契约 module 与 Console 的设计 token）；`contracts/` 保存与实现语言无关的 OpenAPI 和

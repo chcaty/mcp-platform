@@ -8,6 +8,6 @@ This package implements the server-side contract of the [MCP Apps 2026-01-26 spe
 
 The wire checks do not validate complete HTML5 syntax or execute the browser AppBridge, iframe lifecycle, CSP, or sandbox. Those behaviors require a host integration test. The package accepts unknown metadata fields to preserve extension compatibility.
 
-`ValidateWire(schemaName, value)` validates JSON against all 39 exported SDK schemas pinned to ext-apps 2.0.3, commit `82221c0c8ce7661efa6771c9d461511b1650495f`. Tests compare 1,052 committed acceptance cases with the official Zod validator. This API returns an error; it does not perform Zod's object transformations. URI, payload and MIME checks in the platform diagnostic APIs are separate from SDK schema acceptance. See [the review and remaining gaps](../../docs/go-code-structure.md#官方-sdk-对照审查).
+`ValidateWire(schemaName, value)` validates JSON against all 39 exported SDK schemas pinned to ext-apps 2.0.3, commit `82221c0c8ce7661efa6771c9d461511b1650495f`. Tests compare 1,052 committed acceptance cases with the official Zod validator. This API returns an error; it does not perform Zod's object transformations. URI, payload and MIME checks in the platform diagnostic APIs are separate from SDK schema acceptance. See [the review and remaining gaps](../../docs/changes/mcp-sdk-review-2026-10-10.md).
 
 Common schema execution comes from the neutral `go-mcp-protocol` module. This SDK does not import platform contracts.

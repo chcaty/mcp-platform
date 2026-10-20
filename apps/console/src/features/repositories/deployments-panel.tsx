@@ -14,7 +14,7 @@ import { sourceRevisionState } from "./source-revision";
 const RUNNING_DEPLOYMENT_STATES: ReadonlySet<string> = new Set(["starting", "healthy", "unhealthy"]);
 
 /** 一条部署记录：状态/标题/时间在表头对齐，正文独立成块，失败信息不会挤乱排版。 */
-function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetry, onOpenLog }: {
+function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetry, onOpenLog, canManage }: {
   item: Deployment;
   sourceBuild?: BuildJob;
   currentMcp?: CatalogMcp;
@@ -22,6 +22,7 @@ function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetr
   act: (action: "rollback" | "remove", id: string) => void;
   onRetry?: (item: Deployment) => void;
   onOpenLog: (item: Deployment) => void;
+  canManage: boolean;
 }) {
   const canRetry = item.state === "error" || item.state === "unhealthy";
   const resources = item.runtime?.docker?.resources;
@@ -47,9 +48,9 @@ function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetr
       </div>
       <div className="repo-actions ml-auto flex-wrap justify-end">
         {item.state !== "stopped" && <button className="secondary-button compact" onClick={() => onOpenLog(item)} title="查看该实例的运行时输出"><ScrollText size={15} />运行日志</button>}
-        {canRetry && onRetry && <button className="secondary-button compact" onClick={() => onRetry(item)} disabled={busy} title="从失败处重试：同镜像容器已在运行则保留并只续等健康检查，不重新拉取/重建"><RefreshCw size={15} />重试</button>}
-        {item.previousImage && item.state !== "stopped" && <button className="secondary-button compact" onClick={() => void act("rollback", item.id)} disabled={busy} title={`回滚到上一镜像 ${item.previousImage}`}>回滚</button>}
-        {item.state !== "stopped" && <button className="secondary-button compact danger" onClick={() => void act("remove", item.id)} disabled={busy}>移除</button>}
+        {canManage && canRetry && onRetry && <button className="secondary-button compact" onClick={() => onRetry(item)} disabled={busy} title="从失败处重试：同镜像容器已在运行则保留并只续等健康检查，不重新拉取/重建"><RefreshCw size={15} />重试</button>}
+        {canManage && item.previousImage && item.state !== "stopped" && <button className="secondary-button compact" onClick={() => void act("rollback", item.id)} disabled={busy} title={`回滚到上一镜像 ${item.previousImage}`}>回滚</button>}
+        {canManage && item.state !== "stopped" && <button className="secondary-button compact danger" onClick={() => void act("remove", item.id)} disabled={busy}>移除</button>}
       </div>
     </div>
     {item.previousImage && <div className="border-t border-border-subtle px-5 py-2 text-xs text-muted max-sm:px-4">上一镜像 <span className="break-all font-mono">{item.previousImage}</span></div>}
@@ -59,13 +60,14 @@ function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetr
 }
 
 /** 部署页签：只保留运行实例与部署历史（失败/已停止记录），含重试、回滚与移除。 */
-export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry }: {
+export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry, canManage = true }: {
   deployments: Deployment[];
   builds: BuildJob[];
   mcps: CatalogMcp[];
   busy: boolean;
   act: (action: "rollback" | "remove", id: string) => void;
   onRetry?: (item: Deployment) => void;
+  canManage?: boolean;
 }) {
   const api = useApi();
   const [logDeploymentId, setLogDeploymentId] = useState<string>();
@@ -165,12 +167,12 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
   return <div className="flex flex-col gap-4">
     <section className="flex flex-col gap-3">
       <SectionHeading eyebrow="运行实例" title="运行中的部署" aside={<span className="rounded-full bg-surface-muted px-2 text-xs text-copy">{running.length}</span>} />
-      {running.length === 0 ? <p className="text-xs text-muted">暂无运行中的部署。</p> : running.map((item) => <DeploymentRecordCard key={item.id} item={item} sourceBuild={buildByImage.get(item.image)} currentMcp={mcpById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} />)}
+      {running.length === 0 ? <p className="text-xs text-muted">暂无运行中的部署。</p> : running.map((item) => <DeploymentRecordCard key={item.id} item={item} sourceBuild={buildByImage.get(item.image)} currentMcp={mcpById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} canManage={canManage} />)}
     </section>
 
     <section className="flex flex-col gap-3">
       <SectionHeading eyebrow="部署历史" title="失败与已停止" aside={<span className="rounded-full bg-surface-muted px-2 text-xs text-copy">{history.length}</span>} />
-      {history.length === 0 ? <p className="text-xs text-muted">暂无失败或已停止的部署记录。</p> : history.map((item) => <DeploymentRecordCard key={item.id} item={item} sourceBuild={buildByImage.get(item.image)} currentMcp={mcpById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} />)}
+      {history.length === 0 ? <p className="text-xs text-muted">暂无失败或已停止的部署记录。</p> : history.map((item) => <DeploymentRecordCard key={item.id} item={item} sourceBuild={buildByImage.get(item.image)} currentMcp={mcpById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} canManage={canManage} />)}
     </section>
 
     <LogDialog

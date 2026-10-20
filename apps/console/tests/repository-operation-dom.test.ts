@@ -347,6 +347,26 @@ it("wires rollback and retry POST completion into distinct dialogs without reope
   expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
+it("drops a pending deployment result when the selected repository changes", async () => {
+  const rollback = deferred<Deployment>();
+  apiMock.mockImplementation((path: string, options: RequestInit = {}) => {
+    if (options.method === "POST" && path.endsWith("/rollback")) return rollback.promise;
+    if (path.startsWith("/api/builds?")) return Promise.resolve([]);
+    if (path.startsWith("/api/deployments?")) return Promise.resolve([deployment("error", { previousImage: "weather:old" })]);
+    if (path.includes("/log?")) return Promise.resolve(emptyLog);
+    return Promise.resolve(deployment());
+  });
+  await render(repositoryElement());
+  await click(tab("部署"));
+  await click([...document.querySelectorAll("button")].find((item) => item.textContent === "回滚"));
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  await render(repositoryElement("other"));
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  await act(async () => rollback.resolve(deployment()));
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(body()).not.toContain("部署请求处理中");
+});
+
 
 it.each([[50, 200], [100, 100]])("bounds %i-row history navigation at the supported final page", async (pageSize, page) => {
   const onPage = vi.fn();

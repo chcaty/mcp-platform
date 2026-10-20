@@ -165,6 +165,8 @@ button, [role="button"], a { touch-action: manipulation; }
 @media (max-width: 639px) {
   .panel { padding: var(--s4); }
   .panel-heading { flex-direction: column; }
+  .section-heading { flex-direction: column; }
+  .section-heading__aside { width: 100%; flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

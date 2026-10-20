@@ -2,7 +2,6 @@ package database
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"reflect"
@@ -134,19 +133,8 @@ func (s *DocStore[T]) mutateEntity(ctx context.Context, collection, id string, p
 	if !loaded {
 		return entityChange{}, fmt.Errorf("DocStore.Load() must be called before MutateEntity()")
 	}
-	table := ""
-	if s.pool != nil {
-		for _, candidate := range s.tables {
-			if candidate.MapKey == collection {
-				if table != "" {
-					return entityChange{}, fmt.Errorf("multiple PostgreSQL tables for collection %s", collection)
-				}
-				table = candidate.Table
-			}
-		}
-		if table == "" {
-			return entityChange{}, fmt.Errorf("no PostgreSQL table for collection %s", collection)
-		}
+	if err := s.backend.validateCollection(collection); err != nil {
+		return entityChange{}, err
 	}
 	candidate, change, err := prepare(current)
 	if err != nil {
@@ -158,11 +146,7 @@ func (s *DocStore[T]) mutateEntity(ctx context.Context, collection, id string, p
 	if !change.changed {
 		return change, nil
 	}
-	if s.pool != nil {
-		if err := s.persistEntity(ctx, table, id, change); err != nil {
-			return entityChange{}, err
-		}
-	} else if err := s.writeFile(candidate); err != nil {
+	if err := s.backend.persistEntity(ctx, candidate, collection, id, change); err != nil {
 		return entityChange{}, err
 	}
 	// Never change a published map or nested value. Readers holding an older
@@ -171,30 +155,4 @@ func (s *DocStore[T]) mutateEntity(ctx context.Context, collection, id string, p
 	s.value = candidate
 	s.mu.Unlock()
 	return change, nil
-}
-
-func (s *DocStore[T]) persistEntity(ctx context.Context, table, id string, change entityChange) error {
-	var payload []byte
-	var err error
-	if change.present {
-		payload, err = json.Marshal(change.value)
-		if err != nil {
-			return err
-		}
-	}
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	if change.present {
-		_, err = tx.Exec(ctx, fmt.Sprintf(`INSERT INTO %s (id, payload, updated_at) VALUES ($1, $2, now())
-   ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()`, table), id, payload)
-	} else {
-		_, err = tx.Exec(ctx, fmt.Sprintf("DELETE FROM %s WHERE id = $1", table), id)
-	}
-	if err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
 }

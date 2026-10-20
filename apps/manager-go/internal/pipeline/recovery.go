@@ -1,0 +1,83 @@
+package pipeline
+
+import (
+	"context"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/database"
+)
+
+// PipelinesDocument is the persisted pipeline state.
+type PipelinesDocument struct {
+	Version   int                           `json:"version"`
+	Pipelines map[string]contracts.Pipeline `json:"pipelines"`
+}
+
+// CreateDefaultPipelines returns the empty pipeline document.
+func CreateDefaultPipelines() PipelinesDocument {
+	return PipelinesDocument{Version: 1, Pipelines: map[string]contracts.Pipeline{}}
+}
+
+// NormalizePipelinesDocument repairs a partially persisted pipeline document.
+func NormalizePipelinesDocument(value PipelinesDocument) PipelinesDocument {
+	pipelines := value.Pipelines
+	if pipelines == nil {
+		pipelines = map[string]contracts.Pipeline{}
+	}
+	return PipelinesDocument{Version: 1, Pipelines: pipelines}
+}
+
+// PipelineInterruptedMessage is recorded on a pipeline that was mid-flight when
+// the Manager process died.
+//
+// The pipeline was advanced by an in-process await chain, which is gone with
+// the process; the record is closed out so it cannot stay building/deploying
+// forever. Retrying resumes from the recorded tag when the build had already
+// produced one, so a pipeline that died during deployment never rebuilds.
+const PipelineInterruptedMessage = "Manager 重启导致流水线中断；请重试（镜像已构建完成时将从部署阶段继续，不会重新构建）。"
+
+// pipelineTerminalPhases are the phases a pipeline never leaves on its own.
+var pipelineTerminalPhases = map[contracts.PipelinePhase]bool{
+	contracts.PipelineDone:   true,
+	contracts.PipelineFailed: true,
+}
+
+// PrepareRecovery reconciles persisted pipelines against this fresh process at
+// startup.
+//
+// The queue is in memory only, so without this a restart strands every
+// persisted pipeline in a non-terminal phase. Pipelines that never started are
+// re-enqueued; pipelines that were mid-flight are closed out as failed, which
+// the retry path then resumes from the recorded tag where possible.
+func (m *Manager) PrepareRecovery(ctx context.Context) error {
+	if err := database.EnsureLoaded(ctx, m.store); err != nil {
+		return err
+	}
+	var resumable []string
+	if _, err := m.store.Mutate(ctx, func(document *PipelinesDocument) error {
+		now := pipelineNowISO()
+		for id, pipeline := range document.Pipelines {
+			if pipelineTerminalPhases[pipeline.Phase] {
+				continue
+			}
+			if pipeline.Phase == contracts.PipelineQueued {
+				resumable = append(resumable, id)
+				continue
+			}
+			pipeline.Phase = contracts.PipelineFailed
+			pipeline.FinishedAt = now
+			pipeline.Error = PipelineInterruptedMessage
+			document.Pipelines[id] = pipeline
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	for _, id := range resumable {
+		if m.queue.Queued(id) {
+			continue
+		}
+		m.queue.Enqueue(id)
+	}
+	return nil
+}

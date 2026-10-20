@@ -75,7 +75,7 @@ func (p *LocalProcessProvider) startLocked(ctx context.Context, spec LocalProces
 	if healthPath == "" {
 		healthPath = defaultK8sHealthPath
 	}
-	environment := p.environment(spec, extraEnv, port)
+	environment := p.environment(spec, extraEnv, absoluteDirectory, port)
 
 	// An identical live child is already doing the work: reuse it.
 	if existing != nil && existing.alive() &&

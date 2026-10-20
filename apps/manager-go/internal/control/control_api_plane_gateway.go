@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"os"
 	"strings"
+
+	"github.com/mcp-platform/manager/internal/gatewaynodes"
 )
 
 // apiGatewayInternalURL is the Gateway base URL the Manager dials. It mirrors
@@ -17,8 +19,8 @@ func apiGatewayInternalURL() string {
 }
 
 // apiGatewayNodes reads the configured Gateway data-plane nodes.
-func apiGatewayNodes() []GatewayNodeInput {
-	return ParseGatewayNodesEnv(os.Getenv("GATEWAY_NODES"))
+func apiGatewayNodes() []gatewaynodes.GatewayNodeInput {
+	return gatewaynodes.ParseGatewayNodesEnv(os.Getenv("GATEWAY_NODES"))
 }
 
 // apiConfiguredBaseURL normalises a configured public URL the way the
@@ -45,20 +47,20 @@ func apiGatewayPublicBaseURL() string {
 // address. It mirrors the TypeScript, which resolves it from GATEWAY_NODES and
 // the *configured* GATEWAY_INTERNAL_URL (never the loopback default).
 func apiGatewayClusterURL() string {
-	return GatewayClusterBaseURL(apiGatewayNodes(), strings.TrimSpace(os.Getenv("GATEWAY_INTERNAL_URL")))
+	return gatewaynodes.GatewayClusterBaseURL(apiGatewayNodes(), strings.TrimSpace(os.Getenv("GATEWAY_INTERNAL_URL")))
 }
 
 // apiGatewayProbeInputs resolves the Gateway nodes the Settings status panel
 // probes: live discovery on Kubernetes, then GATEWAY_NODES, then the Gateway
 // service endpoint.
-func apiGatewayProbeInputs(ctx context.Context) []GatewayNodeInput {
+func apiGatewayProbeInputs(ctx context.Context) []gatewaynodes.GatewayNodeInput {
 	if strings.EqualFold(strings.TrimSpace(os.Getenv("RUNTIME_PROVIDER")), "kubernetes") {
-		if discovered := DiscoverGatewayNodes(ctx); len(discovered) > 0 {
+		if discovered := gatewaynodes.DiscoverGatewayNodes(ctx); len(discovered) > 0 {
 			return discovered
 		}
 	}
 	if nodes := apiGatewayNodes(); len(nodes) > 0 {
 		return nodes
 	}
-	return []GatewayNodeInput{{ID: "gateway", URL: apiGatewayInternalURL()}}
+	return []gatewaynodes.GatewayNodeInput{{ID: "gateway", URL: apiGatewayInternalURL()}}
 }

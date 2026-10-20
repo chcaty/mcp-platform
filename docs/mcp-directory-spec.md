@@ -358,8 +358,8 @@ uvicorn>=0.30
 - 平台保留的 `_meta` 键（`com.mcp-platform/user-context`、`com.mcp-platform/request-id`）会注入每次
   工具/资源/提示词请求，客户端无法伪造，业务侧可按需读取做用户维度处理。
 - 用户上下文中的平台部门由 `departmentId` 与 `departmentName` 成对表示；前者用于业务关联，后者用于
-  展示。Python 和 TypeScript 项目可分别复制 [`platform_user.py`](platform_user.py) 与
-  [`platform_user.ts`](platform_user.ts) 作为读取参考，不要在业务 Tool 中自行解析 JWT。
+  展示。Python 和 TypeScript 项目可分别复制 [`platform_user.py`](../examples/platform-user/platform_user.py) 与
+  [`platform_user.ts`](../examples/platform-user/platform_user.ts) 作为读取参考，不要在业务 Tool 中自行解析 JWT。
 
 ## 仓库注册与同步
 

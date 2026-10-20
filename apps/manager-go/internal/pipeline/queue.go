@@ -1,0 +1,34 @@
+package pipeline
+
+import (
+	"context"
+	"log/slog"
+
+	"github.com/mcp-platform/contracts"
+)
+
+// The drain loop this file used to own now lives in platform.JobQueue, which
+// build.Manager uses too (internal/build/queue.go): take a slot, pop ids until
+// the queue is empty, and release the slot under the same lock as the
+// empty-queue check. What remains here is the pipeline-specific half — which ids
+// are worth running — passed to the queue as its handler.
+
+// runQueuedPipeline runs one queued pipeline. It is the handler
+// platform.JobQueue calls for every id it pops.
+func (m *Manager) runQueuedPipeline(ctx context.Context, id string) {
+	pipeline, err := m.Get(ctx, id)
+	if err != nil {
+		slog.Error("pipeline: cannot load queued pipeline", "pipelineId", id, "error", err)
+		return
+	}
+	if pipeline != nil && pipeline.Phase == contracts.PipelineQueued {
+		m.execute(ctx, *pipeline)
+	}
+}
+
+// execute runs one pipeline and records its terminal phase.
+func (m *Manager) execute(ctx context.Context, initial contracts.Pipeline) {
+	if err := m.run(ctx, initial); err != nil {
+		m.fail(ctx, initial.ID, err)
+	}
+}

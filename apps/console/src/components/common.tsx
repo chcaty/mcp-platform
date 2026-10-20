@@ -39,9 +39,9 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /** Shared first-level navigation used by service, repository and settings pages. */
-export const primaryTabListClass = "primary-tab-list flex flex-none gap-5 overflow-x-auto border-b border-border bg-transparent px-1";
-export const primaryTabClass = "relative inline-flex min-h-10 flex-none items-center gap-1.5 border-0 bg-transparent px-0 text-xs font-medium text-copy outline-none transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px after:origin-center after:scale-x-0 after:bg-ink after:transition-transform hover:text-ink data-focus:text-ink data-focus:after:scale-x-100 data-selected:text-ink data-selected:after:scale-x-100";
-export const primaryTabCountClass = "min-w-4 rounded-full bg-surface-strong px-1 text-center text-[10px] leading-4 text-muted tabular-nums";
+export const primaryTabListClass = "primary-tab-list flex flex-none gap-1 overflow-x-auto border-b border-border-subtle bg-transparent pb-2";
+export const primaryTabClass = "inline-flex min-h-9 flex-none items-center gap-1.5 rounded-ui border-0 bg-transparent px-3 text-[13px] font-medium text-copy outline-none transition-colors hover:bg-surface-muted hover:text-ink data-focus:bg-surface-muted data-selected:bg-surface-strong data-selected:text-ink";
+export const primaryTabCountClass = "min-w-5 rounded-full bg-surface-muted px-1 text-center text-xs leading-5 text-muted tabular-nums";
 
 export function SelectControl<T extends string>({ value, options, onChange, disabled, ariaLabel, id, className }: {
   value: T;

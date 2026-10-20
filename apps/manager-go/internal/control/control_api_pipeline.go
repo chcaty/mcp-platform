@@ -6,6 +6,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	mcpmanifest "github.com/mcp-platform/manager/internal/manifest"
+	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
@@ -96,7 +97,7 @@ func (api *ControlAPI) apiPipelines(w http.ResponseWriter, r *http.Request) {
 	if !api.requireDeploymentSecretScope(w, r, repoID, mcpID, targetID, envOverrides) {
 		return
 	}
-	pipeline, err := manager.Trigger(ctx, TriggerOptions{
+	pipeline, err := manager.Trigger(ctx, pipeline.TriggerOptions{
 		RepoID:       repoID,
 		McpID:        mcpID,
 		DeployID:     deployID,

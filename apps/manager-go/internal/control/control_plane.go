@@ -7,8 +7,13 @@ import (
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/mcpchecks"
+	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/servicecatalog"
+	"github.com/mcp-platform/manager/internal/sshkeys"
+	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
 // PlaneOptions are the subsystems the control plane composes. Only Config and
@@ -19,15 +24,15 @@ type PlaneOptions struct {
 	Registry    *Registry
 	Deployments *runtime.DeploymentManager
 	Builds      *build.Manager
-	Pipelines   *ComboManager
+	Pipelines   *pipeline.Manager
 	Catalog     *catalog.Service
 	// LocalSources hosts locally discovered source MCPs. Nil means this Manager
 	// does not supervise local services (the git hosting mode).
 	LocalSources   *LocalSourceHost
-	SSHKeys        *SSHKeyStore
-	Publications   *ToolPublications
-	ServiceCatalog *ServiceCatalog
-	Conformance    *ConformanceRunner
+	SSHKeys        *sshkeys.SSHKeyStore
+	Publications   *toolpublication.Store
+	ServiceCatalog *servicecatalog.Catalog
+	Conformance    *mcpchecks.ConformanceRunner
 	LocalRuntime   *runtime.LocalRuntimeConfigStore
 	Gateway        *GatewayControl
 	Audit          *database.AuditStore
@@ -76,7 +81,7 @@ func (p *ControlPlane) Deployments() *runtime.DeploymentManager { return p.optio
 func (p *ControlPlane) Builds() *build.Manager { return p.options.Builds }
 
 // Pipelines returns the build→deploy pipeline manager, or nil.
-func (p *ControlPlane) Pipelines() *ComboManager { return p.options.Pipelines }
+func (p *ControlPlane) Pipelines() *pipeline.Manager { return p.options.Pipelines }
 
 // LocalSources returns the local source host, or nil.
 func (p *ControlPlane) LocalSources() *LocalSourceHost { return p.options.LocalSources }
@@ -85,16 +90,20 @@ func (p *ControlPlane) LocalSources() *LocalSourceHost { return p.options.LocalS
 func (p *ControlPlane) Catalog() *catalog.Service { return p.options.Catalog }
 
 // SSHKeys returns the deploy-key store, or nil.
-func (p *ControlPlane) SSHKeys() *SSHKeyStore { return p.options.SSHKeys }
+func (p *ControlPlane) SSHKeys() *sshkeys.SSHKeyStore { return p.options.SSHKeys }
 
 // Publications returns the tool-publication store, or nil.
-func (p *ControlPlane) Publications() *ToolPublications { return p.options.Publications }
+func (p *ControlPlane) Publications() *toolpublication.Store {
+	return p.options.Publications
+}
 
 // ServiceCatalog returns the unified service catalog, or nil.
-func (p *ControlPlane) ServiceCatalog() *ServiceCatalog { return p.options.ServiceCatalog }
+func (p *ControlPlane) ServiceCatalog() *servicecatalog.Catalog {
+	return p.options.ServiceCatalog
+}
 
 // Conformance returns the platform-native MCP check runner, or nil.
-func (p *ControlPlane) Conformance() *ConformanceRunner { return p.options.Conformance }
+func (p *ControlPlane) Conformance() *mcpchecks.ConformanceRunner { return p.options.Conformance }
 
 // LocalRuntime returns the local runtime configuration store, or nil.
 func (p *ControlPlane) LocalRuntime() *runtime.LocalRuntimeConfigStore { return p.options.LocalRuntime }

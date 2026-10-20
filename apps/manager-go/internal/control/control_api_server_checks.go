@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/mcpclient"
 )
 
@@ -52,12 +53,12 @@ func (api *ControlAPI) apiServerCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet || entry.Status != ServerConnected {
-		apiWriteJSON(w, http.StatusOK, ServiceCheckReport(*entry, nil))
+		apiWriteJSON(w, http.StatusOK, mcpchecks.ServiceCheckReport(*entry, nil))
 		return
 	}
 	registry := api.plane.Registry()
 	if registry == nil {
-		apiWriteJSON(w, http.StatusOK, ServiceCheckReport(*entry, nil))
+		apiWriteJSON(w, http.StatusOK, mcpchecks.ServiceCheckReport(*entry, nil))
 		return
 	}
 	ctx := r.Context()
@@ -76,11 +77,11 @@ func (api *ControlAPI) apiServerCheck(w http.ResponseWriter, r *http.Request) {
 			}
 			return nil, client.Ping(ctx)
 		})
-	probe := &ProbeResult{OK: probeErr == nil, LatencyMs: time.Since(started).Milliseconds()}
+	probe := &mcpchecks.ProbeResult{OK: probeErr == nil, LatencyMs: time.Since(started).Milliseconds()}
 	if probeErr != nil {
 		probe.Error = probeErr.Error()
 	}
-	apiWriteJSON(w, http.StatusOK, ServiceCheckReport(*entry, probe))
+	apiWriteJSON(w, http.StatusOK, mcpchecks.ServiceCheckReport(*entry, probe))
 }
 
 // apiServerConformance answers the historical /conformance API with the latest

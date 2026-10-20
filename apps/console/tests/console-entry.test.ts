@@ -7,7 +7,7 @@ import {
   gatewayClusterAggregateUrl,
   gatewayServiceUrl,
   internalAddress,
-} from "../src/components/gateway-access-panel";
+} from "../src/features/service-detail/gateway-access-panel";
 
 describe("Gateway addresses shown on the service page", () => {
   it("uses GATEWAY_PUBLIC_BASE_URL and encodes the service id", () => {

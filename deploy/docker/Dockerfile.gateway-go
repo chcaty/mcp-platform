@@ -9,7 +9,8 @@
 # alone cannot resolve it. The module's own `Dockerfile` only copied a pre-built
 # `dist/gateway`, so it could not build from a clean checkout at all.
 
-FROM golang:1.26 AS build
+# Keep the Gateway build on the same tested Go patch release as Manager and CI.
+FROM golang:1.26.8 AS build
 
 # GOPROXY is a build arg because the default proxy is unreachable from some
 # intranets; Compose can override it for local builds.

@@ -356,6 +356,10 @@ design.md → semantic tokens → base components → business components → pa
 | **Detail / 详情** | template-detail、cli-detail | 页头 → 主列 + 侧栏（280px） | 内容分区用**普通区块 + 间距**，不套卡片（§10） |
 | **Workspace / 工作台** | dossier、discovery、instance | 侧栏（上下文）+ 主工作区，全高，页内不滚动 | 主区占最大宽度，上下文侧栏 280–372px |
 
+Console 的顶层页面统一使用 `PageShell`：服务页用 `workspace`，发布集和设置用 `hub`，仓库详情用 `detail`。这四页共用 1280px 最大宽度与页面内距；工作台的分栏只发生在内容列内部。顶栏标题与内容列必须对齐。页面主体使用 `PageBody`，一级页签使用 `PageTabGroup`、`PageTabBar`、`PageTabPanels` 和 `PageTabPanel`；业务页面只决定内容与操作，不重新定义页面宽度、页内滚动和页签容器。
+
+服务页顶栏只放当前服务或 Playground 的操作；平台级接入操作放在设置页的“服务接入”。本地托管和仓库托管共用上述骨架，仓库模式按能力显示仓库入口与运行状态。
+
 ### 7.3 页头模式（Page Header）
 
 每页顶部统一四件套，禁止各页发明：

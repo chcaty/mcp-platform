@@ -10,7 +10,7 @@ import (
 // It owns the three pieces of state that make that drain correct — the pending
 // ids, the number of active drains, and the concurrency limit — behind a single
 // lock, so the accounting cannot drift between two copies of the algorithm.
-// build.Manager (image builds) and control.ComboManager (build→deploy pipelines)
+// build.Manager (image builds) and pipeline.Manager (build→deploy pipelines)
 // each hold one and differ only in the handler they hand to NewJobQueue.
 //
 // The drain invariant: a job enqueued at the very moment a drain exits is picked

@@ -1,4 +1,4 @@
-import { GitBranch, Search } from "lucide-react";
+import { GitBranch, Search, Settings2 } from "lucide-react";
 import type { RepositoryView } from "../../model";
 import { cx } from "../common";
 import { selectedSidebarItemClass, sidebarIconClass, sidebarItemClass, statusDotClass } from "./sidebar-presenters";
@@ -11,6 +11,8 @@ export function RepositoriesSidebarSection({
   collapsed,
   onSelect,
   onQueryChange,
+  onManage,
+  canManage,
 }: {
   repos: RepositoryView[];
   filteredRepos: RepositoryView[];
@@ -19,6 +21,8 @@ export function RepositoriesSidebarSection({
   collapsed: boolean;
   onSelect: (id: string) => void;
   onQueryChange: (value: string) => void;
+  onManage: () => void;
+  canManage: boolean;
 }) {
   return <>
     {!collapsed && <>
@@ -26,10 +30,10 @@ export function RepositoriesSidebarSection({
         <span>仓库注册表</span>
         <span className="min-w-5 rounded-full bg-surface-muted px-1 text-center">{repos.length}</span>
       </div>
-      <label className="mb-3 flex h-10 items-center gap-2 rounded-control border border-border bg-surface px-3 text-muted focus-within:border-border-strong focus-within:ring-2 focus-within:ring-accent/30">
+      <div className="mb-3 flex items-center gap-2"><label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control border border-border bg-surface px-3 text-muted focus-within:border-border-strong focus-within:ring-2 focus-within:ring-accent/30">
         <Search size={15} />
         <input className="min-w-0 flex-1 border-0 bg-transparent text-[13px] outline-none" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="搜索仓库…" aria-label="搜索仓库" />
-      </label>
+      </label>{canManage && <button className="grid size-10 flex-none place-items-center rounded-control border border-border bg-transparent text-copy hover:border-border-strong hover:bg-surface-muted hover:text-ink" onClick={onManage} aria-label="仓库接入设置" title="仓库接入设置"><Settings2 aria-hidden="true" size={15} /></button>}</div>
     </>}
     <nav className="min-h-0 flex-1 overflow-y-auto" aria-label="Git 仓库">
       {filteredRepos.map(({ spec, checkout }) => {

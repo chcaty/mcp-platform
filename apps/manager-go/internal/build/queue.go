@@ -9,7 +9,7 @@ import (
 )
 
 // The drain loop this file used to own now lives in platform.JobQueue, which
-// ComboManager uses too (internal/control/combo_queue.go): take a slot, pop ids
+// Manager uses too (internal/pipeline/queue.go): take a slot, pop ids
 // until the queue is empty, and release the slot under the same lock as the
 // empty-queue check. What remains here is the build-specific half — which ids
 // are worth running — passed to the queue as its handler.

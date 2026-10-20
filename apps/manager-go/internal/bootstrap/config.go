@@ -121,7 +121,7 @@ type Config struct {
 	// (MCP_BUILD_CONCURRENCY); it is clamped to at least 1.
 	BuildConcurrency int `env:"MCP_BUILD_CONCURRENCY"`
 	// BuildTimeout bounds how long a pipeline waits for its build
-	// (MCP_BUILD_TIMEOUT_MS). ComboManager reads the same variable directly; the
+	// (MCP_BUILD_TIMEOUT_MS). pipeline.Manager reads the same variable directly; the
 	// field exists so the resolved value is inspectable.
 	BuildTimeout time.Duration `env:"MCP_BUILD_TIMEOUT_MS"`
 	// BuildkitAddress is the buildkitd endpoint (BUILDKIT_ADDRESS).

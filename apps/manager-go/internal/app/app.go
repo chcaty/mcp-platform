@@ -12,11 +12,17 @@ import (
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/build"
+	"github.com/mcp-platform/manager/internal/buildkitexec"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/mcpchecks"
+	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/server"
+	"github.com/mcp-platform/manager/internal/servicecatalog"
+	"github.com/mcp-platform/manager/internal/sshkeys"
+	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
 // version is reported by the management API's health endpoint.
@@ -31,16 +37,16 @@ const shutdownTimeout = 30 * time.Second
 // the deployment manager are structural ports (declared in their consumer's
 // package), so a signature drift would otherwise only show up at run time.
 var (
-	_ runtime.CatalogLookup       = (*catalog.Service)(nil)
-	_ build.CatalogLookup         = (*catalog.Service)(nil)
-	_ control.PipelineBuilds      = (*build.Manager)(nil)
-	_ control.SnapshotStore       = (*bootstrap.FileSnapshotStore)(nil)
-	_ server.SnapshotSource       = (*control.GatewayControl)(nil)
-	_ server.APIHandler           = (*control.ControlAPI)(nil)
-	_ server.LearnedResourceStore = (*database.LearnedResourceStore)(nil)
-	_ build.Executor              = buildExecutorAdapter{}
-	_ control.BuildExecutor       = runtimeControlBuildExecutor{}
-	_ control.PipelineDeployments = pipelineDeploymentsAdapter{}
+	_ runtime.CatalogLookup        = (*catalog.Service)(nil)
+	_ build.CatalogLookup          = (*catalog.Service)(nil)
+	_ pipeline.PipelineBuilds      = (*build.Manager)(nil)
+	_ control.SnapshotStore        = (*bootstrap.FileSnapshotStore)(nil)
+	_ server.SnapshotSource        = (*control.GatewayControl)(nil)
+	_ server.APIHandler            = (*control.ControlAPI)(nil)
+	_ server.LearnedResourceStore  = (*database.LearnedResourceStore)(nil)
+	_ build.Executor               = buildExecutorAdapter{}
+	_ control.BuildExecutor        = runtimeControlBuildExecutor{}
+	_ pipeline.PipelineDeployments = pipelineDeploymentsAdapter{}
 )
 
 // Run composes the Manager and serves until ctx is canceled.
@@ -105,12 +111,12 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	})
 
 	// State documents shared by every hosting mode.
-	serviceCatalog := control.NewServiceCatalog(bootstrap.Store(backend, "services.json",
+	serviceCatalog := servicecatalog.New(bootstrap.Store(backend, "services.json",
 		[]database.PgStateTable{{Table: "mcp_platform.service_catalog", MapKey: "Services"}},
-		control.CreateDefaultServiceCatalog, control.NormalizeServiceCatalogDocument))
-	publications := control.NewToolPublications(bootstrap.Store(backend, "tool-publications.json",
+		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
+	publications := toolpublication.New(bootstrap.Store(backend, "tool-publications.json",
 		[]database.PgStateTable{{Table: "mcp_platform.tool_publications", MapKey: "Publications"}},
-		control.CreateDefaultPublications, control.NormalizePublicationsDocument))
+		toolpublication.CreateDefault, toolpublication.NormalizeDocument))
 	localRuntime := runtime.NewLocalRuntimeConfigStore(bootstrap.Store(backend, "local-runtime-configs.json",
 		[]database.PgStateTable{{Table: "mcp_platform.local_runtime_config", MapKey: "Services"}},
 		runtime.CreateDefaultLocalRuntimeConfig, runtime.NormalizeLocalRuntimeConfig))
@@ -181,7 +187,7 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 		// only a mirror for ssh/git, so a repository's deploy key survives a lost
 		// or ephemeral data volume — the case where a Git host's pasted key would
 		// otherwise stop authenticating.
-		sshKeys := control.NewSSHKeyStore(control.SSHKeyStoreOptions{
+		sshKeys := sshkeys.NewSSHKeyStore(sshkeys.SSHKeyStoreOptions{
 			Root: config.SSHKeyDirectory,
 			DB:   state.Database,
 		})
@@ -230,7 +236,7 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 			LogDirectory:    filepath.Join(config.DataDir, "deploy-logs"),
 		})
 
-		executor := runtime.NewBuildExecutor(runtime.BuildExecutorOptions{
+		executor := buildkitexec.New(buildkitexec.Options{
 			Builder: config.ImageBuilder,
 			// BUILDKIT_ADDRESS: the buildkitd endpoint. In Kubernetes the chart
 			// deploys buildkitd and points this at its Service; the executor speaks
@@ -249,10 +255,10 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 			Executor:     buildExecutorAdapter{executor: executor, catalog: catalogService, logger: logger},
 			Concurrency:  config.BuildConcurrency,
 		})
-		pipelines := control.NewComboManager(control.ComboOptions{
+		pipelines := pipeline.NewManager(pipeline.Options{
 			Store: bootstrap.Store(backend, "pipelines.json",
 				[]database.PgStateTable{{Table: "mcp_platform.pipelines", MapKey: "Pipelines"}},
-				control.CreateDefaultPipelines, control.NormalizePipelinesDocument),
+				pipeline.CreateDefaultPipelines, pipeline.NormalizePipelinesDocument),
 			Builds:      builds,
 			Deployments: pipelineDeploymentsAdapter{manager: deployments},
 			Concurrency: config.BuildConcurrency,
@@ -263,7 +269,7 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 		planeOptions.Deployments = deployments
 		planeOptions.Builds = builds
 		planeOptions.Pipelines = pipelines
-		planeOptions.Conformance = control.NewConformanceRunner()
+		planeOptions.Conformance = mcpchecks.NewConformanceRunner()
 
 		runtimeControlOptions.Driver = driver
 		runtimeControlOptions.Builder = runtimeControlBuildExecutor{
@@ -303,10 +309,9 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 
 	// A pipeline that finishes must publish the routes and register the servers
 	// it produced, record `pipeline.finish`, and surface a failure to do so on
-	// the pipeline itself. The hook needs the HTTP layer, so it is installed here
-	// rather than at pipeline construction.
+	// the pipeline itself. This background work belongs to the control plane.
 	if pipelines := plane.Pipelines(); pipelines != nil {
-		pipelines.SetOnSettled(api.HandlePipelineSettled)
+		pipelines.SetOnSettled(plane.HandlePipelineSettled)
 	}
 	runtimeControl := control.NewRuntimeControlServer(runtimeControlOptions)
 
