@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { ReadResourceResult } from "@modelcontextprotocol/client";
 import {
   Dialog, DialogPanel,
@@ -9,41 +9,41 @@ import {
   FileCode2, Plus, Settings2, UserRound,
   ShieldCheck, Sparkles,
 } from "lucide-react";
-import { appResourceUri, isAppOnlyTool } from "./mcp-capabilities";
-import { ServiceCatalogDetail, catalogDeletionGuidance } from "./features/service-catalog";
-import { ExternalServersDialog } from "./features/external-servers";
-import { ResourcePlaygroundPanel } from "./features/service-playground/resource-panel";
-import { ToolPlaygroundPanel } from "./features/service-playground/tool-panel";
-import { ToolDeclarationsView } from "./features/tool-declarations";
-import { cx, primaryTabClass, primaryTabCountClass } from "./components/common";
-import { EmptyState } from "./components/empty-state";
-import { SimulatedUserDialog } from "./components/auth-token-dialog";
-import { ConsoleSidebar, type ConsoleSection } from "./components/console-sidebar";
-import { clampSidebarWidth, DEFAULT_SIDEBAR_WIDTH, SidebarResizer } from "./components/sidebar/sidebar-resizer";
-import { PromptsPanel } from "./features/service-playground/prompts-panel";
-import { ServiceCheckPanel, ServiceConnectionView } from "./features/service-detail/service-connection-view";
-import { RemoveServerPanel } from "./features/service-detail/remove-server-panel";
-import { PageShell } from "./components/page-shell";
-import { PageTabBar, PageTabPanels } from "./components/page-tabs";
-import { InlineNotice } from "./components/inline-notice";
-import { PlatformConnectionState } from "./components/platform-connection-state";
-import type { DownstreamAuthentication, RepositoryView, ServerDeleteResult, ServerProvenance, ServerSnapshot } from "./model";
-import { initialArguments, schemaProperties } from "./schema";
-import { auditToolDeclarations } from "./tool-declaration-audit";
-import type { McpAppFrameHandle } from "./features/mcp-app/mcp-app-frame";
-import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER, useApi } from "./api";
-import { usePlatformAuth } from "./platform-auth";
-import { createSelectionRequests } from "./selection-requests";
-import { retainUnchangedValue } from "./polling-state";
-import { playgroundIdentityLabel, resolvedPlaygroundUser, type PlaygroundIdentity } from "./playground-identity";
-import { useServiceInventory } from "./features/service-catalog/inventory";
-import "./styles.css";
+import { appResourceUri, isAppOnlyTool } from "../lib/mcp-capabilities";
+import { ServiceCatalogDetail, catalogDeletionGuidance } from "../features/service-catalog";
+import { ExternalServersDialog } from "../features/external-servers";
+import { ResourcePlaygroundPanel } from "../features/service-playground/resource-panel";
+import { ToolPlaygroundPanel } from "../features/service-playground/tool-panel";
+import { ToolDeclarationsView } from "../features/tool-declarations";
+import { cx, primaryTabClass, primaryTabCountClass } from "../components/common";
+import { EmptyState } from "../components/empty-state";
+import { SimulatedUserDialog } from "../components/auth-token-dialog";
+import { ConsoleSidebar, type ConsoleSection } from "../components/console-sidebar";
+import { clampSidebarWidth, DEFAULT_SIDEBAR_WIDTH, SidebarResizer } from "../components/sidebar/sidebar-resizer";
+import { PromptsPanel } from "../features/service-playground/prompts-panel";
+import { ServiceCheckPanel, ServiceConnectionView } from "../features/service-detail/service-connection-view";
+import { RemoveServerPanel } from "../features/service-detail/remove-server-panel";
+import { PageShell } from "../components/page-shell";
+import { PageTabBar, PageTabPanels } from "../components/page-tabs";
+import { InlineNotice } from "../components/inline-notice";
+import { PlatformConnectionState } from "../components/platform-connection-state";
+import type { DownstreamAuthentication, ServerDeleteResult, ServerProvenance, ServerSnapshot } from "../model";
+import { initialArguments, schemaProperties } from "../lib/schema";
+import { auditToolDeclarations } from "../features/tool-declarations/audit";
+import type { McpAppFrameHandle } from "../features/mcp-app/mcp-app-frame";
+import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER, useApi } from "../api";
+import { usePlatformAuth } from "../platform-auth";
+import { createSelectionRequests } from "../lib/selection-requests";
+import { playgroundIdentityLabel, resolvedPlaygroundUser, type PlaygroundIdentity } from "../features/service-playground/identity";
+import { useServiceInventory } from "../features/service-catalog/inventory";
+import { useRepositoryList } from "../features/repositories/use-repository-list";
+import "../styles.css";
 
-const McpAppFrame = lazy(() => import("./features/mcp-app/mcp-app-frame").then((module) => ({ default: module.McpAppFrame })));
-const RepositoriesView = lazy(() => import("./features/repositories").then((module) => ({ default: module.RepositoriesView })));
-const ToolPublicationsView = lazy(() => import("./features/tool-publications").then((module) => ({ default: module.ToolPublicationsView })));
-const ObservabilityView = lazy(() => import("./features/observability").then((module) => ({ default: module.ObservabilityView })));
-const SettingsView = lazy(() => import("./features/settings").then((module) => ({ default: module.SettingsView })));
+const McpAppFrame = lazy(() => import("../features/mcp-app/mcp-app-frame").then((module) => ({ default: module.McpAppFrame })));
+const RepositoriesView = lazy(() => import("../features/repositories").then((module) => ({ default: module.RepositoriesView })));
+const ToolPublicationsView = lazy(() => import("../features/tool-publications").then((module) => ({ default: module.ToolPublicationsView })));
+const ObservabilityView = lazy(() => import("../features/observability").then((module) => ({ default: module.ObservabilityView })));
+const SettingsView = lazy(() => import("../features/settings").then((module) => ({ default: module.SettingsView })));
 type ServiceTab = "app" | "tools" | "resources" | "prompts" | "declarations" | "connection";
 const serviceTabPanelClass = "outline-none lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1";
 
@@ -57,9 +57,6 @@ export default function App() {
   const [playgroundIdentity, setPlaygroundIdentity] = useState<PlaygroundIdentity>({ status: "loading" });
   const [identityRevision, setIdentityRevision] = useState(0);
   const identityRequest = useRef(0);
-  const [repos, setRepos] = useState<RepositoryView[]>([]);
-  const [selectedRepoId, setSelectedRepoId] = useState<string>();
-  const [repoQuery, setRepoQuery] = useState("");
   const [selectedToolName, setSelectedToolName] = useState<string>();
   const [selectedAppToolName, setSelectedAppToolName] = useState<string>();
   const [selectedResourceUri, setSelectedResourceUri] = useState<string>();
@@ -104,7 +101,8 @@ export default function App() {
   const { platformMode, servers, catalogEntries, selectedId, setSelectedId, connecting, connectionError, connect } =
     useServiceInventory(api, section === "servers");
   const playgroundApi = useMemo(() => createApiClient(simulationToken, fetch, "/api", PLAYGROUND_AUTHORIZATION_HEADER), [simulationToken]);
-  const repositoryRequests = useMemo(createSelectionRequests, []);
+  const { repos, selectedRepoId, setSelectedRepoId, repoQuery, setRepoQuery, filteredRepos, loadRepos } =
+    useRepositoryList(api, Boolean(platformMode?.capabilities.repositories), section === "repositories", setError);
   const simulatedUserLabel = playgroundIdentityLabel(playgroundIdentity, Boolean(simulationToken));
 
   useEffect(() => {
@@ -121,22 +119,6 @@ export default function App() {
     return () => { identityRequest.current++; };
   }, [connecting, identityRevision, playgroundApi]);
 
-  const loadRepos = useCallback(async () => {
-    const current = repositoryRequests.begin();
-    if (!platformMode?.capabilities.repositories) {
-      setRepos([]);
-      setSelectedRepoId(undefined);
-      return;
-    }
-    try {
-      const list = await api<RepositoryView[]>("/api/repositories");
-      if (!current()) return;
-      setRepos((previous) => retainUnchangedValue(previous, list));
-      setSelectedRepoId((current) => list.some((entry) => entry.spec.id === current) ? current : list[0]?.spec.id);
-      setError(undefined);
-    } catch (reason) { if (current()) setError(reason instanceof Error ? reason.message : String(reason)); }
-  }, [api, platformMode?.capabilities.repositories, repositoryRequests]);
-
   useEffect(() => {
     if (platformMode && !platformMode.capabilities.repositories && section === "repositories") setSection("servers");
   }, [platformMode, section]);
@@ -146,25 +128,6 @@ export default function App() {
       setSection("servers");
     }
   }, [account.role, section]);
-
-  // Re-read the list whenever the repository section is entered: repositories can
-  // also be registered or removed from the settings page, the management API or
-  // another console tab, and a stale list is indistinguishable from an empty one.
-  // The current list stays on screen until the new one arrives.
-  useEffect(() => {
-    if (section === "repositories") void loadRepos();
-    else if (!platformMode?.capabilities.repositories) void loadRepos();
-    return () => repositoryRequests.invalidate();
-  }, [section, loadRepos, platformMode?.capabilities.repositories, repositoryRequests]);
-
-  // A background Git scan updates the repository snapshot without navigation.
-  useEffect(() => {
-    if (section !== "repositories" || !platformMode?.capabilities.repositories) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void loadRepos();
-    }, 30_000);
-    return () => window.clearInterval(timer);
-  }, [section, platformMode?.capabilities.repositories, loadRepos]);
 
   const selected = servers.find((item) => item.id === selectedId);
   const selectedCatalog = catalogEntries.find((item) => item.id === selectedId);
@@ -177,7 +140,6 @@ export default function App() {
   const selectedAppResourceUri = appResourceUri(selectedAppTool);
   const selectedConnectionAt = selected?.protocol?.connectedAt;
   const selectedResource = selected?.resources.find((resource) => resource.uri === selectedResourceUri) ?? selected?.resources[0];
-  const deferredRepoQuery = useDeferredValue(repoQuery);
   const hasMcpApp = appTools.length > 0;
   const serviceTabs = useMemo<ServiceTab[]>(() => hasMcpApp
     ? ["app", "tools", "resources", "prompts", "declarations", "connection"]
@@ -193,8 +155,6 @@ export default function App() {
   useEffect(() => { setToolBusy(false); setResult("等待调用工具…"); setToolDetailTab(0); }, [toolSelectionKey]);
   useEffect(() => { setResourceBusy(false); setResourceResult(undefined); }, [resourceSelectionKey]);
   useEffect(() => () => { toolRequests.invalidate(); resourceRequests.invalidate(); }, [toolRequests, resourceRequests]);
-  const filteredRepos = useMemo(() => repos.filter((entry) =>
-    `${entry.spec.id} ${entry.spec.displayName ?? ""} ${entry.spec.url}`.toLowerCase().includes(deferredRepoQuery.toLowerCase())), [deferredRepoQuery, repos]);
 
   useEffect(() => {
     setSelectedToolName(tools[0]?.name); setSelectedAppToolName(appTools[0]?.name); setSelectedResourceUri(selected?.resources[0]?.uri);

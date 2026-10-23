@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileUp } from "lucide-react";
 import type { JsonSchema, PlaygroundFileInput, Tool } from "../model";
-import { fileToBase64, fileToDataUri, isOpenAiFileParameter, normalizedSchema, schemaProperties, schemaType } from "../schema";
+import { fileToBase64, fileToDataUri, isOpenAiFileParameter, normalizedSchema, schemaProperties, schemaType } from "../lib/schema";
 import { SelectControl } from "./common";
 
 const inputClass = "mt-2 h-10 w-full rounded-control border border-border bg-surface px-3 text-[13px] outline-none focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/30";

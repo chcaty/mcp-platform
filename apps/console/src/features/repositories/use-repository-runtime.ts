@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiErrorMessage, type ApiClient } from "../../api";
-import { createSelectionRequests } from "../../selection-requests";
+import { createSelectionRequests } from "../../lib/selection-requests";
 import type { BuildJob, Deployment } from "../../model";
 
 export const BUILD_PAGE_SIZE = 50;

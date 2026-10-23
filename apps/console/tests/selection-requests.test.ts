@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSelectionRequests } from "../src/selection-requests";
+import { createSelectionRequests } from "../src/lib/selection-requests";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

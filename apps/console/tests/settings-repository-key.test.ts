@@ -170,7 +170,8 @@ describe("Repository credential form", () => {
 
 describe("Repository list refresh", () => {
   const settings = source("../src/features/settings/index.tsx");
-  const entry = source("../src/main.tsx");
+  const entry = source("../src/app/console-app.tsx");
+  const repositoryList = source("../src/features/repositories/use-repository-list.ts");
 
   it("refreshes the console-wide list on every repository write", () => {
     // The 仓库页 and the sidebar render the list main.tsx owns, so refreshing only
@@ -185,6 +186,7 @@ describe("Repository list refresh", () => {
     expect(entry).toContain("onRepositoriesChanged={loadRepos}");
     // Entering the section re-reads as well: the list can also change outside the
     // settings form (management API, another tab).
-    expect(entry).toMatch(/if \(section === "repositories"\) void loadRepos\(\);/);
+    expect(entry).toContain('section === "repositories", setError');
+    expect(repositoryList).toContain('if (active || !enabled) void loadRepos();');
   });
 });

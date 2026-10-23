@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { playgroundIdentityLabel, resolvedPlaygroundUser } from "../src/playground-identity";
+import { playgroundIdentityLabel, resolvedPlaygroundUser } from "../src/features/service-playground/identity";
 
 describe("Playground identity", () => {
   it("uses the Gateway result and distinguishes a failed lookup from anonymous access", () => {

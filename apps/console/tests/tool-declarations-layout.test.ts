@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ToolDeclarationsView } from "../src/features/tool-declarations";
 import type { Tool } from "../src/model";
-import type { ToolDeclarationReport } from "../src/tool-declaration-audit";
+import type { ToolDeclarationReport } from "../src/features/tool-declarations/audit";
 
 const completeReport: ToolDeclarationReport = {
   tools: [{

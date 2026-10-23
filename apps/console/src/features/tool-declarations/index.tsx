@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Tab, TabGroup, TabList } from "@headlessui/react";
 import { Check, CircleAlert, Code2, Info, Search, SlidersHorizontal } from "lucide-react";
-import type { DeclarationStatus, ToolDeclarationAudit, ToolDeclarationReport } from "../../tool-declaration-audit";
+import type { DeclarationStatus, ToolDeclarationAudit, ToolDeclarationReport } from "./audit";
 import { EmptyState } from "../../components/empty-state";
 import { MetricStrip } from "../../components/metric-strip";
 import { FormDialog } from "../../components/form-dialog";

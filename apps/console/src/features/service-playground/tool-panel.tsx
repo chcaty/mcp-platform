@@ -6,7 +6,7 @@ import { SchemaArgumentsForm } from "../../components/schema-arguments-form";
 import { ToolPicker } from "./tool-picker";
 import { ToolResultViewer } from "./tool-result-viewer";
 import type { ServerSnapshot, Tool } from "../../model";
-import { schemaProperties } from "../../schema";
+import { schemaProperties } from "../../lib/schema";
 
 type ToolPlaygroundPanelProps = {
   server: ServerSnapshot;

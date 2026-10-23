@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ApiClient } from "../../api";
 import type { PlatformMode, ServerSnapshot, ServiceCatalogEntry } from "../../model";
-import { retainUnchangedEntries, retainUnchangedValue } from "../../polling-state";
-import { createSelectionRequests } from "../../selection-requests";
+import { retainUnchangedEntries, retainUnchangedValue } from "../../lib/polling-state";
+import { createSelectionRequests } from "../../lib/selection-requests";
 
 /** Owns the live service list, catalog and selection used across Console pages. */
 export function useServiceInventory(api: ApiClient, viewingServices: boolean) {

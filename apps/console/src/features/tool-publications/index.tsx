@@ -1,7 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { ArrowRight, Boxes, Check, ChevronDown, Clipboard, Code2, GitBranch, PencilLine, Plus, RefreshCw, Rocket, Save, Search, Sparkles, Trash2 } from "lucide-react";
 import type { ApiClient, PlatformMode, ServerSnapshot, ToolPublication, ToolPublicationDraftBinding } from "../../model";
-import { appResourceUri, isAppOnlyTool } from "../../mcp-capabilities";
+import { appResourceUri, isAppOnlyTool } from "../../lib/mcp-capabilities";
 import { cx, ToggleField } from "../../components/common";
 import { EmptyState } from "../../components/empty-state";
 import { EntityCard } from "../../components/entity-card";

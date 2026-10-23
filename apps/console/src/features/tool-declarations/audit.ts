@@ -1,5 +1,5 @@
-import type { Resource, Tool } from "./model";
-import { appResourceDescriptor, appResourceUri, MCP_APP_MIME } from "./mcp-capabilities";
+import type { Resource, Tool } from "../../model";
+import { appResourceDescriptor, appResourceUri, MCP_APP_MIME } from "../../lib/mcp-capabilities";
 
 export type DeclarationSeverity = "error" | "warning";
 export type DeclarationStatus = "complete" | "warning" | "error";

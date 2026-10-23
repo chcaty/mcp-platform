@@ -6,8 +6,8 @@ import {
 import { Check, ChevronDown, CircleAlert, Info, Play, ShieldCheck, Sparkles, Square } from "lucide-react";
 import type { ApiClient, ServerSnapshot, Tool } from "../../model";
 import { auditMcpApp } from "./mcp-app-audit";
-import { appResourceContent, appResourceUri, MCP_APP_MIME, PLATFORM_CURRENT_USER_TOOL_NAME } from "../../mcp-capabilities";
-import { initialArguments, schemaProperties } from "../../schema";
+import { appResourceContent, appResourceUri, MCP_APP_MIME, PLATFORM_CURRENT_USER_TOOL_NAME } from "../../lib/mcp-capabilities";
+import { initialArguments, schemaProperties } from "../../lib/schema";
 import { SelectBox } from "../../components/common";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { downloadName, hostContext, injectCsp, isToolCallableByApp, resourceMeta } from "./mcp-app-host";

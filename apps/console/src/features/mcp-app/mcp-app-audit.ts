@@ -2,7 +2,7 @@ import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
 import type { CallToolResult, ReadResourceResult } from "@modelcontextprotocol/client";
 import { McpUiResourceMetaSchema } from "@modelcontextprotocol/ext-apps/app-bridge";
 import type { Resource, Tool } from "../../model";
-import { appResourceContent, appResourceDescriptor, appResourceUri, MCP_APP_MIME } from "../../mcp-capabilities";
+import { appResourceContent, appResourceDescriptor, appResourceUri, MCP_APP_MIME } from "../../lib/mcp-capabilities";
 
 export type McpAppAuditIssue = { severity: "error" | "warning"; message: string };
 export type McpAppAudit = { status: "complete" | "warning" | "error"; issues: McpAppAuditIssue[] };

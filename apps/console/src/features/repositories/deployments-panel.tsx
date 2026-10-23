@@ -6,7 +6,7 @@ import { cx } from "../../components/common";
 import { LogDialog } from "../../components/log-dialog";
 import { EmptyState } from "../../components/empty-state";
 import { SectionHeading } from "../../components/section-heading";
-import { createSelectionRequests } from "../../selection-requests";
+import { createSelectionRequests } from "../../lib/selection-requests";
 import { appendLogWindow, LOG_WINDOW_NOTICE } from "./log-tailing";
 import { STATE_LABELS, statusPillClass } from "./repository-status";
 import { sourceRevisionState } from "./source-revision";

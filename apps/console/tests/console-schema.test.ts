@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bytesToBase64, fileToDataUri, isOpenAiFileParameter } from "../src/schema";
+import { bytesToBase64, fileToDataUri, isOpenAiFileParameter } from "../src/lib/schema";
 
 describe("console schema file fields", () => {
   it("recognizes OpenAI host-managed file parameters without changing their value", () => {

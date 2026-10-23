@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Tool } from "../src/model";
-import { auditToolDeclarations } from "../src/tool-declaration-audit";
+import { auditToolDeclarations } from "../src/features/tool-declarations/audit";
 
 const completeTool = (overrides: Partial<Tool> = {}): Tool => ({
   name: "inventory.lookup",

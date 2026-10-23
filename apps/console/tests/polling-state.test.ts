@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { retainUnchangedEntries, retainUnchangedValue } from "../src/polling-state";
+import { retainUnchangedEntries, retainUnchangedValue } from "../src/lib/polling-state";
 
 describe("polling state", () => {
   it("keeps the existing state when a poll returns the same data", () => {

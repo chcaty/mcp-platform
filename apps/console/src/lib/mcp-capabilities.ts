@@ -1,5 +1,5 @@
 import type { ReadResourceResult } from "@modelcontextprotocol/client";
-import type { Resource, Tool } from "./model";
+import type { Resource, Tool } from "../model";
 
 export const MCP_APP_MIME = "text/html;profile=mcp-app";
 export const PLATFORM_CURRENT_USER_TOOL_NAME = "platform_get_current_user";

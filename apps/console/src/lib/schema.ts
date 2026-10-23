@@ -1,4 +1,4 @@
-import type { JsonSchema, Tool } from "./model";
+import type { JsonSchema, Tool } from "../model";
 
 export function normalizedSchema(source: JsonSchema): JsonSchema {
   const alternative = [...(source.anyOf ?? []), ...(source.oneOf ?? [])]

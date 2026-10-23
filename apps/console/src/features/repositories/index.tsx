@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Tab } from "@headlessui/react";
 import { BookOpen, Boxes, Hammer, RefreshCw, Rocket, Settings2 } from "lucide-react";
 import { apiErrorMessage, useApi } from "../../api";
-import { createSelectionRequests } from "../../selection-requests";
+import { createSelectionRequests } from "../../lib/selection-requests";
 import { primaryTabClass, primaryTabCountClass } from "../../components/common";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";

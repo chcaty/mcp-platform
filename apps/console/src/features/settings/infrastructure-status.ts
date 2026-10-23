@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient } from "../../api";
 import type { InfraStatus } from "../../model";
-import { retainUnchangedValue } from "../../polling-state";
+import { retainUnchangedValue } from "../../lib/polling-state";
 
 /** Polls platform health only while the settings page can display it. */
 export function useInfrastructureStatus(api: ApiClient, enabled: boolean) {
