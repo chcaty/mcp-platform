@@ -124,7 +124,7 @@ func NewKubernetesDriver(options KubernetesDriverOptions) (*KubernetesDriver, er
 		imagePullPolicy:     pullPolicy,
 		runtimeClass:        strings.TrimSpace(options.RuntimeClass),
 		binary:              strings.TrimSpace(options.Binary),
-		rolloutTimeout:      durationFromEnv("MCP_DEPLOY_HEALTH_TIMEOUT_MS", 120*time.Second),
+		rolloutTimeout:      platform.DurationFromEnv("MCP_DEPLOY_HEALTH_TIMEOUT_MS", 120*time.Second),
 		imagePullSecret:     kubeImagePullSecret(options.ImagePullSecret),
 		storageClass:        kubeStorageClass(options.StorageClass),
 		pvcStorage:          pvcStorage,

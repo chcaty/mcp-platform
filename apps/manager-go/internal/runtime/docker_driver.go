@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"github.com/mcp-platform/manager/internal/platform"
 )
 
 // DockerDriverOptions configures the Docker runtime driver.
@@ -51,11 +53,11 @@ func NewDockerDriver(options DockerDriverOptions) (*DockerDriver, error) {
 	return &DockerDriver{
 		network:        strings.TrimSpace(options.Network),
 		client:         client,
-		probe:          defaultDockerProbe,
-		healthTimeout:  durationFromEnv("MCP_DEPLOY_HEALTH_TIMEOUT_MS", 120*time.Second),
+		probe:          platform.ProbeHTTP,
+		healthTimeout:  platform.DurationFromEnv("MCP_DEPLOY_HEALTH_TIMEOUT_MS", 120*time.Second),
 		pollInterval:   time.Second,
 		pullRetries:    intFromEnv("MCP_DEPLOY_PULL_RETRIES", 2),
-		pullRetryDelay: durationFromEnv("MCP_DEPLOY_PULL_RETRY_DELAY_MS", 2*time.Second),
+		pullRetryDelay: platform.DurationFromEnv("MCP_DEPLOY_PULL_RETRY_DELAY_MS", 2*time.Second),
 	}, nil
 }
 

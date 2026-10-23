@@ -84,17 +84,3 @@ func intFromEnv(name string, fallback int) int {
 	}
 	return parsed
 }
-
-// durationFromEnv reads a millisecond environment override.
-func durationFromEnv(name string, fallback time.Duration) time.Duration {
-	raw := strings.TrimSpace(os.Getenv(name))
-	if raw == "" {
-		return fallback
-	}
-	parsed, err := strconv.Atoi(raw)
-	if err != nil || parsed <= 0 {
-		slog.Warn("ignoring invalid millisecond environment override", "name", name, "value", raw)
-		return fallback
-	}
-	return time.Duration(parsed) * time.Millisecond
-}

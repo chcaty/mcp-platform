@@ -121,12 +121,12 @@ func NewLocalProcessProvider(options LocalProcessOptions) *LocalProcessProvider 
 	}
 	timeout := options.StartTimeout
 	if timeout <= 0 {
-		timeout = durationFromEnv("LOCAL_MCP_START_TIMEOUT_MS", 120*time.Second)
+		timeout = platform.DurationFromEnv("LOCAL_MCP_START_TIMEOUT_MS", 120*time.Second)
 	}
 	return &LocalProcessProvider{
 		root:            root,
 		startTimeout:    timeout,
-		probe:           defaultDockerProbe,
+		probe:           platform.ProbeHTTP,
 		processes:       make(map[string]*localProcess),
 		reconcileErrors: make(map[string]error),
 		desired:         make(map[string]bool),

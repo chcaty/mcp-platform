@@ -3,8 +3,6 @@ package runtime
 import (
 	"context"
 	"fmt"
-	"io"
-	"net/http"
 	"strings"
 	"time"
 
@@ -208,21 +206,4 @@ func (d *DockerDriver) ensureNetwork(ctx context.Context, network string, log fu
 	}
 	log("[deploy] network " + network + " ready")
 	return nil
-}
-
-// defaultDockerProbe performs the deploy health probe with a plain HTTP GET.
-func defaultDockerProbe(ctx context.Context, url string, timeout time.Duration) bool {
-	probeCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	request, err := http.NewRequestWithContext(probeCtx, http.MethodGet, url, nil)
-	if err != nil {
-		return false
-	}
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		return false
-	}
-	defer response.Body.Close()
-	_, _ = io.Copy(io.Discard, response.Body)
-	return response.StatusCode >= 200 && response.StatusCode < 400
 }
