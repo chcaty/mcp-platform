@@ -12,10 +12,8 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/mcpclient"
-	"github.com/mcp-platform/mcpapps"
 	"github.com/mcp-platform/mcpconformance"
 	"github.com/mcp-platform/mcpprotocol"
-	"github.com/mcp-platform/mcptasks"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -52,7 +50,7 @@ func (c *ConformanceRunner) Latest(serverID string) *contracts.McpConformanceRep
 	if !ok {
 		return nil
 	}
-	copy := report
+	copy := cloneConformanceReport(report)
 	return &copy
 }
 
@@ -62,7 +60,7 @@ func (c *ConformanceRunner) Run(ctx context.Context, snapshot gatewaystate.Serve
 		c.mu.Unlock()
 		select {
 		case <-existing.done:
-			return existing.report
+			return cloneConformanceReport(existing.report)
 		case <-ctx.Done():
 			return nativeUnavailable(snapshot.ID, ctx.Err().Error())
 		}
@@ -78,7 +76,7 @@ func (c *ConformanceRunner) Run(ctx context.Context, snapshot gatewaystate.Serve
 	delete(c.running, snapshot.ID)
 	close(state.done)
 	c.mu.Unlock()
-	return report
+	return cloneConformanceReport(report)
 }
 
 func (c *ConformanceRunner) execute(ctx context.Context, snapshot gatewaystate.ServerSnapshot, gateway Gateway) contracts.McpConformanceReport {
@@ -215,112 +213,12 @@ func (c *ConformanceRunner) execute(ctx context.Context, snapshot gatewaystate.S
 	}
 }
 
-func checkNativeTasks(version string, capabilities map[string]any, add func(string, string, string)) {
-	if _, declared := capabilities["tasks"]; declared {
-		if version != mcptasks.ProtocolVersionV1 {
-			add("mcp-tasks-v1", "fail", "Tasks V1 声明需要 2025-11-25 协议。")
-		} else if _, err := mcptasks.ReadServerTaskCapabilitiesV1(capabilities); err != nil {
-			add("mcp-tasks-v1", "fail", "Tasks V1 声明无效："+err.Error())
-		} else {
-			add("mcp-tasks-v1", "pass", "Tasks V1 声明有效；任务结果与生命周期需运行动态检查。")
-		}
-		if !mcptasks.DeclaresServerCapability(capabilities) {
-			return
-		}
-	}
-	if !mcptasks.DeclaresServerCapability(capabilities) {
-		add("mcp-tasks", "pass", "未声明 Tasks 扩展。")
-		return
-	}
-	issues := mcptasks.InspectServerCapability(version, capabilities)
-	if len(issues) == 0 {
-		add("mcp-tasks", "pass", "Tasks V2 声明有效；任务调用可能产生副作用，未进行动态执行。")
-		return
-	}
-	for _, issue := range issues {
-		add("mcp-tasks-"+issue.Code, "fail", issue.Message)
-	}
-}
-
 func copySDKValue(source, target any) error {
 	encoded, err := json.Marshal(source)
 	if err != nil {
 		return err
 	}
 	return json.Unmarshal(encoded, target)
-}
-
-func checkNativeTools(tools []mcpclient.Tool, add func(string, string, string)) {
-	seen := make(map[string]bool, len(tools))
-	for _, tool := range tools {
-		if tool.Name == "" || seen[tool.Name] {
-			add("tool-name", "fail", "工具名为空或重复："+tool.Name)
-		}
-		seen[tool.Name] = true
-		if tool.InputSchema == nil || tool.InputSchema["type"] != "object" {
-			add("tool-schema", "fail", "工具 "+tool.Name+" 的 inputSchema 缺少 object 类型。")
-		}
-		if tool.OutputSchema != nil && tool.OutputSchema["type"] != "object" {
-			add("tool-output-schema", "fail", "工具 "+tool.Name+" 的 outputSchema 不是 object 类型。")
-		}
-	}
-}
-
-func checkNativeApps(ctx context.Context, readResource func(context.Context, string) (map[string]any, error), tools []mcpclient.Tool, resources []mcpclient.Resource, add func(string, string, string)) {
-	listedResources := make(map[string]mcpclient.Resource, len(resources))
-	for _, resource := range resources {
-		listedResources[resource.URI] = resource
-	}
-	checked := make(map[string]bool)
-	appTools := 0
-	for _, tool := range tools {
-		declaration := mcpapps.InspectToolMeta(tool.Meta)
-		if !declaration.Declared {
-			continue
-		}
-		appTools++
-		for _, issue := range declaration.Issues {
-			status := "warning"
-			if issue.Severity == mcpapps.Error {
-				status = "fail"
-			}
-			add("mcp-app-"+issue.Code, status, "工具 "+tool.Name+"："+issue.Message)
-		}
-		uri := declaration.URI
-		if uri == "" || checked[uri] {
-			continue
-		}
-		checked[uri] = true
-		if resource, listed := listedResources[uri]; listed {
-			for _, issue := range mcpapps.ValidateListedResource(uri, resource.MimeType) {
-				add("mcp-app-"+issue.Code, "warning", issue.Message)
-			}
-		}
-		// MCP Apps permits UI-only resources to be absent from resources/list.
-		// The referenced URI must still be readable via resources/read.
-		result, err := readResource(ctx, uri)
-		if err != nil {
-			add("mcp-app-read", "fail", "读取 UI 资源失败："+err.Error())
-			continue
-		}
-		issues := mcpapps.ValidateReadResult(uri, result)
-		if len(issues) == 0 {
-			add("mcp-app-content", "pass", "UI 资源可读取："+uri)
-		} else {
-			for _, issue := range issues {
-				status := "warning"
-				if issue.Severity == mcpapps.Error {
-					status = "fail"
-				}
-				add("mcp-app-"+issue.Code, status, issue.Message)
-			}
-		}
-	}
-	if appTools == 0 {
-		add("mcp-apps", "pass", "未声明 MCP App。")
-	} else {
-		add("mcp-app-scope", "info", "此报告检查工具元数据和 resources/read；未验证 HTML5 文档、浏览器 CSP/沙箱、AppBridge 生命周期或工具结果的文本回退。")
-	}
 }
 
 func nativeUnavailable(serverID, reason string) contracts.McpConformanceReport {
