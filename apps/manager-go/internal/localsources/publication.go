@@ -21,7 +21,7 @@ func (h *Host) publishState(ctx context.Context, sources map[string]catalog.Disc
 		}
 	}
 	if h.onSynced != nil {
-		h.onSynced(sources, configs)
+		h.onSynced(cloneSourceMap(sources), cloneConfigMap(configs))
 	}
 	return err
 }
