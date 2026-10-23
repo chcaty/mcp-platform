@@ -96,6 +96,7 @@ export default function App() {
   const [purgeStorage, setPurgeStorage] = useState(false);
   const [removing, setRemoving] = useState(false);
   const appFrameRef = useRef<McpAppFrameHandle>(null);
+  const autoLaunchedAppsRef = useRef(new Set<string>());
   const layoutRef = useRef<HTMLDivElement>(null);
   const stopApp = useCallback(() => appFrameRef.current?.stop() ?? Promise.resolve(), []);
 
@@ -172,7 +173,9 @@ export default function App() {
   const declarationReport = useMemo(() => auditToolDeclarations(selected?.tools ?? [], selected?.resources ?? []), [selected?.tools, selected?.resources]);
   const selectedTool = tools.find((tool) => tool.name === selectedToolName) ?? tools[0];
   const selectedAppTool = appTools.find((tool) => tool.name === selectedAppToolName) ?? appTools[0];
+  const selectedAppKey = selected && selectedAppTool ? `${selected.id}\u0000${selectedAppTool.name}` : undefined;
   const selectedAppResourceUri = appResourceUri(selectedAppTool);
+  const selectedConnectionAt = selected?.protocol?.connectedAt;
   const selectedResource = selected?.resources.find((resource) => resource.uri === selectedResourceUri) ?? selected?.resources[0];
   const deferredRepoQuery = useDeferredValue(repoQuery);
   const hasMcpApp = appTools.length > 0;
@@ -229,7 +232,7 @@ export default function App() {
       if (active) setAppResourceError(reason instanceof Error ? reason.message : String(reason));
     });
     return () => { active = false; };
-  }, [playgroundApi, selectedId, selectedAppResourceUri]);
+  }, [playgroundApi, selectedId, selectedConnectionAt, selectedAppResourceUri]);
 
   const callTool = async () => {
     if (!selected || !selectedTool) return;
@@ -400,7 +403,7 @@ export default function App() {
               <Tab className={primaryTabClass}><Cable size={15} />连接与运行</Tab>
             </PageTabBar>
             <PageTabPanels className="lg:overflow-hidden">
-            {hasMcpApp && <TabPanel unmount={false} className={serviceTabPanelClass}><Suspense fallback={<div className="grid min-h-52 place-items-center rounded-card border border-border bg-surface text-sm text-muted">正在加载 MCP App Playground…</div>}><McpAppFrame ref={appFrameRef} key={`${selected.id}:${selectedAppTool?.name ?? "app"}`} resource={appResource} resourceError={appResourceError} server={selected} api={playgroundApi} tools={appTools} selectedTool={selectedAppTool} onSelect={(tool) => { void stopApp().then(() => setSelectedAppToolName(tool.name)); }} /></Suspense></TabPanel>}
+            {hasMcpApp && <TabPanel unmount={false} className={serviceTabPanelClass}><Suspense fallback={<div className="grid min-h-52 place-items-center rounded-card border border-border bg-surface text-sm text-muted">正在加载 MCP App Playground…</div>}><McpAppFrame ref={appFrameRef} key={`${selected.id}:${selectedAppTool?.name ?? "app"}`} resource={appResource} resourceError={appResourceError} server={selected} api={playgroundApi} tools={appTools} selectedTool={selectedAppTool} autoLaunch={Boolean(selectedAppKey && !autoLaunchedAppsRef.current.has(selectedAppKey))} onAutoLaunch={() => { if (selectedAppKey) autoLaunchedAppsRef.current.add(selectedAppKey); }} onSelect={(tool) => { void stopApp().then(() => setSelectedAppToolName(tool.name)); }} /></Suspense></TabPanel>}
             <TabPanel className={serviceTabPanelClass}><ToolPlaygroundPanel
               server={selected} tools={tools} selectedTool={selectedTool} onSelectTool={setSelectedToolName}
               detailTab={toolDetailTab} onDetailTabChange={setToolDetailTab} onCallTool={() => void callTool()}

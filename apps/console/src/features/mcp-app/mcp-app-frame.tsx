@@ -14,6 +14,7 @@ import { downloadName, hostContext, injectCsp, isToolCallableByApp, resourceMeta
 import { SchemaArgumentsForm } from "../../components/schema-arguments-form";
 
 type AppEvent = { at: string; label: string; detail?: string };
+const APP_LAUNCH_TIMEOUT_MS = 60_000;
 
 export type McpAppFrameHandle = { stop: () => Promise<void> };
 
@@ -26,14 +27,18 @@ type McpAppFrameProps = {
   tools: Tool[];
   selectedTool?: Tool;
   onSelect: (tool: Tool) => void;
+  autoLaunch?: boolean;
+  onAutoLaunch?: () => void;
 };
 
-export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(function McpAppFrame({ resource, resourceError, server, api, tools, selectedTool, onSelect }, ref) {
+export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(function McpAppFrame({ resource, resourceError, server, api, tools, selectedTool, onSelect, autoLaunch = true, onAutoLaunch }, ref) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const serverRef = useRef(server);
   serverRef.current = server;
   const bridgeRef = useRef<AppBridge | undefined>(undefined);
   const stopPromiseRef = useRef<Promise<void> | undefined>(undefined);
+  const launchControllerRef = useRef<AbortController | undefined>(undefined);
+  const launchEpochRef = useRef(0);
   const autoLaunchAttemptedRef = useRef(false);
   const [status, setStatus] = useState<"idle" | "launching" | "connecting" | "connected" | "stopping" | "error">("idle");
   const [launchDraft, setLaunchDraft] = useState<Record<string, unknown>>(() => initialArguments(selectedTool));
@@ -62,6 +67,8 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
   useEffect(() => () => {
     downloadApprovalRef.current?.(false);
     downloadApprovalRef.current = undefined;
+    launchEpochRef.current++;
+    launchControllerRef.current?.abort();
   }, []);
 
   const expectedUri = appResourceUri(selectedTool);
@@ -79,6 +86,9 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
 
   const stop = useCallback((requestTeardown = true): Promise<void> => {
     if (stopPromiseRef.current) return stopPromiseRef.current;
+    launchEpochRef.current++;
+    launchControllerRef.current?.abort();
+    launchControllerRef.current = undefined;
     const operation = (async () => {
       const bridge = bridgeRef.current;
       setStatus("stopping");
@@ -102,31 +112,52 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
 
   const launch = useCallback(async () => {
     if (!selectedTool || !securedHtml) return;
+    launchControllerRef.current?.abort();
+    const controller = new AbortController();
+    launchControllerRef.current = controller;
+    const epoch = ++launchEpochRef.current;
+    let timeoutId: number | undefined;
+    let timedOut = false;
     setStatus("launching");
     setLaunchError("");
     try {
       const args = launchDraft;
-      const result = await api<CallToolResult>(`/api/playground/${encodeURIComponent(server.id)}/tools/${encodeURIComponent(selectedTool.name)}/call`, {
-        method: "POST", body: JSON.stringify({ arguments: args }),
-      });
+      const result = await Promise.race([
+        api<CallToolResult>(`/api/playground/${encodeURIComponent(server.id)}/tools/${encodeURIComponent(selectedTool.name)}/call`, {
+          method: "POST", body: JSON.stringify({ arguments: args }), signal: controller.signal,
+        }),
+        new Promise<never>((_, reject) => {
+          timeoutId = window.setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+            reject(new Error("入口工具调用超过 60 秒，请检查服务状态后重试。"));
+          }, APP_LAUNCH_TIMEOUT_MS);
+        }),
+      ]);
+      if (controller.signal.aborted || launchEpochRef.current !== epoch) return;
       setEvents([]);
       setLaunchArguments(args);
       setLaunchResult(result);
       setStatus("connecting");
       appendEvent("入口工具调用完成", selectedTool.name);
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : String(reason);
+      if ((controller.signal.aborted && !timedOut) || launchEpochRef.current !== epoch) return;
+      const message = timedOut ? "入口工具调用超过 60 秒，请检查服务状态后重试。" : reason instanceof Error ? reason.message : String(reason);
       setStatus("error");
       setLaunchError(message);
       appendEvent("App 启动失败", message);
+    } finally {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      if (launchControllerRef.current === controller) launchControllerRef.current = undefined;
     }
   }, [api, appendEvent, launchDraft, securedHtml, selectedTool, server.id]);
 
   useEffect(() => {
-    if (launchFieldCount !== 0 || autoLaunchAttemptedRef.current || status !== "idle" || !selectedTool || !securedHtml || !parsedMeta.valid) return;
+    if (!autoLaunch || launchFieldCount !== 0 || autoLaunchAttemptedRef.current || status !== "idle" || !selectedTool || !securedHtml || !parsedMeta.valid) return;
     autoLaunchAttemptedRef.current = true;
+    onAutoLaunch?.();
     void launch();
-  }, [launch, launchFieldCount, parsedMeta.valid, securedHtml, selectedTool, status]);
+  }, [autoLaunch, launch, launchFieldCount, onAutoLaunch, parsedMeta.valid, securedHtml, selectedTool, status]);
 
   useEffect(() => {
     if (!launched || !selectedTool || !securedHtml || !frameRef.current || !launchResult) return;
@@ -252,7 +283,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
     {!launched ? launchFieldCount === 0 ? <div className="flex min-h-36 flex-col items-center justify-center gap-3 px-5 py-6 text-center">
       {resourceError ? <div className="w-full rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert"><span className="font-medium">UI 资源读取失败：</span>{resourceError}</div>
         : launchError ? <><p className="w-full rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert">{launchError}</p><button className="secondary-button compact" onClick={() => void launch()}><Play size={14} />重新启动</button></>
-          : <span className="text-xs text-muted">{status === "idle" && autoLaunchAttemptedRef.current ? "应用已停止，点击启动 App 可重新运行。" : "正在启动应用…"}</span>}
+          : <span className="text-xs text-muted">{status === "idle" && (autoLaunchAttemptedRef.current || !autoLaunch) ? "应用已停止，点击启动 App 可重新运行。" : "正在启动应用…"}</span>}
     </div> : <div className="flex flex-col gap-3 p-4">
       {resourceError && <div className="rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert"><span className="font-medium">UI 资源读取失败：</span>{resourceError}</div>}
       {auditSummary}
