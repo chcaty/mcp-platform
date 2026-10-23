@@ -20,7 +20,7 @@ func (s *failingSnapshotStore) Load(context.Context) (*contracts.GatewaySnapshot
 }
 
 func TestLegacySnapshotRestoresRevision(t *testing.T) {
-	document := testRoutesDocument(nil)
+	document := CreateRoutesDocument(nil, contracts.ClaimMapping{}, nil, nil)
 	store := &failingSnapshotStore{snapshot: &contracts.GatewaySnapshot{
 		Revision: 7, Document: *document, ChecksumSHA256: contracts.RoutesChecksum(document),
 	}}
@@ -28,27 +28,14 @@ func TestLegacySnapshotRestoresRevision(t *testing.T) {
 	if err := control.Init(context.Background()); err != nil {
 		t.Fatalf("Init legacy snapshot: %v", err)
 	}
-	changed := testRoutesDocument(map[string]contracts.RouteServerEntry{
+	changed := CreateRoutesDocument(nil, contracts.ClaimMapping{}, map[string]contracts.RouteServerEntry{
 		"new": {DisplayName: "New", URL: "http://127.0.0.1:8080/mcp", Transport: "http", Expose: true},
-	})
+	}, nil)
 	if err := control.Publish(context.Background(), changed); err != nil {
 		t.Fatalf("Publish after restore: %v", err)
 	}
 	if current := control.Current(); current == nil || current.Revision != 8 {
 		t.Fatalf("revision after restore = %+v, want 8", current)
-	}
-}
-
-func testRoutesDocument(servers map[string]contracts.RouteServerEntry) *contracts.RoutesDocument {
-	if servers == nil {
-		servers = map[string]contracts.RouteServerEntry{}
-	}
-	return &contracts.RoutesDocument{
-		Version:      1,
-		GeneratedAt:  time.Now().UTC().Format(time.RFC3339),
-		Grants:       []contracts.AccessGrant{},
-		Servers:      servers,
-		Publications: map[string]contracts.RouteToolPublication{},
 	}
 }
 

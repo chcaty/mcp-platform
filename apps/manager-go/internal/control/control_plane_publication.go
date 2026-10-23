@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/toolpublication"
 )
@@ -123,7 +124,7 @@ func (p *ControlPlane) publishRoutes(ctx context.Context, wait bool) error {
 	for id, entry := range ConfigRoutes(config) {
 		servers[id] = entry
 	}
-	for id, entry := range DeploymentRoutes(deployments, p.options.AutoscalingDefaults) {
+	for id, entry := range gatewaycontrol.DeploymentRoutes(deployments, p.options.AutoscalingDefaults) {
 		servers[id] = entry
 	}
 
@@ -132,7 +133,7 @@ func (p *ControlPlane) publishRoutes(ctx context.Context, wait bool) error {
 		publications = p.options.Publications.ActiveRoutes()
 	}
 
-	document := CreateRoutesDocument(config.AccessGrants, config.ClaimMapping, servers, publications)
+	document := gatewaycontrol.CreateRoutesDocument(config.AccessGrants, config.ClaimMapping, servers, publications)
 	if err := p.options.Gateway.Publish(ctx, document); err != nil {
 		return err
 	}

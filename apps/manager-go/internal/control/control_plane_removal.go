@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 )
 
 // deploymentRemoval distinguishes runtime teardown from cleanup failure. A
@@ -39,7 +40,7 @@ func (p *ControlPlane) removeDeploymentAndServers(ctx context.Context, id string
 	result.Deployment = existing
 	serverIDs := []string{id}
 	if existing != nil {
-		serverIDs = append(serverIDs, DeploymentServerIDs(existing)...)
+		serverIDs = append(serverIDs, gatewaycontrol.DeploymentServerIDs(existing)...)
 	}
 	serverIDs = uniqueServerIDs(serverIDs)
 	if store := p.Config(); store != nil {

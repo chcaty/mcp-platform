@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/mcpclient"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 )
@@ -59,7 +60,7 @@ func (p *ControlPlane) reconcileCatalog(ctx context.Context) error {
 
 	for index := range deployments {
 		deployment := &deployments[index]
-		for _, id := range DeploymentServerIDs(deployment) {
+		for _, id := range gatewaycontrol.DeploymentServerIDs(deployment) {
 			if seen[id] {
 				continue
 			}
