@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import { Braces, Code2, Play } from "lucide-react";
 import { EmptyState } from "../../components/empty-state";
-import { SchemaArgumentsForm } from "../../components/schema-arguments-form";
+import { SchemaArgumentsForm } from "./schema-arguments-form";
 import { ToolPicker } from "./tool-picker";
 import { ToolResultViewer } from "./tool-result-viewer";
 import type { ServerSnapshot, Tool } from "../../model";

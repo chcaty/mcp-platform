@@ -1,7 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ConsoleSidebar } from "../src/components/console-sidebar";
+import { ConsoleSidebar } from "../src/app/navigation/console-sidebar";
 import type { PlatformMode } from "../src/model";
 
 const gitMode: PlatformMode = {

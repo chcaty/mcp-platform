@@ -1,6 +1,6 @@
 import { GitBranch, Search, Settings2 } from "lucide-react";
 import type { RepositoryView } from "../../model";
-import { cx } from "../common";
+import { cx } from "../../components/common";
 import { selectedSidebarItemClass, sidebarIconClass, sidebarItemClass, statusDotClass } from "./sidebar-presenters";
 
 export function RepositoriesSidebarSection({

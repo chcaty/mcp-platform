@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { KeyRound, Play, UserRoundSearch } from "lucide-react";
-import { FormDialog } from "./form-dialog";
+import { FormDialog } from "../../components/form-dialog";
 
 export function SimulatedUserDialog({ open, draft, identityError, onDraftChange, onClose, onClear, onSave, onTestCurrentUser }: {
   open: boolean;

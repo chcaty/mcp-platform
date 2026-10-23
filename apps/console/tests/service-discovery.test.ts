@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ServerSnapshot, ServiceCatalogEntry } from "../src/model";
-import { matchesServiceQuery, matchesServiceSource, serviceItems, serviceSourceOptions } from "../src/components/sidebar/service-discovery";
+import { matchesServiceQuery, matchesServiceSource, serviceItems, serviceSourceOptions } from "../src/app/navigation/service-discovery";
 
 describe("service discovery in the sidebar", () => {
   const catalog = [

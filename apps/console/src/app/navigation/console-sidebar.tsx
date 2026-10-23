@@ -1,9 +1,9 @@
 import { Activity, Boxes, GitBranch, LogOut, PanelLeftClose, PanelLeftOpen, Server, Settings, X } from "lucide-react";
-import type { PlatformMode, RepositoryView, ServerSnapshot, ServiceCatalogEntry } from "../model";
-import { cx } from "./common";
+import type { PlatformMode, RepositoryView, ServerSnapshot, ServiceCatalogEntry } from "../../model";
+import { cx } from "../../components/common";
 import { PlatformLogo } from "./platform-logo";
-import { RepositoriesSidebarSection } from "./sidebar/repositories-sidebar-section";
-import { ServicesSidebarSection } from "./sidebar/services-sidebar-section";
+import { RepositoriesSidebarSection } from "./repositories-sidebar-section";
+import { ServicesSidebarSection } from "./services-sidebar-section";
 
 export type ConsoleSection = "servers" | "publications" | "repositories" | "observability" | "settings";
 

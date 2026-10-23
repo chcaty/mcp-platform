@@ -11,7 +11,7 @@ import { initialArguments, schemaProperties } from "../../lib/schema";
 import { SelectBox } from "../../components/common";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { downloadName, hostContext, injectCsp, isToolCallableByApp, resourceMeta } from "./mcp-app-host";
-import { SchemaArgumentsForm } from "../../components/schema-arguments-form";
+import { SchemaArgumentsForm } from "../service-playground/schema-arguments-form";
 
 type AppEvent = { at: string; label: string; detail?: string };
 const APP_LAUNCH_TIMEOUT_MS = 60_000;

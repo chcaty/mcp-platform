@@ -1,7 +1,7 @@
 import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/react";
 import { cx } from "../components/common";
-import { clampSidebarWidth, DEFAULT_SIDEBAR_WIDTH, SidebarResizer } from "../components/sidebar/sidebar-resizer";
+import { clampSidebarWidth, DEFAULT_SIDEBAR_WIDTH, SidebarResizer } from "./navigation/sidebar-resizer";
 
 export function useConsoleLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
