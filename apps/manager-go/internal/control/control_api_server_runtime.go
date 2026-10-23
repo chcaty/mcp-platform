@@ -11,13 +11,14 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/serviceorigin"
 )
 
 // apiServerOriginView is the provenance body of GET /api/servers/:id/origin.
 type apiServerOriginView struct {
 	ID         string                   `json:"id"`
-	Origin     ServerOrigin             `json:"origin"`
-	Owners     []ServerOrigin           `json:"owners"`
+	Origin     serviceorigin.Origin     `json:"origin"`
+	Owners     []serviceorigin.Origin   `json:"owners"`
 	Running    bool                     `json:"running"`
 	Deployment *apiOriginDeploymentView `json:"deployment,omitempty"`
 }
@@ -69,11 +70,11 @@ func (api *ControlAPI) apiServerOrigin(w http.ResponseWriter, r *http.Request) {
 	if local := api.plane.LocalRuntime(); local != nil {
 		_, running := api.apiRunningStatus(id)
 		if local.Get(id) != nil {
-			apiWriteJSON(w, http.StatusOK, apiServerOriginView{ID: id, Origin: OriginSource, Owners: []ServerOrigin{OriginSource}, Running: running})
+			apiWriteJSON(w, http.StatusOK, apiServerOriginView{ID: id, Origin: serviceorigin.Source, Owners: []serviceorigin.Origin{serviceorigin.Source}, Running: running})
 			return
 		}
 		if _, ok := api.apiPlatformConfig().MCPServers[id]; ok {
-			apiWriteJSON(w, http.StatusOK, apiServerOriginView{ID: id, Origin: OriginConfig, Owners: []ServerOrigin{OriginConfig}, Running: running})
+			apiWriteJSON(w, http.StatusOK, apiServerOriginView{ID: id, Origin: serviceorigin.Config, Owners: []serviceorigin.Origin{serviceorigin.Config}, Running: running})
 			return
 		}
 		apiError(w, http.StatusNotFound, "Unknown MCP server")
@@ -84,11 +85,11 @@ func (api *ControlAPI) apiServerOrigin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var finder DeploymentFinder
+	var finder serviceorigin.DeploymentFinder
 	if deployments := api.plane.Deployments(); deployments != nil {
 		finder = deployments
 	}
-	provenance := ResolveServerProvenance(ctx, finder, id, api.apiRegisteredServer(id), nil)
+	provenance := serviceorigin.Resolve(ctx, finder, id, api.apiRegisteredServer(id), nil)
 	view := apiServerOriginView{
 		ID:      id,
 		Origin:  provenance.Origin,
@@ -132,7 +133,7 @@ type apiRuntimeLogDeploymentView struct {
 type apiRuntimeLogView struct {
 	Available  bool                         `json:"available"`
 	Reason     string                       `json:"reason,omitempty"`
-	Origin     ServerOrigin                 `json:"origin"`
+	Origin     serviceorigin.Origin         `json:"origin"`
 	Deployment *apiRuntimeLogDeploymentView `json:"deployment,omitempty"`
 	Lines      []string                     `json:"lines"`
 	Missing    *bool                        `json:"missing,omitempty"`
@@ -147,15 +148,15 @@ func (api *ControlAPI) apiServerRuntimeLog(w http.ResponseWriter, r *http.Reques
 	}
 	ctx := r.Context()
 	id := r.PathValue("id")
-	var finder DeploymentFinder
+	var finder serviceorigin.DeploymentFinder
 	if deployments := api.plane.Deployments(); deployments != nil {
 		finder = deployments
 	}
-	provenance := ResolveServerProvenance(ctx, finder, id, api.apiRegisteredServer(id), nil)
+	provenance := serviceorigin.Resolve(ctx, finder, id, api.apiRegisteredServer(id), nil)
 	deployment := provenance.Deployment
 	if deployment == nil {
 		reason := "not-managed"
-		if provenance.Origin == OriginSource {
+		if provenance.Origin == serviceorigin.Source {
 			reason = "local-process"
 		}
 		apiWriteJSON(w, http.StatusOK, apiRuntimeLogView{
@@ -348,9 +349,9 @@ func apiLocalRuntimeConfigView(source catalog.DiscoveredSource, overrides contra
 }
 
 // apiNonNilOrigins returns a JSON array (never null) for an origin slice.
-func apiNonNilOrigins(values []ServerOrigin) []ServerOrigin {
+func apiNonNilOrigins(values []serviceorigin.Origin) []serviceorigin.Origin {
 	if values == nil {
-		return []ServerOrigin{}
+		return []serviceorigin.Origin{}
 	}
 	return values
 }

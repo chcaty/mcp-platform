@@ -68,6 +68,7 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - `control_plane_catalog.go`：多来源服务目录协调、期望/观察状态及能力摘要；本地来源在一次协调中只读取一次配置快照。
 - `internal/localsources/host.go` 负责本地来源发现、环境覆盖和监督器协调；`publication.go` 统一渐进就绪与最终同步的发布步骤，只对配置变化的本地服务重连。新发现的服务在准备进程前进入目录，显示为“启动中”。`control` 通过 `localsources.Host` 接入本地托管，托管包不依赖控制包；控制包中的本地托管集成测试按发布可见性和来源协调分文件。
 - `internal/gatewaycontrol/routes.go` 将部署投影为 Gateway 路由并组装发布文档；`publisher.go` 管理快照、修订号和订阅通知，按路由内容而非协调次数生成修订号；`pg_store.go` 提供 PostgreSQL 持久化。`control` 汇总各来源并调用发布器，Gateway 控制包不反向依赖控制平面。路由投影测试与发布器测试同包维护。
+- `internal/serviceorigin/origin.go` 统一判断服务 ID 由部署、平台配置或本地来源持有，以及部署是否仍在运行；HTTP 来源和日志接口只消费判定结果。部署端点注册与过期端点清理仍在 `control/deployment_registry.go`，来源判定测试随实现独立维护。
 - `internal/sshkeys/ssh_key_store.go`：SSH 密钥存储配置、路径及仓库 ID 校验；`ssh_key_platform.go`、`ssh_key_repositories.go` 管理平台密钥与仓库部署密钥。
 - `internal/sshkeys/ssh_key_persistence.go`、`ssh_key_files.go`：数据库权威存储与文件镜像、OpenSSH 格式生成/旧格式迁移及文件权限处理。
 - `internal/control/control_api_servers.go`：服务列表、注册/更新/删除及 Console 视图。
