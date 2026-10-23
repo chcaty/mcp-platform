@@ -24,7 +24,7 @@ func TestLocalSourceHostDropsRegistrationsOfRemovedSources(t *testing.T) {
 
 	harness := newLocalSourceHarness(t, root)
 	harness.host = localsources.New(localsources.Options{
-		Directory: root, Provider: harness.provider, Registry: harness.registry, Config: harness.config,
+		Directory: root, Supervisor: harness.provider, Registry: harness.registry, Config: harness.config,
 	})
 	harness.reconcile(t, ctx)
 	if registered := harness.registry.registered(); len(registered) != 2 {
@@ -60,7 +60,7 @@ func TestLocalSourceHostLeavesConfiguredServicesAlone(t *testing.T) {
 		t.Fatalf("SetServer: %v", err)
 	}
 	harness.host = localsources.New(localsources.Options{
-		Directory: root, Provider: harness.provider, Registry: harness.registry, Config: harness.config,
+		Directory: root, Supervisor: harness.provider, Registry: harness.registry, Config: harness.config,
 	})
 	harness.reconcile(t, ctx)
 	if registered := harness.registry.registered(); len(registered) != 0 {
@@ -96,7 +96,7 @@ func TestLocalSourceHostAppliesConsoleOverrides(t *testing.T) {
 		t.Fatalf("Set: %v", err)
 	}
 	harness.host = localsources.New(localsources.Options{
-		Directory: root, Provider: harness.provider, Config: harness.config, Overrides: harness.overrides,
+		Directory: root, Supervisor: harness.provider, Config: harness.config, Overrides: harness.overrides,
 	})
 
 	harness.reconcile(t, ctx)
@@ -129,7 +129,7 @@ func TestLocalSourceHostKeepsThePlatformConfigurationAuthoritative(t *testing.T)
 		t.Fatalf("SetServer: %v", err)
 	}
 	harness.host = localsources.New(localsources.Options{
-		Directory: root, Provider: harness.provider, Config: harness.config,
+		Directory: root, Supervisor: harness.provider, Config: harness.config,
 	})
 
 	// The route merge is asserted through ConfigRoutes here: the host must not
@@ -155,7 +155,7 @@ func TestLocalSourceHostReportsDiscoveryAndSupervisorFailures(t *testing.T) {
 	harness := newLocalSourceHarness(t, root)
 	harness.provider.fail = errors.New("supervisor is unavailable")
 	harness.host = localsources.New(localsources.Options{
-		Directory: root, Provider: harness.provider, Config: harness.config,
+		Directory: root, Supervisor: harness.provider, Config: harness.config,
 	})
 	if _, err := harness.host.Reconcile(ctx); err == nil {
 		t.Fatal("a supervisor failure must be reported")
@@ -196,7 +196,7 @@ func TestLocalSourceHostKeepsAServiceFailureIsolated(t *testing.T) {
 	harness := newLocalSourceHarness(t, root)
 	harness.provider.errors["alpha"] = errors.New("alpha failed to start")
 	harness.host = localsources.New(localsources.Options{
-		Directory: root, Provider: harness.provider, Config: harness.config,
+		Directory: root, Supervisor: harness.provider, Config: harness.config,
 	})
 	configs := harness.reconcile(t, ctx)
 	if len(configs) != 2 {
@@ -219,7 +219,7 @@ func TestLocalSourceHostRetriesFailedPublicationAndRemoval(t *testing.T) {
 	publishErr := errors.New("gateway unavailable")
 	publishAttempts := 0
 	harness.host = localsources.New(localsources.Options{
-		Directory: root, Provider: harness.provider, Registry: harness.registry,
+		Directory: root, Supervisor: harness.provider, Registry: harness.registry,
 		Publish: func(context.Context) error {
 			publishAttempts++
 			if publishAttempts == 1 {
@@ -268,7 +268,7 @@ func TestLocalSourceHostReloadsOnlyChangedLocalRegistration(t *testing.T) {
 	writeLocalSource(t, root, "weather", manifest)
 	harness := newLocalSourceHarness(t, root)
 	harness.host = localsources.New(localsources.Options{
-		Directory: root, Provider: harness.provider, Registry: harness.registry, Config: harness.config,
+		Directory: root, Supervisor: harness.provider, Registry: harness.registry, Config: harness.config,
 	})
 	harness.reconcile(t, ctx)
 	harness.reconcile(t, ctx)

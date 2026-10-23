@@ -314,7 +314,7 @@ func TestReconcileCatalogIncludesLocalSources(t *testing.T) {
 	writeLocalSource(t, root, "weather", "id: weather\nruntime:\n  port: 8080\ndevelopment:\n  startCommand:\n    - run\n")
 	harness := newLocalSourceHarness(t, root)
 	harness.host = localsources.New(localsources.Options{
-		Directory: root, Provider: harness.provider, Config: harness.config,
+		Directory: root, Supervisor: harness.provider, Config: harness.config,
 	})
 	if _, err := harness.host.Reconcile(ctx); err != nil {
 		t.Fatalf("Reconcile: %v", err)

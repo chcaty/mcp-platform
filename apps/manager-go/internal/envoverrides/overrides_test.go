@@ -1,4 +1,4 @@
-package runtime
+package envoverrides
 
 import (
 	"fmt"
@@ -8,9 +8,9 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-func TestNormalizeEnvOverrides(t *testing.T) {
+func TestNormalize(t *testing.T) {
 	t.Run("literal secret and remove", func(t *testing.T) {
-		overrides, message := NormalizeEnvOverrides(map[string]any{
+		overrides, message := Normalize(map[string]any{
 			"LITERAL": map[string]any{"kind": "literal", "value": "value"},
 			"SECRET":  map[string]any{"kind": "secret", "secretRef": "  env:TOKEN  "},
 			"REMOVED": map[string]any{"kind": "remove"},
@@ -33,7 +33,7 @@ func TestNormalizeEnvOverrides(t *testing.T) {
 	})
 
 	t.Run("typed overrides are accepted", func(t *testing.T) {
-		overrides, message := NormalizeEnvOverrides(contracts.DeploymentEnvOverrides{
+		overrides, message := Normalize(contracts.DeploymentEnvOverrides{
 			"FOO": {Kind: "literal", Value: "bar"},
 			"BAZ": {Kind: "secret", SecretRef: "env:BAZ"},
 		})
@@ -43,7 +43,7 @@ func TestNormalizeEnvOverrides(t *testing.T) {
 	})
 
 	t.Run("an omitted field is no overrides", func(t *testing.T) {
-		overrides, message := NormalizeEnvOverridesField(nil, true)
+		overrides, message := NormalizeField(nil, true)
 		if overrides != nil || message != "" {
 			t.Fatalf("overrides = %#v, message = %q", overrides, message)
 		}
@@ -52,43 +52,43 @@ func TestNormalizeEnvOverrides(t *testing.T) {
 	t.Run("an explicit null is rejected", func(t *testing.T) {
 		// Only `undefined` means "no overrides" in the TypeScript normaliser; a
 		// null body is a client error, and a Go map reports both as a nil value.
-		if _, message := NormalizeEnvOverridesField(nil, false); message != "envOverrides must be an object" {
+		if _, message := NormalizeField(nil, false); message != "envOverrides must be an object" {
 			t.Fatalf("message = %q, want the null rejection", message)
 		}
-		if _, message := NormalizeEnvOverrides(nil); message != "envOverrides must be an object" {
+		if _, message := Normalize(nil); message != "envOverrides must be an object" {
 			t.Fatalf("message = %q, want the null rejection", message)
 		}
 	})
 
 	t.Run("non object is rejected", func(t *testing.T) {
-		if _, message := NormalizeEnvOverrides([]any{"FOO"}); message != "envOverrides must be an object" {
+		if _, message := Normalize([]any{"FOO"}); message != "envOverrides must be an object" {
 			t.Fatalf("message = %q", message)
 		}
 	})
 
 	t.Run("bad name is rejected", func(t *testing.T) {
-		_, message := NormalizeEnvOverrides(map[string]any{"1BAD": map[string]any{"kind": "remove"}})
+		_, message := Normalize(map[string]any{"1BAD": map[string]any{"kind": "remove"}})
 		if message != "Invalid environment variable name \"1BAD\"" {
 			t.Fatalf("message = %q", message)
 		}
 	})
 
 	t.Run("invalid override is rejected", func(t *testing.T) {
-		_, message := NormalizeEnvOverrides(map[string]any{"FOO": "not-an-override"})
+		_, message := Normalize(map[string]any{"FOO": "not-an-override"})
 		if message != "Invalid override for environment variable \"FOO\"" {
 			t.Fatalf("message = %q", message)
 		}
 	})
 
 	t.Run("oversized literal is rejected", func(t *testing.T) {
-		_, message := NormalizeEnvOverrides(map[string]any{
+		_, message := Normalize(map[string]any{
 			"BIG": map[string]any{"kind": "literal", "value": strings.Repeat("x", maxEnvOverrideLiteralBytes+1)},
 		})
 		if message != "Environment variable \"BIG\" is too large" {
 			t.Fatalf("message = %q", message)
 		}
 		// The boundary value is accepted.
-		overrides, message := NormalizeEnvOverrides(map[string]any{
+		overrides, message := Normalize(map[string]any{
 			"BIG": map[string]any{"kind": "literal", "value": strings.Repeat("x", maxEnvOverrideLiteralBytes)},
 		})
 		if message != "" || len(overrides) != 1 {
@@ -101,7 +101,7 @@ func TestNormalizeEnvOverrides(t *testing.T) {
 		for index := 0; index <= maxEnvOverrideVariables; index++ {
 			many[fmt.Sprintf("VAR_%d", index)] = map[string]any{"kind": "remove"}
 		}
-		_, message := NormalizeEnvOverrides(many)
+		_, message := Normalize(many)
 		if message != "envOverrides cannot contain more than 128 variables" {
 			t.Fatalf("message = %q", message)
 		}
@@ -110,17 +110,17 @@ func TestNormalizeEnvOverrides(t *testing.T) {
 		for index := 0; index < maxEnvOverrideVariables; index++ {
 			exact[fmt.Sprintf("VAR_%d", index)] = map[string]any{"kind": "remove"}
 		}
-		overrides, message := NormalizeEnvOverrides(exact)
+		overrides, message := Normalize(exact)
 		if message != "" || len(overrides) != maxEnvOverrideVariables {
 			t.Fatalf("128 variables rejected: message = %q, len = %d", message, len(overrides))
 		}
 	})
 }
 
-func TestApplyEnvironmentOverrides(t *testing.T) {
+func TestApply(t *testing.T) {
 	t.Setenv("DM_TEST_SECRET", "s3cr3t")
 
-	result, err := ApplyEnvironmentOverrides(
+	result, err := Apply(
 		map[string]string{"KEEP": "1", "DROP": "2", "CHANGE": "old"},
 		contracts.DeploymentEnvOverrides{
 			"KEEP":   {Kind: "literal", Value: "kept"},
@@ -130,7 +130,7 @@ func TestApplyEnvironmentOverrides(t *testing.T) {
 		},
 	)
 	if err != nil {
-		t.Fatalf("ApplyEnvironmentOverrides() error = %v", err)
+		t.Fatalf("Apply() error = %v", err)
 	}
 	if result["KEEP"] != "kept" {
 		t.Errorf("KEEP = %q, want kept", result["KEEP"])
@@ -145,7 +145,7 @@ func TestApplyEnvironmentOverrides(t *testing.T) {
 		t.Errorf("ADD = %q, want added", result["ADD"])
 	}
 
-	if _, err := ApplyEnvironmentOverrides(nil, contracts.DeploymentEnvOverrides{
+	if _, err := Apply(nil, contracts.DeploymentEnvOverrides{
 		"X": {Kind: "secret", SecretRef: "env:DM_TEST_MISSING_SECRET"},
 	}); err == nil {
 		t.Fatal("expected an error for an unavailable secret")

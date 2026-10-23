@@ -5,10 +5,10 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/envoverrides"
 	mcpmanifest "github.com/mcp-platform/manager/internal/manifest"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
-	"github.com/mcp-platform/manager/internal/runtime"
 )
 
 // --- Pipelines ------------------------------------------------------------
@@ -98,7 +98,7 @@ func (api *ControlAPI) apiPipelines(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rawOverrides, overridesPresent := object["envOverrides"]
-	envOverrides, envError := runtime.NormalizeEnvOverridesField(rawOverrides, !overridesPresent)
+	envOverrides, envError := envoverrides.NormalizeField(rawOverrides, !overridesPresent)
 	if envError != "" {
 		apiError(w, http.StatusBadRequest, envError)
 		return

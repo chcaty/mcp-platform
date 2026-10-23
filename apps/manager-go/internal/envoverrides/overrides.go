@@ -1,4 +1,6 @@
-package runtime
+// Package envoverrides validates service environment overrides and resolves
+// secret references when preparing a process for launch.
+package envoverrides
 
 import (
 	"reflect"
@@ -28,24 +30,24 @@ type envOverrideEntry struct {
 	value any
 }
 
-// NormalizeEnvOverrides validates a raw envOverrides value. It returns the
+// Normalize validates a raw envOverrides value. It returns the
 // normalised map and an error message ("" when valid).
 //
 // Callers that already know the field was omitted should use
-// NormalizeEnvOverridesField instead: `nil` here is rejected, because a Go
+// NormalizeField instead: `nil` here is rejected, because a Go
 // `map[string]any` cannot tell "the key is missing" from "the key is null".
-func NormalizeEnvOverrides(value any) (contracts.DeploymentEnvOverrides, string) {
-	return NormalizeEnvOverridesField(value, false)
+func Normalize(value any) (contracts.DeploymentEnvOverrides, string) {
+	return NormalizeField(value, false)
 }
 
-// NormalizeEnvOverridesField validates a raw envOverrides value, with `absent`
+// NormalizeField validates a raw envOverrides value, with `absent`
 // telling an omitted field apart from an explicit `null`.
 //
 // The distinction matters: the TypeScript normaliser treats only `undefined` as
 // "no overrides" and rejects `null` with "envOverrides must be an object". A Go
 // `map[string]any` reports both as a nil value, so the caller has to say which
 // one it saw.
-func NormalizeEnvOverridesField(value any, absent bool) (contracts.DeploymentEnvOverrides, string) {
+func NormalizeField(value any, absent bool) (contracts.DeploymentEnvOverrides, string) {
 	if absent {
 		return nil, ""
 	}
@@ -79,10 +81,10 @@ func NormalizeEnvOverridesField(value any, absent bool) (contracts.DeploymentEnv
 	return result, ""
 }
 
-// ApplyEnvironmentOverrides resolves secret references at the last possible
+// Apply resolves secret references at the last possible
 // moment; persisted state only ever contains references. Mirrors
 // applyEnvironmentOverrides.
-func ApplyEnvironmentOverrides(
+func Apply(
 	base map[string]string,
 	overrides contracts.DeploymentEnvOverrides,
 ) (map[string]string, error) {

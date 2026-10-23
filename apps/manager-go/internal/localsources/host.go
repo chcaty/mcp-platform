@@ -11,18 +11,18 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/envoverrides"
 	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/platform"
-	"github.com/mcp-platform/manager/internal/runtime"
 )
 
-// Provider is the supervisor a source host drives.
+// Supervisor reconciles locally hosted MCP processes for a source host.
 //
 // It is an interface so the host's own bookkeeping (which services are
 // registered, when the registry is synchronized, what the Console can read) is
 // testable without spawning processes.
-type Provider interface {
+type Supervisor interface {
 	Reconcile(ctx context.Context, sources []localmcp.Source) ([]localmcp.Source, error)
 	ReconcileError(serviceID string) error
 }
@@ -40,8 +40,8 @@ type Registry interface {
 type Options struct {
 	// Directory is the sources root (MCP_SOURCES_DIR).
 	Directory string
-	// Provider supervises the discovered services.
-	Provider Provider
+	// Supervisor reconciles the processes for discovered services.
+	Supervisor Supervisor
 	// Registry is the Manager's own runtime registry: it is what makes a local
 	// service appear in /api/servers and what the Console's status view reads.
 	Registry Registry
@@ -68,15 +68,15 @@ type Options struct {
 // it nothing in the Manager ever started a local service, and `/api/capabilities`
 // promised a supervisor that did not exist.
 type Host struct {
-	directory string
-	provider  Provider
-	registry  Registry
-	config    *database.ConfigStore
-	overrides *localmcp.ConfigStore
-	publishMu sync.RWMutex
-	publish   func(ctx context.Context) error
-	refresh   func() error
-	onSynced  func(map[string]catalog.DiscoveredSource, map[string]contracts.McpServerConfig)
+	directory  string
+	supervisor Supervisor
+	registry   Registry
+	config     *database.ConfigStore
+	overrides  *localmcp.ConfigStore
+	publishMu  sync.RWMutex
+	publish    func(ctx context.Context) error
+	refresh    func() error
+	onSynced   func(map[string]catalog.DiscoveredSource, map[string]contracts.McpServerConfig)
 
 	mu sync.RWMutex
 	// sources is the last discovered set, and configs the last reconciled ones.
@@ -100,7 +100,7 @@ type Host struct {
 func New(options Options) *Host {
 	return &Host{
 		directory:   strings.TrimSpace(options.Directory),
-		provider:    options.Provider,
+		supervisor:  options.Supervisor,
 		registry:    options.Registry,
 		config:      options.Config,
 		overrides:   options.Overrides,
@@ -134,7 +134,7 @@ func (h *Host) Directory() string { return h.directory }
 
 // Stop shuts every supervised service down.
 func (h *Host) Stop(ctx context.Context) {
-	if stopper, ok := h.provider.(interface{ StopAll(context.Context) error }); ok {
+	if stopper, ok := h.supervisor.(interface{ StopAll(context.Context) error }); ok {
 		if err := stopper.StopAll(ctx); err != nil {
 			slog.Warn("[source-discovery] stopping local services failed", "error", err)
 		}
@@ -187,10 +187,10 @@ func (h *Host) ServiceError(serviceID string) error {
 	if local != nil {
 		return local
 	}
-	if h.provider == nil {
+	if h.supervisor == nil {
 		return nil
 	}
-	return h.provider.ReconcileError(serviceID)
+	return h.supervisor.ReconcileError(serviceID)
 }
 
 // Reconcile discovers the sources, brings the supervised set in line with them
@@ -200,7 +200,7 @@ func (h *Host) ServiceError(serviceID string) error {
 // (startup recovery or the watcher) retries, and the previously registered
 // services keep serving in the meantime.
 func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerConfig, error) {
-	if h.provider == nil {
+	if h.supervisor == nil {
 		return nil, fmt.Errorf("local source hosting has no supervisor configured")
 	}
 	h.reconcileMu.Lock()
@@ -235,7 +235,7 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 				// the child is spawned, exactly like the Node supervisor. A
 				// failure leaves the manifest environment in place (so a running
 				// service keeps running) and is reported against the service.
-				resolved, err := runtime.ApplyEnvironmentOverrides(spec.Env, *overrides)
+				resolved, err := envoverrides.Apply(spec.Env, *overrides)
 				if err != nil {
 					nextErrors[source.ID] = err
 					slog.Error("[source-discovery] environment overrides could not be applied",
@@ -275,7 +275,7 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 	// receives the complete desired set, so the supervisor can stop removed MCPs
 	// without treating an unstarted sibling as removed.
 	var active []localmcp.Source
-	if progressive, ok := h.provider.(interface {
+	if progressive, ok := h.supervisor.(interface {
 		ReconcileWithProgress(context.Context, []localmcp.Source, func(localmcp.Source)) ([]localmcp.Source, error)
 	}); ok {
 		active, err = progressive.ReconcileWithProgress(ctx, desired, func(source localmcp.Source) {
@@ -296,7 +296,7 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 			}
 		})
 	} else {
-		active, err = h.provider.Reconcile(ctx, desired)
+		active, err = h.supervisor.Reconcile(ctx, desired)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("reconciling local sources: %w", err)

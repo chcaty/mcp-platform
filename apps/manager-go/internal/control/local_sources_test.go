@@ -73,7 +73,7 @@ func TestLocalSourceHostPublishesEachReadyService(t *testing.T) {
 	release := func() { releaseOnce.Do(func() { close(provider.release) }) }
 	defer release()
 	registry := &fakeSourceRegistry{reloads: map[string]contracts.McpServerConfig{}}
-	host := localsources.New(localsources.Options{Directory: root, Provider: provider, Registry: registry})
+	host := localsources.New(localsources.Options{Directory: root, Supervisor: provider, Registry: registry})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan error, 1)
@@ -119,7 +119,7 @@ func TestLocalSourceHostExposesDiscoveredSourceWhileStarting(t *testing.T) {
 	root := t.TempDir()
 	writeLocalSource(t, root, "weather", "id: weather\nruntime:\n  port: 8080\ndevelopment:\n  startCommand: [run]\n")
 	provider := &blockingLocalProvider{entered: make(chan struct{}), release: make(chan struct{})}
-	host := localsources.New(localsources.Options{Directory: root, Provider: provider})
+	host := localsources.New(localsources.Options{Directory: root, Supervisor: provider})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	serviceCatalog := servicecatalog.New(database.NewFileDocStore(
@@ -307,7 +307,7 @@ func TestLocalSourceHostPublishesDiscoveredServices(t *testing.T) {
 	harness := newLocalSourceHarness(t, root)
 	harness.host = localsources.New(localsources.Options{
 		Directory:      root,
-		Provider:       harness.provider,
+		Supervisor:     harness.provider,
 		Registry:       harness.registry,
 		Config:         harness.config,
 		Overrides:      harness.overrides,

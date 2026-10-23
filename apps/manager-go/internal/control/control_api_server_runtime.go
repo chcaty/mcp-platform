@@ -10,7 +10,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/catalog"
-	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/envoverrides"
 	"github.com/mcp-platform/manager/internal/serviceorigin"
 )
 
@@ -255,7 +255,7 @@ func (api *ControlAPI) apiServerLocalRuntimeConfig(w http.ResponseWriter, r *htt
 		value, present := object["envOverrides"]
 		raw, absent = value, !present
 	}
-	overrides, message := runtime.NormalizeEnvOverridesField(raw, absent)
+	overrides, message := envoverrides.NormalizeField(raw, absent)
 	if message != "" {
 		apiError(w, http.StatusBadRequest, message)
 		return

@@ -451,10 +451,10 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 			t.Fatalf("write the manifest: %v", err)
 		}
 		localSources = localsources.New(localsources.Options{
-			Directory: sourcesRoot,
-			Provider:  &localProviderStub{errors: map[string]error{}},
-			Registry:  registry,
-			Overrides: localRuntime,
+			Directory:  sourcesRoot,
+			Supervisor: &localProviderStub{errors: map[string]error{}},
+			Registry:   registry,
+			Overrides:  localRuntime,
 		})
 		if _, err := localSources.Reconcile(context.Background()); err != nil {
 			t.Fatalf("reconcile local sources: %v", err)

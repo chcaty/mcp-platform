@@ -140,13 +140,13 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	// deployment leaves it nil and the plane tolerates that.
 	var localSources *localsources.Host
 	if hosting.LocalSourcesEnabled {
-		provider := localmcp.NewSupervisor(localmcp.Options{
+		supervisor := localmcp.NewSupervisor(localmcp.Options{
 			Root:         filepath.Join(config.DataDir, "local-processes"),
 			StartTimeout: config.LocalProcessStartTimeout,
 		})
 		localSources = localsources.New(localsources.Options{
 			Directory:      config.McpSourcesDir,
-			Provider:       provider,
+			Supervisor:     supervisor,
 			Registry:       registry,
 			Config:         state.ConfigStore,
 			Overrides:      localRuntime,
