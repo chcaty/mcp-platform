@@ -20,6 +20,7 @@ import (
 type PipelineBuilds interface {
 	// Trigger queues a build and returns the queued job.
 	Trigger(ctx context.Context, repoID, mcpID, ref string) (*contracts.BuildJob, error)
+	TriggerWithPreset(ctx context.Context, repoID, mcpID, ref, preset string) (*contracts.BuildJob, error)
 	// Job returns one build job, or nil when it is unknown.
 	Job(ctx context.Context, id string) (*contracts.BuildJob, error)
 	// Retry starts a fresh job for a failed/canceled one.
@@ -110,6 +111,8 @@ type TriggerOptions struct {
 	McpID string
 	// Ref pins a pipeline to the source commit the operator reviewed.
 	Ref string
+	// PipIndexPreset overrides the dependency source for this pipeline's build.
+	PipIndexPreset string
 	// DeployID is the optional instance id for the deployment (defaults to
 	// McpID).
 	DeployID string

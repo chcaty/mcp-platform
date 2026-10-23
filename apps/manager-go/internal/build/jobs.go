@@ -42,6 +42,16 @@ func (m *Manager) Job(ctx context.Context, id string) (*contracts.BuildJob, erro
 // repository's configured ref. It returns the queued job; execution continues
 // in the background.
 func (m *Manager) Trigger(ctx context.Context, repoID, mcpID, ref string) (*contracts.BuildJob, error) {
+	return m.TriggerWithPreset(ctx, repoID, mcpID, ref, "")
+}
+
+// TriggerWithPreset queues a build with an optional server-approved PyPI source.
+func (m *Manager) TriggerWithPreset(ctx context.Context, repoID, mcpID, ref, preset string) (*contracts.BuildJob, error) {
+	if preset != "" {
+		if _, ok := contracts.PipIndexPresetURL(preset); !ok {
+			return nil, fmt.Errorf("unknown PyPI source %q", preset)
+		}
+	}
 	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
@@ -50,12 +60,13 @@ func (m *Manager) Trigger(ctx context.Context, repoID, mcpID, ref string) (*cont
 	// `commit`; resolving the repository's configured ref here made the POST
 	// response differ from the Node Manager's for no consumer's benefit.
 	job := contracts.BuildJob{
-		ID:        uuid.NewString(),
-		RepoID:    repoID,
-		McpID:     mcpID,
-		Ref:       strings.TrimSpace(ref),
-		Phase:     contracts.BuildQueued,
-		CreatedAt: nowISO(),
+		ID:             uuid.NewString(),
+		RepoID:         repoID,
+		McpID:          mcpID,
+		Ref:            strings.TrimSpace(ref),
+		PipIndexPreset: preset,
+		Phase:          contracts.BuildQueued,
+		CreatedAt:      nowISO(),
 	}
 	if _, err := m.mutateJob(ctx, job.ID, func(*contracts.BuildJob) (*contracts.BuildJob, error) {
 		return &job, nil
@@ -77,7 +88,7 @@ func (m *Manager) Retry(ctx context.Context, id string) (*contracts.BuildJob, er
 	if job == nil || (job.Phase != contracts.BuildFailed && job.Phase != contracts.BuildCanceled) {
 		return nil, nil
 	}
-	return m.Trigger(ctx, job.RepoID, job.McpID, job.Ref)
+	return m.TriggerWithPreset(ctx, job.RepoID, job.McpID, job.Ref, job.PipIndexPreset)
 }
 
 // Status probes the configured builder. It never panics: a missing executor is

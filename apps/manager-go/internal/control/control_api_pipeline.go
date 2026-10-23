@@ -65,6 +65,11 @@ func (api *ControlAPI) apiPipelines(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	preset, ok := apiPipIndexPreset(object)
+	if !ok {
+		apiError(w, http.StatusBadRequest, "pipIndexPreset must be a supported PyPI source")
+		return
+	}
 	deployID := ""
 	if value, isString := apiStringField(object, "id"); isString && strings.TrimSpace(value) != "" {
 		deployID = strings.TrimSpace(value)
@@ -107,13 +112,14 @@ func (api *ControlAPI) apiPipelines(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pipeline, err := manager.Trigger(ctx, pipeline.TriggerOptions{
-		RepoID:       repoID,
-		McpID:        mcpID,
-		Ref:          ref,
-		DeployID:     deployID,
-		Resources:    resources,
-		EnvOverrides: envOverrides,
-		VolumeSizes:  volumeSizes,
+		RepoID:         repoID,
+		McpID:          mcpID,
+		Ref:            ref,
+		PipIndexPreset: preset,
+		DeployID:       deployID,
+		Resources:      resources,
+		EnvOverrides:   envOverrides,
+		VolumeSizes:    volumeSizes,
 	})
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())

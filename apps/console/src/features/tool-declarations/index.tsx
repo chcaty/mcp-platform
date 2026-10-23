@@ -4,6 +4,7 @@ import { Check, CircleAlert, Code2, Info, Search, SlidersHorizontal } from "luci
 import type { DeclarationStatus, ToolDeclarationAudit, ToolDeclarationReport } from "../../tool-declaration-audit";
 import { EmptyState } from "../../components/empty-state";
 import { MetricStrip } from "../../components/metric-strip";
+import { FormDialog } from "../../components/form-dialog";
 import { SectionHeading } from "../../components/section-heading";
 
 type Filter = "all" | DeclarationStatus;
@@ -22,7 +23,7 @@ const STATUS_STYLE: Record<DeclarationStatus, string> = {
   complete: "text-success",
 };
 
-function ToolAuditCard({ audit }: { audit: ToolDeclarationAudit }) {
+function ToolAuditCard({ audit, onViewDeclaration }: { audit: ToolDeclarationAudit; onViewDeclaration: () => void }) {
   const { tool } = audit;
   const statusColor = STATUS_STYLE[audit.status];
   return <article className="panel min-w-0">
@@ -53,12 +54,14 @@ function ToolAuditCard({ audit }: { audit: ToolDeclarationAudit }) {
         </li>;
       })}
     </ul>}
+    <div className="mt-3 border-t border-border-subtle pt-3 pl-9"><button type="button" className="secondary-button compact" onClick={onViewDeclaration}><Code2 aria-hidden="true" size={14} />查看完整声明</button></div>
   </article>;
 }
 
 export function ToolDeclarationsView({ report, serviceCheck }: { report: ToolDeclarationReport; serviceCheck?: ReactNode }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+  const [selectedAudit, setSelectedAudit] = useState<ToolDeclarationAudit>();
   const selectedFilterIndex = Math.max(0, FILTERS.findIndex((entry) => entry.id === filter));
   const filtered = useMemo(() => {
     const keyword = query.trim().toLowerCase();
@@ -67,6 +70,7 @@ export function ToolDeclarationsView({ report, serviceCheck }: { report: ToolDec
       return !keyword || `${entry.tool.name} ${entry.tool.title ?? ""} ${entry.tool.description ?? ""}`.toLowerCase().includes(keyword);
     });
   }, [filter, query, report.tools]);
+  const activeAudit = selectedAudit && report.tools.includes(selectedAudit) ? selectedAudit : undefined;
 
   if (!report.total) return <div className="flex w-full flex-col gap-4 pb-8">{serviceCheck}<section className="panel"><SectionHeading eyebrow="MCP 工具声明" title="能力完整性检查" className="mb-4" /><EmptyState icon={Code2} title="没有可检查的工具" text="服务提供工具后，可在这里查看声明完整性。" /></section></div>;
 
@@ -102,8 +106,12 @@ export function ToolDeclarationsView({ report, serviceCheck }: { report: ToolDec
     {(report.errorCount > 0 || report.warningCount > 0) && <div className={`flex items-start gap-2 text-[13px] ${callout.style}`} role="status">{callout.icon}<div><strong className="font-medium">{callout.title}</strong><p className="mt-0.5 text-xs leading-[18px] text-copy">{callout.text}</p></div></div>}
 
     <div className="flex flex-col gap-3">
-      {filtered.map((entry, index) => <ToolAuditCard key={`${entry.tool.name}-${index}`} audit={entry} />)}
+      {filtered.map((entry, index) => <ToolAuditCard key={`${entry.tool.name}-${index}`} audit={entry} onViewDeclaration={() => setSelectedAudit(entry)} />)}
       {!filtered.length && <EmptyState icon={Search} title="没有符合条件的工具" text="试试其他筛选条件或搜索词。" />}
     </div>
+    <FormDialog open={Boolean(activeAudit)} onClose={() => setSelectedAudit(undefined)} icon={Code2} title="工具声明" description={activeAudit?.tool.name ?? ""} closeLabel="关闭工具声明" panelClassName="max-w-[720px]" footer={<button type="button" className="secondary-button" onClick={() => setSelectedAudit(undefined)}>关闭</button>}>
+      <p className="mb-3 text-xs leading-5 text-muted">平台同步到的工具声明，包括说明、输入与输出 Schema、行为注解及元数据。</p>
+      <pre className="m-0 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-ui border border-border-subtle bg-surface-subtle p-4 font-mono text-xs leading-5 text-copy">{activeAudit ? JSON.stringify(activeAudit.tool, null, 2) : ""}</pre>
+    </FormDialog>
   </div>;
 }

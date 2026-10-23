@@ -86,7 +86,12 @@ func (api *ControlAPI) apiBuilds(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	job, err := manager.Trigger(ctx, repoID, mcpID, ref)
+	preset, ok := apiPipIndexPreset(object)
+	if !ok {
+		apiError(w, http.StatusBadRequest, "pipIndexPreset must be a supported PyPI source")
+		return
+	}
+	job, err := manager.TriggerWithPreset(ctx, repoID, mcpID, ref, preset)
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return

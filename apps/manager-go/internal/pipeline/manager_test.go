@@ -32,16 +32,21 @@ func newFakePipelineBuilds() *fakePipelineBuilds {
 }
 
 func (f *fakePipelineBuilds) Trigger(_ context.Context, repoID, mcpID, ref string) (*contracts.BuildJob, error) {
+	return f.TriggerWithPreset(context.Background(), repoID, mcpID, ref, "")
+}
+
+func (f *fakePipelineBuilds) TriggerWithPreset(_ context.Context, repoID, mcpID, ref, preset string) (*contracts.BuildJob, error) {
 	if f.triggerErr != nil {
 		return nil, f.triggerErr
 	}
 	job := &contracts.BuildJob{
-		ID:        uuid.NewString(),
-		RepoID:    repoID,
-		McpID:     mcpID,
-		Ref:       ref,
-		Phase:     contracts.BuildBuilding,
-		CreatedAt: pipelineNowISO(),
+		ID:             uuid.NewString(),
+		RepoID:         repoID,
+		McpID:          mcpID,
+		Ref:            ref,
+		PipIndexPreset: preset,
+		Phase:          contracts.BuildBuilding,
+		CreatedAt:      pipelineNowISO(),
 	}
 	if f.autoCompleteTag != "" {
 		job.Phase = contracts.BuildDone

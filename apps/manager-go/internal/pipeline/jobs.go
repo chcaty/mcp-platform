@@ -49,16 +49,17 @@ func (m *Manager) Trigger(ctx context.Context, options TriggerOptions) (*contrac
 		return nil, err
 	}
 	pipeline := contracts.Pipeline{
-		ID:           uuid.NewString(),
-		RepoID:       options.RepoID,
-		McpID:        options.McpID,
-		Ref:          options.Ref,
-		DeployID:     options.DeployID,
-		Resources:    options.Resources,
-		EnvOverrides: clonePipelineEnvOverrides(options.EnvOverrides),
-		VolumeSizes:  clonePipelineVolumeSizes(options.VolumeSizes),
-		Phase:        contracts.PipelineQueued,
-		CreatedAt:    pipelineNowISO(),
+		ID:             uuid.NewString(),
+		RepoID:         options.RepoID,
+		McpID:          options.McpID,
+		Ref:            options.Ref,
+		PipIndexPreset: options.PipIndexPreset,
+		DeployID:       options.DeployID,
+		Resources:      options.Resources,
+		EnvOverrides:   clonePipelineEnvOverrides(options.EnvOverrides),
+		VolumeSizes:    clonePipelineVolumeSizes(options.VolumeSizes),
+		Phase:          contracts.PipelineQueued,
+		CreatedAt:      pipelineNowISO(),
 	}
 	if _, err := m.store.Mutate(ctx, func(document *PipelinesDocument) error {
 		document.Pipelines[pipeline.ID] = pipeline
@@ -91,16 +92,17 @@ func (m *Manager) Retry(ctx context.Context, id string) (*contracts.Pipeline, er
 		return &snapshot, nil
 	}
 	pipeline := contracts.Pipeline{
-		ID:           uuid.NewString(),
-		RepoID:       previous.RepoID,
-		McpID:        previous.McpID,
-		Ref:          previous.Ref,
-		DeployID:     previous.DeployID,
-		Resources:    previous.Resources,
-		EnvOverrides: clonePipelineEnvOverrides(previous.EnvOverrides),
-		VolumeSizes:  clonePipelineVolumeSizes(previous.VolumeSizes),
-		Phase:        contracts.PipelineQueued,
-		CreatedAt:    pipelineNowISO(),
+		ID:             uuid.NewString(),
+		RepoID:         previous.RepoID,
+		McpID:          previous.McpID,
+		Ref:            previous.Ref,
+		PipIndexPreset: previous.PipIndexPreset,
+		DeployID:       previous.DeployID,
+		Resources:      previous.Resources,
+		EnvOverrides:   clonePipelineEnvOverrides(previous.EnvOverrides),
+		VolumeSizes:    clonePipelineVolumeSizes(previous.VolumeSizes),
+		Phase:          contracts.PipelineQueued,
+		CreatedAt:      pipelineNowISO(),
 	}
 	// A tag means the image was built and pushed before the failure; resume from
 	// the deployment stage instead of rebuilding it. Keep the previous build id

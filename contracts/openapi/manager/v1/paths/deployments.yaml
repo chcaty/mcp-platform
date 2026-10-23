@@ -26,7 +26,7 @@
                 $ref: ../openapi.yaml#/components/schemas/BuildJob
   post:
     summary: Create a build
-    description: Optional `ref` must be a full Git commit hash. When supplied, the build uses that exact reviewed source version; a retry keeps it.
+    description: Optional `ref` must be a full Git commit hash. Optional `pipIndexPreset` selects a PyPI source for this build. A retry keeps both choices.
     operationId: createBuild
     requestBody:
       $ref: ../openapi.yaml#/components/requestBodies/JsonObject

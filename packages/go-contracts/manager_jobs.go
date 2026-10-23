@@ -15,16 +15,17 @@ const (
 
 // Pipeline mirrors the TS Pipeline record.
 type Pipeline struct {
-	ID           string                 `json:"id"`
-	RepoID       string                 `json:"repoId"`
-	McpID        string                 `json:"mcpId"`
-	Ref          string                 `json:"ref,omitempty"`
-	DeployID     string                 `json:"deployId,omitempty"`
-	BuildID      string                 `json:"buildId,omitempty"`
-	DeploymentID string                 `json:"deploymentId,omitempty"`
-	Tag          string                 `json:"tag,omitempty"`
-	Resources    *McpDockerResources    `json:"resources,omitempty"`
-	EnvOverrides DeploymentEnvOverrides `json:"envOverrides,omitempty"`
+	ID             string                 `json:"id"`
+	RepoID         string                 `json:"repoId"`
+	McpID          string                 `json:"mcpId"`
+	Ref            string                 `json:"ref,omitempty"`
+	PipIndexPreset string                 `json:"pipIndexPreset,omitempty"`
+	DeployID       string                 `json:"deployId,omitempty"`
+	BuildID        string                 `json:"buildId,omitempty"`
+	DeploymentID   string                 `json:"deploymentId,omitempty"`
+	Tag            string                 `json:"tag,omitempty"`
+	Resources      *McpDockerResources    `json:"resources,omitempty"`
+	EnvOverrides   DeploymentEnvOverrides `json:"envOverrides,omitempty"`
 	// VolumeSizes pins the PVC size of named mcp.yaml volumes during the
 	// deployment stage of the pipeline.
 	VolumeSizes DeploymentVolumeSizes `json:"volumeSizes,omitempty"`
@@ -55,6 +56,9 @@ type BuildJob struct {
 	RepoID          string      `json:"repoId"`
 	McpID           string      `json:"mcpId"`
 	Ref             string      `json:"ref"`
+	PipIndexPreset  string      `json:"pipIndexPreset,omitempty"`
+	PipIndexSource  string      `json:"pipIndexSource,omitempty"`
+	PipIndexURL     string      `json:"pipIndexUrl,omitempty"`
 	Commit          string      `json:"commit,omitempty"`
 	SourceRevision  string      `json:"sourceRevision,omitempty"`
 	ImageRepository string      `json:"imageRepository"`

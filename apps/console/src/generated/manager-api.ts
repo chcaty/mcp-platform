@@ -613,7 +613,7 @@ export interface paths {
         put?: never;
         /**
          * Create a build
-         * @description Optional `ref` must be a full Git commit hash. When supplied, the build uses that exact reviewed source version; a retry keeps it.
+         * @description Optional `ref` must be a full Git commit hash. Optional `pipIndexPreset` selects a PyPI source for this build. A retry keeps both choices.
          */
         post: operations["createBuild"];
         delete?: never;
@@ -1371,6 +1371,11 @@ export interface components {
             repoId: string;
             mcpId: string;
             ref: string;
+            /** @enum {string} */
+            pipIndexPreset?: "official" | "tsinghua" | "ustc" | "bfsu" | "huawei" | "aliyun";
+            /** @enum {string} */
+            pipIndexSource?: "default" | "project" | "selection";
+            pipIndexUrl?: string;
             commit?: string;
             sourceRevision?: string;
             imageRepository: string;

@@ -99,6 +99,14 @@ BuildJob:
       type: string
     ref:
       type: string
+    pipIndexPreset:
+      type: string
+      enum: [official, tsinghua, ustc, bfsu, huawei, aliyun]
+    pipIndexSource:
+      type: string
+      enum: [default, project, selection]
+    pipIndexUrl:
+      type: string
     commit:
       type: string
     sourceRevision:

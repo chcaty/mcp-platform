@@ -5,6 +5,7 @@ import { FormDialog } from "../../components/form-dialog";
 import { TextField } from "../../components/form-fields";
 import { LOG_DIALOG_PANEL_CLASS } from "../../components/log-dialog";
 import { StatePill } from "./state-pill";
+import { PIP_INDEX_PRESETS, type PipIndexPreset } from "./pip-index";
 
 /**
  * Publish workspace for one repository MCP. Selecting a service card opens this
@@ -14,8 +15,10 @@ import { StatePill } from "./state-pill";
  */
 const ENVIRONMENT_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-export function McpPublishDialog({ mcp, mcpIdDraft, setMcpIdDraft, deployTag, setDeployTag, deployCpus, setDeployCpus, deployMemory, setDeployMemory, deployVolumeSizes, setDeployVolumeSizes, envOverrides, setEnvOverrides, invalidVolumeSizeNames, build, deploy, oneClick, busy, syncedAt, onClose }: {
+export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpIdDraft, setMcpIdDraft, deployTag, setDeployTag, deployCpus, setDeployCpus, deployMemory, setDeployMemory, deployVolumeSizes, setDeployVolumeSizes, envOverrides, setEnvOverrides, invalidVolumeSizeNames, build, deploy, oneClick, busy, syncedAt, onClose }: {
   mcp: CatalogMcp;
+  pipIndexPreset: PipIndexPreset | "";
+  setPipIndexPreset: (preset: PipIndexPreset | "") => void;
   mcpIdDraft: string;
   setMcpIdDraft: (id: string) => void;
   deployTag: string;
@@ -52,6 +55,8 @@ export function McpPublishDialog({ mcp, mcpIdDraft, setMcpIdDraft, deployTag, se
   // The caller parses the same state and refuses to submit; here it only has to
   // be visible next to the field that is wrong.
   const volumeSizesValid = invalidVolumeSizeNames.length === 0;
+  const selectedIndex = PIP_INDEX_PRESETS.find((preset) => preset.id === pipIndexPreset);
+  const projectIndex = mcp.build?.buildArgs?.PIP_INDEX_URL;
 
   const setOverride = (name: string, override: DeploymentEnvOverrides[string]) => setEnvOverrides({ ...envOverrides, [name]: override });
   const restoreVariable = (name: string) => {
@@ -93,6 +98,20 @@ export function McpPublishDialog({ mcp, mcpIdDraft, setMcpIdDraft, deployTag, se
             {syncedAt && <p className="mt-2 text-xs text-muted">源码更新于 {new Date(syncedAt).toLocaleString()}</p>}
             <p className="mt-2 text-xs text-muted">仅构建和构建并部署锁定当前源码 <code className="font-mono text-ink" title={mcp.commit}>{mcp.commit.slice(0, 12)}</code>；部署已有镜像使用该镜像的构建清单和运行配置。</p>
           </div>
+
+          <section className="mt-5 rounded-ui border border-border-subtle bg-surface px-4 py-4">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 text-[13px] font-medium text-ink"><Hammer size={15} />构建依赖源</div>
+                <p className="mt-1 text-xs text-muted">仅影响本次构建；部署已有镜像不使用此设置。</p>
+              </div>
+              <select className="form-field__control w-full sm:w-64" aria-label="选择 PyPI 构建依赖源" value={pipIndexPreset} onChange={(event) => setPipIndexPreset(event.target.value as PipIndexPreset | "")}>
+                <option value="">跟随项目配置</option>
+                {PIP_INDEX_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
+              </select>
+            </div>
+            <p className="mt-2 break-all text-xs leading-5 text-muted">{selectedIndex ? `本次使用 ${selectedIndex.url}` : projectIndex ? `项目配置 ${projectIndex}` : "项目未配置，默认使用清华 PyPI 镜像源"}。Dockerfile 需声明 ARG PIP_INDEX_URL。</p>
+          </section>
 
           <section className="mt-5">
             <div className="flex items-center gap-2 text-[13px] font-medium text-ink"><Settings2 size={15} />高级发布设置</div>

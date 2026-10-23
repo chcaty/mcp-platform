@@ -33,6 +33,7 @@ import type { McpAppFrameHandle } from "./features/mcp-app/mcp-app-frame";
 import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER, useApi } from "./api";
 import { usePlatformAuth } from "./platform-auth";
 import { createSelectionRequests } from "./selection-requests";
+import { retainUnchangedValue } from "./polling-state";
 import { playgroundIdentityLabel, resolvedPlaygroundUser, type PlaygroundIdentity } from "./playground-identity";
 import { useServiceInventory } from "./features/service-catalog/inventory";
 import "./styles.css";
@@ -122,7 +123,7 @@ export default function App() {
     try {
       const list = await api<RepositoryView[]>("/api/repositories");
       if (!current()) return;
-      setRepos(list);
+      setRepos((previous) => retainUnchangedValue(previous, list));
       setSelectedRepoId((current) => list.some((entry) => entry.spec.id === current) ? current : list[0]?.spec.id);
       setError(undefined);
     } catch (reason) { if (current()) setError(reason instanceof Error ? reason.message : String(reason)); }
@@ -147,6 +148,15 @@ export default function App() {
     else if (!platformMode?.capabilities.repositories) void loadRepos();
     return () => repositoryRequests.invalidate();
   }, [section, loadRepos, platformMode?.capabilities.repositories, repositoryRequests]);
+
+  // A background Git scan updates the repository snapshot without navigation.
+  useEffect(() => {
+    if (section !== "repositories" || !platformMode?.capabilities.repositories) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void loadRepos();
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [section, platformMode?.capabilities.repositories, loadRepos]);
 
   const selected = servers.find((item) => item.id === selectedId);
   const selectedCatalog = catalogEntries.find((item) => item.id === selectedId);

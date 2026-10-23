@@ -283,6 +283,8 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	if err := plane.Init(ctx); err != nil {
 		return fmt.Errorf("initialize the control plane: %w", err)
 	}
+	stopRepositoryRefresh := startRepositoryRefresh(ctx, plane, logger)
+	defer stopRepositoryRefresh()
 
 	// The source host publishes through the plane, which only exists now, and it
 	// refreshes the derived catalog the same way the API does after a change.

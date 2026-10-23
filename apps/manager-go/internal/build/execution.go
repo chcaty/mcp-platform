@@ -87,6 +87,22 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 	if job.Ref == "" && repository.Checkout != nil && repository.Checkout.Error != "" {
 		return fmt.Errorf("repository %q sync failed: %s", job.RepoID, repository.Checkout.Error)
 	}
+	buildArgs := map[string]string{"PIP_INDEX_URL": contracts.DefaultPipIndexURL}
+	pipIndexSource := "default"
+	for name, value := range entry.Build.BuildArgs {
+		buildArgs[name] = value
+		if name == "PIP_INDEX_URL" {
+			pipIndexSource = "project"
+		}
+	}
+	if job.PipIndexPreset != "" {
+		url, ok := contracts.PipIndexPresetURL(job.PipIndexPreset)
+		if !ok {
+			return fmt.Errorf("unknown PyPI source %q", job.PipIndexPreset)
+		}
+		buildArgs["PIP_INDEX_URL"] = url
+		pipIndexSource = "selection"
+	}
 	// An ssh-key repository pulls with a platform-managed key, so its stored
 	// secretRef is ignored and must not be forwarded; the runtime executor
 	// resolves the platform key itself. https-token still needs the stored ref.
@@ -105,6 +121,8 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 		current.ImageRepository = entry.ImageRepository
 		current.Tag = primaryTag
 		current.Manifest = entry
+		current.PipIndexSource = pipIndexSource
+		current.PipIndexURL = buildArgs["PIP_INDEX_URL"]
 		current.Phase = contracts.BuildBuilding
 	}); err != nil {
 		return err
@@ -123,7 +141,7 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 		Builder:          m.builder,
 		ImageRepository:  entry.ImageRepository,
 		Tags:             tags,
-		BuildArgs:        entry.Build.BuildArgs,
+		BuildArgs:        buildArgs,
 		PushRetries:      m.pushRetries,
 		PushRetryDelayMs: m.pushRetryDelayMs,
 	}, func(text string) {

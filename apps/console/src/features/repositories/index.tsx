@@ -20,6 +20,7 @@ import { logQuery, type ByteLogCursor, type LogSlice } from "./log-tailing";
 import { HistoryPagination } from "./history-pagination";
 import { McpPublishDialog } from "./mcp-publish-dialog";
 import { McpWorkspace } from "./mcp-workspace";
+import type { PipIndexPreset } from "./pip-index";
 import { RepositorySpecDialog } from "./repository-spec-dialog";
 import { repositorySyncNotice, type RepositorySyncNotice } from "./repository-sync";
 import { sourceRevisionState } from "./source-revision";
@@ -48,6 +49,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
   // The publish panel is a modal (same 880×620 box as the log dialogs) rather
   // than an inline expansion under the roster.
   const [publishOpen, setPublishOpen] = useState(false);
+  const [pipIndexPreset, setPipIndexPreset] = useState<PipIndexPreset | "">("");
   const [publishMcp, setPublishMcp] = useState<CatalogMcp>();
   const [publishLoading, setPublishLoading] = useState(false);
   const publishRequests = useRef(createSelectionRequests());
@@ -116,6 +118,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
       }
       if (instances.some((item) => item.repoId !== repoId || item.mcpId !== mcp.id)) throw new Error("部署配置查询返回了其他服务的记录，请刷新后重试。");
       const previous = instances[0];
+      setPipIndexPreset("");
       setMcpIdDraft(previous?.id ?? mcp.id);
       setDeployCpus(previous?.runtime?.docker?.resources?.cpus ? String(previous.runtime.docker.resources.cpus) : "");
       setDeployMemory(previous?.runtime?.docker?.resources?.memory ?? "");
@@ -229,7 +232,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
     setPublishOpen(false);
     setBusy(true); setError(undefined);
     const version = operationVersion.current;
-    void api<BuildJob>("/api/builds", { method: "POST", body: JSON.stringify({ repoId, mcpId: publishMcp.id, ref: publishMcp.commit }) })
+    void api<BuildJob>("/api/builds", { method: "POST", body: JSON.stringify({ repoId, mcpId: publishMcp.id, ref: publishMcp.commit, ...(pipIndexPreset ? { pipIndexPreset } : {}) }) })
       .then((job) => { if (version === operationVersion.current) setTask({ kind: "build", id: job.id, title: `构建 ${publishMcp.displayName ?? publishMcp.id}` }); })
       .catch((reason) => { if (version === operationVersion.current) setError(fail(reason)); })
       .finally(() => { if (version === operationVersion.current) { setBusy(false); void loadRuntime(); } });
@@ -257,7 +260,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
     setBusy(true); setError(undefined);
     const version = operationVersion.current;
     void api<Pipeline>("/api/pipelines", {
-      method: "POST", body: JSON.stringify({ repoId, mcpId: publishMcp.id, ref: publishMcp.commit, ...options.overrides }),
+      method: "POST", body: JSON.stringify({ repoId, mcpId: publishMcp.id, ref: publishMcp.commit, ...(pipIndexPreset ? { pipIndexPreset } : {}), ...options.overrides }),
     }).then((pipeline) => { if (version === operationVersion.current) setTask({ kind: "pipeline", id: pipeline.id, title: `一键部署 ${publishMcp.displayName ?? publishMcp.id}` }); })
       .catch((reason) => { if (version === operationVersion.current) setError(fail(reason)); })
       .finally(() => { if (version === operationVersion.current) { setBusy(false); void loadRuntime(); } });
@@ -385,7 +388,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
     </>}
 
     {specOpen && <RepositorySpecDialog onClose={() => setSpecOpen(false)} />}
-    {publishOpen && publishMcp && <McpPublishDialog mcp={publishMcp} mcpIdDraft={mcpIdDraft} setMcpIdDraft={setMcpIdDraft} deployTag={deployTag} setDeployTag={setDeployTag} deployCpus={deployCpus} setDeployCpus={setDeployCpus} deployMemory={deployMemory} setDeployMemory={setDeployMemory} deployVolumeSizes={deployVolumeSizes} setDeployVolumeSizes={setDeployVolumeSizes} invalidVolumeSizeNames={invalidVolumeSizes(deployVolumeSizes)} envOverrides={deployEnvOverrides} setEnvOverrides={setDeployEnvOverrides} build={buildMcp} deploy={deployMcp} oneClick={pipelineMcp} busy={busy} syncedAt={selected?.checkout?.syncedAt} onClose={() => setPublishOpen(false)} />}
+    {publishOpen && publishMcp && <McpPublishDialog mcp={publishMcp} pipIndexPreset={pipIndexPreset} setPipIndexPreset={setPipIndexPreset} mcpIdDraft={mcpIdDraft} setMcpIdDraft={setMcpIdDraft} deployTag={deployTag} setDeployTag={setDeployTag} deployCpus={deployCpus} setDeployCpus={setDeployCpus} deployMemory={deployMemory} setDeployMemory={setDeployMemory} deployVolumeSizes={deployVolumeSizes} setDeployVolumeSizes={setDeployVolumeSizes} invalidVolumeSizeNames={invalidVolumeSizes(deployVolumeSizes)} envOverrides={deployEnvOverrides} setEnvOverrides={setDeployEnvOverrides} build={buildMcp} deploy={deployMcp} oneClick={pipelineMcp} busy={busy} syncedAt={selected?.checkout?.syncedAt} onClose={() => setPublishOpen(false)} />}
     {task && <TaskDialog key={`${task.kind}:${task.kind === "deploy" ? task.operation.id : task.id}:${taskSeq}`} api={api} task={task} onClose={() => { setTask(undefined); void loadRuntime(); }} onRetry={retryTask} />}
   </PageBody>;
 }
