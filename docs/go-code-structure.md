@@ -59,6 +59,7 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - `internal/control/control_api_builds.go`：构建与构建日志 HTTP 接口。
 - `internal/control/control_api_deployments.go`：部署操作与部署日志 HTTP 接口。
 - `internal/control/control_api_pipeline.go`：流水线 HTTP 接口。
+- `control_api_publications.go` 处理工具发布集的草稿、校验与发布；`control_api_playground.go` 处理工具调用、资源读取和 Prompt 获取，避免将调试代理接口混入发布集写入逻辑。
 - `internal/pipeline/manager.go`：构建/部署流水线配置、初始化及依赖端口；`jobs.go`、`recovery.go`、`queue.go` 管理任务、恢复和排队判定，后台队列与构建管理器共用 `internal/platform` 的 `JobQueue`。
 - `internal/pipeline/execution.go`：构建等待、部署执行及成功/失败收尾；保留已记录镜像标签的重试恢复点和收尾失败记录。
 - `internal/control/control_plane.go`：控制平面配置、组件访问器和发布版本读模型。
