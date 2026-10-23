@@ -72,6 +72,7 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - `internal/localsources/host.go` 定义本地来源宿主、依赖和生命周期；`reconcile.go` 负责发现、环境覆盖及监督器协调，`watch.go` 启动来源监听与失败重试，`snapshot.go` 提供与内部状态隔离的读快照；`publication.go` 统一渐进就绪与最终同步的发布步骤，只对配置变化的本地服务重连。新发现的服务在准备进程前进入目录，显示为“启动中”。`control` 通过 `localsources.Host` 接入本地托管，托管包不依赖控制包。
 - `internal/envoverrides` 统一校验部署及本地托管的环境覆盖，并在启动前解析密钥引用；控制 API 和本地来源包直接使用它，无需为环境覆盖依赖部署运行时。
 - `internal/gatewaycontrol/routes.go` 将部署投影为 Gateway 路由并组装发布文档；`publisher.go` 管理快照、修订号和订阅通知，按路由内容而非协调次数生成修订号；`pg_store.go` 提供 PostgreSQL 持久化。`control` 汇总各来源并调用发布器，Gateway 控制包不反向依赖控制平面。路由投影测试与发布器测试同包维护。
+- `internal/gatewaynodes`：`discovery.go` 从 Kubernetes 查找 Gateway 副本，`nodes.go` 解析节点配置并选择可供集群调用的地址，`probe.go` 并发检查健康状态；对应测试按发现、地址和探测行为分文件。
 - `internal/serviceorigin/origin.go` 统一判断服务 ID 由部署、平台配置或本地来源持有，以及部署是否仍在运行；HTTP 来源和日志接口只消费判定结果。部署端点注册与过期端点清理仍在 `control/deployment_registry.go`，来源判定测试随实现独立维护。
 - `internal/sshkeys/ssh_key_store.go`：SSH 密钥存储配置、路径及仓库 ID 校验；`ssh_key_platform.go`、`ssh_key_repositories.go` 管理平台密钥与仓库部署密钥。
 - `internal/sshkeys/ssh_key_persistence.go`、`ssh_key_files.go`：数据库权威存储与文件镜像、OpenSSH 格式生成/旧格式迁移及文件权限处理。
