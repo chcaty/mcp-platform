@@ -1,6 +1,6 @@
-// Package control implements the Gateway control plane: snapshot building,
-// publishing, and SSE streaming.
-package control
+// Package gatewaycontrol publishes versioned Gateway route snapshots and
+// notifies subscribers when a new revision becomes available.
+package gatewaycontrol
 
 import (
 	"context"
@@ -11,8 +11,8 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-// GatewayControl builds and publishes route snapshots for the data plane.
-type GatewayControl struct {
+// Publisher builds and publishes route snapshots for the data plane.
+type Publisher struct {
 	mu       sync.RWMutex
 	revision int64
 	current  *contracts.GatewaySnapshot
@@ -34,9 +34,9 @@ type SnapshotStore interface {
 	Save(ctx context.Context, snap *contracts.GatewaySnapshot) error
 }
 
-// NewGatewayControl creates a control plane instance.
-func NewGatewayControl(store SnapshotStore) *GatewayControl {
-	gc := &GatewayControl{
+// NewPublisher creates a Gateway route publisher.
+func NewPublisher(store SnapshotStore) *Publisher {
+	gc := &Publisher{
 		changed: make(chan struct{}),
 		store:   store,
 	}
@@ -44,7 +44,7 @@ func NewGatewayControl(store SnapshotStore) *GatewayControl {
 }
 
 // Init loads the persisted snapshot to restore revision continuity.
-func (gc *GatewayControl) Init(ctx context.Context) error {
+func (gc *Publisher) Init(ctx context.Context) error {
 	if gc.store == nil {
 		return nil
 	}
@@ -70,7 +70,7 @@ func (gc *GatewayControl) Init(ctx context.Context) error {
 }
 
 // Current returns the latest published snapshot.
-func (gc *GatewayControl) Current() *contracts.GatewaySnapshot {
+func (gc *Publisher) Current() *contracts.GatewaySnapshot {
 	gc.mu.RLock()
 	defer gc.mu.RUnlock()
 	return gc.current
@@ -86,14 +86,14 @@ func (gc *GatewayControl) Current() *contracts.GatewaySnapshot {
 // ping). Taking both here removes the window; the SSE handler is the only
 // consumer, and every replica waits on its own read of the pair — the publish
 // closes one channel per subscriber, so all of them wake.
-func (gc *GatewayControl) SnapshotAndWatch() (*contracts.GatewaySnapshot, <-chan struct{}) {
+func (gc *Publisher) SnapshotAndWatch() (*contracts.GatewaySnapshot, <-chan struct{}) {
 	gc.mu.RLock()
 	defer gc.mu.RUnlock()
 	return gc.current, gc.changed
 }
 
 // Publish builds and publishes a new route snapshot.
-func (gc *GatewayControl) Publish(ctx context.Context, doc *contracts.RoutesDocument) error {
+func (gc *Publisher) Publish(ctx context.Context, doc *contracts.RoutesDocument) error {
 	gc.mu.Lock()
 	defer gc.mu.Unlock()
 	// generatedAt describes a publish, not a route change. Compare the rest of

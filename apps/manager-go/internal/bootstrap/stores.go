@@ -81,7 +81,7 @@ func DocumentPath(backend StoreBackend, fileName string) string {
 // FileSnapshotStore persists the gateway route snapshot as a single JSON
 // document, mirroring GatewayControlServer's snapshotPath
 // (GATEWAY_SNAPSHOT_PATH). It implements the same Load/Save contract as
-// control.PGSnapshotStore, so the Manager keeps its route revision across a
+// gatewaycontrol.PGSnapshotStore, so the Manager keeps its route revision across a
 // restart on the file backend too.
 type FileSnapshotStore struct {
 	mu   sync.Mutex

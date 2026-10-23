@@ -16,6 +16,7 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
@@ -42,8 +43,8 @@ var (
 	_ runtime.CatalogLookup        = (*catalog.Service)(nil)
 	_ build.CatalogLookup          = (*catalog.Service)(nil)
 	_ pipeline.PipelineBuilds      = (*build.Manager)(nil)
-	_ control.SnapshotStore        = (*bootstrap.FileSnapshotStore)(nil)
-	_ server.SnapshotSource        = (*control.GatewayControl)(nil)
+	_ gatewaycontrol.SnapshotStore = (*bootstrap.FileSnapshotStore)(nil)
+	_ server.SnapshotSource        = (*gatewaycontrol.Publisher)(nil)
 	_ server.APIHandler            = (*control.ControlAPI)(nil)
 	_ server.LearnedResourceStore  = (*database.LearnedResourceStore)(nil)
 	_ build.Executor               = buildExecutorAdapter{}
@@ -95,13 +96,13 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 
 	// Gateway control: builds the route snapshot the Gateway data plane polls,
 	// and keeps the revision across restarts.
-	var snapshots control.SnapshotStore
+	var snapshots gatewaycontrol.SnapshotStore
 	if state.Database != nil {
-		snapshots = control.NewPGSnapshotStore(state.Database.Pool, config.GatewaySnapshotTable)
+		snapshots = gatewaycontrol.NewPGSnapshotStore(state.Database.Pool, config.GatewaySnapshotTable)
 	} else {
 		snapshots = bootstrap.NewFileSnapshotStore(config.GatewaySnapshotPath)
 	}
-	gateway := control.NewGatewayControl(snapshots)
+	gateway := gatewaycontrol.NewPublisher(snapshots)
 
 	// Registry: the Manager observes capabilities through the Gateway and never
 	// dials a downstream MCP endpoint itself.

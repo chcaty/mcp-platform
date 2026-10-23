@@ -7,6 +7,7 @@ import (
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
@@ -35,7 +36,7 @@ type PlaneOptions struct {
 	ServiceCatalog *servicecatalog.Catalog
 	Conformance    *mcpchecks.ConformanceRunner
 	LocalRuntime   *runtime.LocalRuntimeConfigStore
-	Gateway        *GatewayControl
+	Gateway        *gatewaycontrol.Publisher
 	Audit          *database.AuditStore
 	Learned        *database.LearnedResourceStore
 	Hosting        platform.HostingModeInfo

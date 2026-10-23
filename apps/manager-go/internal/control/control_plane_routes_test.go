@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
@@ -25,7 +26,7 @@ func TestPublishRoutesReportsMissingGatewayAcknowledgement(t *testing.T) {
 	}))
 	defer gatewayHTTP.Close()
 	plane := NewControlPlane(PlaneOptions{
-		Gateway:  NewGatewayControl(nil),
+		Gateway:  gatewaycontrol.NewPublisher(nil),
 		Registry: NewRegistry(RegistryOptions{GatewayBaseURL: gatewayHTTP.URL, ApplyTimeout: time.Millisecond}),
 	})
 	if err := plane.PublishRoutes(context.Background()); err == nil || !strings.Contains(err.Error(), "did not acknowledge") {
@@ -106,7 +107,7 @@ func TestPublishRoutesRefreshesReplicasBeforeReading(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 
-	gateway := NewGatewayControl(nil)
+	gateway := gatewaycontrol.NewPublisher(nil)
 	plane := NewControlPlane(PlaneOptions{Deployments: deployments, Gateway: gateway})
 	if err := plane.publishRoutesWithoutWaiting(ctx); err != nil {
 		t.Fatalf("publishRoutesWithoutWaiting: %v", err)

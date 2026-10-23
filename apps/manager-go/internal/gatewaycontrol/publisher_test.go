@@ -1,4 +1,4 @@
-package control
+package gatewaycontrol
 
 import (
 	"context"
@@ -20,22 +20,35 @@ func (s *failingSnapshotStore) Load(context.Context) (*contracts.GatewaySnapshot
 }
 
 func TestLegacySnapshotRestoresRevision(t *testing.T) {
-	document := CreateRoutesDocument(nil, contracts.ClaimMapping{}, nil, nil)
+	document := testRoutesDocument(nil)
 	store := &failingSnapshotStore{snapshot: &contracts.GatewaySnapshot{
 		Revision: 7, Document: *document, ChecksumSHA256: contracts.RoutesChecksum(document),
 	}}
-	control := NewGatewayControl(store)
+	control := NewPublisher(store)
 	if err := control.Init(context.Background()); err != nil {
 		t.Fatalf("Init legacy snapshot: %v", err)
 	}
-	changed := CreateRoutesDocument(nil, contracts.ClaimMapping{}, map[string]contracts.RouteServerEntry{
+	changed := testRoutesDocument(map[string]contracts.RouteServerEntry{
 		"new": {DisplayName: "New", URL: "http://127.0.0.1:8080/mcp", Transport: "http", Expose: true},
-	}, nil)
+	})
 	if err := control.Publish(context.Background(), changed); err != nil {
 		t.Fatalf("Publish after restore: %v", err)
 	}
 	if current := control.Current(); current == nil || current.Revision != 8 {
 		t.Fatalf("revision after restore = %+v, want 8", current)
+	}
+}
+
+func testRoutesDocument(servers map[string]contracts.RouteServerEntry) *contracts.RoutesDocument {
+	if servers == nil {
+		servers = map[string]contracts.RouteServerEntry{}
+	}
+	return &contracts.RoutesDocument{
+		Version:      1,
+		GeneratedAt:  time.Now().UTC().Format(time.RFC3339),
+		Grants:       []contracts.AccessGrant{},
+		Servers:      servers,
+		Publications: map[string]contracts.RouteToolPublication{},
 	}
 }
 
@@ -45,7 +58,7 @@ func (s *failingSnapshotStore) Save(context.Context, *contracts.GatewaySnapshot)
 
 func TestSnapshotLoadFailureStopsInitialization(t *testing.T) {
 	want := errors.New("snapshot database unavailable")
-	control := NewGatewayControl(&failingSnapshotStore{loadErr: want})
+	control := NewPublisher(&failingSnapshotStore{loadErr: want})
 	if err := control.Init(context.Background()); !errors.Is(err, want) {
 		t.Fatalf("Init() error = %v, want %v", err, want)
 	}
@@ -54,7 +67,7 @@ func TestSnapshotLoadFailureStopsInitialization(t *testing.T) {
 func TestFailedSnapshotSaveDoesNotPublish(t *testing.T) {
 	want := errors.New("snapshot database unavailable")
 	store := &failingSnapshotStore{saveErr: want}
-	control := NewGatewayControl(store)
+	control := NewPublisher(store)
 	_, changed := control.SnapshotAndWatch()
 	if err := control.Publish(context.Background(), &contracts.RoutesDocument{Version: 1}); !errors.Is(err, want) {
 		t.Fatalf("Publish() error = %v, want %v", err, want)
@@ -84,7 +97,7 @@ func TestFailedSnapshotSaveDoesNotPublish(t *testing.T) {
 // keep waiting until their 30s ping, which means routing decisions reach most
 // replicas half a minute late.
 func TestPublishWakesEveryStreamer(t *testing.T) {
-	control := NewGatewayControl(nil)
+	control := NewPublisher(nil)
 
 	const streamers = 3
 	waiting := make([]<-chan struct{}, streamers)
@@ -130,7 +143,7 @@ func TestPublishWakesEveryStreamer(t *testing.T) {
 // channel and did not deliver that revision until the next publish or its 30s
 // keep-alive ping. Reading both under one lock removes the window.
 func TestSnapshotAndWatchDoesNotMissAPublish(t *testing.T) {
-	control := NewGatewayControl(nil)
+	control := NewPublisher(nil)
 
 	if err := control.Publish(context.Background(), &contracts.RoutesDocument{Version: 1}); err != nil {
 		t.Fatalf("Publish: %v", err)
@@ -161,7 +174,7 @@ func TestSnapshotAndWatchDoesNotMissAPublish(t *testing.T) {
 }
 
 func TestUnchangedRoutesDoNotPublishAnotherRevision(t *testing.T) {
-	control := NewGatewayControl(nil)
+	control := NewPublisher(nil)
 	document := &contracts.RoutesDocument{Version: 1}
 	if err := control.Publish(context.Background(), document); err != nil {
 		t.Fatal(err)

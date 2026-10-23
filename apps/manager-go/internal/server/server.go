@@ -31,7 +31,7 @@ const internalRegistryPrefix = "/internal/registry/servers/"
 const runtimeControlPrefix = "/internal/runtime-control"
 
 // SnapshotSource is the gateway snapshot surface the internal polling and SSE
-// endpoints need. *control.GatewayControl satisfies it.
+// endpoints need. *gatewaycontrol.Publisher satisfies it.
 type SnapshotSource interface {
 	// Current returns the latest published snapshot, or nil.
 	Current() *contracts.GatewaySnapshot
