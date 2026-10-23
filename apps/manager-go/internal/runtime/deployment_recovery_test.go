@@ -111,6 +111,30 @@ func TestDeploymentManagerReconcileAndPrepareRecovery(t *testing.T) {
 	}
 }
 
+func TestPrepareRecoveryReusesKnownContainerIdentity(t *testing.T) {
+	ctx := context.Background()
+	driver := &dmFakeDriver{deployResult: DeployResult{ContainerID: "container-1", InternalURL: "http://10.0.0.2:8000/mcp"}}
+	manager := newDMTestManager(t, dmSingleEndpointCatalog(), driver)
+	if _, err := manager.Deploy(ctx, DeployOptions{RepoID: "repo", McpID: "weather", Tag: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.PrepareRecovery(ctx); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := manager.Get(ctx, "weather")
+	if err != nil || stored.ContainerID != "container-1" || stored.State != contracts.DeploymentStarting {
+		t.Fatalf("recovery record = %+v, %v", stored, err)
+	}
+	if _, err := manager.Retry(ctx, "weather"); err != nil {
+		t.Fatal(err)
+	}
+	inputs := driver.inputs()
+	last := inputs[len(inputs)-1]
+	if !last.Resume || last.ResumeContainerID != "container-1" {
+		t.Fatalf("retry input = %+v, want known container identity", last)
+	}
+}
+
 // TestRestoreDesiredStateRetriesEveryRunningDeployment pins the startup recovery
 // pass. PrepareRecovery only marks interrupted records as starting; without this
 // pass a restart left every deployment marked "starting" forever and the

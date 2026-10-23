@@ -25,14 +25,15 @@ const (
 
 // DeployInput describes one deploy request. Mirrors RuntimeDeployInput.
 type DeployInput struct {
-	ID             string
-	Image          string
-	Runtime        contracts.McpRuntimeSpec
-	Network        string
-	Namespace      string
-	OnLog          func(line string)
-	Resume         bool
-	ConfigRevision string
+	ID                string
+	Image             string
+	Runtime           contracts.McpRuntimeSpec
+	Network           string
+	Namespace         string
+	OnLog             func(line string)
+	Resume            bool
+	ResumeContainerID string
+	ConfigRevision    string
 }
 
 // DeployResult is the outcome of a successful deploy.

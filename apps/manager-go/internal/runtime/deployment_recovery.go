@@ -31,7 +31,8 @@ func (m *DeploymentManager) PrepareRecovery(ctx context.Context) error {
 			m.invalidateObservations(id)
 			deployment.State = contracts.DeploymentStarting
 			deployment.InternalURL = ""
-			deployment.ContainerID = ""
+			// Keep the last successful container identity as a recovery hint. The
+			// driver still inspects it and probes health before reusing it.
 			deployment.Error = ""
 			deployment.UpdatedAt = now
 			document.Deployments[id] = deployment

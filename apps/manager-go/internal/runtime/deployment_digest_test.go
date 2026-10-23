@@ -170,6 +170,36 @@ func TestDockerResumeRecognizesSameManifestBehindTag(t *testing.T) {
 	}
 }
 
+func TestDockerResumeKnownInstanceWithLegacyConfigLabel(t *testing.T) {
+	info := container.InspectResponse{
+		ID:              "known-container",
+		Config:          &container.Config{Image: "registry.local/weather:v1", Labels: map[string]string{"mcp-platform.config-revision": "legacy-revision"}},
+		State:           &container.State{Running: true, Status: container.StateRunning},
+		NetworkSettings: &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{"mcp": {IPAddress: netip.MustParseAddr("10.0.0.4")}}},
+	}
+	f := &fakeDocker{containerInspect: func(context.Context, string, mobyclient.ContainerInspectOptions) (mobyclient.ContainerInspectResult, error) {
+		return mobyclient.ContainerInspectResult{Container: info}, nil
+	}}
+	driver := &DockerDriver{client: f, healthTimeout: time.Second, probe: func(context.Context, string, time.Duration) bool { return true }}
+	result, err := driver.Deploy(t.Context(), DeployInput{ID: "weather", Image: info.Config.Image, ConfigRevision: "new-revision", Resume: true,
+		ResumeContainerID: info.ID, Runtime: contracts.McpRuntimeSpec{Port: 8080}})
+	if err != nil || result.ContainerID != info.ID || len(f.removedContainers) != 0 {
+		t.Fatalf("known container was replaced: %+v, %v; removals %v", result, err, f.removedContainers)
+	}
+}
+
+func TestDockerResumeInspectFailureDoesNotReplaceContainer(t *testing.T) {
+	failure := errors.New("Docker API unavailable")
+	f := &fakeDocker{containerInspect: func(context.Context, string, mobyclient.ContainerInspectOptions) (mobyclient.ContainerInspectResult, error) {
+		return mobyclient.ContainerInspectResult{}, failure
+	}}
+	driver := &DockerDriver{client: f}
+	_, err := driver.Deploy(t.Context(), DeployInput{ID: "weather", Image: "registry.local/weather:v1", Resume: true})
+	if !errors.Is(err, failure) || len(f.removedContainers) != 0 {
+		t.Fatalf("inspect failure removed container: %v; removals %v", err, f.removedContainers)
+	}
+}
+
 func TestKubernetesResumeRecognizesSameManifestBehindTag(t *testing.T) {
 	for _, same := range []bool{true, false} {
 		t.Run(map[bool]string{true: "same manifest", false: "different manifest"}[same], func(t *testing.T) {

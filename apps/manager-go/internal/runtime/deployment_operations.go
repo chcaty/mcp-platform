@@ -109,6 +109,9 @@ func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (
 			// A custom instance ID can be reassigned by an administrator. Do not
 			// expose or retain the other service's configuration or image history.
 			if previous.RepoID == deployment.RepoID && previous.McpID == deployment.McpID {
+				if options.Resume {
+					deployment.ContainerID = previous.ContainerID
+				}
 				sanitized := sanitizeDeploymentRevision(*previous)
 				previous = &sanitized
 				deployment.PreviousRevision = rollbackRevisionFor(*previous)
@@ -158,14 +161,15 @@ func (m *DeploymentManager) deployRecorded(
 	}
 	runtimeImage := imageWithDigest(image, recorded.Digest)
 	result, deployErr := m.driver.Deploy(ctx, DeployInput{
-		ID:             id,
-		Image:          runtimeImage,
-		Runtime:        resolvedRuntime,
-		Network:        m.network,
-		Namespace:      m.driverNamespace,
-		OnLog:          func(line string) { m.appendOperationLog(id, line) },
-		Resume:         resume,
-		ConfigRevision: deploymentConfigRevisionHash(image, runtimeSpec),
+		ID:                id,
+		Image:             runtimeImage,
+		Runtime:           resolvedRuntime,
+		Network:           m.network,
+		Namespace:         m.driverNamespace,
+		OnLog:             func(line string) { m.appendOperationLog(id, line) },
+		Resume:            resume,
+		ResumeContainerID: recorded.ContainerID,
+		ConfigRevision:    deploymentConfigRevisionHash(image, runtimeSpec),
 	})
 	if deployErr != nil {
 		return m.failDeployment(ctx, id, deployErr)
@@ -309,6 +313,9 @@ func (m *DeploymentManager) deployImage(
 		deployment.RepoID = previous.RepoID
 		deployment.McpID = previous.McpID
 		deployment.DeployedAt = platform.FirstNonEmpty(previous.DeployedAt, now)
+		if resume {
+			deployment.ContainerID = previous.ContainerID
+		}
 		if len(previous.Endpoints) > 0 {
 			deployment.Endpoints = cloneDeploymentEndpoints(previous.Endpoints)
 		}

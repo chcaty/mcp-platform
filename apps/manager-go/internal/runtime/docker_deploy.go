@@ -28,15 +28,19 @@ func (d *DockerDriver) Deploy(ctx context.Context, input DeployInput) (DeployRes
 	// already running, the previous attempt died during the health gate — do not
 	// pull/restart it, just keep waiting where it stopped.
 	if input.Resume {
-		existing := d.inspectInstance(ctx, name)
+		existing, err := d.inspectInstance(ctx, name)
+		if err != nil {
+			return DeployResult{}, err
+		}
 		sameRevision := input.ConfigRevision == "" || existing.configRevision == input.ConfigRevision
+		knownInstance := input.ResumeContainerID != "" && existing.containerID == input.ResumeContainerID
 		sameImage := existing.image == input.Image
-		if !sameImage && existing.running && sameRevision {
+		if !sameImage && existing.running && (sameRevision || knownInstance) {
 			if pinned := pinnedImageDigest(input.Image); pinned != "" {
 				sameImage = d.deployedImageDigest(ctx, existing.containerID, existing.image) == pinned
 			}
 		}
-		if existing.running && sameImage && sameRevision {
+		if existing.running && sameImage && (sameRevision || knownInstance) {
 			log(fmt.Sprintf("[deploy] resume: %s already running %s, skipping pull/restart and re-checking health", name, input.Image))
 			return d.finishDeployment(ctx, input, name, existing.containerID, log)
 		}

@@ -197,10 +197,13 @@ func (d *DockerDriver) inspect(ctx context.Context, name string) (container.Insp
 // inspectInstance reads whether an existing container runs and which image it
 // was started with. A missing container is the zero value, which no resume
 // decision accepts.
-func (d *DockerDriver) inspectInstance(ctx context.Context, name string) dockerInstance {
+func (d *DockerDriver) inspectInstance(ctx context.Context, name string) (dockerInstance, error) {
 	info, err := d.inspect(ctx, name)
 	if err != nil {
-		return dockerInstance{}
+		if isDockerNotFound(err) {
+			return dockerInstance{}, nil
+		}
+		return dockerInstance{}, fmt.Errorf("inspect Docker container %s: %w", name, err)
 	}
 	instance := dockerInstance{
 		running:     info.State != nil && info.State.Running,
@@ -210,7 +213,7 @@ func (d *DockerDriver) inspectInstance(ctx context.Context, name string) dockerI
 		instance.image = info.Config.Image
 		instance.configRevision = info.Config.Labels["mcp-platform.config-revision"]
 	}
-	return instance
+	return instance, nil
 }
 
 // containerAddress returns the first IP the container holds on any network.
