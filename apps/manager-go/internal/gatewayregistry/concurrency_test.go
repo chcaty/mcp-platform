@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -133,5 +134,52 @@ func TestWaitingReloadHonorsCancellation(t *testing.T) {
 	r.mu.RUnlock()
 	if remaining != 0 {
 		t.Fatalf("route gate leaked after cancellation: %d", remaining)
+	}
+}
+
+func TestCloseAllWaitsForReloadAndRejectsNewOnes(t *testing.T) {
+	t.Setenv("GATEWAY_CONNECT_TIMEOUT_MS", "1")
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var enteredOnce sync.Once
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		enteredOnce.Do(func() { close(entered) })
+		<-release
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	r := NewRegistry(RegistryOptions{GatewayBaseURL: server.URL, ReconnectBackoff: []time.Duration{time.Hour}})
+	reloadDone := make(chan error, 1)
+	go func() {
+		_, err := r.Reload(context.Background(), "route", contracts.McpServerConfig{Enabled: true, Transport: "http"})
+		reloadDone <- err
+	}()
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("reload did not reach Gateway")
+	}
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- r.CloseAll(context.Background()) }()
+	select {
+	case err := <-closeDone:
+		t.Fatalf("CloseAll returned before reload finished: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(release)
+	if err := <-reloadDone; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-closeDone; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Reload(context.Background(), "route", contracts.McpServerConfig{Enabled: false}); err == nil {
+		t.Fatal("Reload succeeded after CloseAll")
+	}
+	r.mu.RLock()
+	timers := len(r.timers)
+	r.mu.RUnlock()
+	if timers != 0 {
+		t.Fatalf("CloseAll left %d reconnect timers", timers)
 	}
 }

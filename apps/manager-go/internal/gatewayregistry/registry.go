@@ -60,6 +60,8 @@ type Registry struct {
 	generations    map[string]uint64
 	nextGeneration uint64
 	gates          map[string]*routeGate
+	closed         bool
+	reloads        sync.WaitGroup
 }
 
 // NewRegistry creates an empty registry.

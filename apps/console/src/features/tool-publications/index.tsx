@@ -10,6 +10,7 @@ import { FormDialog } from "../../components/form-dialog";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
+import { ApiError } from "../../api";
 import { PageBody } from "../../components/page-shell";
 
 type PublicationForm = {
@@ -184,6 +185,7 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
       setMessage("草稿已保存。已发布版本不会在重新发布前改变。");
       return saved;
     } catch (reason) {
+      if (reason instanceof ApiError && reason.details?.saved === true) await load(form.id.trim());
       setError(reason instanceof Error ? reason.message : String(reason));
       return undefined;
     } finally {
@@ -206,7 +208,9 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
         setMessage("校验通过：来源服务在线，工具描述与当前能力一致。");
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      if (action === "publish") await load(saved.id);
+      const detail = reason instanceof Error ? reason.message : String(reason);
+      setError(action === "publish" ? `发布操作未完成：${detail}` : `草稿已保存，但校验失败：${detail}`);
     } finally {
       setBusy(false);
     }
@@ -222,7 +226,10 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
       await load();
       setMessage("发布集已删除。");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      await load();
+      setDeleteConfirmOpen(false);
+      setEditorOpen(false);
+      setError(`删除操作未完成：${reason instanceof Error ? reason.message : String(reason)}`);
     } finally {
       setBusy(false);
     }

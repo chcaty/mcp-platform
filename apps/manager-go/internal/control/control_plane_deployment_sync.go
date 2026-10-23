@@ -68,7 +68,7 @@ func (p *ControlPlane) syncDeploymentServers(ctx context.Context, deployment *co
 				break
 			}
 		}
-		updated, err := manager.RecordVerification(ctx, deployment.ID, deployment.Image, verification)
+		updated, err := manager.RecordVerification(ctx, *deployment, verification)
 		if err != nil {
 			slog.Warn("deployment Gateway verification could not be stored", "deployment", deployment.ID, "error", err)
 		} else if updated != nil {

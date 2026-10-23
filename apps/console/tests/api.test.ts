@@ -49,4 +49,12 @@ describe("generated Manager API transport", () => {
     await expect(createApiClient("", fetchImpl as typeof fetch, "http://localhost/api")("/api/me")).rejects.toMatchObject({ status: 500, requestId: "header-request" });
   });
 
+  it("preserves partial mutation details for state reconciliation", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ error: "Gateway sync failed", saved: true, id: "pub-1" }), {
+      status: 503, headers: { "content-type": "application/json" },
+    }));
+    await expect(createApiClient("", fetchImpl as typeof fetch, "http://localhost/api")("/api/tool-publications/pub-1", { method: "PUT", body: "{}" }))
+      .rejects.toMatchObject({ status: 503, details: { saved: true, id: "pub-1" } });
+  });
+
 });

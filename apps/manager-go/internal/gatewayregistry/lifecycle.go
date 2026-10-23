@@ -2,6 +2,7 @@ package gatewayregistry
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/url"
 
@@ -25,11 +26,25 @@ func (r *Registry) Load(ctx context.Context, config *contracts.PlatformConfig) e
 
 // Reload (re)connects one route and refreshes its capabilities.
 func (r *Registry) Reload(ctx context.Context, id string, config contracts.McpServerConfig) (*ServerSnapshot, error) {
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return nil, errors.New("Gateway registry is closed")
+	}
+	r.reloads.Add(1)
+	r.mu.Unlock()
+	defer r.reloads.Done()
 	unlock, err := r.lockRoute(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
+	r.mu.RLock()
+	closed := r.closed
+	r.mu.RUnlock()
+	if closed {
+		return nil, errors.New("Gateway registry is closed")
+	}
 	return r.reloadRoute(ctx, id, config)
 }
 
@@ -142,6 +157,10 @@ func (r *Registry) Remove(ctx context.Context, id string) error {
 
 // CloseAll closes every client and cancels every pending re-probe.
 func (r *Registry) CloseAll(ctx context.Context) error {
+	r.mu.Lock()
+	r.closed = true
+	r.mu.Unlock()
+	r.reloads.Wait()
 	r.mu.Lock()
 	ids := make([]string, 0, len(r.entries))
 	for id := range r.entries {

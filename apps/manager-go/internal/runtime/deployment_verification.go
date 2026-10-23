@@ -2,17 +2,21 @@ package runtime
 
 import (
 	"context"
+	"reflect"
 	"strings"
 
 	"github.com/mcp-platform/contracts"
 )
 
-// RecordVerification persists a Gateway check only while the checked image is
-// still the healthy deployment. A later deploy cannot inherit stale results.
-func (m *DeploymentManager) RecordVerification(ctx context.Context, id, image string, verification contracts.DeploymentVerification) (*contracts.Deployment, error) {
+// RecordVerification persists a Gateway check only while the checked deployment
+// is still current. Redeploying the same image must not inherit stale results.
+func (m *DeploymentManager) RecordVerification(ctx context.Context, checked contracts.Deployment, verification contracts.DeploymentVerification) (*contracts.Deployment, error) {
 	recorded := false
-	updated, err := m.mutateDeployment(ctx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
-		if current == nil || current.Image != image || current.State != contracts.DeploymentHealthy {
+	updated, err := m.mutateDeployment(ctx, checked.ID, func(current *contracts.Deployment) (*contracts.Deployment, error) {
+		if current == nil || current.State != contracts.DeploymentHealthy ||
+			current.Image != checked.Image || current.UpdatedAt != checked.UpdatedAt ||
+			current.InternalURL != checked.InternalURL || current.ContainerID != checked.ContainerID ||
+			!reflect.DeepEqual(current.Runtime, checked.Runtime) {
 			return current, nil
 		}
 		current.Verification = &verification
@@ -30,6 +34,6 @@ func (m *DeploymentManager) RecordVerification(ctx context.Context, id, image st
 		}
 		parts = append(parts, part)
 	}
-	m.appendOperationLog(id, "[verify] "+verification.Status+": "+strings.Join(parts, ", "))
+	m.appendOperationLog(checked.ID, "[verify] "+verification.Status+": "+strings.Join(parts, ", "))
 	return updated, nil
 }

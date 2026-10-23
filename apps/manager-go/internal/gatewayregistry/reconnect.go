@@ -15,6 +15,10 @@ func (r *Registry) scheduleReconnect(id string) {
 		return
 	}
 	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return
+	}
 	generation := r.generations[id]
 	attempt := r.attempts[id]
 	index := attempt
@@ -31,7 +35,7 @@ func (r *Registry) scheduleReconnect(id string) {
 		}
 		defer unlock()
 		r.mu.Lock()
-		if r.generations[id] != generation {
+		if r.closed || r.generations[id] != generation {
 			r.mu.Unlock()
 			return
 		}
@@ -51,6 +55,11 @@ func (r *Registry) scheduleReconnect(id string) {
 		}
 	})
 	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		timer.Stop()
+		return
+	}
 	r.timers[id] = timer
 	r.mu.Unlock()
 }

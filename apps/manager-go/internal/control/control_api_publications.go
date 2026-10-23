@@ -133,7 +133,10 @@ func (api *ControlAPI) apiToolPublication(w http.ResponseWriter, r *http.Request
 			return
 		}
 		if err := api.apiPublish(ctx); err != nil {
-			apiError(w, http.StatusInternalServerError, err.Error())
+			apiWriteJSON(w, http.StatusServiceUnavailable, map[string]any{
+				"deleted": true,
+				"error":   "发布集记录已删除，但 Gateway 同步失败：" + err.Error() + "。请检查当前入口状态。",
+			})
 			return
 		}
 		api.apiAuditWrite(ctx, r, apiAuditEntry{
@@ -164,7 +167,11 @@ func (api *ControlAPI) apiToolPublication(w http.ResponseWriter, r *http.Request
 		// snapshot is republished only when the effective flag moved.
 		if updated.Enabled != current.Enabled && updated.ActiveRevision != nil {
 			if err := api.apiPublish(ctx); err != nil {
-				apiError(w, http.StatusBadRequest, err.Error())
+				apiWriteJSON(w, http.StatusServiceUnavailable, map[string]any{
+					"saved": true,
+					"id":    updated.ID,
+					"error": "发布集已保存，但 Gateway 同步失败：" + err.Error() + "。请重试保存。",
+				})
 				return
 			}
 		}
@@ -224,7 +231,14 @@ func (api *ControlAPI) apiToolPublicationPublish(w http.ResponseWriter, r *http.
 		return
 	}
 	if err := api.apiPublish(ctx); err != nil {
-		apiWriteJSON(w, http.StatusConflict, map[string]any{"valid": false, "error": err.Error()})
+		revision := 0
+		if activated.ActiveRevision != nil {
+			revision = activated.ActiveRevision.Revision
+		}
+		apiWriteJSON(w, http.StatusServiceUnavailable, map[string]any{
+			"valid": true, "persistedRevision": revision,
+			"error": "发布集修订版 " + strconv.Itoa(revision) + " 已保存，但 Gateway 同步失败：" + err.Error() + "。请重试发布。",
+		})
 		return
 	}
 	target := ""
