@@ -20,6 +20,7 @@ import (
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/runtimecontrol"
 	"github.com/mcp-platform/manager/internal/server"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
@@ -46,7 +47,7 @@ var (
 	_ server.APIHandler            = (*control.ControlAPI)(nil)
 	_ server.LearnedResourceStore  = (*database.LearnedResourceStore)(nil)
 	_ build.Executor               = buildExecutorAdapter{}
-	_ control.BuildExecutor        = runtimeControlBuildExecutor{}
+	_ runtimecontrol.BuildExecutor = runtimeControlBuildExecutor{}
 	_ pipeline.PipelineDeployments = pipelineDeploymentsAdapter{}
 )
 
@@ -175,7 +176,7 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	// The Runtime Agent's control endpoint always exists, so a Runtime Agent
 	// gets a clear "not configured" answer rather than a 404 in a hosting mode
 	// that has no managed runtime.
-	runtimeControlOptions := control.RuntimeControlOptions{
+	runtimeControlOptions := runtimecontrol.Options{
 		Token:     config.InternalServiceToken,
 		Namespace: config.KubeNamespace,
 	}
@@ -316,7 +317,7 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	if pipelines := plane.Pipelines(); pipelines != nil {
 		pipelines.SetOnSettled(plane.HandlePipelineSettled)
 	}
-	runtimeControl := control.NewRuntimeControlServer(runtimeControlOptions)
+	runtimeControl := runtimecontrol.New(runtimeControlOptions)
 
 	// A nil *database.LearnedResourceStore must stay a nil interface, or the
 	// endpoint would answer "configured" and then dereference a nil pool.

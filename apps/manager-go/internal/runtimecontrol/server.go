@@ -1,4 +1,5 @@
-package control
+// Package runtimecontrol serves the Runtime Agent's private HTTP protocol.
+package runtimecontrol
 
 import (
 	"context"
@@ -17,8 +18,8 @@ type BuildExecutor interface {
 	Build(ctx context.Context, request map[string]any, onLog func(string)) (map[string]any, error)
 }
 
-// RuntimeControlOptions configures the Runtime Control endpoint.
-type RuntimeControlOptions struct {
+// Options configures the Runtime Control endpoint.
+type Options struct {
 	// Token guards the endpoint (X-MCP-Platform-Token or Bearer).
 	Token string
 	// Driver performs the runtime operations the Runtime Agent requests.
@@ -29,7 +30,7 @@ type RuntimeControlOptions struct {
 	Namespace string
 }
 
-// RuntimeControlServer serves the Runtime Agent's control protocol.
+// Server serves the Runtime Agent's control protocol.
 //
 // Every request is authenticated with the configured internal token; the
 // endpoint fails closed, so a server constructed without a token rejects every
@@ -43,7 +44,7 @@ type RuntimeControlOptions struct {
 // client asks for `Accept: application/x-ndjson` (or `?stream=1`); otherwise
 // they answer once with the operation's result fields and a `logs` member.
 // Every other operation answers once with its own result shape.
-type RuntimeControlServer struct {
+type Server struct {
 	token     string
 	driver    runtime.Driver
 	builder   BuildExecutor
@@ -61,9 +62,9 @@ const (
 	runtimeControlOpProbeBuilder = "probeBuilder"
 )
 
-// NewRuntimeControlServer creates a Runtime Control endpoint.
-func NewRuntimeControlServer(options RuntimeControlOptions) *RuntimeControlServer {
-	return &RuntimeControlServer{
+// New creates a Runtime Control endpoint.
+func New(options Options) *Server {
+	return &Server{
 		token:     options.Token,
 		driver:    options.Driver,
 		builder:   options.Builder,
@@ -72,10 +73,10 @@ func NewRuntimeControlServer(options RuntimeControlOptions) *RuntimeControlServe
 }
 
 // Handler returns the HTTP handler for the Runtime Control endpoint.
-func (s *RuntimeControlServer) Handler() http.Handler { return s }
+func (s *Server) Handler() http.Handler { return s }
 
 // ServeHTTP authenticates and dispatches one Runtime Control request.
-func (s *RuntimeControlServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !platform.ValidInternalToken(r, s.token) {
 		platform.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": "Invalid internal service token"})
 		return

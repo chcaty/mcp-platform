@@ -69,7 +69,7 @@ type Options struct {
 	// API serves /api/* and /health.
 	API APIHandler
 	// RuntimeControl serves /internal/runtime-control/*.
-	RuntimeControl *control.RuntimeControlServer
+	RuntimeControl http.Handler
 	// Gateway is the in-process snapshot store behind /internal/snapshot.
 	Gateway SnapshotSource
 	// Learned is the shared dynamic-resource routing table.
@@ -83,7 +83,7 @@ type Server struct {
 	config         *bootstrap.Config
 	plane          *control.ControlPlane
 	api            APIHandler
-	runtimeControl *control.RuntimeControlServer
+	runtimeControl http.Handler
 	gateway        SnapshotSource
 	learned        LearnedResourceStore
 	logger         *slog.Logger

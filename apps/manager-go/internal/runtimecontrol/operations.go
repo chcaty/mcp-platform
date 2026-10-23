@@ -1,4 +1,4 @@
-package control
+package runtimecontrol
 
 import (
 	"errors"
@@ -10,7 +10,7 @@ import (
 )
 
 // handleDeploy runs one deploy request against the driver.
-func (s *RuntimeControlServer) handleDeploy(w http.ResponseWriter, r *http.Request, request map[string]any) {
+func (s *Server) handleDeploy(w http.ResponseWriter, r *http.Request, request map[string]any) {
 	if s.driver == nil {
 		writeRuntimeControlUnavailable(w, "Runtime driver")
 		return
@@ -51,7 +51,7 @@ func (s *RuntimeControlServer) handleDeploy(w http.ResponseWriter, r *http.Reque
 // handleRemove stops and forgets one instance. `purgeStorage` (with the volume
 // names of the deployed runtime spec) opts into deleting the instance's PVCs /
 // named volumes; leaving it out — the protocol's default — keeps the data.
-func (s *RuntimeControlServer) handleRemove(w http.ResponseWriter, r *http.Request, request map[string]any) {
+func (s *Server) handleRemove(w http.ResponseWriter, r *http.Request, request map[string]any) {
 	if s.driver == nil {
 		writeRuntimeControlUnavailable(w, "Runtime driver")
 		return
@@ -79,7 +79,7 @@ func (s *RuntimeControlServer) handleRemove(w http.ResponseWriter, r *http.Reque
 }
 
 // handleStatus reports the observed state of one instance.
-func (s *RuntimeControlServer) handleStatus(w http.ResponseWriter, r *http.Request, request map[string]any) {
+func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, request map[string]any) {
 	if s.driver == nil {
 		writeRuntimeControlUnavailable(w, "Runtime driver")
 		return
@@ -98,7 +98,7 @@ func (s *RuntimeControlServer) handleStatus(w http.ResponseWriter, r *http.Reque
 }
 
 // handleLogs reads the log tail of one instance.
-func (s *RuntimeControlServer) handleLogs(w http.ResponseWriter, r *http.Request, request map[string]any) {
+func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request, request map[string]any) {
 	if s.driver == nil {
 		writeRuntimeControlUnavailable(w, "Runtime driver")
 		return
@@ -125,7 +125,7 @@ func (s *RuntimeControlServer) handleLogs(w http.ResponseWriter, r *http.Request
 }
 
 // handleListPods enumerates the directly addressable replicas of one instance.
-func (s *RuntimeControlServer) handleListPods(w http.ResponseWriter, r *http.Request, request map[string]any) {
+func (s *Server) handleListPods(w http.ResponseWriter, r *http.Request, request map[string]any) {
 	if s.driver == nil {
 		writeRuntimeControlUnavailable(w, "Runtime driver")
 		return
@@ -151,7 +151,7 @@ func (s *RuntimeControlServer) handleListPods(w http.ResponseWriter, r *http.Req
 }
 
 // handleBuild executes one image build, streaming its output.
-func (s *RuntimeControlServer) handleBuild(w http.ResponseWriter, r *http.Request, request map[string]any) {
+func (s *Server) handleBuild(w http.ResponseWriter, r *http.Request, request map[string]any) {
 	if s.builder == nil {
 		writeRuntimeControlUnavailable(w, "Image builder")
 		return
@@ -169,7 +169,7 @@ func (s *RuntimeControlServer) handleBuild(w http.ResponseWriter, r *http.Reques
 }
 
 // handleProbeBuilder reports whether the configured builder is usable.
-func (s *RuntimeControlServer) handleProbeBuilder(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleProbeBuilder(w http.ResponseWriter, r *http.Request) {
 	if s.builder == nil {
 		writeRuntimeControlUnavailable(w, "Image builder")
 		return

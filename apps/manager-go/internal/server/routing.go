@@ -83,7 +83,7 @@ func (s *Server) routeRuntimeControl(w http.ResponseWriter, r *http.Request) {
 		platform.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Runtime control is not configured"})
 		return
 	}
-	s.runtimeControl.Handler().ServeHTTP(w, r)
+	s.runtimeControl.ServeHTTP(w, r)
 }
 
 // --- Internal endpoints --------------------------------------------------

@@ -13,6 +13,7 @@ import (
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/runtimecontrol"
 )
 
 // Test credentials. None of them is a real secret; they exist so the routing and
@@ -107,7 +108,7 @@ func newTestServer(t *testing.T, mutate func(*Options)) (*Server, *stubAPI, *stu
 		Gateway: gateway,
 		Learned: learned,
 		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
-		RuntimeControl: control.NewRuntimeControlServer(control.RuntimeControlOptions{
+		RuntimeControl: runtimecontrol.New(runtimecontrol.Options{
 			Token: testInternalToken,
 		}),
 	}

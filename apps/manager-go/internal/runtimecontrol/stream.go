@@ -1,4 +1,4 @@
-package control
+package runtimecontrol
 
 import (
 	"encoding/json"
