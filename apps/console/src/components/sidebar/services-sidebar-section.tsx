@@ -1,7 +1,9 @@
-import { useDeferredValue, useMemo, useState } from "react";
-import { Search, Settings2 } from "lucide-react";
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Search, Settings2, X } from "lucide-react";
 import type { PlatformMode, ServerSnapshot, ServiceCatalogEntry } from "../../model";
 import { cx } from "../common";
+import { matchesServiceQuery, matchesServiceSource, serviceItems, serviceSourceOptions, type ServiceItem } from "./service-discovery";
+import { ServiceSourceFilter } from "./service-source-filter";
 import {
   selectedSidebarItemClass,
   ServiceCapabilityIcon,
@@ -13,13 +15,6 @@ import {
 } from "./sidebar-presenters";
 
 type ServiceFilter = "all" | "online" | "error";
-
-type ServiceItem = {
-  id: string;
-  displayName: string;
-  live?: ServerSnapshot;
-  catalog?: ServiceCatalogEntry;
-};
 
 /**
  * "异常" is an operational alert filter, not the complement of "在线".
@@ -38,10 +33,11 @@ function isOnline(item: ServiceItem) {
     && (item.live?.status === "connected" || item.catalog?.observedState === "connected");
 }
 
-function ServiceFilters({ value, counts, onChange }: {
+function ServiceFilters({ value, counts, onChange, sourceFilter }: {
   value: ServiceFilter;
   counts: Record<ServiceFilter, number>;
   onChange: (value: ServiceFilter) => void;
+  sourceFilter?: ReactNode;
 }) {
   return <div className="mb-2 flex gap-1 rounded-ui bg-surface-muted p-1" role="group" aria-label="服务筛选">
     {(["all", "online", "error"] as const).map((key) => {
@@ -62,6 +58,7 @@ function ServiceFilters({ value, counts, onChange }: {
         )}>{counts[key]}</span>
       </button>;
     })}
+    {sourceFilter && <div className="ml-auto flex-none pl-1">{sourceFilter}</div>}
   </div>;
 }
 
@@ -134,41 +131,50 @@ export function ServicesSidebarSection({
   canManage: boolean;
 }) {
   const [filter, setFilter] = useState<ServiceFilter>("all");
+  const [source, setSource] = useState("all");
   const deferredQuery = useDeferredValue(query);
-  const serviceItems = useMemo<ServiceItem[]>(() => {
-    const liveById = new Map(servers.map((server) => [server.id, server]));
-    const catalogById = new Map(catalogEntries.map((entry) => [entry.id, entry]));
-    return [
-      ...catalogEntries.map((catalog) => ({ id: catalog.id, displayName: catalog.displayName, live: liveById.get(catalog.id), catalog })),
-      ...servers.filter((server) => !catalogById.has(server.id)).map((server) => ({ id: server.id, displayName: server.config.displayName, live: server })),
-    ].sort((left, right) => left.displayName.localeCompare(right.displayName, "zh-CN"));
-  }, [catalogEntries, servers]);
+  const items = useMemo(() => serviceItems(servers, catalogEntries), [catalogEntries, servers]);
+  const sourceOptions = useMemo(() => serviceSourceOptions(items), [items]);
+  const selectedSourceLabel = sourceOptions.find((option) => option.value === source)?.label ?? source;
+  const sourceOptionsWithCounts = useMemo(() => sourceOptions.map((option) => ({
+    ...option, count: items.filter((item) => matchesServiceSource(item, option.value)).length,
+  })), [items, sourceOptions]);
+  useEffect(() => {
+    if (!sourceOptions.some((option) => option.value === source)) setSource("all");
+  }, [source, sourceOptions]);
+  const sourceItems = useMemo(() => items.filter((item) => matchesServiceSource(item, source)), [items, source]);
   const counts = useMemo(() => ({
-    all: serviceItems.length,
-    online: serviceItems.filter(isOnline).length,
-    error: serviceItems.filter(isAbnormal).length,
-  }), [serviceItems]);
+    all: sourceItems.length,
+    online: sourceItems.filter(isOnline).length,
+    error: sourceItems.filter(isAbnormal).length,
+  }), [sourceItems]);
   const filteredServices = useMemo(() => {
-    const normalizedQuery = deferredQuery.trim().toLowerCase();
-    return serviceItems.filter((item) => {
-      if (!`${item.id} ${item.displayName}`.toLowerCase().includes(normalizedQuery)) return false;
+    return sourceItems.filter((item) => {
+      if (!matchesServiceQuery(item, deferredQuery)) return false;
       if (filter === "online") return isOnline(item);
       if (filter === "error") return isAbnormal(item);
       return true;
     });
-  }, [deferredQuery, filter, serviceItems]);
-  const visibleServices = collapsed ? serviceItems : filteredServices;
+  }, [deferredQuery, filter, sourceItems]);
+  const visibleServices = collapsed ? items : filteredServices;
 
   return <>
     {!collapsed && <>
       <div className="mb-2 flex items-center gap-2">
         <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-control border border-border bg-transparent px-2.5 text-muted focus-within:border-border-strong focus-within:ring-2 focus-within:ring-accent/30">
           <Search size={15} />
-          <input className="min-w-0 flex-1 border-0 bg-transparent text-xs outline-none" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={`搜索 ${counts.all} 个服务…`} aria-label="搜索 MCP 服务" />
+          <input className="min-w-0 flex-1 border-0 bg-transparent text-xs outline-none" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="搜索服务或工具…" aria-label="搜索 MCP 服务和能力" />
         </label>
         {canManage && <button className="grid size-9 flex-none place-items-center rounded-control border border-border bg-transparent text-copy hover:border-border-strong hover:bg-surface-muted hover:text-ink" onClick={onManage} aria-label="服务接入设置" title={platformMode?.capabilities.repositories ? "管理 Git 源码部署与外部接入" : "管理本地托管与外部接入"}><Settings2 aria-hidden="true" size={15} /></button>}
       </div>
-      <ServiceFilters value={filter} counts={counts} onChange={setFilter} />
+      <ServiceFilters value={filter} counts={counts} onChange={setFilter}
+        sourceFilter={sourceOptions.length > 2 ? <ServiceSourceFilter value={source} options={sourceOptionsWithCounts} onChange={setSource} /> : undefined} />
+      {source !== "all" && <div className="mb-2 flex h-7 min-w-0 items-center gap-1 rounded-ui bg-accent-soft px-2 text-[11px] text-accent">
+        <span className="min-w-0 flex-1 truncate" title={selectedSourceLabel}>来源：{selectedSourceLabel}</span>
+        <span className="flex-none tabular-nums">{filteredServices.length}</span>
+        <button type="button" onClick={() => setSource("all")} aria-label="清除来源筛选" title="清除来源筛选" className="grid size-5 flex-none place-items-center rounded hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-accent"><X aria-hidden="true" size={12} /></button>
+      </div>}
+      {query.trim() && source === "all" && <div className="mb-1 px-1 text-[11px] text-muted">找到 {filteredServices.length} / {items.length} 个服务</div>}
     </>}
     <nav className={cx("min-h-0 flex-1 overflow-y-auto", collapsed && "space-y-1")} aria-label="MCP 服务" aria-busy={query !== deferredQuery}>
       {visibleServices.map((item) => <ServiceRow key={item.id} item={item} selected={selectedId === item.id} collapsed={collapsed} onSelect={onSelect} />)}

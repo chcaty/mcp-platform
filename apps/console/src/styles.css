@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@mcp-platform/ui-tokens/tokens.css";
 
+[data-sidebar-resizing] #console-sidebar, [data-sidebar-resizing] #console-main { transition-duration: 0ms; }
+
 /* Shared primitives. Page and component layout lives beside the JSX in Tailwind utilities. */
 button { cursor: pointer; transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease; }
 button:disabled { cursor: not-allowed; opacity: .55; }
