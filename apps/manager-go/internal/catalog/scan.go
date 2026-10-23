@@ -1,6 +1,9 @@
 package catalog
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 
 	"github.com/mcp-platform/contracts"
@@ -73,8 +76,21 @@ func Scan(options ScanOptions) (ScanResult, error) {
 // scanCheckout is the shared implementation. computeSourceRevision is false for
 // local source discovery, which fingerprints its own tree.
 func scanCheckout(options ScanOptions, computeSourceRevision bool) (ScanResult, error) {
+	root, err := filepath.Abs(options.Root)
+	if err != nil {
+		return ScanResult{}, fmt.Errorf("resolve checkout root: %w", err)
+	}
+	rootReal, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return ScanResult{}, fmt.Errorf("resolve checkout root: %w", err)
+	}
+	if info, err := os.Stat(rootReal); err != nil || !info.IsDir() {
+		return ScanResult{}, fmt.Errorf("checkout root %s is not a directory", root)
+	}
+	options.Root = root
 	scanner := &checkoutScanner{
 		options:               options,
+		rootReal:              rootReal,
 		computeSourceRevision: computeSourceRevision,
 		seenIDs:               make(map[string]bool),
 		issues:                []ScanIssue{},

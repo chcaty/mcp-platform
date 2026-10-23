@@ -117,19 +117,29 @@ func TestPinnedZeroMaxStillAdmitsFirstCall(t *testing.T) {
 	}
 }
 
-// TestPinnedCountersAreNeverPruned pins that the limiter keeps one counter per
-// subject forever (limiter.go:32-47 has no sweep): fine for a bounded user
-// population, a slow leak for unbounded subject ids.
-func TestPinnedCountersAreNeverPruned(t *testing.T) {
+// Expired identities must leave the map on a later request, while an active
+// identity retains its current budget.
+func TestExpiredCountersArePruned(t *testing.T) {
 	t.Parallel()
-	l := New(time.Millisecond, 5)
+	l := New(time.Minute, 5)
 	for i := 0; i < 100; i++ {
 		l.Allow(fmt.Sprintf("transient-%d", i))
 	}
-	time.Sleep(20 * time.Millisecond) // every window is long expired
+	l.Allow("active")
+	l.mu.Lock()
+	for key, counter := range l.counters {
+		if key != "active" {
+			counter.resetAt = time.Now().Add(-time.Second)
+		}
+	}
+	l.lastPrunedAt = time.Now().Add(-2 * time.Minute)
+	l.mu.Unlock()
+	if !l.Allow("new") {
+		t.Fatal("new identity should be admitted")
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if len(l.counters) != 100 {
-		t.Fatalf("pinned: expired counters are retained, got %d", len(l.counters))
+	if len(l.counters) != 2 || l.counters["active"] == nil || l.counters["new"] == nil {
+		t.Fatalf("expired counters were retained: %+v", l.counters)
 	}
 }

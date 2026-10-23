@@ -1,9 +1,7 @@
 package catalog
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -16,6 +14,7 @@ import (
 // checkoutScanner carries the state of one checkout walk.
 type checkoutScanner struct {
 	options               ScanOptions
+	rootReal              string
 	computeSourceRevision bool
 	issues                []ScanIssue
 	seenIDs               map[string]bool
@@ -34,24 +33,31 @@ func (s *checkoutScanner) absolute(subdir string) string {
 }
 
 // readManifest returns the text of the first manifest found in subdir.
-func (s *checkoutScanner) readManifest(subdir string) (text, name string, found bool, err error) {
+func (s *checkoutScanner) readManifest(subdir string) (text, name string, found bool, invalid string, err error) {
 	for _, candidate := range manifestFileNames {
-		content, present, err := optionalText(filepath.Join(s.absolute(subdir), candidate))
+		content, present, invalid, err := scanOptionalText(filepath.Join(s.absolute(subdir), candidate), s.rootReal)
 		if err != nil {
-			return "", "", false, err
+			return "", candidate, false, "", err
+		}
+		if invalid != "" {
+			return "", candidate, false, invalid, nil
 		}
 		if present {
-			return content, candidate, true, nil
+			return content, candidate, true, "", nil
 		}
 	}
-	return "", "", false, nil
+	return "", "", false, "", nil
 }
 
 // visit discovers the MCPs at or below subdir.
 func (s *checkoutScanner) visit(subdir string) (visitResult, error) {
-	manifestText, manifestName, found, err := s.readManifest(subdir)
+	manifestText, manifestName, found, manifestInvalid, err := s.readManifest(subdir)
 	if err != nil {
 		return visitResult{}, err
+	}
+	if manifestInvalid != "" {
+		s.issues = append(s.issues, ScanIssue{Path: subdir, Message: manifestName + " " + manifestInvalid})
+		return visitResult{entries: []contracts.CatalogMcp{}, manifestBelow: true}, nil
 	}
 	if found {
 		parsed := mcpmanifest.Parse(manifestText)
@@ -74,9 +80,33 @@ func (s *checkoutScanner) visit(subdir string) (visitResult, error) {
 		}
 		// Docker resolves -f relative to the build context; mirror that here.
 		dockerfileAt := path.Join(dockerContext, dockerfile)
-		_, present, err := optionalText(filepath.Join(s.absolute(subdir), filepath.FromSlash(dockerfileAt)))
+		contextPath := filepath.Join(s.absolute(subdir), filepath.FromSlash(dockerContext))
+		actualContext, invalid, err := scanResolvedPath(contextPath, s.rootReal)
 		if err != nil {
 			return visitResult{}, err
+		}
+		if invalid != "" || actualContext == "" {
+			if invalid == "" {
+				invalid = "is missing"
+			}
+			s.issues = append(s.issues, ScanIssue{Path: subdir, Message: fmt.Sprintf("%s build context %q %s", manifestName, dockerContext, invalid)})
+			return visitResult{entries: []contracts.CatalogMcp{}, manifestBelow: true}, nil
+		}
+		info, err := os.Stat(actualContext)
+		if err != nil {
+			return visitResult{}, err
+		}
+		if !info.IsDir() {
+			s.issues = append(s.issues, ScanIssue{Path: subdir, Message: fmt.Sprintf("%s build context %q is not a directory", manifestName, dockerContext)})
+			return visitResult{entries: []contracts.CatalogMcp{}, manifestBelow: true}, nil
+		}
+		_, present, invalid, err := scanOptionalText(filepath.Join(s.absolute(subdir), filepath.FromSlash(dockerfileAt)), actualContext)
+		if err != nil {
+			return visitResult{}, err
+		}
+		if invalid != "" {
+			s.issues = append(s.issues, ScanIssue{Path: subdir, Message: fmt.Sprintf("%s Dockerfile %q %s", manifestName, dockerfileAt, invalid)})
+			return visitResult{entries: []contracts.CatalogMcp{}, manifestBelow: true}, nil
 		}
 		if !present {
 			s.issues = append(s.issues, ScanIssue{
@@ -119,9 +149,13 @@ func (s *checkoutScanner) visit(subdir string) (visitResult, error) {
 		manifestBelow = manifestBelow || result.manifestBelow
 	}
 
-	_, dockerfilePresent, err := optionalText(filepath.Join(s.absolute(subdir), defaultDockerfile))
+	_, dockerfilePresent, dockerfileInvalid, err := scanOptionalText(filepath.Join(s.absolute(subdir), defaultDockerfile), s.rootReal)
 	if err != nil {
 		return visitResult{}, err
+	}
+	if dockerfileInvalid != "" {
+		s.issues = append(s.issues, ScanIssue{Path: subdir, Message: "Dockerfile " + dockerfileInvalid})
+		return visitResult{entries: entries, manifestBelow: manifestBelow}, nil
 	}
 	if dockerfilePresent {
 		if !manifestBelow {
@@ -156,16 +190,3 @@ func joinSubdir(subdir, name string) string {
 
 // isHidden reports whether a directory name is hidden.
 func isHidden(name string) bool { return strings.HasPrefix(name, ".") }
-
-// optionalText reads a file, reporting absence instead of an error when it does
-// not exist.
-func optionalText(filePath string) (string, bool, error) {
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return "", false, nil
-		}
-		return "", false, err
-	}
-	return string(data), true, nil
-}

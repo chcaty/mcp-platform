@@ -267,7 +267,7 @@ func solveOptions(input Input, contextDir, dockerfile string) (bkclient.SolveOpt
 func dockerfileName(contextDir, requested string) (string, error) {
 	requested = strings.TrimSpace(requested)
 	if requested == "" {
-		return defaultDockerfileName, nil
+		requested = defaultDockerfileName
 	}
 	path := requested
 	if !filepath.IsAbs(path) {
@@ -280,6 +280,21 @@ func dockerfileName(contextDir, requested string) (string, error) {
 	relative, err := filepath.Rel(contextDir, absolute)
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("dockerfile %s is outside the build context %s", requested, contextDir)
+	}
+	resolvedContext, err := filepath.EvalSymlinks(contextDir)
+	if err != nil {
+		return "", fmt.Errorf("resolve build context: %w", err)
+	}
+	resolvedDockerfile, err := filepath.EvalSymlinks(absolute)
+	if err == nil {
+		actualRelative, relErr := filepath.Rel(resolvedContext, resolvedDockerfile)
+		if relErr != nil || actualRelative == ".." || strings.HasPrefix(actualRelative, ".."+string(filepath.Separator)) {
+			return "", fmt.Errorf("dockerfile %s resolves outside the build context %s", requested, contextDir)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("resolve dockerfile %s: %w", requested, err)
+	} else if info, linkErr := os.Lstat(absolute); linkErr == nil && info.Mode()&os.ModeSymlink != 0 {
+		return "", fmt.Errorf("dockerfile %s is a broken link", requested)
 	}
 	return filepath.ToSlash(relative), nil
 }

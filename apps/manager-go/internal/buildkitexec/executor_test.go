@@ -57,6 +57,24 @@ func TestDockerfileName(t *testing.T) {
 	}
 }
 
+func TestDockerfileNameRejectsSymlinkOutsideContext(t *testing.T) {
+	parent := t.TempDir()
+	contextDir := filepath.Join(parent, "context")
+	if err := os.Mkdir(contextDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(parent, "outside.Dockerfile")
+	if err := os.WriteFile(outside, []byte("FROM scratch\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(contextDir, "Dockerfile")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if name, err := dockerfileName(contextDir, ""); err == nil {
+		t.Fatalf("outside Dockerfile was accepted as %q", name)
+	}
+}
+
 // TestBuildTags covers the image repository/tag expansion. buildTags survived the
 // buildx removal unchanged; the covering test moved here from
 // runtime_helpers_test.go with the blank-tag case the old one missed.
