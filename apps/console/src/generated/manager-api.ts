@@ -1435,6 +1435,21 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             error?: string;
+            verification?: {
+                /** @enum {string} */
+                status: "passed" | "failed";
+                /** Format: date-time */
+                checkedAt: string;
+                endpoints: {
+                    serverId: string;
+                    /** @enum {string} */
+                    status: "passed" | "failed";
+                    tools: number;
+                    resources: number;
+                    prompts: number;
+                    error?: string;
+                }[];
+            };
             previousImage?: string;
             /** @description Commit used for the runtime manifest; not an assertion of mutable image-tag provenance. */
             manifestCommit?: string;

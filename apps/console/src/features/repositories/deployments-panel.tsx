@@ -10,6 +10,7 @@ import { createSelectionRequests } from "../../selection-requests";
 import { appendLogWindow, LOG_WINDOW_NOTICE } from "./log-tailing";
 import { STATE_LABELS, statusPillClass } from "./repository-status";
 import { sourceRevisionState } from "./source-revision";
+import { buildImageRefs } from "./build-image-refs";
 
 const RUNNING_DEPLOYMENT_STATES: ReadonlySet<string> = new Set(["starting", "healthy", "unhealthy"]);
 
@@ -54,6 +55,16 @@ function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetr
       </div>
     </div>
     {item.previousImage && <div className="border-t border-border-subtle px-5 py-2 text-xs text-muted max-sm:px-4">上一镜像 <span className="break-all font-mono">{item.previousImage}</span></div>}
+    {item.verification && <div className="border-t border-border-subtle px-5 py-3 text-xs max-sm:px-4">
+      <strong className={item.verification.status === "passed" ? "text-success" : "text-danger"}>上线验证{item.verification.status === "passed" ? "通过" : "失败"}</strong>
+      <span className="ml-2 text-muted">{new Date(item.verification.checkedAt).toLocaleString()}</span>
+      <ul className="mt-2 space-y-1 text-copy">{item.verification.endpoints.map((endpoint) => <li key={endpoint.serverId}>
+        <span className={endpoint.status === "passed" ? "text-success" : "text-danger"}>{endpoint.status === "passed" ? "已连接" : "未连接"}</span>
+        <span className="ml-2 font-mono">{endpoint.serverId}</span>
+        {endpoint.status === "passed" ? <span className="ml-2">工具 {endpoint.tools} · 资源 {endpoint.resources} · 提示词 {endpoint.prompts}</span>
+          : endpoint.error ? <span className="ml-2 break-all">{endpoint.error}</span> : null}
+      </li>)}</ul>
+    </div>}
     {item.error ? <div className="border-t border-danger-border bg-danger-soft px-5 py-3 max-sm:px-4 [&>strong]:mb-1 [&>strong]:block [&>strong]:text-xs [&>strong]:font-medium [&>strong]:text-danger [&>pre]:m-0 [&>pre]:max-h-40 [&>pre]:overflow-auto [&>pre]:whitespace-pre-wrap [&>pre]:break-all [&>pre]:font-mono [&>pre]:text-xs [&>pre]:leading-5 [&>pre]:text-danger"><strong>失败原因</strong><pre>{item.error}</pre></div>
       : item.state === "stopped" ? <div className="border-t border-border-subtle px-5 py-3 text-xs text-muted max-sm:px-4">实例已移除；该条保留为部署日志。</div> : null}
   </section>;
@@ -86,7 +97,8 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
   currentSelection.current = selectionKey;
   const running = deployments.filter((item) => RUNNING_DEPLOYMENT_STATES.has(item.state));
   const history = deployments.filter((item) => !RUNNING_DEPLOYMENT_STATES.has(item.state));
-  const buildByImage = new Map(builds.filter((job) => job.phase === "done").map((job) => [`${job.imageRepository}:${job.tag}`, job]));
+  const buildByImage = new Map(builds.filter((job) => job.phase === "done")
+    .flatMap((job) => buildImageRefs(job).map((image) => [image, job] as const)));
   const mcpById = new Map(mcps.map((mcp) => [mcp.id, mcp]));
   const logDeployment = useMemo(() => deployments.find((item) => item.id === logDeploymentId), [deployments, logDeploymentId]);
 

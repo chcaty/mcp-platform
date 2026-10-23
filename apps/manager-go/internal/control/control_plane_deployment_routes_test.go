@@ -115,6 +115,28 @@ func TestStartupRegistersDeployedServers(t *testing.T) {
 	}
 }
 
+func TestDeploymentSyncStoresGatewayVerification(t *testing.T) {
+	ctx := context.Background()
+	deployment := seededDeployment()
+	manager := seededDeployments(t, ctx, map[string]contracts.Deployment{deployment.ID: deployment})
+	gateway := newFakeGateway(t)
+	registry := NewRegistry(RegistryOptions{GatewayBaseURL: gateway.URL})
+	t.Cleanup(func() { _ = registry.CloseAll(ctx) })
+	plane := NewControlPlane(PlaneOptions{Registry: registry, Deployments: manager})
+
+	plane.syncDeploymentServers(ctx, &deployment, nil)
+	stored, err := manager.Get(ctx, deployment.ID)
+	if err != nil || stored == nil || stored.Verification == nil {
+		t.Fatalf("verification = %+v, error = %v", stored, err)
+	}
+	if stored.Verification.Status != "passed" || len(stored.Verification.Endpoints) != 1 || stored.Verification.Endpoints[0].ServerID != deployment.ID {
+		t.Fatalf("Gateway verification = %+v", stored.Verification)
+	}
+	if deployment.Verification == nil || deployment.Verification.Status != "passed" {
+		t.Fatalf("API response was not updated: %+v", deployment)
+	}
+}
+
 // TestStartupReRegistrationKeepsConfiguredRoutes pins that the startup pass only
 // adds: an operator-configured route must survive it untouched.
 func TestStartupReRegistrationKeepsConfiguredRoutes(t *testing.T) {

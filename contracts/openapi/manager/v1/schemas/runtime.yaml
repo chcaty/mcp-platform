@@ -193,6 +193,37 @@ Deployment:
       format: date-time
     error:
       type: string
+    verification:
+      type: object
+      additionalProperties: false
+      required: [status, checkedAt, endpoints]
+      properties:
+        status:
+          type: string
+          enum: [passed, failed]
+        checkedAt:
+          type: string
+          format: date-time
+        endpoints:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [serverId, status, tools, resources, prompts]
+            properties:
+              serverId:
+                type: string
+              status:
+                type: string
+                enum: [passed, failed]
+              tools:
+                type: integer
+              resources:
+                type: integer
+              prompts:
+                type: integer
+              error:
+                type: string
     previousImage:
       type: string
     manifestCommit:

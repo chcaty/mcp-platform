@@ -2,6 +2,8 @@ package control
 
 import (
 	"context"
+	"log/slog"
+	"time"
 
 	"github.com/mcp-platform/contracts"
 )
@@ -31,8 +33,46 @@ func (p *ControlPlane) syncDeploymentServers(ctx context.Context, deployment *co
 			_ = registry.Remove(ctx, id)
 		}
 	}
+	results := make([]contracts.DeploymentVerificationEndpoint, 0, len(configs))
 	for _, item := range configs {
-		_, _ = registry.Reload(ctx, item.ID, item.Config)
+		result := contracts.DeploymentVerificationEndpoint{ServerID: item.ID, Status: "failed"}
+		snapshot, err := registry.Reload(ctx, item.ID, item.Config)
+		if err != nil {
+			result.Error = err.Error()
+		} else if snapshot == nil {
+			result.Error = "Gateway returned no server snapshot"
+		} else {
+			result.Tools = len(snapshot.Tools)
+			result.Resources = len(snapshot.Resources)
+			result.Prompts = len(snapshot.Prompts)
+			if snapshot.Status == ServerConnected {
+				result.Status = "passed"
+			} else {
+				result.Error = snapshot.Error
+				if result.Error == "" {
+					result.Error = "Gateway connection failed"
+				}
+			}
+		}
+		if len(result.Error) > 500 {
+			result.Error = result.Error[:500]
+		}
+		results = append(results, result)
 	}
 	SweepDeploymentStaleEndpoints(ctx, registry, deployment, currentIDs)
+	if manager := p.Deployments(); manager != nil {
+		verification := contracts.DeploymentVerification{Status: "passed", CheckedAt: time.Now().UTC().Format(time.RFC3339), Endpoints: results}
+		for _, result := range results {
+			if result.Status != "passed" {
+				verification.Status = "failed"
+				break
+			}
+		}
+		updated, err := manager.RecordVerification(ctx, deployment.ID, deployment.Image, verification)
+		if err != nil {
+			slog.Warn("deployment Gateway verification could not be stored", "deployment", deployment.ID, "error", err)
+		} else if updated != nil {
+			*deployment = *updated
+		}
+	}
 }

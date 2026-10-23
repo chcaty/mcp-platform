@@ -24,6 +24,7 @@ import type { PipIndexPreset } from "./pip-index";
 import { RepositorySpecDialog } from "./repository-spec-dialog";
 import { repositorySyncNotice, type RepositorySyncNotice } from "./repository-sync";
 import { sourceRevisionState } from "./source-revision";
+import { buildImageRefs } from "./build-image-refs";
 import { TaskDialog, type WatchTask } from "./task-dialog";
 import { BUILD_PAGE_SIZE, DEPLOYMENT_PAGE_SIZE, useRepositoryRuntime } from "./use-repository-runtime";
 
@@ -82,8 +83,9 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
   const mcpById = useMemo(() => new Map(repoMcps.map((mcp) => [mcp.id, mcp])), [repoMcps]);
   const completedCurrentBuilds = useMemo(() => repoBuilds.filter((job) => sourceRevisionState(mcpById.get(job.mcpId), job) === "current"), [repoBuilds, mcpById]);
   const currentBuildMcpIds = useMemo(() => new Set(completedCurrentBuilds.map((job) => job.mcpId)), [completedCurrentBuilds]);
-  const currentImages = useMemo(() => new Set(completedCurrentBuilds.map((job) => `${job.imageRepository}:${job.tag}`)), [completedCurrentBuilds]);
-  const successfulBuildByImage = useMemo(() => new Map(repoBuilds.filter((job) => job.phase === "done").map((job) => [`${job.imageRepository}:${job.tag}`, job])), [repoBuilds]);
+  const currentImages = useMemo(() => new Set(completedCurrentBuilds.flatMap(buildImageRefs)), [completedCurrentBuilds]);
+  const successfulBuildByImage = useMemo(() => new Map(repoBuilds.filter((job) => job.phase === "done")
+    .flatMap((job) => buildImageRefs(job).map((image) => [image, job] as const))), [repoBuilds]);
   const activeDeployments = useMemo(() => repoDeployments.filter((item) => item.state !== "stopped" && item.state !== "error"), [repoDeployments]);
   const currentDeploymentMcpIds = useMemo(() => new Set(activeDeployments.filter((item) => currentImages.has(item.image)).map((item) => item.mcpId)), [activeDeployments, currentImages]);
   const outdatedDeploymentMcpIds = useMemo(() => new Set(activeDeployments.filter((item) => {
