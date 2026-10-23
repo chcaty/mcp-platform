@@ -28,6 +28,8 @@ paths:
     $ref: ./paths/platform.yaml#/~1settings~1mode
   /settings/infra-status:
     $ref: ./paths/platform.yaml#/~1settings~1infra-status
+  /settings/tool-metrics:
+    $ref: ./paths/platform.yaml#/~1settings~1tool-metrics
   /settings/ssh-public-key:
     $ref: ./paths/platform.yaml#/~1settings~1ssh-public-key
   /access-grants:

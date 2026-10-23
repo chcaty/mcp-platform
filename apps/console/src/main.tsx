@@ -41,12 +41,13 @@ import "./styles.css";
 const McpAppFrame = lazy(() => import("./features/mcp-app/mcp-app-frame").then((module) => ({ default: module.McpAppFrame })));
 const RepositoriesView = lazy(() => import("./features/repositories").then((module) => ({ default: module.RepositoriesView })));
 const ToolPublicationsView = lazy(() => import("./features/tool-publications").then((module) => ({ default: module.ToolPublicationsView })));
+const ObservabilityView = lazy(() => import("./features/observability").then((module) => ({ default: module.ObservabilityView })));
 const SettingsView = lazy(() => import("./features/settings").then((module) => ({ default: module.SettingsView })));
 type ServiceTab = "app" | "tools" | "resources" | "prompts" | "declarations" | "connection";
 const serviceTabPanelClass = "outline-none lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1";
 
 const SECTION_TITLES: Record<ConsoleSection, string> = {
-  servers: "服务概览", publications: "工具发布集", repositories: "源码仓库", settings: "平台设置",
+  servers: "服务概览", publications: "工具发布集", repositories: "源码仓库", observability: "调用观测", settings: "平台设置",
 };
 export default function App() {
   const { account, logout } = usePlatformAuth();
@@ -134,7 +135,7 @@ export default function App() {
   }, [platformMode, section]);
 
   useEffect(() => {
-    if (account.role !== "admin" && (["publications", "settings"] as ConsoleSection[]).includes(section)) {
+    if (account.role !== "admin" && (["publications", "observability", "settings"] as ConsoleSection[]).includes(section)) {
       setSection("servers");
     }
   }, [account.role, section]);
@@ -408,6 +409,7 @@ export default function App() {
         : <Suspense fallback={<div className="grid min-h-52 place-items-center rounded-card border border-border bg-surface text-sm text-muted">正在加载页面…</div>}>
           {section === "publications" && <ToolPublicationsView api={api} servers={servers} platformMode={platformMode} onServersChanged={connect} onOpenServices={() => void selectSection("servers")} onOpenRepositories={() => void selectSection("repositories")} />}
           {section === "repositories" && <RepositoriesView repos={repos} repoId={selectedRepoId} isAdmin={account.role === "admin"} repositoriesManaged={platformMode?.repositoriesManaged} onReposChanged={loadRepos} onOpenSettings={() => { if (account.role === "admin") { setSettingsTab("repositories"); setSection("settings"); } }} />}
+          {section === "observability" && <ObservabilityView api={api} servers={servers} />}
           {section === "settings" && <SettingsView platformMode={platformMode} initialTab={settingsTab} onOpenServices={() => setSection("servers")} onExternalServersChanged={async () => { await stopApp(); await connect(); }} onRepositoriesChanged={loadRepos} />}
         </Suspense>)}
       </PageShell>

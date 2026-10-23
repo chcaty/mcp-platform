@@ -97,6 +97,7 @@ func (api *ControlAPI) register() {
 	api.registerRoute(apiSignedIn, "/api/me", api.apiMe)
 	api.registerRoute(apiSignedIn, "/api/settings/mode", api.apiSettingsMode)
 	api.registerRoute(apiAdmin, "/api/settings/infra-status", api.apiSettingsInfraStatus)
+	api.registerRoute(apiAdmin, "/api/settings/tool-metrics", api.apiSettingsToolMetrics)
 	api.registerRoute(apiAdmin, "/api/settings/ssh-public-key", api.apiSettingsSSHPublicKey)
 	api.registerRoute(apiAdmin, "/api/access-grants", api.apiAccessGrants)
 	api.registerRoute(apiAdmin, "/api/audit", api.apiAudit)

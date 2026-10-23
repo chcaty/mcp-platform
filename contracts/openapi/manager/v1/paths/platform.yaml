@@ -36,6 +36,13 @@
     responses:
       "200":
         $ref: ../openapi.yaml#/components/responses/JsonObject
+/settings/tool-metrics:
+  get:
+    summary: Get per-tool call metrics from all Gateway nodes
+    operationId: getToolMetrics
+    responses:
+      "200":
+        $ref: ../openapi.yaml#/components/responses/JsonObject
 /settings/ssh-public-key:
   get:
     summary: Get the effective SSH public key

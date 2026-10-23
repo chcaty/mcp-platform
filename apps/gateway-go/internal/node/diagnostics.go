@@ -75,6 +75,15 @@ func (n *Node) serveControlStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, state)
 }
 
+func (n *Node) serveToolMetrics(w http.ResponseWriter, r *http.Request) {
+	if n.cfg.ManagerToken != "" && r.Header.Get("Authorization") != "Bearer "+n.cfg.ManagerToken {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid control-plane credential"})
+		return
+	}
+	series, recent := n.root().toolMetrics.Snapshot()
+	writeJSON(w, http.StatusOK, map[string]any{"enabled": n.cfg.MetricsEnabled, "series": series, "recent": recent})
+}
+
 // serveMetricsEndpoint serves the Prometheus exposition, but only when metrics
 // are enabled: the endpoint exposes server ids and task counts, so it stays
 // closed unless a deployment opts in.
@@ -170,6 +179,7 @@ func (n *Node) serveMetrics(ctx context.Context, w http.ResponseWriter) {
 
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	fmt.Fprint(w, metrics.Render(input))
+	fmt.Fprint(w, n.root().toolMetrics.Render())
 	if tasks != nil {
 		n.mu.RLock()
 		updated, loadError := n.taskLoadUpdatedAt, n.taskLoadError

@@ -36,9 +36,10 @@ type Handler struct {
 	publicBaseURL string
 	// admission is nil when backpressure control is off; every call is then
 	// admitted, which is the default configuration.
-	admission   AdmissionPort
-	taskHandler TaskHandler
-	publication *publicationRoute
+	admission       AdmissionPort
+	taskHandler     TaskHandler
+	publication     *publicationRoute
+	observeToolCall func(serverID, tool, status string, duration time.Duration)
 }
 
 // TaskOptions wires the platform-owned Tasks V2 flow.
@@ -123,6 +124,11 @@ func WithDownloadProxy(proxy *routing.DownloadProxy) Option {
 // WithPublicBaseURL sets the origin used for signed download links.
 func WithPublicBaseURL(baseURL string) Option {
 	return func(h *Handler) { h.publicBaseURL = strings.TrimRight(baseURL, "/") }
+}
+
+// WithToolCallObserver records tool calls without affecting request handling.
+func WithToolCallObserver(observe func(serverID, tool, status string, duration time.Duration)) Option {
+	return func(h *Handler) { h.observeToolCall = observe }
 }
 
 // New creates a gateway handler.

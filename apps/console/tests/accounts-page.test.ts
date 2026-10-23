@@ -46,7 +46,7 @@ describe("account settings page", () => {
     expect(document.querySelector<HTMLInputElement>('[role="dialog"] input[placeholder="登录账号"]')?.value).toBe("");
 
     await click("取消");
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
     await click("编辑");
     expect(document.querySelector<HTMLInputElement>('[role="dialog"] input[placeholder="登录账号"]')?.value).toBe("project-one");
     expect(document.querySelector<HTMLInputElement>('[role="dialog"] input[placeholder="weather-mcp, order-mcp"]')?.value).toBe("weather");

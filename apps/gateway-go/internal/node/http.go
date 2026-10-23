@@ -32,6 +32,7 @@ func (n *Node) handler() http.Handler {
 	mux.HandleFunc("/health/live", n.serveLiveness)
 	mux.HandleFunc("/health/ready", n.serveReadiness)
 	mux.HandleFunc("/internal/control-status", n.serveControlStatus)
+	mux.HandleFunc("/internal/tool-metrics", n.serveToolMetrics)
 	mux.HandleFunc("/metrics", n.serveMetricsEndpoint)
 	mux.HandleFunc("/.well-known/oauth-protected-resource", n.serveOAuthMetadata)
 	mux.HandleFunc("/.well-known/oauth-protected-resource/", n.serveOAuthMetadata)

@@ -82,6 +82,12 @@ func (h *Handler) handleToolsCall(w http.ResponseWriter, httpReq *http.Request, 
 		h.auditWrite(requestID, user, "tool.call", toolName, false, time.Since(started), "unknown tool")
 		return
 	}
+	metricStatus := "error"
+	defer func() {
+		if h.observeToolCall != nil {
+			h.observeToolCall(entry.ID, toolName, metricStatus, time.Since(started))
+		}
+	}()
 
 	// Check call permission.
 	if !h.authorizeCall(w, req, user, entry.ID, toolName, "tool.call", requestID, started) {
@@ -221,12 +227,16 @@ func (h *Handler) handleToolsCall(w http.ResponseWriter, httpReq *http.Request, 
 		h.rememberLinkedResources(user, entry.ID, rewritten, h.resourceScope())
 		h.writeResult(w, req.ID, h.externalizeDownloads(httpReq, entry, rewritten))
 		h.auditWrite(requestID, user, "tool.call", toolName, true, time.Since(started), "")
+		metricStatus = "success"
 		return
 	}
 
 	h.rememberLinkedResources(user, entry.ID, result, h.resourceScope())
 	h.writeResult(w, req.ID, h.externalizeDownloads(httpReq, entry, result))
 	h.auditWrite(requestID, user, "tool.call", toolName, true, time.Since(started), "")
+	if object, ok := result.(map[string]any); !ok || object["isError"] != true {
+		metricStatus = "success"
+	}
 }
 
 func platformCurrentUserTool() map[string]any {

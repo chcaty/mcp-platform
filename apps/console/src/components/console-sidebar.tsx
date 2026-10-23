@@ -1,11 +1,11 @@
-import { Boxes, GitBranch, LogOut, PanelLeftClose, PanelLeftOpen, Server, Settings, X } from "lucide-react";
+import { Activity, Boxes, GitBranch, LogOut, PanelLeftClose, PanelLeftOpen, Server, Settings, X } from "lucide-react";
 import type { PlatformMode, RepositoryView, ServerSnapshot, ServiceCatalogEntry } from "../model";
 import { cx } from "./common";
 import { PlatformLogo } from "./platform-logo";
 import { RepositoriesSidebarSection } from "./sidebar/repositories-sidebar-section";
 import { ServicesSidebarSection } from "./sidebar/services-sidebar-section";
 
-export type ConsoleSection = "servers" | "publications" | "repositories" | "settings";
+export type ConsoleSection = "servers" | "publications" | "repositories" | "observability" | "settings";
 
 type ConsoleSidebarProps = {
   section: ConsoleSection;
@@ -37,6 +37,7 @@ const WORKSPACE_ITEMS = [
   ["servers", Server, "服务"],
   ["publications", Boxes, "发布集"],
   ["repositories", GitBranch, "仓库"],
+  ["observability", Activity, "调用观测"],
   ["settings", Settings, "设置"],
 ] as const;
 
@@ -68,7 +69,7 @@ function WorkspaceNavigation({ section, gitMode, collapsed, isAdmin, onChange }:
   isAdmin: boolean;
   onChange: (section: ConsoleSection) => void;
 }) {
-  const items = WORKSPACE_ITEMS.filter(([key]) => (key !== "repositories" || gitMode) && (isAdmin || !["publications", "settings"].includes(key)));
+  const items = WORKSPACE_ITEMS.filter(([key]) => (key !== "repositories" || gitMode) && (isAdmin || !["publications", "observability", "settings"].includes(key)));
 
   return <nav className={cx("mb-3 flex flex-col gap-0.5 border-b border-border-subtle pb-3", collapsed && "items-center")} aria-label="主导航">
     {items.map(([key, Icon, label]) => <button

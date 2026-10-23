@@ -178,6 +178,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/tool-metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get per-tool call metrics from all Gateway nodes */
+        get: operations["getToolMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/ssh-public-key": {
         parameters: {
             query?: never;
@@ -1793,6 +1810,18 @@ export interface operations {
         };
     };
     getInfrastructureStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["JsonObject"];
+        };
+    };
+    getToolMetrics: {
         parameters: {
             query?: never;
             header?: never;

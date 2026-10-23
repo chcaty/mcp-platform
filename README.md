@@ -31,6 +31,7 @@ MCP Platform 是一个用于统一接入、托管、组合和治理 MCP 服务�
 - 根据 JSON Schema 生成工具参数表单，并保留原始 JSON 调试模式
 - 使用官方 MCP Apps SDK 运行 AppBridge、CSP、权限和生命周期流程
 - 使用 JSON 文件或 PostgreSQL 保存状态
+- 在“调用观测”查看各 Gateway 节点的工具调用累计量与最近 60 分钟趋势（需启用 `GATEWAY_METRICS_ENABLED`）
 - 默认部署：Manager 同端口提供 Console 与受平台账号 Session 保护的管理 API；Gateway 提供 MCP 数据面
 
 ## 架构

@@ -19,6 +19,7 @@ import (
 	"github.com/mcp-platform/gateway/internal/config"
 	"github.com/mcp-platform/gateway/internal/control"
 	"github.com/mcp-platform/gateway/internal/gateway"
+	"github.com/mcp-platform/gateway/internal/metrics"
 	"github.com/mcp-platform/gateway/internal/ratelimit"
 	"github.com/mcp-platform/gateway/internal/registry"
 	"github.com/mcp-platform/gateway/internal/routing"
@@ -41,6 +42,7 @@ type Node struct {
 	authenticator     *identity.Authenticator
 	jwks              *identity.JWKSClient
 	gatewayHandler    *gateway.Handler
+	toolMetrics       *metrics.ToolCallMetrics
 	auditWriter       *audit.Writer
 	limiter           *ratelimit.Limiter
 	admissionCtrl     *admission.Controller
@@ -119,6 +121,7 @@ func New(cfg *config.Config) (*Node, error) {
 			registry.WithRequestTimeout(cfg.RequestTimeout),
 		),
 		auditWriter:    auditWriter,
+		toolMetrics:    metrics.NewToolCallMetrics(),
 		limiter:        limiter,
 		admissionCtrl:  admission.New(admissionCfg),
 		downloadProxy:  routing.NewDownloadProxy(cfg.DownloadKeys()),
