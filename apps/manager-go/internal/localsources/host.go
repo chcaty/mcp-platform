@@ -1,4 +1,4 @@
-package control
+package localsources
 
 import (
 	"context"
@@ -11,38 +11,39 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 
-// LocalSourceProvider is the supervisor a source host drives.
+// Provider is the supervisor a source host drives.
 //
 // It is an interface so the host's own bookkeeping (which services are
 // registered, when the registry is synchronized, what the Console can read) is
 // testable without spawning processes.
-type LocalSourceProvider interface {
+type Provider interface {
 	Reconcile(ctx context.Context, sources []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error)
 	ReconcileError(serviceID string) error
 }
 
-// SourceRegistry registers and drops the servers a local source host publishes.
+// Registry registers and drops the servers a local source host publishes.
 //
 // It is the narrow port the host needs, so its bookkeeping is testable without a
 // live Gateway connection: *Registry satisfies it in production.
-type SourceRegistry interface {
-	Reload(ctx context.Context, id string, config contracts.McpServerConfig) (*ServerSnapshot, error)
+type Registry interface {
+	Reload(ctx context.Context, id string, config contracts.McpServerConfig) (*gatewaystate.ServerSnapshot, error)
 	Remove(ctx context.Context, id string) error
 }
 
-// LocalSourceHostOptions configures local source hosting.
-type LocalSourceHostOptions struct {
+// Options configures local source hosting.
+type Options struct {
 	// Directory is the sources root (MCP_SOURCES_DIR).
 	Directory string
 	// Provider supervises the discovered services.
-	Provider LocalSourceProvider
+	Provider Provider
 	// Registry is the Manager's own runtime registry: it is what makes a local
 	// service appear in /api/servers and what the Console's status view reads.
-	Registry SourceRegistry
+	Registry Registry
 	// Config is the platform configuration. A service the operator configured by
 	// hand wins over the discovered one, and a discovered service is never
 	// registered when the same id is configured explicitly.
@@ -58,17 +59,17 @@ type LocalSourceHostOptions struct {
 	OnSynced func(sources map[string]catalog.DiscoveredSource, configs map[string]contracts.McpServerConfig)
 }
 
-// LocalSourceHost discovers local source MCPs, supervises them and publishes
+// Host discovers local source MCPs, supervises them and publishes
 // them.
 //
 // It mirrors the local-hosting path of the removed apps/manager/src/main.ts: discovery,
 // `reconcileLocalServices`, `synchronizeRegistry` and the source watcher. Without
 // it nothing in the Manager ever started a local service, and `/api/capabilities`
 // promised a supervisor that did not exist.
-type LocalSourceHost struct {
+type Host struct {
 	directory string
-	provider  LocalSourceProvider
-	registry  SourceRegistry
+	provider  Provider
+	registry  Registry
 	config    *database.ConfigStore
 	overrides *runtime.LocalRuntimeConfigStore
 	publishMu sync.RWMutex
@@ -94,9 +95,9 @@ type LocalSourceHost struct {
 	localErrors map[string]error
 }
 
-// NewLocalSourceHost creates a source host.
-func NewLocalSourceHost(options LocalSourceHostOptions) *LocalSourceHost {
-	return &LocalSourceHost{
+// New creates a source host.
+func New(options Options) *Host {
+	return &Host{
 		directory:   strings.TrimSpace(options.Directory),
 		provider:    options.Provider,
 		registry:    options.Registry,
@@ -114,24 +115,24 @@ func NewLocalSourceHost(options LocalSourceHostOptions) *LocalSourceHost {
 
 // SetPublisher installs the route publisher. It is a setter because the host is
 // built before the control plane it publishes through.
-func (h *LocalSourceHost) SetPublisher(publish func(ctx context.Context) error) {
+func (h *Host) SetPublisher(publish func(ctx context.Context) error) {
 	h.publishMu.Lock()
 	defer h.publishMu.Unlock()
 	h.publish = publish
 }
 
 // SetCatalogRefresh installs the derived-catalog refresh.
-func (h *LocalSourceHost) SetCatalogRefresh(refresh func() error) {
+func (h *Host) SetCatalogRefresh(refresh func() error) {
 	h.publishMu.Lock()
 	defer h.publishMu.Unlock()
 	h.refresh = refresh
 }
 
 // Directory returns the configured sources root.
-func (h *LocalSourceHost) Directory() string { return h.directory }
+func (h *Host) Directory() string { return h.directory }
 
 // Stop shuts every supervised service down.
-func (h *LocalSourceHost) Stop(ctx context.Context) {
+func (h *Host) Stop(ctx context.Context) {
 	if stopper, ok := h.provider.(interface{ StopAll(context.Context) error }); ok {
 		if err := stopper.StopAll(ctx); err != nil {
 			slog.Warn("[source-discovery] stopping local services failed", "error", err)
@@ -140,20 +141,20 @@ func (h *LocalSourceHost) Stop(ctx context.Context) {
 }
 
 // publisher and catalogRefresh read the installed hooks under the lock.
-func (h *LocalSourceHost) publisher() func(context.Context) error {
+func (h *Host) publisher() func(context.Context) error {
 	h.publishMu.RLock()
 	defer h.publishMu.RUnlock()
 	return h.publish
 }
 
-func (h *LocalSourceHost) catalogRefresh() func() error {
+func (h *Host) catalogRefresh() func() error {
 	h.publishMu.RLock()
 	defer h.publishMu.RUnlock()
 	return h.refresh
 }
 
 // Sources returns the last discovered set, keyed by service id.
-func (h *LocalSourceHost) Sources() map[string]catalog.DiscoveredSource {
+func (h *Host) Sources() map[string]catalog.DiscoveredSource {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	copied := make(map[string]catalog.DiscoveredSource, len(h.sources))
@@ -164,7 +165,7 @@ func (h *LocalSourceHost) Sources() map[string]catalog.DiscoveredSource {
 }
 
 // Configs returns the last reconciled per-source server configs.
-func (h *LocalSourceHost) Configs() map[string]contracts.McpServerConfig {
+func (h *Host) Configs() map[string]contracts.McpServerConfig {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	copied := make(map[string]contracts.McpServerConfig, len(h.configs))
@@ -178,7 +179,7 @@ func (h *LocalSourceHost) Configs() map[string]contracts.McpServerConfig {
 //
 // Both sources are consulted: the supervisor's own start failure, and a failure
 // this host detected first (an unresolvable environment secret).
-func (h *LocalSourceHost) ServiceError(serviceID string) error {
+func (h *Host) ServiceError(serviceID string) error {
 	h.mu.RLock()
 	local := h.localErrors[serviceID]
 	h.mu.RUnlock()
@@ -197,7 +198,7 @@ func (h *LocalSourceHost) ServiceError(serviceID string) error {
 // A discovery or reconcile failure is returned but never fatal: the caller
 // (startup recovery or the watcher) retries, and the previously registered
 // services keep serving in the meantime.
-func (h *LocalSourceHost) Reconcile(ctx context.Context) (map[string]contracts.McpServerConfig, error) {
+func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerConfig, error) {
 	if h.provider == nil {
 		return nil, fmt.Errorf("local source hosting has no supervisor configured")
 	}
@@ -327,7 +328,7 @@ func localSourceServerConfig(source runtime.LocalProcessSource, discovered catal
 // It returns immediately: the Node Manager deliberately does not block its HTTP
 // listener on a source-tree scan, because on a large tree the Console would see
 // connection refusals for a long time.
-func (h *LocalSourceHost) StartReconcileLoop(ctx context.Context) *catalog.SourceWatcher {
+func (h *Host) StartReconcileLoop(ctx context.Context) *catalog.SourceWatcher {
 	go func() {
 		for {
 			if _, err := h.Reconcile(ctx); err == nil {

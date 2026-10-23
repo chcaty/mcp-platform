@@ -7,6 +7,7 @@ import (
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
@@ -28,7 +29,7 @@ type PlaneOptions struct {
 	Catalog     *catalog.Service
 	// LocalSources hosts locally discovered source MCPs. Nil means this Manager
 	// does not supervise local services (the git hosting mode).
-	LocalSources   *LocalSourceHost
+	LocalSources   *localsources.Host
 	SSHKeys        *sshkeys.SSHKeyStore
 	Publications   *toolpublication.Store
 	ServiceCatalog *servicecatalog.Catalog
@@ -84,7 +85,7 @@ func (p *ControlPlane) Builds() *build.Manager { return p.options.Builds }
 func (p *ControlPlane) Pipelines() *pipeline.Manager { return p.options.Pipelines }
 
 // LocalSources returns the local source host, or nil.
-func (p *ControlPlane) LocalSources() *LocalSourceHost { return p.options.LocalSources }
+func (p *ControlPlane) LocalSources() *localsources.Host { return p.options.LocalSources }
 
 // Catalog returns the repository catalog, or nil.
 func (p *ControlPlane) Catalog() *catalog.Service { return p.options.Catalog }

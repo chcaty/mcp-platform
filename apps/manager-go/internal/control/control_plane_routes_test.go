@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"net/http"
@@ -311,7 +312,7 @@ func TestReconcileCatalogIncludesLocalSources(t *testing.T) {
 	root := t.TempDir()
 	writeLocalSource(t, root, "weather", "id: weather\nruntime:\n  port: 8080\ndevelopment:\n  startCommand:\n    - run\n")
 	harness := newLocalSourceHarness(t, root)
-	harness.host = NewLocalSourceHost(LocalSourceHostOptions{
+	harness.host = localsources.New(localsources.Options{
 		Directory: root, Provider: harness.provider, Config: harness.config,
 	})
 	if _, err := harness.host.Reconcile(ctx); err != nil {

@@ -19,6 +19,7 @@ import (
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
@@ -410,7 +411,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	})
 
 	var localRuntime *runtime.LocalRuntimeConfigStore
-	var localSources *LocalSourceHost
+	var localSources *localsources.Host
 	if local {
 		localRuntime = runtime.NewLocalRuntimeConfigStore(database.NewFileDocStore(
 			filepath.Join(dir, "local-runtime.json"),
@@ -448,7 +449,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		if err := os.WriteFile(filepath.Join(sourcesRoot, "local-1", "mcp.yaml"), []byte(manifest), 0o600); err != nil {
 			t.Fatalf("write the manifest: %v", err)
 		}
-		localSources = NewLocalSourceHost(LocalSourceHostOptions{
+		localSources = localsources.New(localsources.Options{
 			Directory: sourcesRoot,
 			Provider:  &localProviderStub{errors: map[string]error{}},
 			Registry:  registry,

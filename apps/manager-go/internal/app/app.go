@@ -16,6 +16,7 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/runtime"
@@ -134,13 +135,13 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	// Local source hosting: the supervisor, the discovery that feeds it and the
 	// registration of what it publishes. Only a local deployment gets one; a git
 	// deployment leaves it nil and the plane tolerates that.
-	var localSources *control.LocalSourceHost
+	var localSources *localsources.Host
 	if hosting.LocalSourcesEnabled {
 		provider := runtime.NewLocalProcessProvider(runtime.LocalProcessOptions{
 			Root:         filepath.Join(config.DataDir, "local-processes"),
 			StartTimeout: config.LocalProcessStartTimeout,
 		})
-		localSources = control.NewLocalSourceHost(control.LocalSourceHostOptions{
+		localSources = localsources.New(localsources.Options{
 			Directory:      config.McpSourcesDir,
 			Provider:       provider,
 			Registry:       registry,

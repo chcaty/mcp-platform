@@ -1,4 +1,4 @@
-package control
+package localsources
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 
 // publishState keeps route publication, registry discovery and catalog
 // visibility in the same order for progressive and final reconciliation.
-func (h *LocalSourceHost) publishState(ctx context.Context, sources map[string]catalog.DiscoveredSource, configs map[string]contracts.McpServerConfig) error {
+func (h *Host) publishState(ctx context.Context, sources map[string]catalog.DiscoveredSource, configs map[string]contracts.McpServerConfig) error {
 	err := h.synchronizeRegistry(ctx, configs)
 	if refresh := h.catalogRefresh(); refresh != nil {
 		if refreshErr := refresh(); refreshErr != nil {
@@ -32,7 +32,7 @@ func (h *LocalSourceHost) publishState(ctx context.Context, sources map[string]c
 // A service the operator configured by hand always wins: the platform config is
 // authoritative for an id it names, so a discovered service with the same id is
 // neither registered nor published from here.
-func (h *LocalSourceHost) synchronizeRegistry(ctx context.Context, next map[string]contracts.McpServerConfig) error {
+func (h *Host) synchronizeRegistry(ctx context.Context, next map[string]contracts.McpServerConfig) error {
 	configured := map[string]contracts.McpServerConfig{}
 	if h.config != nil {
 		if config := h.config.Get(); config != nil {

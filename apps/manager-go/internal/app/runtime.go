@@ -9,6 +9,7 @@ import (
 
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/control"
+	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 
@@ -33,7 +34,7 @@ func newRuntimeDriver(config *bootstrap.Config) (runtime.Driver, error) {
 // The first reconcile runs in the background, deliberately: the Node Manager does
 // not block its HTTP listener on a source-tree scan, because on a large tree the
 // Console would see connection refusals for as long as the scan takes.
-func startLocalSources(ctx context.Context, plane *control.ControlPlane, host *control.LocalSourceHost, logger *slog.Logger) func() {
+func startLocalSources(ctx context.Context, plane *control.ControlPlane, host *localsources.Host, logger *slog.Logger) func() {
 	if plane == nil || host == nil {
 		return func() {}
 	}
@@ -55,7 +56,7 @@ func startLocalSources(ctx context.Context, plane *control.ControlPlane, host *c
 }
 
 // planSourceDirectory describes the configured sources root for the startup log.
-func planSourceDirectory(host *control.LocalSourceHost) string {
+func planSourceDirectory(host *localsources.Host) string {
 	if host == nil {
 		return ""
 	}
