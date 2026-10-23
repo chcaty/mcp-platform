@@ -1,4 +1,4 @@
-package runtime
+package localmcp
 
 import (
 	"context"
@@ -9,15 +9,15 @@ import (
 	"time"
 )
 
-// localTestProvider builds a supervisor whose health gate always passes.
+// localTestSupervisor builds a supervisor whose health gate always passes.
 //
 // The gate is stubbed rather than served: these tests are about the supervisor's
 // own bookkeeping (which services are running, which spec each one holds, what
 // happens when one fails), and a real HTTP server per case would only make them
 // slower and flakier.
-func localTestProvider(t *testing.T) *LocalProcessProvider {
+func localTestSupervisor(t *testing.T) *Supervisor {
 	t.Helper()
-	provider := NewLocalProcessProvider(LocalProcessOptions{Root: t.TempDir(), StartTimeout: 5 * time.Second})
+	provider := NewSupervisor(Options{Root: t.TempDir(), StartTimeout: 5 * time.Second})
 	provider.probe = func(context.Context, string, time.Duration) bool { return true }
 	t.Cleanup(func() { _ = provider.StopAll(context.Background()) })
 	return provider
@@ -45,8 +45,8 @@ func TestLocalEnvironmentPrecedence(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	provider := localTestProvider(t)
-	environment := provider.environment(LocalProcessSpec{
+	provider := localTestSupervisor(t)
+	environment := provider.environment(Spec{
 		ServiceID: "svc",
 		EnvFile:   envFile,
 		InheritEnv: []string{
@@ -97,12 +97,12 @@ func TestLocalEnvironmentPrecedence(t *testing.T) {
 // TestLocalReconcileStartsAndStopsTheDesiredSet pins the whole-set semantics:
 // an omitted or disabled service is stopped, and every enabled one is running.
 func TestLocalReconcileStartsAndStopsTheDesiredSet(t *testing.T) {
-	provider := localTestProvider(t)
+	provider := localTestSupervisor(t)
 	ctx := context.Background()
 
-	active, err := provider.Reconcile(ctx, []LocalProcessSource{
-		{ServiceID: "alpha", Enabled: true, Spec: LocalProcessSpec{ServiceID: "alpha", Command: sleeper(), Directory: t.TempDir(), McpPath: "/mcp"}},
-		{ServiceID: "beta", Enabled: true, Spec: LocalProcessSpec{ServiceID: "beta", Command: sleeper(), Directory: t.TempDir(), McpPath: "/mcp"}},
+	active, err := provider.Reconcile(ctx, []Source{
+		{ServiceID: "alpha", Enabled: true, Spec: Spec{ServiceID: "alpha", Command: sleeper(), Directory: t.TempDir(), MCPPath: "/mcp"}},
+		{ServiceID: "beta", Enabled: true, Spec: Spec{ServiceID: "beta", Command: sleeper(), Directory: t.TempDir(), MCPPath: "/mcp"}},
 	})
 	if err != nil {
 		t.Fatalf("Reconcile: %v", err)
@@ -121,9 +121,9 @@ func TestLocalReconcileStartsAndStopsTheDesiredSet(t *testing.T) {
 
 	// Dropping a service and disabling another stops both, and the surviving one
 	// keeps running.
-	active, err = provider.Reconcile(ctx, []LocalProcessSource{
-		{ServiceID: "beta", Enabled: true, Spec: LocalProcessSpec{ServiceID: "beta", Command: sleeper(), Directory: t.TempDir(), McpPath: "/mcp"}},
-		{ServiceID: "gamma", Enabled: false, Spec: LocalProcessSpec{ServiceID: "gamma", Command: sleeper(), Directory: t.TempDir(), McpPath: "/mcp"}},
+	active, err = provider.Reconcile(ctx, []Source{
+		{ServiceID: "beta", Enabled: true, Spec: Spec{ServiceID: "beta", Command: sleeper(), Directory: t.TempDir(), MCPPath: "/mcp"}},
+		{ServiceID: "gamma", Enabled: false, Spec: Spec{ServiceID: "gamma", Command: sleeper(), Directory: t.TempDir(), MCPPath: "/mcp"}},
 	})
 	if err != nil {
 		t.Fatalf("Reconcile: %v", err)
@@ -144,7 +144,7 @@ func TestLocalReconcileStartsAndStopsTheDesiredSet(t *testing.T) {
 }
 
 func TestLocalReconcileReportsEachReadySource(t *testing.T) {
-	provider := localTestProvider(t)
+	provider := localTestSupervisor(t)
 	betaReady := make(chan struct{})
 	defer func() {
 		select {
@@ -170,10 +170,10 @@ func TestLocalReconcileReportsEachReadySource(t *testing.T) {
 	ready := make(chan string, 2)
 	done := make(chan error, 1)
 	go func() {
-		_, err := provider.ReconcileWithProgress(ctx, []LocalProcessSource{
-			{ServiceID: "alpha", Enabled: true, Spec: LocalProcessSpec{ServiceID: "alpha", Command: sleeper(), Directory: alphaDir, HealthPath: "/alpha-health"}},
-			{ServiceID: "beta", Enabled: true, Spec: LocalProcessSpec{ServiceID: "beta", Command: sleeper(), Directory: betaDir, HealthPath: "/beta-health"}},
-		}, func(source LocalProcessSource) { ready <- source.ServiceID })
+		_, err := provider.ReconcileWithProgress(ctx, []Source{
+			{ServiceID: "alpha", Enabled: true, Spec: Spec{ServiceID: "alpha", Command: sleeper(), Directory: alphaDir, HealthPath: "/alpha-health"}},
+			{ServiceID: "beta", Enabled: true, Spec: Spec{ServiceID: "beta", Command: sleeper(), Directory: betaDir, HealthPath: "/beta-health"}},
+		}, func(source Source) { ready <- source.ServiceID })
 		done <- err
 	}()
 	select {
@@ -206,12 +206,12 @@ func TestLocalReconcileReportsEachReadySource(t *testing.T) {
 // TestLocalReconcileIsolatesFailures pins the property the Node supervisor
 // documents: one service failing must not affect the others.
 func TestLocalReconcileIsolatesFailures(t *testing.T) {
-	provider := localTestProvider(t)
+	provider := localTestSupervisor(t)
 	ctx := context.Background()
 
-	active, err := provider.Reconcile(ctx, []LocalProcessSource{
-		{ServiceID: "broken", Enabled: true, Spec: LocalProcessSpec{ServiceID: "broken", Command: []string{"/nonexistent/binary"}, Directory: t.TempDir(), McpPath: "/mcp"}},
-		{ServiceID: "healthy", Enabled: true, Spec: LocalProcessSpec{ServiceID: "healthy", Command: sleeper(), Directory: t.TempDir(), McpPath: "/mcp"}},
+	active, err := provider.Reconcile(ctx, []Source{
+		{ServiceID: "broken", Enabled: true, Spec: Spec{ServiceID: "broken", Command: []string{"/nonexistent/binary"}, Directory: t.TempDir(), MCPPath: "/mcp"}},
+		{ServiceID: "healthy", Enabled: true, Spec: Spec{ServiceID: "healthy", Command: sleeper(), Directory: t.TempDir(), MCPPath: "/mcp"}},
 	})
 	if err != nil {
 		t.Fatalf("Reconcile must not fail as a whole: %v", err)
@@ -227,8 +227,8 @@ func TestLocalReconcileIsolatesFailures(t *testing.T) {
 		t.Error("a healthy service must have no recorded error")
 	}
 	// A later successful reconcile clears it.
-	if _, err := provider.Reconcile(ctx, []LocalProcessSource{
-		{ServiceID: "broken", Enabled: true, Spec: LocalProcessSpec{ServiceID: "broken", Command: sleeper(), Directory: t.TempDir(), McpPath: "/mcp"}},
+	if _, err := provider.Reconcile(ctx, []Source{
+		{ServiceID: "broken", Enabled: true, Spec: Spec{ServiceID: "broken", Command: sleeper(), Directory: t.TempDir(), MCPPath: "/mcp"}},
 	}); err != nil {
 		t.Fatalf("Reconcile: %v", err)
 	}

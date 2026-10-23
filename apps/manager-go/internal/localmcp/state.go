@@ -1,4 +1,4 @@
-package runtime
+package localmcp
 
 import (
 	"encoding/json"
@@ -69,7 +69,7 @@ type localProcessState struct {
 	Command     []string                  `json:"command,omitempty"`
 	Directory   string                    `json:"directory,omitempty"`
 	HealthPath  string                    `json:"healthPath,omitempty"`
-	McpPath     string                    `json:"mcpPath,omitempty"`
+	MCPPath     string                    `json:"mcpPath,omitempty"`
 	State       contracts.DeploymentState `json:"state"`
 	InternalURL string                    `json:"internalUrl,omitempty"`
 	StartedAt   string                    `json:"startedAt,omitempty"`
@@ -81,7 +81,7 @@ func (state localProcessState) deployment() contracts.Deployment {
 	runtimeSpec := contracts.McpRuntimeSpec{
 		Port:       state.Port,
 		HealthPath: state.HealthPath,
-		McpPath:    state.McpPath,
+		McpPath:    state.MCPPath,
 	}
 	return contracts.Deployment{
 		ID:          state.ServiceID,
@@ -95,11 +95,11 @@ func (state localProcessState) deployment() contracts.Deployment {
 	}
 }
 
-func (p *LocalProcessProvider) statePath(serviceID string) string {
+func (p *Supervisor) statePath(serviceID string) string {
 	return filepath.Join(p.root, serviceID, "process.json")
 }
 
-func (p *LocalProcessProvider) writeState(serviceID string, deployment contracts.Deployment, process *localProcess) error {
+func (p *Supervisor) writeState(serviceID string, deployment contracts.Deployment, process *localProcess) error {
 	state := localProcessState{
 		ServiceID:   serviceID,
 		PID:         process.pid,
@@ -107,7 +107,7 @@ func (p *LocalProcessProvider) writeState(serviceID string, deployment contracts
 		Command:     append(append([]string{}, process.command), process.args...),
 		Directory:   process.directory,
 		HealthPath:  process.healthPath,
-		McpPath:     process.mcpPath,
+		MCPPath:     process.mcpPath,
 		State:       deployment.State,
 		InternalURL: deployment.InternalURL,
 		StartedAt:   deployment.DeployedAt,
@@ -123,7 +123,7 @@ func (p *LocalProcessProvider) writeState(serviceID string, deployment contracts
 	return os.WriteFile(p.statePath(serviceID), data, 0o644)
 }
 
-func (p *LocalProcessProvider) readState(serviceID string) (localProcessState, error) {
+func (p *Supervisor) readState(serviceID string) (localProcessState, error) {
 	var state localProcessState
 	data, err := os.ReadFile(p.statePath(serviceID))
 	if err != nil {
@@ -135,7 +135,7 @@ func (p *LocalProcessProvider) readState(serviceID string) (localProcessState, e
 	return state, nil
 }
 
-func (p *LocalProcessProvider) removeState(serviceID string) error {
+func (p *Supervisor) removeState(serviceID string) error {
 	err := os.Remove(p.statePath(serviceID))
 	if err != nil && !os.IsNotExist(err) {
 		return err

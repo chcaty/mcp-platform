@@ -1,4 +1,4 @@
-package runtime
+package localmcp
 
 import (
 	"context"
@@ -25,19 +25,19 @@ import (
 // id and every other source is still reconciled. A service that was running and
 // fails to restart keeps its last known configuration, so a transient build
 // failure does not make a healthy endpoint disappear from the registry.
-func (p *LocalProcessProvider) Reconcile(ctx context.Context, sources []LocalProcessSource) ([]LocalProcessSource, error) {
+func (p *Supervisor) Reconcile(ctx context.Context, sources []Source) ([]Source, error) {
 	return p.reconcile(ctx, sources, nil)
 }
 
 // ReconcileWithProgress reports each healthy source before preparing the next.
 // The callback lets the host publish a ready MCP while slower dependencies for
 // other sources are still being installed.
-func (p *LocalProcessProvider) ReconcileWithProgress(ctx context.Context, sources []LocalProcessSource, onReady func(LocalProcessSource)) ([]LocalProcessSource, error) {
+func (p *Supervisor) ReconcileWithProgress(ctx context.Context, sources []Source, onReady func(Source)) ([]Source, error) {
 	return p.reconcile(ctx, sources, onReady)
 }
 
-func (p *LocalProcessProvider) reconcile(ctx context.Context, sources []LocalProcessSource, onReady func(LocalProcessSource)) ([]LocalProcessSource, error) {
-	desired := make(map[string]LocalProcessSource, len(sources))
+func (p *Supervisor) reconcile(ctx context.Context, sources []Source, onReady func(Source)) ([]Source, error) {
+	desired := make(map[string]Source, len(sources))
 	for _, source := range sources {
 		if strings.TrimSpace(source.ServiceID) == "" {
 			return nil, errors.New("local process service id is required")
@@ -69,7 +69,7 @@ func (p *LocalProcessProvider) reconcile(ctx context.Context, sources []LocalPro
 		}
 	}
 
-	active := make([]LocalProcessSource, 0, len(sources))
+	active := make([]Source, 0, len(sources))
 	for _, source := range sources {
 		if !source.Enabled {
 			continue
@@ -104,7 +104,7 @@ func (p *LocalProcessProvider) reconcile(ctx context.Context, sources []LocalPro
 // processSpec is the spec of a running service, falling back to the caller's own
 // desired spec when the process is unknown (which can only happen if it exited
 // between Start and here).
-func (p *LocalProcessProvider) processSpec(serviceID string, desired LocalProcessSpec) LocalProcessSpec {
+func (p *Supervisor) processSpec(serviceID string, desired Spec) Spec {
 	if current := p.process(serviceID); current != nil {
 		spec := current.spec
 		spec.ServiceID = serviceID
@@ -116,13 +116,13 @@ func (p *LocalProcessProvider) processSpec(serviceID string, desired LocalProces
 // ReconcileError returns the error the last reconcile recorded for a service, or
 // nil. The Console shows it next to the service, so an operator can see which
 // one failed without reading the Manager log.
-func (p *LocalProcessProvider) ReconcileError(serviceID string) error {
+func (p *Supervisor) ReconcileError(serviceID string) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.reconcileErrors[serviceID]
 }
 
-func (p *LocalProcessProvider) setReconcileError(serviceID string, err error) {
+func (p *Supervisor) setReconcileError(serviceID string, err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.reconcileErrors == nil {
@@ -131,7 +131,7 @@ func (p *LocalProcessProvider) setReconcileError(serviceID string, err error) {
 	p.reconcileErrors[serviceID] = err
 }
 
-func (p *LocalProcessProvider) clearReconcileError(serviceID string) {
+func (p *Supervisor) clearReconcileError(serviceID string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.reconcileErrors, serviceID)
@@ -142,7 +142,7 @@ func (p *LocalProcessProvider) clearReconcileError(serviceID string) {
 // A process this provider does not own any more is resolved from its persisted
 // state file, so a status query after a Manager restart still reflects a child
 // that outlived it.
-func (p *LocalProcessProvider) Status(ctx context.Context, serviceID string) (contracts.DeploymentState, error) {
+func (p *Supervisor) Status(ctx context.Context, serviceID string) (contracts.DeploymentState, error) {
 	serviceID = strings.TrimSpace(serviceID)
 	if process := p.process(serviceID); process != nil {
 		if !process.alive() {
@@ -164,7 +164,7 @@ func (p *LocalProcessProvider) Status(ctx context.Context, serviceID string) (co
 }
 
 // Logs returns the captured output lines of a supervised process.
-func (p *LocalProcessProvider) Logs(ctx context.Context, serviceID string, lines int) ([]string, error) {
+func (p *Supervisor) Logs(ctx context.Context, serviceID string, lines int) ([]string, error) {
 	serviceID = strings.TrimSpace(serviceID)
 	if process := p.process(serviceID); process != nil {
 		return process.logs.tail(lines), nil
@@ -177,7 +177,7 @@ func (p *LocalProcessProvider) Logs(ctx context.Context, serviceID string, lines
 }
 
 // List returns every supervised process.
-func (p *LocalProcessProvider) List() []contracts.Deployment {
+func (p *Supervisor) List() []contracts.Deployment {
 	seen := make(map[string]struct{})
 	deployments := make([]contracts.Deployment, 0)
 

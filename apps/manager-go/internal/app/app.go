@@ -4,7 +4,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"github.com/mcp-platform/manager/internal/platform"
 	"log/slog"
 	"path/filepath"
 	"time"
@@ -17,9 +16,11 @@ import (
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
+	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
+	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/runtimecontrol"
 	"github.com/mcp-platform/manager/internal/server"
@@ -120,9 +121,9 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	publications := toolpublication.New(bootstrap.Store(backend, "tool-publications.json",
 		[]database.PgStateTable{{Table: "mcp_platform.tool_publications", MapKey: "Publications"}},
 		toolpublication.CreateDefault, toolpublication.NormalizeDocument))
-	localRuntime := runtime.NewLocalRuntimeConfigStore(bootstrap.Store(backend, "local-runtime-configs.json",
+	localRuntime := localmcp.NewConfigStore(bootstrap.Store(backend, "local-runtime-configs.json",
 		[]database.PgStateTable{{Table: "mcp_platform.local_runtime_config", MapKey: "Services"}},
-		runtime.CreateDefaultLocalRuntimeConfig, runtime.NormalizeLocalRuntimeConfig))
+		localmcp.DefaultConfig, localmcp.NormalizeConfig))
 	var accountRepository accounts.Repository
 	if backend.Pool != nil {
 		accountRepository = accounts.NewPostgresRepository(backend.Pool)
@@ -139,7 +140,7 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	// deployment leaves it nil and the plane tolerates that.
 	var localSources *localsources.Host
 	if hosting.LocalSourcesEnabled {
-		provider := runtime.NewLocalProcessProvider(runtime.LocalProcessOptions{
+		provider := localmcp.NewSupervisor(localmcp.Options{
 			Root:         filepath.Join(config.DataDir, "local-processes"),
 			StartTimeout: config.LocalProcessStartTimeout,
 		})

@@ -1,4 +1,4 @@
-package runtime
+package localmcp
 
 import (
 	"context"
@@ -18,7 +18,7 @@ import (
 // resolveStart resolves the declared start command into a concrete executable
 // and argument list, preparing a Python virtual environment or Node
 // dependencies when the source declares them.
-func (p *LocalProcessProvider) resolveStart(ctx context.Context, spec LocalProcessSpec, directory, runtimeDirectory string, port int) (string, []string, map[string]string, error) {
+func (p *Supervisor) resolveStart(ctx context.Context, spec Spec, directory, runtimeDirectory string, port int) (string, []string, map[string]string, error) {
 	values := replaceRuntimeValues(spec.Command, directory, port)
 	requested := strings.ToLower(values[0])
 	hasPythonProject := fileExists(filepath.Join(directory, "pyproject.toml"))
@@ -48,7 +48,7 @@ func (p *LocalProcessProvider) resolveStart(ctx context.Context, spec LocalProce
 // resolveStart: uv when a pyproject.toml is present and uv works, otherwise a
 // per-service virtual environment whose dependencies are re-installed only when
 // the dependency fingerprint changed.
-func (p *LocalProcessProvider) resolvePythonStart(ctx context.Context, values []string, directory, runtimeDirectory string, hasPythonProject bool) (string, []string, map[string]string, error) {
+func (p *Supervisor) resolvePythonStart(ctx context.Context, values []string, directory, runtimeDirectory string, hasPythonProject bool) (string, []string, map[string]string, error) {
 	if hasPythonProject && commandWorks(ctx, "uv", "--version") {
 		args := append([]string{"run", "--project", directory}, values...)
 		return "uv", args, map[string]string{
@@ -110,7 +110,7 @@ func (p *LocalProcessProvider) resolvePythonStart(ctx context.Context, values []
 
 // prepareNodeDependencies installs Node dependencies when the fingerprint
 // changed since the last install.
-func (p *LocalProcessProvider) prepareNodeDependencies(ctx context.Context, directory, runtimeDirectory, fingerprint string) error {
+func (p *Supervisor) prepareNodeDependencies(ctx context.Context, directory, runtimeDirectory, fingerprint string) error {
 	stampPath := filepath.Join(runtimeDirectory, "dependency.sha256")
 	if readFileStringOrEmpty(stampPath) == fingerprint {
 		return nil

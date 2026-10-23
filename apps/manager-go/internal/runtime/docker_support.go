@@ -1,12 +1,10 @@
 package runtime
 
 import (
-	"context"
 	"log/slog"
 	"os"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/mcp-platform/contracts"
 )
@@ -45,22 +43,6 @@ func logSink(onLog func(string)) func(string) {
 		return func(string) {}
 	}
 	return onLog
-}
-
-// sleepContext sleeps for delay unless the context ends first. It reports
-// whether the full delay elapsed.
-func sleepContext(ctx context.Context, delay time.Duration) bool {
-	if delay <= 0 {
-		return ctx.Err() == nil
-	}
-	timer := time.NewTimer(delay)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return false
-	case <-timer.C:
-		return true
-	}
 }
 
 // truncateID shortens a container id for log output.

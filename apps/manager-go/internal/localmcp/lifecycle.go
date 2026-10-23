@@ -1,4 +1,4 @@
-package runtime
+package localmcp
 
 import (
 	"context"
@@ -21,7 +21,7 @@ import (
 // Starting an already-running process whose resolved command, directory and port
 // are unchanged is a no-op that returns the live deployment, so a repeated
 // reconcile does not churn a healthy child.
-func (p *LocalProcessProvider) Start(ctx context.Context, spec LocalProcessSpec) (contracts.Deployment, error) {
+func (p *Supervisor) Start(ctx context.Context, spec Spec) (contracts.Deployment, error) {
 	serviceID := strings.TrimSpace(spec.ServiceID)
 	if serviceID == "" {
 		return contracts.Deployment{}, errors.New("local process service id is required")
@@ -40,7 +40,7 @@ func (p *LocalProcessProvider) Start(ctx context.Context, spec LocalProcessSpec)
 
 // startLocked starts (or reuses) one service. The caller must hold the service
 // lock.
-func (p *LocalProcessProvider) startLocked(ctx context.Context, spec LocalProcessSpec) (contracts.Deployment, error) {
+func (p *Supervisor) startLocked(ctx context.Context, spec Spec) (contracts.Deployment, error) {
 	serviceID := strings.TrimSpace(spec.ServiceID)
 	directory := strings.TrimSpace(spec.Directory)
 	if directory == "" {
@@ -73,7 +73,7 @@ func (p *LocalProcessProvider) startLocked(ctx context.Context, spec LocalProces
 	}
 	healthPath := strings.TrimSpace(spec.HealthPath)
 	if healthPath == "" {
-		healthPath = defaultK8sHealthPath
+		healthPath = defaultHealthPath
 	}
 	environment := p.environment(spec, extraEnv, absoluteDirectory, port)
 
@@ -81,7 +81,7 @@ func (p *LocalProcessProvider) startLocked(ctx context.Context, spec LocalProces
 	if existing != nil && existing.alive() &&
 		existing.command == command && existing.port == port && existing.directory == absoluteDirectory &&
 		equalStrings(existing.args, args) && equalStrings(existing.environment, environment) &&
-		existing.healthPath == healthPath && existing.mcpPath == spec.McpPath {
+		existing.healthPath == healthPath && existing.mcpPath == spec.MCPPath {
 		slog.Info("[local-process] reusing healthy process", "service", serviceID, "port", port)
 		return existing.deployment(), nil
 	}
@@ -98,7 +98,7 @@ func (p *LocalProcessProvider) startLocked(ctx context.Context, spec LocalProces
 		directory:   absoluteDirectory,
 		port:        port,
 		healthPath:  healthPath,
-		mcpPath:     spec.McpPath,
+		mcpPath:     spec.MCPPath,
 		startedAt:   time.Now().UTC(),
 		logs:        newLineBuffer(localLogCapacity),
 		done:        make(chan struct{}),
@@ -111,7 +111,7 @@ func (p *LocalProcessProvider) startLocked(ctx context.Context, spec LocalProces
 	cmd.Dir = absoluteDirectory
 	cmd.Env = environment
 	// Its own process group, so the whole tree can be signalled at once.
-	SetProcessGroup(cmd)
+	setProcessGroup(cmd)
 	// Stdout/Stderr are io.Writers rather than pipes: exec drains them in
 	// goroutines it waits for, so a full pipe buffer can never block the child,
 	// and the writer itself only appends to a bounded buffer.
@@ -136,7 +136,7 @@ func (p *LocalProcessProvider) startLocked(ctx context.Context, spec LocalProces
 	if err := p.waitUntilHealthy(ctx, process, healthURL); err != nil {
 		// A failed gate must not leak a process: tear the whole group down and
 		// forget the candidate.
-		if killErr := TerminateProcessGroup(process.pid, localStopGrace); killErr != nil {
+		if killErr := terminateProcessGroup(process.pid, localStopGrace); killErr != nil {
 			slog.Warn("[local-process] failed to stop process after unsuccessful start", "service", serviceID, "error", killErr)
 		}
 		p.removeProcess(serviceID)
@@ -145,7 +145,7 @@ func (p *LocalProcessProvider) startLocked(ctx context.Context, spec LocalProces
 	if p.abandonStart(serviceID) {
 		// A shutdown or a newer reconcile overtook this start. Publish nothing:
 		// the child must not outlive the decision that replaced it.
-		if killErr := TerminateProcessGroup(process.pid, localStopGrace); killErr != nil {
+		if killErr := terminateProcessGroup(process.pid, localStopGrace); killErr != nil {
 			slog.Warn("[local-process] failed to stop a superseded start", "service", serviceID, "error", killErr)
 		}
 		p.removeProcess(serviceID)
@@ -166,7 +166,7 @@ func (p *LocalProcessProvider) startLocked(ctx context.Context, spec LocalProces
 // Without it a Manager shutdown left every child running: they keep their ports
 // bound, so the next Manager cannot start the same services, and nothing is left
 // that knows their process groups.
-func (p *LocalProcessProvider) StopAll(ctx context.Context) error {
+func (p *Supervisor) StopAll(ctx context.Context) error {
 	p.mu.Lock()
 	p.closing = true
 	p.desired = map[string]bool{}
@@ -187,7 +187,7 @@ func (p *LocalProcessProvider) StopAll(ctx context.Context) error {
 }
 
 // abandonStart reports whether the start of serviceID was overtaken.
-func (p *LocalProcessProvider) abandonStart(serviceID string) bool {
+func (p *Supervisor) abandonStart(serviceID string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.closing || !p.desired[serviceID]
@@ -198,7 +198,7 @@ func (p *LocalProcessProvider) abandonStart(serviceID string) bool {
 // Stopping a service that is not running is not an error: reconcile stops the
 // services it no longer wants, and a process that already exited is exactly the
 // state it was aiming for.
-func (p *LocalProcessProvider) Stop(ctx context.Context, serviceID string) error {
+func (p *Supervisor) Stop(ctx context.Context, serviceID string) error {
 	serviceID = strings.TrimSpace(serviceID)
 	if serviceID == "" {
 		return errors.New("local process service id is required")
@@ -210,7 +210,7 @@ func (p *LocalProcessProvider) Stop(ctx context.Context, serviceID string) error
 
 // stopLocked terminates one process group. The caller must hold the service
 // lock.
-func (p *LocalProcessProvider) stopLocked(ctx context.Context, serviceID string) error {
+func (p *Supervisor) stopLocked(ctx context.Context, serviceID string) error {
 	process := p.removeProcess(serviceID)
 	if process == nil {
 		// A child from a previous provider instance: its pid lives in the state
@@ -220,14 +220,14 @@ func (p *LocalProcessProvider) stopLocked(ctx context.Context, serviceID string)
 			return nil
 		}
 		if state.PID > 0 {
-			if err := TerminateProcessGroup(state.PID, localStopGrace); err != nil {
+			if err := terminateProcessGroup(state.PID, localStopGrace); err != nil {
 				return fmt.Errorf("stopping local process %s: %w", serviceID, err)
 			}
 		}
 		return p.removeState(serviceID)
 	}
 	pid := process.pid
-	if err := TerminateProcessGroup(pid, localStopGrace); err != nil {
+	if err := terminateProcessGroup(pid, localStopGrace); err != nil {
 		return fmt.Errorf("stopping local process %s: %w", serviceID, err)
 	}
 	// Wait for the child to be reaped, but never past the context.
@@ -245,7 +245,7 @@ func (p *LocalProcessProvider) stopLocked(ctx context.Context, serviceID string)
 
 // waitUntilHealthy polls the health URL until the child answers, exits or the
 // start timeout expires.
-func (p *LocalProcessProvider) waitUntilHealthy(ctx context.Context, process *localProcess, url string) error {
+func (p *Supervisor) waitUntilHealthy(ctx context.Context, process *localProcess, url string) error {
 	serviceID := process.spec.ServiceID
 	deadline := time.Now().Add(p.startTimeout)
 	for time.Now().Before(deadline) {
@@ -258,7 +258,7 @@ func (p *LocalProcessProvider) waitUntilHealthy(ctx context.Context, process *lo
 		if p.probe(ctx, url, 2*time.Second) {
 			// Confirm the child survives the probe: a process that answered once
 			// and crashed immediately must not be reported healthy.
-			if !sleepContext(ctx, 250*time.Millisecond) {
+			if !platform.SleepContext(ctx, 250*time.Millisecond) {
 				return fmt.Errorf("%s start cancelled: %w", serviceID, ctx.Err())
 			}
 			if !process.alive() {
@@ -266,7 +266,7 @@ func (p *LocalProcessProvider) waitUntilHealthy(ctx context.Context, process *lo
 			}
 			return nil
 		}
-		if !sleepContext(ctx, localPollInterval) {
+		if !platform.SleepContext(ctx, localPollInterval) {
 			return fmt.Errorf("%s start cancelled: %w", serviceID, ctx.Err())
 		}
 	}

@@ -14,8 +14,8 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/localsources"
-	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 )
 
@@ -23,7 +23,7 @@ import (
 // URLs it was told to publish.
 type localProviderStub struct {
 	mu       sync.Mutex
-	received [][]runtime.LocalProcessSource
+	received [][]localmcp.Source
 	errors   map[string]error
 	// fail, when set, makes Reconcile answer with it.
 	fail error
@@ -39,16 +39,16 @@ type stagedLocalProvider struct {
 	release    chan struct{}
 }
 
-func (*stagedLocalProvider) Reconcile(context.Context, []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error) {
+func (*stagedLocalProvider) Reconcile(context.Context, []localmcp.Source) ([]localmcp.Source, error) {
 	return nil, errors.New("progressive reconciliation was not used")
 }
 
 func (*stagedLocalProvider) ReconcileError(string) error { return nil }
 
-func (p *stagedLocalProvider) ReconcileWithProgress(ctx context.Context, sources []runtime.LocalProcessSource, onReady func(runtime.LocalProcessSource)) ([]runtime.LocalProcessSource, error) {
-	active := make([]runtime.LocalProcessSource, 0, len(sources))
+func (p *stagedLocalProvider) ReconcileWithProgress(ctx context.Context, sources []localmcp.Source, onReady func(localmcp.Source)) ([]localmcp.Source, error) {
+	active := make([]localmcp.Source, 0, len(sources))
 	for index, source := range sources {
-		source.URL = "http://127.0.0.1:4711" + source.Spec.McpPath
+		source.URL = "http://127.0.0.1:4711" + source.Spec.MCPPath
 		onReady(source)
 		active = append(active, source)
 		if index == 0 {
@@ -103,7 +103,7 @@ func TestLocalSourceHostPublishesEachReadyService(t *testing.T) {
 	}
 }
 
-func (p *blockingLocalProvider) Reconcile(ctx context.Context, _ []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error) {
+func (p *blockingLocalProvider) Reconcile(ctx context.Context, _ []localmcp.Source) ([]localmcp.Source, error) {
 	close(p.entered)
 	select {
 	case <-p.release:
@@ -146,19 +146,19 @@ func TestLocalSourceHostExposesDiscoveredSourceWhileStarting(t *testing.T) {
 	}
 }
 
-func (s *localProviderStub) Reconcile(_ context.Context, sources []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error) {
+func (s *localProviderStub) Reconcile(_ context.Context, sources []localmcp.Source) ([]localmcp.Source, error) {
 	s.mu.Lock()
-	s.received = append(s.received, append([]runtime.LocalProcessSource(nil), sources...))
+	s.received = append(s.received, append([]localmcp.Source(nil), sources...))
 	s.mu.Unlock()
 	if s.fail != nil {
 		return nil, s.fail
 	}
-	active := make([]runtime.LocalProcessSource, 0, len(sources))
+	active := make([]localmcp.Source, 0, len(sources))
 	for _, source := range sources {
 		if !source.Enabled {
 			continue
 		}
-		source.URL = "http://127.0.0.1:4711" + source.Spec.McpPath
+		source.URL = "http://127.0.0.1:4711" + source.Spec.MCPPath
 		active = append(active, source)
 	}
 	return active, nil
@@ -166,10 +166,10 @@ func (s *localProviderStub) Reconcile(_ context.Context, sources []runtime.Local
 
 func (s *localProviderStub) ReconcileError(serviceID string) error { return s.errors[serviceID] }
 
-func (s *localProviderStub) desiredSets() [][]runtime.LocalProcessSource {
+func (s *localProviderStub) desiredSets() [][]localmcp.Source {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([][]runtime.LocalProcessSource(nil), s.received...)
+	return append([][]localmcp.Source(nil), s.received...)
 }
 
 // writeLocalSource creates one discoverable source directory.
@@ -247,7 +247,7 @@ type localSourceHarness struct {
 	provider  *localProviderStub
 	registry  *fakeSourceRegistry
 	config    *database.ConfigStore
-	overrides *runtime.LocalRuntimeConfigStore
+	overrides *localmcp.ConfigStore
 	publishes int
 	catalogs  int
 	synced    map[string]contracts.McpServerConfig
@@ -264,9 +264,9 @@ func newLocalSourceHarness(t *testing.T, root string) *localSourceHarness {
 		t.Fatal(err)
 	}
 	harness.config = configStore
-	overrides := runtime.NewLocalRuntimeConfigStore(database.NewFileDocStore(
+	overrides := localmcp.NewConfigStore(database.NewFileDocStore(
 		filepath.Join(t.TempDir(), "overrides.json"),
-		runtime.CreateDefaultLocalRuntimeConfig, runtime.NormalizeLocalRuntimeConfig))
+		localmcp.DefaultConfig, localmcp.NormalizeConfig))
 	if err := overrides.Load(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -339,8 +339,8 @@ func TestLocalSourceHostPublishesDiscoveredServices(t *testing.T) {
 	if len(spec.Command) != 2 || spec.Command[0] != "python" {
 		t.Errorf("command = %v, want the manifest start command", spec.Command)
 	}
-	if spec.McpPath != "/rpc" {
-		t.Errorf("mcpPath = %q, want the manifest path", spec.McpPath)
+	if spec.MCPPath != "/rpc" {
+		t.Errorf("mcpPath = %q, want the manifest path", spec.MCPPath)
 	}
 	if harness.publishes != 1 || harness.catalogs != 2 {
 		t.Errorf("publishes = %d, catalogs = %d; want discovery and ready-state catalog updates", harness.publishes, harness.catalogs)

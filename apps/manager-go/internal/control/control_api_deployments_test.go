@@ -12,8 +12,8 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/platform"
-	"github.com/mcp-platform/manager/internal/runtime"
 )
 
 func TestDeploymentActionReportsStorageFailure(t *testing.T) {
@@ -156,9 +156,9 @@ func TestServerAndDeploymentDelete(t *testing.T) {
 
 func TestServerOriginLocalModeIsNotGated(t *testing.T) {
 	dir := t.TempDir()
-	store := runtime.NewLocalRuntimeConfigStore(database.NewFileDocStore(
+	store := localmcp.NewConfigStore(database.NewFileDocStore(
 		filepath.Join(dir, "local-runtime.json"),
-		runtime.CreateDefaultLocalRuntimeConfig, runtime.NormalizeLocalRuntimeConfig))
+		localmcp.DefaultConfig, localmcp.NormalizeConfig))
 	if err := store.Load(context.Background()); err != nil {
 		t.Fatalf("load local runtime config: %v", err)
 	}

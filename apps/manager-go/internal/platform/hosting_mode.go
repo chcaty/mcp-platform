@@ -71,7 +71,7 @@ func ResolveHostingMode(configuredMode string, localSourcesEnabled, runtimeContr
 		LocalSourcesEnabled:   mode == HostingLocal && localSourcesEnabled,
 		RuntimeControlEnabled: gitEnabled,
 		// A local deployment is served by the source host in the composition
-		// root: `catalog.DiscoverSources` feeds `runtime.LocalProcessProvider`,
+		// root: `catalog.DiscoverSources` feeds `localmcp.Supervisor`,
 		// and what it publishes is registered and routed. The bits are reported
 		// only when discovery is actually enabled for this deployment.
 		Capabilities: Capabilities{

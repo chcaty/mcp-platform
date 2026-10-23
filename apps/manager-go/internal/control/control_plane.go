@@ -8,6 +8,7 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
+	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
@@ -35,7 +36,7 @@ type PlaneOptions struct {
 	Publications   *toolpublication.Store
 	ServiceCatalog *servicecatalog.Catalog
 	Conformance    *mcpchecks.ConformanceRunner
-	LocalRuntime   *runtime.LocalRuntimeConfigStore
+	LocalRuntime   *localmcp.ConfigStore
 	Gateway        *gatewaycontrol.Publisher
 	Audit          *database.AuditStore
 	Learned        *database.LearnedResourceStore
@@ -108,7 +109,7 @@ func (p *ControlPlane) ServiceCatalog() *servicecatalog.Catalog {
 func (p *ControlPlane) Conformance() *mcpchecks.ConformanceRunner { return p.options.Conformance }
 
 // LocalRuntime returns the local runtime configuration store, or nil.
-func (p *ControlPlane) LocalRuntime() *runtime.LocalRuntimeConfigStore { return p.options.LocalRuntime }
+func (p *ControlPlane) LocalRuntime() *localmcp.ConfigStore { return p.options.LocalRuntime }
 
 // Hosting describes the resolved hosting mode and its capabilities.
 func (p *ControlPlane) Hosting() platform.HostingModeInfo { return p.options.Hosting }

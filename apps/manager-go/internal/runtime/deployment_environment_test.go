@@ -1,14 +1,11 @@
 package runtime
 
 import (
-	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 )
 
 func TestNormalizeEnvOverrides(t *testing.T) {
@@ -152,35 +149,5 @@ func TestApplyEnvironmentOverrides(t *testing.T) {
 		"X": {Kind: "secret", SecretRef: "env:DM_TEST_MISSING_SECRET"},
 	}); err == nil {
 		t.Fatal("expected an error for an unavailable secret")
-	}
-}
-
-func TestLocalRuntimeConfigStore(t *testing.T) {
-	ctx := context.Background()
-	store := database.NewFileDocStore[LocalRuntimeConfigDocument](
-		filepath.Join(t.TempDir(), "local-runtime.json"),
-		CreateDefaultLocalRuntimeConfig,
-		NormalizeLocalRuntimeConfig,
-	)
-	config := NewLocalRuntimeConfigStore(store)
-	if err := config.Load(ctx); err != nil {
-		t.Fatalf("Load() error = %v", err)
-	}
-	if got := config.Get("service-a"); got != nil {
-		t.Fatalf("Get() on an unknown service = %#v", got)
-	}
-	overrides := contracts.DeploymentEnvOverrides{"FOO": {Kind: "literal", Value: "bar"}}
-	if err := config.Set(ctx, "service-a", overrides); err != nil {
-		t.Fatalf("Set() error = %v", err)
-	}
-	stored := config.Get("service-a")
-	if stored == nil || (*stored)["FOO"].Value != "bar" {
-		t.Fatalf("Get() = %#v", stored)
-	}
-	if err := config.Set(ctx, "service-a", nil); err != nil {
-		t.Fatalf("Set(nil) error = %v", err)
-	}
-	if got := config.Get("service-a"); got != nil {
-		t.Fatalf("Get() after clearing = %#v", got)
 	}
 }

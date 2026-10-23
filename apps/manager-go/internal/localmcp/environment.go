@@ -1,4 +1,4 @@
-package runtime
+package localmcp
 
 import (
 	"log/slog"
@@ -15,7 +15,7 @@ import (
 // environment, then the manifest environment, then supervisor-owned runtime
 // values. Priority is low to high, so the child can never be told to bind a port
 // other than the one it was health-gated on.
-func (p *LocalProcessProvider) environment(spec LocalProcessSpec, extra map[string]string, directory string, port int) []string {
+func (p *Supervisor) environment(spec Spec, extra map[string]string, directory string, port int) []string {
 	values := make(map[string]string)
 	// Priority, low to high, mirroring the Node supervisor: safe host subset and
 	// explicit inheritEnv, then the env file, then the manifest environment, then

@@ -41,3 +41,18 @@ func ProbeHTTP(ctx context.Context, url string, timeout time.Duration) bool {
 	_, _ = io.Copy(io.Discard, response.Body)
 	return response.StatusCode >= 200 && response.StatusCode < 400
 }
+
+// SleepContext waits for delay or returns early when ctx is canceled.
+func SleepContext(ctx context.Context, delay time.Duration) bool {
+	if delay <= 0 {
+		return ctx.Err() == nil
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
+}

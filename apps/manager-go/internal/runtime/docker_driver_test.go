@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	cerrdefs "github.com/containerd/errdefs"
@@ -211,7 +212,7 @@ func TestDockerStatusReportsAMissingContainer(t *testing.T) {
 	if status != StatusMissing {
 		t.Fatalf("Status() = %q, want %q", status, StatusMissing)
 	}
-	if !equalStrings(fake.inspectedContainers, []string{"mcp-weather"}) {
+	if !slices.Equal(fake.inspectedContainers, []string{"mcp-weather"}) {
 		t.Fatalf("inspected containers = %v, want [mcp-weather]", fake.inspectedContainers)
 	}
 }
@@ -287,10 +288,10 @@ func TestDockerEnsureNetwork(t *testing.T) {
 				}
 				return
 			}
-			if !equalStrings(fake.inspectedNetworks, []string{testCase.network}) {
+			if !slices.Equal(fake.inspectedNetworks, []string{testCase.network}) {
 				t.Fatalf("inspected networks = %v, want [%s]", fake.inspectedNetworks, testCase.network)
 			}
-			if !equalStrings(fake.createdNetworks, testCase.wantCreated) {
+			if !slices.Equal(fake.createdNetworks, testCase.wantCreated) {
 				t.Fatalf("created networks = %v, want %v", fake.createdNetworks, testCase.wantCreated)
 			}
 		})

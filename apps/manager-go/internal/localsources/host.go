@@ -12,6 +12,7 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
@@ -22,7 +23,7 @@ import (
 // registered, when the registry is synchronized, what the Console can read) is
 // testable without spawning processes.
 type Provider interface {
-	Reconcile(ctx context.Context, sources []runtime.LocalProcessSource) ([]runtime.LocalProcessSource, error)
+	Reconcile(ctx context.Context, sources []localmcp.Source) ([]localmcp.Source, error)
 	ReconcileError(serviceID string) error
 }
 
@@ -49,7 +50,7 @@ type Options struct {
 	// registered when the same id is configured explicitly.
 	Config *database.ConfigStore
 	// Overrides are the Console-managed environment overrides per service id.
-	Overrides *runtime.LocalRuntimeConfigStore
+	Overrides *localmcp.ConfigStore
 	// Publish republishes the route snapshot.
 	Publish func(ctx context.Context) error
 	// RefreshCatalog refreshes the derived service catalog.
@@ -71,7 +72,7 @@ type Host struct {
 	provider  Provider
 	registry  Registry
 	config    *database.ConfigStore
-	overrides *runtime.LocalRuntimeConfigStore
+	overrides *localmcp.ConfigStore
 	publishMu sync.RWMutex
 	publish   func(ctx context.Context) error
 	refresh   func() error
@@ -212,11 +213,11 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 
 	// The Console's per-service environment overrides are part of the desired
 	// spec, so a change to them takes effect on the next reconcile.
-	desired := make([]runtime.LocalProcessSource, 0, len(discovered))
+	desired := make([]localmcp.Source, 0, len(discovered))
 	sources := make(map[string]catalog.DiscoveredSource, len(discovered))
 	nextErrors := map[string]error{}
 	for _, source := range discovered {
-		spec := runtime.LocalProcessSpec{
+		spec := localmcp.Spec{
 			ServiceID:  source.ID,
 			Command:    source.Deployment.StartCommand,
 			Directory:  source.Deployment.Directory,
@@ -225,7 +226,7 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 			InheritEnv: source.Deployment.InheritEnv,
 			Port:       source.Deployment.RequestedPort,
 			HealthPath: source.HealthPath,
-			McpPath:    source.McpPath,
+			MCPPath:    source.McpPath,
 		}
 		if h.overrides != nil {
 			if overrides := h.overrides.Get(source.ID); overrides != nil && len(*overrides) > 0 {
@@ -245,7 +246,7 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 			}
 		}
 		sources[source.ID] = source
-		desired = append(desired, runtime.LocalProcessSource{ServiceID: source.ID, Spec: spec, Enabled: true})
+		desired = append(desired, localmcp.Source{ServiceID: source.ID, Spec: spec, Enabled: true})
 	}
 	// Preparing a source can install dependencies for minutes. Publish discovery
 	// before that work so the catalog can show the service as starting.
@@ -273,11 +274,11 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 	// A healthy source becomes routable and visible immediately. Reconcile still
 	// receives the complete desired set, so the supervisor can stop removed MCPs
 	// without treating an unstarted sibling as removed.
-	var active []runtime.LocalProcessSource
+	var active []localmcp.Source
 	if progressive, ok := h.provider.(interface {
-		ReconcileWithProgress(context.Context, []runtime.LocalProcessSource, func(runtime.LocalProcessSource)) ([]runtime.LocalProcessSource, error)
+		ReconcileWithProgress(context.Context, []localmcp.Source, func(localmcp.Source)) ([]localmcp.Source, error)
 	}); ok {
-		active, err = progressive.ReconcileWithProgress(ctx, desired, func(source runtime.LocalProcessSource) {
+		active, err = progressive.ReconcileWithProgress(ctx, desired, func(source localmcp.Source) {
 			config := localSourceServerConfig(source, sources[source.ServiceID])
 			h.mu.Lock()
 			ready := make(map[string]contracts.McpServerConfig, len(h.configs)+1)
@@ -313,7 +314,7 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 	return configs, h.publishState(ctx, sources, configs)
 }
 
-func localSourceServerConfig(source runtime.LocalProcessSource, discovered catalog.DiscoveredSource) contracts.McpServerConfig {
+func localSourceServerConfig(source localmcp.Source, discovered catalog.DiscoveredSource) contracts.McpServerConfig {
 	return contracts.McpServerConfig{
 		DisplayName: platform.FirstNonEmpty(discovered.DisplayName, source.ServiceID),
 		Transport:   "http",

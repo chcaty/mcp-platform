@@ -91,10 +91,10 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - `k8s_objects.go`、`k8s_apply.go`：Deployment/Service/PVC 对象构造和创建/更新；更新保留现有资源版本及 Service 地址分配。
 - `k8s_observation.go`、`k8s_logs.go`：状态/副本观察、rollout 等待、拓扑读取失败记录和 Pod 日志读取。
 - `k8s_autoscaling.go`、`k8s_resources.go`：HPA 策略与平台默认值，以及 CPU/内存/存储量转换。继续使用 typed client-go，在原包内拆分，未增加运行时依赖。
-- `internal/runtime/local_process_provider.go`：本地进程监督器配置、进程记录与服务操作锁。
-- `local_process_lifecycle.go`、`local_process_reconcile.go`：进程启动/停止、健康等待和期望服务集合协调；保留关闭与启动交错时的清理行为。
-- `local_process_launch.go`、`local_process_environment.go`：启动命令、Python/Node 依赖准备，以及环境变量合并；运行时端口仍拥有最高优先级。
-- `local_process_state.go`、`local_process_logs.go`：进程状态持久化与读模型，以及日志分块解析和环形保留。日志回归覆盖 CRLF 跨写入、末尾未完成行、容量限制、返回数据隔离和超长未换行输出；环形缓冲区的性能基准见 [测量记录](benchmarks/audit-2026-10-10.md#local-process-log-ring-buffer)。
+- `internal/localmcp`：本地 MCP 托管的进程监督器与逐服务环境配置；`supervisor.go` 定义监督器、启动选项和服务规格，`config.go` 持久化环境覆盖。
+- `internal/localmcp/lifecycle.go`、`reconcile.go`：进程启动/停止、健康等待和期望服务集合协调；保留关闭与启动交错时的清理行为。
+- `internal/localmcp/launch.go`、`environment.go`：启动命令、Python/Node 依赖准备，以及环境变量合并；运行时端口仍拥有最高优先级。
+- `internal/localmcp/state.go`、`logs.go`、`process_tree.go`：进程状态、日志保留和进程组清理。日志回归覆盖 CRLF 跨写入、末尾未完成行、容量限制、返回数据隔离和超长未换行输出；环形缓冲区的性能基准见 [测量记录](benchmarks/audit-2026-10-10.md#local-process-log-ring-buffer)。
 - `internal/runtime/docker_driver.go`、`docker_deploy.go`、`docker_observation.go`、`docker_support.go`：Docker 配置、部署、状态/日志观察及命令和健康检查；保留端口映射、资源覆盖及失败语义。
 - `internal/buildkitexec/executor.go`、`builder.go`、`results.go`、`logs.go`：构建执行、BuildKit 状态、推送结果/失败分类及命令日志。
 

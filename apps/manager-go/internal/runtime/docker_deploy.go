@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mcp-platform/manager/internal/platform"
 	mobyclient "github.com/moby/moby/client"
 )
 
@@ -131,7 +132,7 @@ func (d *DockerDriver) pullWithRetry(ctx context.Context, image string, log func
 		}
 		if err := d.pull(ctx, image); err != nil {
 			lastError = err.Error()
-			if attempt < attempts && !sleepContext(ctx, d.pullRetryDelay) {
+			if attempt < attempts && !platform.SleepContext(ctx, d.pullRetryDelay) {
 				break
 			}
 			continue
@@ -171,7 +172,7 @@ func (d *DockerDriver) waitUntilHealthy(ctx context.Context, url string, log fun
 		if d.probe(ctx, url, 2*time.Second) {
 			return true
 		}
-		if !sleepContext(ctx, d.pollInterval) {
+		if !platform.SleepContext(ctx, d.pollInterval) {
 			return false
 		}
 		elapsed := time.Since(started)

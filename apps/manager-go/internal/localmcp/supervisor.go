@@ -1,4 +1,6 @@
-package runtime
+// Package localmcp supervises locally hosted MCP processes and stores their
+// per-service environment overrides.
+package localmcp
 
 import (
 	"context"
@@ -22,8 +24,10 @@ const localStopGrace = 3 * time.Second
 // localPollInterval is how often the start health gate retries its probe.
 const localPollInterval = 500 * time.Millisecond
 
-// LocalProcessOptions configures the local source-MCP supervisor.
-type LocalProcessOptions struct {
+const defaultHealthPath = "/health"
+
+// Options configures the local source-MCP supervisor.
+type Options struct {
 	// Root is the directory for process state files.
 	Root string
 	// StartTimeout bounds how long a spawned process may take to answer its
@@ -31,8 +35,8 @@ type LocalProcessOptions struct {
 	StartTimeout time.Duration
 }
 
-// LocalProcessSpec describes one locally supervised source MCP.
-type LocalProcessSpec struct {
+// Spec describes one locally supervised source MCP.
+type Spec struct {
 	ServiceID string
 	Command   []string
 	Directory string
@@ -48,27 +52,27 @@ type LocalProcessSpec struct {
 	InheritEnv []string
 	Port       int
 	HealthPath string
-	McpPath    string
+	MCPPath    string
 }
 
-// LocalProcessSource is one desired local service.
+// Source is one desired local service.
 //
 // Reconcile takes the complete desired set, so an omitted service is stopped on
 // purpose rather than left running.
-type LocalProcessSource struct {
+type Source struct {
 	ServiceID string
-	Spec      LocalProcessSpec
+	Spec      Spec
 	Enabled   bool
 	// URL is the loopback endpoint the service published, set by Reconcile.
 	URL string
 }
 
-// LocalProcessProvider supervises source MCPs as local child processes.
+// Supervisor manages source MCPs as local child processes.
 //
 // Every child is started in its own process group, so a launcher that exits
 // while a descendant keeps the port bound is still torn down as one unit, and
 // its stdio is drained continuously so a full pipe buffer can never block it.
-type LocalProcessProvider struct {
+type Supervisor struct {
 	root         string
 	startTimeout time.Duration
 	probe        func(ctx context.Context, url string, timeout time.Duration) bool
@@ -95,7 +99,7 @@ type LocalProcessProvider struct {
 
 // localProcess is one supervised child process.
 type localProcess struct {
-	spec        LocalProcessSpec
+	spec        Spec
 	command     string
 	args        []string
 	environment []string
@@ -112,9 +116,9 @@ type localProcess struct {
 	state   contracts.DeploymentState
 }
 
-// NewLocalProcessProvider creates a local process supervisor. A zero
+// NewSupervisor creates a local process supervisor. A zero
 // StartTimeout falls back to LOCAL_MCP_START_TIMEOUT_MS (default 120s).
-func NewLocalProcessProvider(options LocalProcessOptions) *LocalProcessProvider {
+func NewSupervisor(options Options) *Supervisor {
 	root := strings.TrimSpace(options.Root)
 	if root == "" {
 		root = filepath.Join(os.TempDir(), "mcp-local-processes")
@@ -123,7 +127,7 @@ func NewLocalProcessProvider(options LocalProcessOptions) *LocalProcessProvider 
 	if timeout <= 0 {
 		timeout = platform.DurationFromEnv("LOCAL_MCP_START_TIMEOUT_MS", 120*time.Second)
 	}
-	return &LocalProcessProvider{
+	return &Supervisor{
 		root:            root,
 		startTimeout:    timeout,
 		probe:           platform.ProbeHTTP,
@@ -136,19 +140,19 @@ func NewLocalProcessProvider(options LocalProcessOptions) *LocalProcessProvider 
 
 // --- process registry ---
 
-func (p *LocalProcessProvider) process(serviceID string) *localProcess {
+func (p *Supervisor) process(serviceID string) *localProcess {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.processes[serviceID]
 }
 
-func (p *LocalProcessProvider) setProcess(serviceID string, process *localProcess) {
+func (p *Supervisor) setProcess(serviceID string, process *localProcess) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.processes[serviceID] = process
 }
 
-func (p *LocalProcessProvider) removeProcess(serviceID string) *localProcess {
+func (p *Supervisor) removeProcess(serviceID string) *localProcess {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	process, ok := p.processes[serviceID]

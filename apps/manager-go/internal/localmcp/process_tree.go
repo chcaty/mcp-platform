@@ -1,4 +1,4 @@
-package runtime
+package localmcp
 
 import (
 	"fmt"
@@ -7,14 +7,14 @@ import (
 	"time"
 )
 
-// SetProcessGroup puts cmd in its own process group so the whole tree can be
+// setProcessGroup puts cmd in its own process group so the whole tree can be
 // signalled at once.
 //
 // Mirrors the `detached: true` spawn option of spawnManagedProcess: a launcher
 // such as `uv`, `npm` or a shell wrapper can exit while a descendant keeps the
 // port bound, so the supervisor has to be able to signal every descendant
 // rather than just the direct child.
-func SetProcessGroup(cmd *exec.Cmd) {
+func setProcessGroup(cmd *exec.Cmd) {
 	if cmd == nil {
 		return
 	}
@@ -24,12 +24,12 @@ func SetProcessGroup(cmd *exec.Cmd) {
 	cmd.SysProcAttr.Setpgid = true
 }
 
-// KillProcessGroup sends signal to the process group of pid.
+// killProcessGroup sends signal to the process group of pid.
 //
 // The negative pid is what addresses the group: the child was started with
 // Setpgid, so its pgid equals its pid. A group that no longer exists is not an
 // error — that is exactly the state the caller wanted.
-func KillProcessGroup(pid int, signal syscall.Signal) error {
+func killProcessGroup(pid int, signal syscall.Signal) error {
 	if pid <= 0 {
 		return fmt.Errorf("invalid process group pid %d", pid)
 	}
@@ -43,17 +43,17 @@ func KillProcessGroup(pid int, signal syscall.Signal) error {
 	return nil
 }
 
-// TerminateProcessGroup sends SIGTERM to the process group, waits for
+// terminateProcessGroup sends SIGTERM to the process group, waits for
 // gracePeriod, then sends SIGKILL.
 //
 // Mirrors stopProcessTree: it polls with signal 0 until the group is gone (or
 // the grace period expires), so a cooperative child is given the whole window
 // to drain while a wedged one is still reaped deterministically.
-func TerminateProcessGroup(pid int, gracePeriod time.Duration) error {
+func terminateProcessGroup(pid int, gracePeriod time.Duration) error {
 	if pid <= 0 {
 		return nil
 	}
-	if err := KillProcessGroup(pid, syscall.SIGTERM); err != nil {
+	if err := killProcessGroup(pid, syscall.SIGTERM); err != nil {
 		return err
 	}
 	if gracePeriod < 0 {
@@ -64,7 +64,7 @@ func TerminateProcessGroup(pid int, gracePeriod time.Duration) error {
 		if !time.Now().Before(deadline) {
 			// SIGKILL cannot be caught, so the group is gone once it is
 			// delivered; the polling loop is not needed afterwards.
-			return KillProcessGroup(pid, syscall.SIGKILL)
+			return killProcessGroup(pid, syscall.SIGKILL)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}

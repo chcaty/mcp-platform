@@ -19,6 +19,7 @@ import (
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
@@ -347,9 +348,9 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		Checkouts:    map[string]catalog.CatalogEntry{},
 	})
 	if local {
-		writeDocument(t, filepath.Join(dir, "local-runtime.json"), runtime.LocalRuntimeConfigDocument{
+		writeDocument(t, filepath.Join(dir, "local-runtime.json"), localmcp.ConfigDocument{
 			Version: 1,
-			Services: map[string]runtime.LocalRuntimeConfigEntry{
+			Services: map[string]localmcp.ConfigEntry{
 				"local-1": {
 					EnvOverrides: contracts.DeploymentEnvOverrides{"FOO": {Kind: "literal", Value: "bar"}},
 					UpdatedAt:    "2025-01-01T00:00:00Z",
@@ -410,12 +411,12 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 			catalog.NewCatalogDocument, catalog.NormalizeCatalogDocument),
 	})
 
-	var localRuntime *runtime.LocalRuntimeConfigStore
+	var localRuntime *localmcp.ConfigStore
 	var localSources *localsources.Host
 	if local {
-		localRuntime = runtime.NewLocalRuntimeConfigStore(database.NewFileDocStore(
+		localRuntime = localmcp.NewConfigStore(database.NewFileDocStore(
 			filepath.Join(dir, "local-runtime.json"),
-			runtime.CreateDefaultLocalRuntimeConfig, runtime.NormalizeLocalRuntimeConfig))
+			localmcp.DefaultConfig, localmcp.NormalizeConfig))
 		if err := localRuntime.Load(context.Background()); err != nil {
 			t.Fatalf("load local runtime config: %v", err)
 		}
