@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import type { components } from "./generated/manager-api";
+import type { components } from "../generated/manager-api";
 
 export type PlatformAccount = components["schemas"]["PlatformAccount"];
 type AuthStatus = components["schemas"]["PlatformAuthStatus"];

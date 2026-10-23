@@ -4,9 +4,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "../src/api";
 import { AccountsView } from "../src/features/accounts";
-import type { PlatformAccount } from "../src/platform-auth";
+import type { PlatformAccount } from "../src/app/platform-auth";
 
-vi.mock("../src/platform-auth", () => ({ usePlatformAuth: () => ({ account: { id: "admin" } }) }));
+vi.mock("../src/app/platform-auth", () => ({ usePlatformAuth: () => ({ account: { id: "admin" } }) }));
 
 const account: PlatformAccount = {
   id: "project-1", username: "project-one", displayName: "项目一", role: "project",

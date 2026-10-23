@@ -10,7 +10,7 @@ import { PageIntro } from "../../components/page-intro";
 import { SectionHeading } from "../../components/section-heading";
 import { ToggleField } from "../../components/common";
 import { Plus, UsersRound } from "lucide-react";
-import { usePlatformAuth, type PlatformAccount } from "../../platform-auth";
+import { usePlatformAuth, type PlatformAccount } from "../../app/platform-auth";
 
 type AccountDraft = {
   username: string;

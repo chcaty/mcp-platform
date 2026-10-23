@@ -31,7 +31,7 @@ import { initialArguments, schemaProperties } from "../lib/schema";
 import { auditToolDeclarations } from "../features/tool-declarations/audit";
 import type { McpAppFrameHandle } from "../features/mcp-app/mcp-app-frame";
 import { useApi } from "../api";
-import { usePlatformAuth } from "../platform-auth";
+import { usePlatformAuth } from "./platform-auth";
 import { createSelectionRequests } from "../lib/selection-requests";
 import { usePlaygroundIdentity } from "../features/service-playground/use-playground-identity";
 import { useServiceInventory } from "../features/service-catalog/inventory";
