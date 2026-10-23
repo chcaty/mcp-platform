@@ -48,6 +48,7 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - catalog 扫描测试按清单、来源发现、仓库同步、SSH 凭据和来源监听分文件；共用扫描夹具在 `scan_fixture_test.go`，与生产包保持同一测试包。
 - catalog 包的 `git_catalog.go` 负责提交解析和检出同步，`git_credentials.go` 负责 HTTPS/SSH 认证，`git_known_hosts.go` 负责主机密钥验证与记录；凭据直接交给 go-git，不再保留空的临时文件清理钩子。
 - `internal/mcpclient/client.go` 保存连接生命周期与能力状态；`operations.go` 提供工具、资源和提示词调用，`request_decode.go` 解码原始结果，`sdk_transport.go` 负责 SDK 传输。
+- MCP 客户端测试按共用 JSON-RPC 夹具、列表与分页、错误响应和并发请求分别放在 `client_*_test.go`；其余生命周期、扩展与描述符测试维持独立文件。
 - `internal/mcpchecks`：`conformance.go` 使用官方 SDK 会话执行只读检查并协调报告，`declarations.go` 检查工具和 Tasks 声明，`apps.go` 检查 MCP App 资源，`report.go` 隔离缓存报告与调用方可变数据。
 - `internal/bootstrap/config.go`：配置类型；`config_load.go` 负责 env 文件加载、默认值和组装，`config_environment.go` 适配环境变量解析库，`config_policy.go` 保留端口/路径、Token、别名和其他业务策略。
 - `internal/build/manager.go`、`ports.go`：构建管理器配置、初始化及目录查询/构建执行端口。
