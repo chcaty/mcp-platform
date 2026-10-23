@@ -3,7 +3,9 @@ package build
 import (
 	"context"
 	"fmt"
+	"os"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/mcp-platform/contracts"
@@ -94,7 +96,11 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 	if job.Ref == "" && repository.Checkout != nil && repository.Checkout.Error != "" {
 		return fmt.Errorf("repository %q sync failed: %s", job.RepoID, repository.Checkout.Error)
 	}
-	buildArgs := map[string]string{"PIP_INDEX_URL": contracts.DefaultPipIndexURL}
+	defaultPipIndexURL := strings.TrimSpace(os.Getenv("PIP_INDEX_URL"))
+	if defaultPipIndexURL == "" {
+		defaultPipIndexURL = contracts.DefaultPipIndexURL
+	}
+	buildArgs := map[string]string{"PIP_INDEX_URL": defaultPipIndexURL}
 	pipIndexSource := "default"
 	for name, value := range entry.Build.BuildArgs {
 		buildArgs[name] = value

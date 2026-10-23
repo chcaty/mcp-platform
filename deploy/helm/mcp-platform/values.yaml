@@ -201,6 +201,8 @@ manager:
   gatewayApplyTimeoutMs: 15000
   # Wall-clock budget for a single image build, ms (MCP_BUILD_TIMEOUT_MS).
   buildTimeoutMs: 1200000
+  # Default pip source for repository builds. Empty uses the built-in TUNA URL.
+  pipIndexUrl: ""
   # How long a deployed MCP instance may take to become healthy, ms
   # (MCP_DEPLOY_HEALTH_TIMEOUT_MS).
   deployHealthTimeoutMs: 120000

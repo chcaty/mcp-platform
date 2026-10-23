@@ -90,6 +90,8 @@ x-manager-env: &manager-env
   # 详见文件头部 registry 说明；用外部 Harbor/TLS registry 时填其域名。
   IMAGE_NAMESPACE: ${IMAGE_NAMESPACE:-registry.example.com/mcp}
   IMAGE_BUILDER: ${IMAGE_BUILDER:-mcp-builder}
+  # Default Python package source for repository builds; pip reads this name.
+  PIP_INDEX_URL: ${PIP_INDEX_URL:-}
   # Gateway data-plane nodes shown on the Settings page (per-node /health probe;
   # {status:"ok"|"ready"} counts as healthy, /health/live is used as a fallback).
   GATEWAY_NODES: gateway-go=http://gateway-go:8090

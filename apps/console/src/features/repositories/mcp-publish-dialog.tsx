@@ -110,7 +110,7 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
                 {PIP_INDEX_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
               </select>
             </div>
-            <p className="mt-2 break-all text-xs leading-5 text-muted">{selectedIndex ? `本次使用 ${selectedIndex.url}` : projectIndex ? `项目配置 ${projectIndex}` : "项目未配置，默认使用清华 PyPI 镜像源"}。Dockerfile 需声明 ARG PIP_INDEX_URL。</p>
+            <p className="mt-2 break-all text-xs leading-5 text-muted">{selectedIndex ? `本次使用 ${selectedIndex.url}` : projectIndex ? `项目配置 ${projectIndex}` : "项目未配置时使用平台 PIP_INDEX_URL，未设置则使用清华 PyPI 镜像源"}。构建时会在每个 FROM 后注入 ENV PIP_INDEX_URL，无需修改仓库中的 Dockerfile。</p>
           </section>
 
           <section className="mt-5">

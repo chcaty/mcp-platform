@@ -2,7 +2,8 @@ package contracts
 
 import "strings"
 
-// DefaultPipIndexURL is used when mcp.yaml does not declare PIP_INDEX_URL.
+// DefaultPipIndexURL is used when neither the Manager's PIP_INDEX_URL nor
+// mcp.yaml declares a source for this build.
 const DefaultPipIndexURL = "https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple"
 
 var pipIndexPresets = map[string]string{

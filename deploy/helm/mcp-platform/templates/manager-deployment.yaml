@@ -164,6 +164,8 @@ spec:
             {{- end }}
             - name: IMAGE_BUILDER
               value: {{ .Values.manager.builderName | quote }}
+            - name: PIP_INDEX_URL
+              value: {{ .Values.manager.pipIndexUrl | quote }}
             # Retries for the image push after a build succeeded. A FROM base
             # image pull timeout is not covered by this: it needs a BuildKit
             # registry mirror (see buildkitd.config).

@@ -138,16 +138,14 @@ func (e *buildkitExecutor) Build(ctx context.Context, input Input) (Result, erro
 	if err != nil {
 		return Result{}, err
 	}
-	if _, enabled := input.BuildArgs["PIP_INDEX_URL"]; enabled {
-		contents, err := os.ReadFile(filepath.Join(absoluteContext, dockerfile))
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return Result{}, fmt.Errorf("read Dockerfile: %w", err)
+	dockerfileRoot := absoluteContext
+	if indexURL, enabled := input.BuildArgs["PIP_INDEX_URL"]; enabled {
+		var cleanup func()
+		dockerfileRoot, cleanup, err = preparePipDockerfile(absoluteContext, dockerfile, indexURL)
+		if err != nil {
+			return Result{}, err
 		}
-		if err == nil {
-			if err := checkPipIndexArg(string(contents)); err != nil {
-				return Result{}, err
-			}
-		}
+		defer cleanup()
 	}
 
 	client, err := e.connect(ctx)
@@ -161,7 +159,7 @@ func (e *buildkitExecutor) Build(ctx context.Context, input Input) (Result, erro
 		return Result{}, fmt.Errorf("BuildKit at %s is not serving builds: %w", e.endpoint(), err)
 	}
 
-	solveOptions, err := solveOptions(input, absoluteContext, dockerfile)
+	solveOptions, err := solveOptions(input, absoluteContext, dockerfileRoot, dockerfile)
 	if err != nil {
 		return Result{}, err
 	}
@@ -219,10 +217,14 @@ func (e *buildkitExecutor) Build(ctx context.Context, input Input) (Result, erro
 // dockerfile frontend (`filename`, `build-arg:`) or the image exporter (`name`,
 // `push`), and a typo in any of them fails only at build time, deep inside
 // buildkitd, on a path that no unit test would otherwise reach.
-func solveOptions(input Input, contextDir, dockerfile string) (bkclient.SolveOpt, error) {
+func solveOptions(input Input, contextDir, dockerfileDir, dockerfile string) (bkclient.SolveOpt, error) {
 	contextMount, err := fsutil.NewFS(contextDir)
 	if err != nil {
 		return bkclient.SolveOpt{}, fmt.Errorf("mounting build context %s: %w", contextDir, err)
+	}
+	dockerfileMount, err := fsutil.NewFS(dockerfileDir)
+	if err != nil {
+		return bkclient.SolveOpt{}, fmt.Errorf("mounting Dockerfile %s: %w", dockerfileDir, err)
 	}
 	frontendAttributes := map[string]string{"filename": dockerfile}
 	for _, key := range sortedKeys(input.BuildArgs) {
@@ -231,13 +233,12 @@ func solveOptions(input Input, contextDir, dockerfile string) (bkclient.SolveOpt
 	return bkclient.SolveOpt{
 		Frontend:      dockerfileFrontend,
 		FrontendAttrs: frontendAttributes,
-		// Both locals point at the same directory: the frontend reads the
-		// Dockerfile through the "dockerfile" mount using a context-relative
-		// `filename`, exactly as buildx wires it. The names are the frontend's
-		// (dockerui.DefaultLocalNameContext / ...Dockerfile), not a choice.
+		// The frontend reads source files from "context" and the rendered
+		// Dockerfile from its own mount. The context-relative `filename` is
+		// preserved in that mount, so the checkout stays unchanged.
 		LocalMounts: map[string]fsutil.FS{
 			dockerfileLocalNameContext:    contextMount,
-			dockerfileLocalNameDockerfile: contextMount,
+			dockerfileLocalNameDockerfile: dockerfileMount,
 		},
 		Exports: []bkclient.ExportEntry{{
 			Type: bkclient.ExporterImage,

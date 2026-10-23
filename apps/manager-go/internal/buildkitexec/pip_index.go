@@ -2,32 +2,78 @@ package buildkitexec
 
 import (
 	"fmt"
-	"regexp"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
+
+	"github.com/moby/buildkit/frontend/dockerfile/parser"
 )
 
-var pipInstallInstruction = regexp.MustCompile(`(?i)\b(?:pip3?|python3?\s+-m\s+pip)\s+install\b`)
-var pipIndexArgInstruction = regexp.MustCompile(`(?i)^ARG\s+PIP_INDEX_URL(?:\s|=|$)`)
-
-// checkPipIndexArg ensures a Dockerfile stage can actually consume the
-// configured build argument before installing Python dependencies.
-func checkPipIndexArg(dockerfile string) error {
-	joined := strings.ReplaceAll(strings.ReplaceAll(dockerfile, "\\\r\n", " "), "\\\n", " ")
-	declared := false
-	for _, raw := range strings.Split(joined, "\n") {
-		instruction := strings.TrimSpace(raw)
-		if instruction == "" || strings.HasPrefix(instruction, "#") {
-			continue
-		}
-		upper := strings.ToUpper(instruction)
-		switch {
-		case strings.HasPrefix(upper, "FROM "):
-			declared = false
-		case pipIndexArgInstruction.MatchString(instruction):
-			declared = true
-		case strings.HasPrefix(upper, "RUN ") && pipInstallInstruction.MatchString(instruction) && !declared:
-			return fmt.Errorf("Dockerfile runs pip install without ARG PIP_INDEX_URL in that stage; declare the ARG before RUN so the selected PyPI source takes effect")
+// injectPipIndexEnv sets pip's standard environment variable in every build
+// stage. The source Dockerfile is never modified; BuildKit reads this rendered
+// copy through its separate dockerfile mount.
+func injectPipIndexEnv(dockerfile, indexURL string) (string, error) {
+	if indexURL == "" || strings.ContainsAny(indexURL, "\r\n\x00") {
+		return "", fmt.Errorf("PIP_INDEX_URL must be a non-empty single-line value")
+	}
+	newline := "\n"
+	if strings.Contains(dockerfile, "\r\n") {
+		newline = "\r\n"
+	}
+	parsed, err := parser.Parse(strings.NewReader(dockerfile))
+	if err != nil {
+		return "", fmt.Errorf("parse Dockerfile: %w", err)
+	}
+	fromEnds := make(map[int]bool)
+	for _, instruction := range parsed.AST.Children {
+		if strings.EqualFold(instruction.Value, "from") {
+			fromEnds[instruction.EndLine] = true
 		}
 	}
-	return nil
+	var rendered strings.Builder
+	stages := 0
+	for index, line := range strings.SplitAfter(dockerfile, "\n") {
+		rendered.WriteString(line)
+		if !fromEnds[index+1] {
+			continue
+		}
+		if !strings.HasSuffix(line, "\n") {
+			rendered.WriteString(newline)
+		}
+		rendered.WriteString("ENV PIP_INDEX_URL=")
+		rendered.WriteString(strconv.Quote(indexURL))
+		rendered.WriteString(newline)
+		stages++
+	}
+	if stages == 0 {
+		return "", fmt.Errorf("Dockerfile has no complete FROM instruction")
+	}
+	return rendered.String(), nil
+}
+
+func preparePipDockerfile(contextDir, dockerfile, indexURL string) (string, func(), error) {
+	contents, err := os.ReadFile(filepath.Join(contextDir, dockerfile))
+	if err != nil {
+		return "", nil, fmt.Errorf("read Dockerfile: %w", err)
+	}
+	rendered, err := injectPipIndexEnv(string(contents), indexURL)
+	if err != nil {
+		return "", nil, err
+	}
+	root, err := os.MkdirTemp("", "mcp-platform-dockerfile-*")
+	if err != nil {
+		return "", nil, fmt.Errorf("prepare Dockerfile mount: %w", err)
+	}
+	cleanup := func() { _ = os.RemoveAll(root) }
+	target := filepath.Join(root, dockerfile)
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		cleanup()
+		return "", nil, fmt.Errorf("prepare Dockerfile mount: %w", err)
+	}
+	if err := os.WriteFile(target, []byte(rendered), 0o600); err != nil {
+		cleanup()
+		return "", nil, fmt.Errorf("write rendered Dockerfile: %w", err)
+	}
+	return root, cleanup, nil
 }

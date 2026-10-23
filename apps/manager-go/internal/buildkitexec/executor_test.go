@@ -252,7 +252,7 @@ func TestSolveOptionsPinsTheFrontendAndExporterContract(t *testing.T) {
 		Tags:       []string{"20260101000000", "latest"},
 		Dockerfile: "build/Dockerfile",
 		BuildArgs:  map[string]string{"VERSION": "1.2.3", "DEBUG": ""},
-	}, contextDir, "build/Dockerfile")
+	}, contextDir, contextDir, "build/Dockerfile")
 	if err != nil {
 		t.Fatalf("solveOptions: %v", err)
 	}
@@ -273,8 +273,8 @@ func TestSolveOptionsPinsTheFrontendAndExporterContract(t *testing.T) {
 		t.Fatalf("frontend attrs = %v, want only filename and the two build args", options.FrontendAttrs)
 	}
 
-	// The frontend reads the Dockerfile from "dockerfile" and the sources from
-	// "context"; both must be mounted, and mounting nothing else keeps a stray
+	// The frontend reads the rendered Dockerfile from "dockerfile" and sources
+	// from "context"; both must be mounted, and mounting nothing else keeps a stray
 	// key from granting access the frontend never asked for.
 	if len(options.LocalMounts) != 2 {
 		t.Fatalf("local mounts = %v, want exactly context and dockerfile", options.LocalMounts)
@@ -309,7 +309,7 @@ func TestSolveOptionsPinsTheFrontendAndExporterContract(t *testing.T) {
 // rather than inside the gateway session, where it surfaces as
 // `no access allowed to dir "context"`.
 func TestSolveOptionsRejectsAnUnreadableContext(t *testing.T) {
-	if _, err := solveOptions(Input{Image: "img"}, filepath.Join(t.TempDir(), "absent"), "Dockerfile"); err == nil {
+	if _, err := solveOptions(Input{Image: "img"}, filepath.Join(t.TempDir(), "absent"), t.TempDir(), "Dockerfile"); err == nil {
 		t.Fatal("a missing build context must be reported")
 	}
 }
