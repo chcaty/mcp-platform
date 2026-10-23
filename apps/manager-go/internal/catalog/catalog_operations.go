@@ -140,10 +140,10 @@ func (s *Service) Sync(ctx context.Context, ids []string) error {
 	return nil
 }
 
-// ResolveMcpAtRef resolves a one-off build ref without changing the repository
+// ResolveMCPAtRef resolves a one-off build ref without changing the repository
 // definition or its published catalog entry. The checkout lock also prevents a
 // concurrent sync from changing the working tree while it is scanned.
-func (s *Service) ResolveMcpAtRef(ctx context.Context, repoID, mcpID, ref string) (*contracts.CatalogMcp, error) {
+func (s *Service) ResolveMCPAtRef(ctx context.Context, repoID, mcpID, ref string) (*contracts.CatalogMcp, error) {
 	var resolved *contracts.CatalogMcp
 	err := s.locks.RunContext(ctx, s.CheckoutDirectory(repoID), func() error {
 		document, err := s.document(ctx)

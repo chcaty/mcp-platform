@@ -43,6 +43,7 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - `internal/server/server.go`：HTTP 服务依赖、监听及生命周期；`routing.go`、`middleware.go` 管理路由分发、鉴权与请求记录，`snapshots.go`、`registry.go`、`learned_resources.go` 分别处理快照、内部注册与资源归属接口。保留 SSE Flush、请求大小限制和内部服务凭据规则。
 - server 包测试按公共夹具、Console/API 路由、快照、资源、内部注册及运行时控制接口分文件，仍通过公开 HTTP 行为验证路由和鉴权。
 - `internal/catalog/catalog_service.go`：目录服务配置与初始化；`catalog_document.go` 管理持久化文档及旧数据兼容，`catalog_readers.go` 提供读模型，`catalog_operations.go` 负责注册、同步和删除。
+- `internal/catalog/source_discovery.go` 复用仓库扫描器发现本地 MCP；`source_watch.go` 单独管理文件变更签名、节流和失败重试。`source_watch_test.go` 只测试监听行为，公开 API 的编译契约集中在 `api_contract_test.go`。
 - catalog 包的 `scan.go`、`scan_walk.go`、`scan_entry.go`、`scan_endpoints.go`：扫描入口、目录遍历、清单投影与端点解析；保留清单优先级、构建上下文及 SourceRevision 规则。
 - catalog 扫描测试按清单、来源发现、仓库同步、SSH 凭据和来源监听分文件；共用扫描夹具在 `scan_fixture_test.go`，与生产包保持同一测试包。
 - catalog 包的 `git_catalog.go` 负责提交解析和检出同步，`git_credentials.go` 负责 HTTPS/SSH 认证，`git_known_hosts.go` 负责主机密钥验证与记录；凭据直接交给 go-git，不再保留空的临时文件清理钩子。

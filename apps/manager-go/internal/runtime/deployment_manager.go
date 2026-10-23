@@ -150,11 +150,11 @@ func NewDeploymentManager(options DeploymentManagerOptions) *DeploymentManager {
 	}
 }
 
-// JoinMcpURL joins a container base URL (no path) with an endpoint path,
+// JoinMCPURL joins a container base URL (no path) with an endpoint path,
 // keeping exactly one slash between host/port and path:
 // "http://10.0.0.2:8001" + "/mcp1" -> "http://10.0.0.2:8001/mcp1".
 // Mirrors joinMcpUrl in the removed apps/manager/src/runtime/routes.ts.
-func JoinMcpURL(base, path string) string {
+func JoinMCPURL(base, path string) string {
 	baseWithoutSlash := strings.TrimSuffix(base, "/")
 	if strings.HasPrefix(path, "/") {
 		return baseWithoutSlash + path
@@ -196,7 +196,7 @@ func deploymentServerURL(internalURL string, candidate deploymentServerCandidate
 	if candidate.path == "" {
 		return internalURL
 	}
-	return JoinMcpURL(internalURL, candidate.path)
+	return JoinMCPURL(internalURL, candidate.path)
 }
 
 // List returns every deployment, most recently updated first.

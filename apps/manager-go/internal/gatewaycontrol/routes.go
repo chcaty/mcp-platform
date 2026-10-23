@@ -89,7 +89,7 @@ func DeploymentRoutes(deployments []contracts.Deployment, autoscalingDefaults *c
 				CapabilityRevision: deployment.Image,
 			}
 			if candidate.path != "" {
-				entry.URL = runtime.JoinMcpURL(deployment.InternalURL, candidate.path)
+				entry.URL = runtime.JoinMCPURL(deployment.InternalURL, candidate.path)
 			}
 			if pods := deploymentPods(deployment, candidate.path); len(pods) > 0 {
 				entry.Pods = pods
@@ -123,7 +123,7 @@ func deploymentPods(deployment *contracts.Deployment, endpointPath string) []con
 	for _, pod := range deployment.Pods {
 		url := pod.URL
 		if path != "" {
-			url = runtime.JoinMcpURL(pod.URL, path)
+			url = runtime.JoinMCPURL(pod.URL, path)
 		}
 		pods = append(pods, contracts.RoutePodEntry{
 			PodID:  pod.PodID,

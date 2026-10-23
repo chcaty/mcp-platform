@@ -117,8 +117,8 @@ func TestDeploymentManagerDeployMultiEndpoint(t *testing.T) {
 		}
 	}
 	// Endpoint routes are joined with the shared URL helper.
-	if got := JoinMcpURL(deployment.InternalURL, deployment.Endpoints[0].Path); got != "http://10.0.0.3:8000/mcp1" {
-		t.Errorf("JoinMcpURL() = %q", got)
+	if got := JoinMCPURL(deployment.InternalURL, deployment.Endpoints[0].Path); got != "http://10.0.0.3:8000/mcp1" {
+		t.Errorf("JoinMCPURL() = %q", got)
 	}
 	if got := deploymentServerURL(deployment.InternalURL, deploymentServerCandidates(deployment)[1]); got != "http://10.0.0.3:8000/mcp2" {
 		t.Errorf("deploymentServerURL() = %q", got)

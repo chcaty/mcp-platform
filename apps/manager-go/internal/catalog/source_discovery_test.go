@@ -85,8 +85,8 @@ func TestDiscoverSourcesCarriesTheDeploymentSpec(t *testing.T) {
 		t.Fatalf("sources = %+v, want one", sources)
 	}
 	source := sources[0]
-	if source.HealthPath != "/healthz" || source.McpPath != "/rpc" {
-		t.Errorf("paths = %q/%q, want the manifest's runtime paths", source.HealthPath, source.McpPath)
+	if source.HealthPath != "/healthz" || source.MCPPath != "/rpc" {
+		t.Errorf("paths = %q/%q, want the manifest's runtime paths", source.HealthPath, source.MCPPath)
 	}
 	deployment := source.Deployment
 	if deployment.Runtime != "node" || deployment.RequestedPort != 4711 {
@@ -127,8 +127,8 @@ func TestDiscoverSourcesDefaultsThePaths(t *testing.T) {
 	if len(sources) != 1 {
 		t.Fatalf("sources = %+v, want one", sources)
 	}
-	if sources[0].HealthPath != "/health" || sources[0].McpPath != "/mcp" {
-		t.Errorf("paths = %q/%q, want the platform defaults", sources[0].HealthPath, sources[0].McpPath)
+	if sources[0].HealthPath != "/health" || sources[0].MCPPath != "/mcp" {
+		t.Errorf("paths = %q/%q, want the platform defaults", sources[0].HealthPath, sources[0].MCPPath)
 	}
 	if sources[0].DisplayName != "bare" {
 		t.Errorf("displayName = %q, want the id as the fallback", sources[0].DisplayName)

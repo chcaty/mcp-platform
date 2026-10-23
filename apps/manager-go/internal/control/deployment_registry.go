@@ -43,7 +43,7 @@ func DeploymentServerConfigs(deployment *contracts.Deployment) []DeploymentServe
 				Config: contracts.McpServerConfig{
 					DisplayName: displayName,
 					Transport:   "http",
-					URL:         runtime.JoinMcpURL(deployment.InternalURL, endpoint.Path),
+					URL:         runtime.JoinMCPURL(deployment.InternalURL, endpoint.Path),
 					Enabled:     true,
 					Expose:      true,
 				},

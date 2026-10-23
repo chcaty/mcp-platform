@@ -226,7 +226,7 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 			InheritEnv: source.Deployment.InheritEnv,
 			Port:       source.Deployment.RequestedPort,
 			HealthPath: source.HealthPath,
-			MCPPath:    source.McpPath,
+			MCPPath:    source.MCPPath,
 		}
 		if h.overrides != nil {
 			if overrides := h.overrides.Get(source.ID); overrides != nil && len(*overrides) > 0 {

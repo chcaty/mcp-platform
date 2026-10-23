@@ -207,7 +207,7 @@ type fakeCatalog struct{}
 
 func (fakeCatalog) Sync(context.Context, []string) error { return nil }
 
-func (f fakeCatalog) ResolveMcpAtRef(ctx context.Context, repoID, mcpID, _ string) (*contracts.CatalogMcp, error) {
+func (f fakeCatalog) ResolveMCPAtRef(ctx context.Context, repoID, mcpID, _ string) (*contracts.CatalogMcp, error) {
 	return f.FindMcp(ctx, repoID, mcpID)
 }
 

@@ -59,7 +59,7 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 	var entry *contracts.CatalogMcp
 	var err error
 	if job.Ref != "" {
-		entry, err = m.catalog.ResolveMcpAtRef(ctx, job.RepoID, job.McpID, job.Ref)
+		entry, err = m.catalog.ResolveMCPAtRef(ctx, job.RepoID, job.McpID, job.Ref)
 	} else {
 		if err = m.catalog.Sync(ctx, []string{job.RepoID}); err == nil {
 			entry, err = m.catalog.FindMcp(ctx, job.RepoID, job.McpID)

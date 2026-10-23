@@ -29,7 +29,7 @@ func gitCommand(t *testing.T, directory string, args ...string) string {
 }
 
 // An explicit build ref must not replace the registered catalog snapshot.
-func TestResolveMcpAtRefKeepsRegisteredSnapshot(t *testing.T) {
+func TestResolveMCPAtRefKeepsRegisteredSnapshot(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
@@ -54,7 +54,7 @@ func TestResolveMcpAtRefKeepsRegisteredSnapshot(t *testing.T) {
 	if _, err := service.Put(ctx, contracts.RepositorySpec{ID: "demo", URL: origin, Auth: contracts.RepositoryAuthHTTPSToken, Ref: "main", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := service.ResolveMcpAtRef(ctx, "demo", "svc", "release")
+	resolved, err := service.ResolveMCPAtRef(ctx, "demo", "svc", "release")
 	if err != nil {
 		t.Fatal(err)
 	}
