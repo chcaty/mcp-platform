@@ -70,6 +70,8 @@ Console 是平台的 Web 管理界面，只负责交互和展示。它不直接�
 - 页面中的“平台账号”和“Playground 模拟用户”是两块独立状态：前者决定管理权限，后者只用于 MCP 调试。
 - Console 不直接连接下游 MCP，调试请求经 Manager 适配后交给 Gateway。
 
+源码按职责组织在 `apps/console`：`src/bootstrap.tsx` 只挂载应用；`src/app/` 负责页面导航、布局和跨页面状态；`src/features/` 放仓库、服务、发布集、Playground 等业务模块；`src/components/` 放不依赖具体业务的界面组件；`src/lib/` 放跨模块复用的纯逻辑。`src/api.ts`、`src/model.ts` 是 Manager API 适配与前端类型边界，`src/generated/` 由 OpenAPI 生成。业务模块的请求和状态应优先留在本模块，对跨页面共享的数据由 `app/` 持有；`tests/` 验证模块行为和页面集成。
+
 ### Manager
 
 Manager 是平台控制面，也是执行基础设施操作时的编排中心。它保存平台期望状态，负责把仓库、配置、

@@ -1,8 +1,7 @@
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReadResourceResult } from "@modelcontextprotocol/client";
 import {
-  Dialog, DialogPanel,
-  Tab, TabGroup, TabPanel, Transition, TransitionChild,
+  Tab, TabGroup, TabPanel,
 } from "@headlessui/react";
 import {
   Activity, AlertTriangle, Cable, CircleAlert, Code2, Database,
@@ -19,7 +18,7 @@ import { cx, primaryTabClass, primaryTabCountClass } from "../components/common"
 import { EmptyState } from "../components/empty-state";
 import { SimulatedUserDialog } from "../components/auth-token-dialog";
 import { ConsoleSidebar, type ConsoleSection } from "../components/console-sidebar";
-import { clampSidebarWidth, DEFAULT_SIDEBAR_WIDTH, SidebarResizer } from "../components/sidebar/sidebar-resizer";
+import { ConsoleLayout, useConsoleLayout } from "./console-layout";
 import { PromptsPanel } from "../features/service-playground/prompts-panel";
 import { ServiceCheckPanel, ServiceConnectionView } from "../features/service-detail/service-connection-view";
 import { RemoveServerPanel } from "../features/service-detail/remove-server-panel";
@@ -31,10 +30,10 @@ import type { DownstreamAuthentication, ServerDeleteResult, ServerProvenance, Se
 import { initialArguments, schemaProperties } from "../lib/schema";
 import { auditToolDeclarations } from "../features/tool-declarations/audit";
 import type { McpAppFrameHandle } from "../features/mcp-app/mcp-app-frame";
-import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER, useApi } from "../api";
+import { useApi } from "../api";
 import { usePlatformAuth } from "../platform-auth";
 import { createSelectionRequests } from "../lib/selection-requests";
-import { playgroundIdentityLabel, resolvedPlaygroundUser, type PlaygroundIdentity } from "../features/service-playground/identity";
+import { usePlaygroundIdentity } from "../features/service-playground/use-playground-identity";
 import { useServiceInventory } from "../features/service-catalog/inventory";
 import { useRepositoryList } from "../features/repositories/use-repository-list";
 import "../styles.css";
@@ -52,11 +51,6 @@ const SECTION_TITLES: Record<ConsoleSection, string> = {
 };
 export default function App() {
   const { account, logout } = usePlatformAuth();
-  const [simulationToken, setSimulationToken] = useState(() => localStorage.getItem("mcp-playground-token") ?? localStorage.getItem("mcp-token") ?? "");
-  const [simulationTokenDraft, setSimulationTokenDraft] = useState(simulationToken);
-  const [playgroundIdentity, setPlaygroundIdentity] = useState<PlaygroundIdentity>({ status: "loading" });
-  const [identityRevision, setIdentityRevision] = useState(0);
-  const identityRequest = useRef(0);
   const [selectedToolName, setSelectedToolName] = useState<string>();
   const [selectedAppToolName, setSelectedAppToolName] = useState<string>();
   const [selectedResourceUri, setSelectedResourceUri] = useState<string>();
@@ -73,14 +67,9 @@ export default function App() {
   const [toolBusy, setToolBusy] = useState(false);
   const [resourceBusy, setResourceBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [simulationOpen, setSimulationOpen] = useState(false);
   const [externalOpen, setExternalOpen] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("mcp-sidebar-collapsed") === "true");
-  const [sidebarWidth, setSidebarWidth] = useState(() => {
-    const saved = Number(localStorage.getItem("mcp-sidebar-width"));
-    return Number.isFinite(saved) && saved > 0 ? clampSidebarWidth(saved) : DEFAULT_SIDEBAR_WIDTH;
-  });
+  const layout = useConsoleLayout();
+  const { setMobileOpen } = layout;
   const [section, setSection] = useState<ConsoleSection>("servers");
   const [settingsTab, setSettingsTab] = useState<"services" | "repositories" | "accounts">("services");
   const [downstreamAuthType, setDownstreamAuthType] = useState<"none" | "bearer" | "api-key">("none");
@@ -94,30 +83,15 @@ export default function App() {
   const [removing, setRemoving] = useState(false);
   const appFrameRef = useRef<McpAppFrameHandle>(null);
   const autoLaunchedAppsRef = useRef(new Set<string>());
-  const layoutRef = useRef<HTMLDivElement>(null);
   const stopApp = useCallback(() => appFrameRef.current?.stop() ?? Promise.resolve(), []);
 
   const api = useApi();
   const { platformMode, servers, catalogEntries, selectedId, setSelectedId, connecting, connectionError, connect } =
     useServiceInventory(api, section === "servers");
-  const playgroundApi = useMemo(() => createApiClient(simulationToken, fetch, "/api", PLAYGROUND_AUTHORIZATION_HEADER), [simulationToken]);
+  const playgroundIdentity = usePlaygroundIdentity(connecting, stopApp);
+  const playgroundApi = playgroundIdentity.api;
   const { repos, selectedRepoId, setSelectedRepoId, repoQuery, setRepoQuery, filteredRepos, loadRepos } =
     useRepositoryList(api, Boolean(platformMode?.capabilities.repositories), section === "repositories", setError);
-  const simulatedUserLabel = playgroundIdentityLabel(playgroundIdentity, Boolean(simulationToken));
-
-  useEffect(() => {
-    if (connecting) return;
-    const request = ++identityRequest.current;
-    setPlaygroundIdentity({ status: "loading" });
-    void playgroundApi<unknown>("/api/platform/tools/platform_get_current_user/call", {
-      method: "POST", body: "{}",
-    }).then((result) => {
-      if (request === identityRequest.current) setPlaygroundIdentity({ status: "ready", user: resolvedPlaygroundUser(result) });
-    }).catch((reason: unknown) => {
-      if (request === identityRequest.current) setPlaygroundIdentity({ status: "error", message: reason instanceof Error ? reason.message : String(reason) });
-    });
-    return () => { identityRequest.current++; };
-  }, [connecting, identityRevision, playgroundApi]);
 
   useEffect(() => {
     if (platformMode && !platformMode.capabilities.repositories && section === "repositories") setSection("servers");
@@ -147,8 +121,8 @@ export default function App() {
   const selectedToolSchemaKey = JSON.stringify([selectedTool?.name, selectedTool?.inputSchema]);
   const toolRequests = useMemo(createSelectionRequests, []);
   const resourceRequests = useMemo(createSelectionRequests, []);
-  const toolSelectionKey = JSON.stringify([selected?.id, selectedToolSchemaKey, simulationToken]);
-  const resourceSelectionKey = JSON.stringify([selected?.id, selectedResource?.uri, simulationToken]);
+  const toolSelectionKey = JSON.stringify([selected?.id, selectedToolSchemaKey, playgroundIdentity.token]);
+  const resourceSelectionKey = JSON.stringify([selected?.id, selectedResource?.uri, playgroundIdentity.token]);
   toolRequests.select(toolSelectionKey);
   resourceRequests.select(resourceSelectionKey);
   const playgroundBusy = busy || toolBusy || resourceBusy;
@@ -304,15 +278,6 @@ export default function App() {
 
   const selectSection = async (next: ConsoleSection) => { await stopApp(); if (next === "servers" && section !== "servers") await connect(); setSection(next); setMobileOpen(false); };
   const selectServer = async (id: string) => { if (id !== selectedId) await stopApp(); setSelectedId(id); setMobileOpen(false); };
-  const toggleSidebar = () => setSidebarCollapsed((current) => {
-    localStorage.setItem("mcp-sidebar-collapsed", String(!current));
-    return !current;
-  });
-  const resizeSidebar = (width: number) => {
-    const next = clampSidebarWidth(width);
-    setSidebarWidth(next);
-    localStorage.setItem("mcp-sidebar-width", String(next));
-  };
   const sidebar = (collapsed: boolean, onToggle?: () => void, mobile = false) => <ConsoleSidebar
     section={section} platformMode={platformMode}
     servers={servers} catalogEntries={catalogEntries} selectedId={selectedId} query={query}
@@ -330,21 +295,14 @@ export default function App() {
     onRepoQueryChange={setRepoQuery}
     onManageRepositories={() => { if (account.role !== "admin") return; setSettingsTab("repositories"); setSection("settings"); setMobileOpen(false); }}
   />;
-  return <div ref={layoutRef} className="min-h-full bg-canvas" style={{ "--sidebar-current-w": `${sidebarWidth}px` } as CSSProperties}>
-    <a href="#main-content" className="fixed left-3 top-3 z-[calc(var(--ui-z-modal)+1)] -translate-y-20 rounded-control bg-accent px-3 py-2 text-sm font-medium text-[var(--ui-text-inverse)] shadow-float transition-transform focus:translate-y-0 motion-reduce:transition-none">跳到主要内容</a>
-    <aside id="console-sidebar" className={cx("fixed inset-y-0 left-0 z-[var(--ui-z-header)] hidden border-r border-border-subtle bg-surface-subtle transition-[width] duration-200 motion-reduce:transition-none lg:block", sidebarCollapsed ? "w-[var(--sidebar-collapsed-w)]" : "w-[var(--sidebar-current-w)]")}>{sidebar(sidebarCollapsed, toggleSidebar)}{!sidebarCollapsed && <SidebarResizer width={sidebarWidth} rootRef={layoutRef} onChange={resizeSidebar} />}</aside>
-    <Transition show={mobileOpen} as={Fragment}><Dialog onClose={setMobileOpen} className="relative z-[var(--ui-z-modal)]">
-      <TransitionChild enter="transition-opacity duration-200" enterFrom="opacity-0" enterTo="opacity-100" leave="transition-opacity duration-150" leaveFrom="opacity-100" leaveTo="opacity-0"><div className="fixed inset-0 bg-[var(--ui-overlay)]" /></TransitionChild>
-      <TransitionChild enter="transition duration-200 motion-reduce:transition-none" enterFrom="-translate-x-full" enterTo="translate-x-0" leave="transition duration-150 motion-reduce:transition-none" leaveFrom="translate-x-0" leaveTo="-translate-x-full"><DialogPanel className="fixed inset-y-0 left-0 w-[min(var(--roster-w),calc(100vw-32px))] bg-surface shadow-overlay">{sidebar(false, () => setMobileOpen(false), true)}</DialogPanel></TransitionChild>
-    </Dialog></Transition>
-
-    <main id="console-main" className={cx("min-h-screen transition-[padding] duration-200 motion-reduce:transition-none lg:h-screen lg:overflow-hidden", sidebarCollapsed ? "lg:pl-[var(--sidebar-collapsed-w)]" : "lg:pl-[var(--sidebar-current-w)]")}>
+  return <>
+    <ConsoleLayout layout={layout} sidebar={sidebar}>
       <PageShell
         kind={section === "servers" ? "workspace" : section === "repositories" ? "detail" : "hub"}
         title={section === "servers" ? selected?.config.displayName ?? selectedCatalog?.displayName ?? "服务概览" : SECTION_TITLES[section]}
         status={section === "servers" ? selected?.status : undefined}
         actions={section === "servers" ? <>
-          {selected && ["app", "tools", "resources", "prompts"].includes(serviceTab) && <button type="button" className="secondary-button compact cursor-pointer border-border-strong bg-surface max-sm:px-2" onClick={() => { setSimulationTokenDraft(simulationToken); setSimulationOpen(true); setIdentityRevision((value) => value + 1); }} aria-label={`配置模拟用户，当前为 ${simulatedUserLabel}`} title={playgroundIdentity.status === "error" ? `身份查询失败：${playgroundIdentity.message}` : "配置 Playground 模拟用户"}><UserRound aria-hidden="true" size={15} /><span className="max-sm:hidden">模拟用户：{simulatedUserLabel}</span><span className="flex items-center gap-1 border-l border-border-subtle pl-2 text-copy max-sm:border-0 max-sm:pl-0"><Settings2 aria-hidden="true" size={14} /><span className="max-sm:hidden">配置</span></span></button>}
+          {selected && ["app", "tools", "resources", "prompts"].includes(serviceTab) && <button type="button" className="secondary-button compact cursor-pointer border-border-strong bg-surface max-sm:px-2" onClick={playgroundIdentity.openDialog} aria-label={`配置模拟用户，当前为 ${playgroundIdentity.label}`} title={playgroundIdentity.identity.status === "error" ? `身份查询失败：${playgroundIdentity.identity.message}` : "配置 Playground 模拟用户"}><UserRound aria-hidden="true" size={15} /><span className="max-sm:hidden">模拟用户：{playgroundIdentity.label}</span><span className="flex items-center gap-1 border-l border-border-subtle pl-2 text-copy max-sm:border-0 max-sm:pl-0"><Settings2 aria-hidden="true" size={14} /><span className="max-sm:hidden">配置</span></span></button>}
         </> : undefined}
         onOpenNavigation={() => setMobileOpen(true)}
       >
@@ -387,36 +345,18 @@ export default function App() {
           {section === "settings" && <SettingsView platformMode={platformMode} initialTab={settingsTab} onOpenServices={() => setSection("servers")} onExternalServersChanged={async () => { await stopApp(); await connect(); }} onRepositoriesChanged={loadRepos} />}
         </Suspense>)}
       </PageShell>
-    </main>
+    </ConsoleLayout>
 
     <SimulatedUserDialog
-      open={simulationOpen}
-      draft={simulationTokenDraft}
-      identityError={simulationTokenDraft.trim() === simulationToken && playgroundIdentity.status === "error" ? playgroundIdentity.message : undefined}
-      onDraftChange={setSimulationTokenDraft}
-      onClose={() => setSimulationOpen(false)}
-      onClear={() => { void stopApp().then(() => { localStorage.removeItem("mcp-token"); localStorage.removeItem("mcp-playground-token"); setSimulationTokenDraft(""); setSimulationToken(""); setIdentityRevision((value) => value + 1); setSimulationOpen(false); }); }}
-      onSave={() => { void stopApp().then(() => { localStorage.removeItem("mcp-token"); if (simulationTokenDraft.trim()) localStorage.setItem("mcp-playground-token", simulationTokenDraft.trim()); else localStorage.removeItem("mcp-playground-token"); setSimulationToken(simulationTokenDraft.trim()); setIdentityRevision((value) => value + 1); setSimulationOpen(false); }); }}
-      onTestCurrentUser={async (candidateToken) => {
-        try {
-          const result = await createApiClient(candidateToken, fetch, "/api", PLAYGROUND_AUTHORIZATION_HEADER)<unknown>("/api/platform/tools/platform_get_current_user/call", {
-            method: "POST", body: "{}",
-          });
-          const user = resolvedPlaygroundUser(result);
-          if (candidateToken === simulationToken) {
-            identityRequest.current++;
-            setPlaygroundIdentity({ status: "ready", user });
-          }
-          return result;
-        } catch (reason) {
-          if (candidateToken === simulationToken) {
-            identityRequest.current++;
-            setPlaygroundIdentity({ status: "error", message: reason instanceof Error ? reason.message : String(reason) });
-          }
-          throw reason;
-        }
-      }}
+      open={playgroundIdentity.open}
+      draft={playgroundIdentity.draft}
+      identityError={playgroundIdentity.draft.trim() === playgroundIdentity.token && playgroundIdentity.identity.status === "error" ? playgroundIdentity.identity.message : undefined}
+      onDraftChange={playgroundIdentity.setDraft}
+      onClose={() => playgroundIdentity.setOpen(false)}
+      onClear={playgroundIdentity.clear}
+      onSave={playgroundIdentity.save}
+      onTestCurrentUser={playgroundIdentity.testCurrentUser}
     />
     <ExternalServersDialog open={externalOpen} onClose={() => setExternalOpen(false)} api={api} onChanged={async () => { await stopApp(); await connect(); }} />
-  </div>;
+  </>;
 }

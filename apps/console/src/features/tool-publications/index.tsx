@@ -1,7 +1,7 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Boxes, Check, ChevronDown, Clipboard, Code2, GitBranch, PencilLine, Plus, RefreshCw, Rocket, Save, Search, Sparkles, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowRight, Boxes, Check, Clipboard, GitBranch, PencilLine, Plus, RefreshCw, Rocket, Save, Trash2 } from "lucide-react";
 import type { ApiClient, PlatformMode, ServerSnapshot, ToolPublication, ToolPublicationDraftBinding } from "../../model";
-import { appResourceUri, isAppOnlyTool } from "../../lib/mcp-capabilities";
+import { isAppOnlyTool } from "../../lib/mcp-capabilities";
 import { cx, ToggleField } from "../../components/common";
 import { EmptyState } from "../../components/empty-state";
 import { EntityCard } from "../../components/entity-card";
@@ -12,41 +12,9 @@ import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
 import { ApiError } from "../../api";
 import { PageBody } from "../../components/page-shell";
+import { blankForm, publicationAddress, toForm, visiblePublicationDraft, type PublicationForm } from "./publication-model";
+import { PublicationToolPicker } from "./publication-tool-picker";
 
-type PublicationForm = {
-  id: string;
-  displayName: string;
-  description: string;
-  enabled: boolean;
-  draft: ToolPublicationDraftBinding[];
-};
-
-const blankForm = (): PublicationForm => ({ id: "", displayName: "", description: "", enabled: true, draft: [] });
-const inputClass = "h-10 w-full rounded-control border border-border bg-surface px-3 text-[13px] text-ink outline-none focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/30";
-
-function visiblePublicationDraft(draft: ToolPublicationDraftBinding[], servers: ServerSnapshot[]): ToolPublicationDraftBinding[] {
-  return draft.filter((binding) => {
-    const source = servers.find((server) => server.id === binding.sourceServerId);
-    const tool = source?.tools.find((candidate) => candidate.name === binding.sourceToolName);
-    return !tool || !isAppOnlyTool(tool);
-  });
-}
-
-function toForm(publication: ToolPublication, servers: ServerSnapshot[]): PublicationForm {
-  return {
-    id: publication.id,
-    displayName: publication.displayName,
-    description: publication.description ?? "",
-    enabled: publication.enabled,
-    draft: structuredClone(visiblePublicationDraft(publication.draft, servers)),
-  };
-}
-
-function publicationAddress(publication: ToolPublication, platformMode?: PlatformMode): string {
-  const base = platformMode?.gatewayPublicBaseUrl ?? platformMode?.gatewayClusterUrl;
-  const path = `/mcp/publish/${encodeURIComponent(publication.id)}`;
-  return base ? `${base.replace(/\/+$/, "")}${path}` : path;
-}
 
 export function ToolPublicationsView({ api, servers, platformMode, onServersChanged, onOpenServices, onOpenRepositories }: {
   api: ApiClient;
@@ -69,7 +37,6 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
   const [toolQuery, setToolQuery] = useState("");
   const [selectedToolsOnly, setSelectedToolsOnly] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const deferredToolQuery = useDeferredValue(toolQuery);
 
   const load = useCallback(async (preferredId?: string) => {
     setLoading(true);
@@ -125,21 +92,6 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
     setSelectedToolsOnly(false);
     setEditorOpen(true);
   };
-
-  const bindingIndex = (serverId: string, toolName: string) => form.draft.findIndex((binding) =>
-    binding.sourceServerId === serverId && binding.sourceToolName === toolName);
-
-  const visibleServers = useMemo(() => {
-    const query = deferredToolQuery.trim().toLowerCase();
-    return selectableServers.map((server) => ({
-      ...server,
-      tools: server.tools.filter((tool) => {
-        const selected = form.draft.some((binding) => binding.sourceServerId === server.id && binding.sourceToolName === tool.name);
-        if (selectedToolsOnly && !selected) return false;
-        return !query || `${server.config.displayName} ${server.id} ${tool.title ?? ""} ${tool.name} ${tool.description ?? ""}`.toLowerCase().includes(query);
-      }),
-    })).filter((server) => server.tools.length > 0);
-  }, [deferredToolQuery, form.draft, selectableServers, selectedToolsOnly]);
 
   const toggleTool = (serverId: string, toolName: string, title?: string, description?: string) => {
     setForm((current) => {
@@ -289,26 +241,9 @@ export function ToolPublicationsView({ api, servers, platformMode, onServersChan
         </div>
         <ToggleField className="rounded-ui border border-border-subtle bg-surface-subtle px-3 py-2" checked={form.enabled} onChange={(enabled) => setForm((current) => ({ ...current, enabled }))} label="启用独立 MCP 地址" description="停用后地址不可访问。" />
 
-        <div>
-          <div className="mb-3 flex items-end justify-between gap-4"><div><span className="section-kicker">工具来源</span><h3 className="text-sm font-semibold">选择 MCP 工具</h3></div><button className="secondary-button compact" onClick={() => void onServersChanged()} disabled={busy}><RefreshCw aria-hidden="true" size={13} />刷新能力</button></div>
-          {selectableServers.length === 0 ? <EmptyState icon={Code2} title="没有可选择的工具" text="请先连接至少一个包含普通工具的 MCP 服务，然后刷新能力。" />
-            : <><div className="mb-3 flex flex-wrap items-center gap-2"><label className="relative min-w-56 flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" size={14} /><input className={`${inputClass} pl-9`} name="publication-tool-search" autoComplete="off" value={toolQuery} onChange={(event) => setToolQuery(event.target.value)} placeholder="搜索服务、工具名称或说明…" aria-label="搜索可发布工具" /></label><button className={cx("secondary-button", selectedToolsOnly && "border-accent text-accent")} onClick={() => setSelectedToolsOnly((current) => !current)}><Check aria-hidden="true" size={14} />仅看已选 ({form.draft.length})</button></div>
-            {visibleServers.length === 0 ? <div className="rounded-ui border border-dashed border-border px-4 py-8 text-center text-[13px] text-muted">没有匹配的工具。</div>
-              : <div className="space-y-2" aria-busy={toolQuery !== deferredToolQuery}>{visibleServers.map((server) => {
-                const sourceServer = selectableServers.find((item) => item.id === server.id)!;
-                const selectedCount = sourceServer.tools.filter((tool) => bindingIndex(server.id, tool.name) >= 0).length;
-                return <details key={server.id} className="group overflow-hidden rounded-ui border border-border-subtle [content-visibility:auto] [contain-intrinsic-size:auto_56px]" open={deferredToolQuery.trim() || selectedToolsOnly ? true : undefined}>
-              <summary className="flex cursor-pointer list-none items-center gap-3 bg-surface-subtle px-4 py-3"><ChevronDown className="flex-none text-muted transition-transform group-open:rotate-180" size={15} /><strong className="min-w-0 flex-1 truncate text-[13px] font-medium">{server.config.displayName}</strong><code className="truncate text-[11px] text-muted">{server.id}</code><span className="flex-none rounded-full bg-surface-strong px-2 py-0.5 text-[11px] text-copy">{selectedCount}/{sourceServer.tools.length}</span></summary>
-              <div className="max-h-72 divide-y divide-border-subtle overflow-y-auto">{server.tools.map((tool) => {
-                const index = bindingIndex(server.id, tool.name);
-                const appKind = appResourceUri(tool) ? "MCP App" : undefined;
-                return <label key={tool.name} className="flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-surface-subtle">
-                  <input type="checkbox" className="mt-1 size-4 accent-[var(--ui-accent)]" checked={index >= 0} onChange={() => toggleTool(server.id, tool.name, tool.title, tool.description)} />
-                  <span className="min-w-0 flex-1"><span className="flex min-w-0 items-center gap-2"><span className="truncate text-[13px] font-medium text-ink">{tool.title ?? tool.name}</span>{appKind && <span className="inline-flex flex-none items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent"><Sparkles aria-hidden="true" size={10} />{appKind}</span>}</span><code className="block truncate text-[11px] text-muted">{tool.name}</code>{tool.description && <span className="mt-1 block truncate text-xs leading-5 text-copy" title={tool.description}>{tool.description}</span>}</span>
-                </label>;
-              })}</div>
-            </details>})}</div>}</>}
-        </div>
+        <PublicationToolPicker servers={selectableServers} draft={form.draft} query={toolQuery} selectedOnly={selectedToolsOnly} busy={busy}
+          onQueryChange={setToolQuery} onSelectedOnlyChange={() => setSelectedToolsOnly((current) => !current)}
+          onRefresh={() => void onServersChanged()} onToggle={toggleTool} />
 
         {form.draft.length > 0 && <div><span className="section-kicker">公开命名</span><h3 className="mb-3 text-sm font-semibold">发布工具映射</h3><div className="space-y-3">{form.draft.map((binding, index) => <div className="grid gap-3 rounded-ui border border-border-subtle bg-surface-subtle p-4 sm:grid-cols-2" key={`${binding.sourceServerId}:${binding.sourceToolName}`}>
           <TextField label="公开工具名" name={`exposed-name-${index}`} autoComplete="off" spellCheck={false} value={binding.exposedName} onChange={(event) => updateBinding(index, { exposedName: event.target.value })} />
