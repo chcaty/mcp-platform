@@ -88,7 +88,7 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - `internal/toolpublication/store.go` 负责发布记录存储；`operations.go`、`resolution.go`、`validation.go`、`cloning.go` 分别处理修改、绑定和 MCP App 元数据解析、校验及复制。
 - `internal/runtime/deployment_manager.go`：部署管理器配置、状态读模型、端点解析和操作锁。
 - 部署管理测试按公共夹具、部署操作、环境覆盖、Pod 观察、恢复和仓库同步分文件；测试仍在 runtime 包内，不额外暴露生产接口。
-- `deployment_operations.go`、`deployment_removal.go`：部署/重试/回滚与停止/删除；驱动失败和持久化错误保持原有处理语义。
+- `deployment_operations.go` 处理首次部署与驱动结果持久化，`deployment_replay.go` 处理回滚、重试和已记录镜像的再次部署，`deployment_removal.go` 处理停止与删除；驱动失败和持久化错误保持原有处理语义。
 - `deployment_recovery.go`、`deployment_reconcile.go`：启动恢复、状态协调和副本刷新；恢复并发上限、刷新节流与拓扑比较规则保持一致。
 - `deployment_spec.go`、`deployment_logs.go`：资源/环境覆盖、密钥解析、配置摘要及部署日志。
 - `internal/runtime/k8s_driver.go`：Kubernetes driver 配置、client-go 客户端构造和部署/移除协调。
