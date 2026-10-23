@@ -61,7 +61,7 @@ func (d *publishingDriver) ListPods(context.Context, string, contracts.McpRuntim
 type publishingCatalog struct{}
 
 func (publishingCatalog) Sync(context.Context, []string) error { return nil }
-func (publishingCatalog) FindMcp(context.Context, string, string) (*contracts.CatalogMcp, error) {
+func (publishingCatalog) FindMCP(context.Context, string, string) (*contracts.CatalogMcp, error) {
 	return nil, nil
 }
 func (publishingCatalog) CheckoutDirectory(string) string { return "" }

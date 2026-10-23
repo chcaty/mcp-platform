@@ -24,7 +24,7 @@ var (
 	_ func(context.Context, string) error                                                  = (*Service)(nil).Remove
 	_ func(context.Context, []string) error                                                = (*Service)(nil).Sync
 	_ func(string) string                                                                  = (*Service)(nil).CheckoutDirectory
-	_ func(context.Context, string, string) (*contracts.CatalogMcp, error)                 = (*Service)(nil).FindMcp
+	_ func(context.Context, string, string) (*contracts.CatalogMcp, error)                 = (*Service)(nil).FindMCP
 	_ func() error                                                                         = (*SourceWatcher)(nil).Close
 
 	_ = CatalogDocument{Version: 0, Repositories: nil, Checkouts: nil}

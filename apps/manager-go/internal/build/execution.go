@@ -62,7 +62,7 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 		entry, err = m.catalog.ResolveMCPAtRef(ctx, job.RepoID, job.McpID, job.Ref)
 	} else {
 		if err = m.catalog.Sync(ctx, []string{job.RepoID}); err == nil {
-			entry, err = m.catalog.FindMcp(ctx, job.RepoID, job.McpID)
+			entry, err = m.catalog.FindMCP(ctx, job.RepoID, job.McpID)
 		}
 	}
 	if err != nil {

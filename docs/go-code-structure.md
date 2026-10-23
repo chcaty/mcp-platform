@@ -81,7 +81,7 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - `control_api_server_runtime.go`：服务来源、容器日志和本地运行时配置。这批仅在原 control 包内搬移声明，路由、方法校验、能力限制和错误响应保持一致。
 - `control_api_plane.go` 保留 HTTP 所需的配置投影与发布适配；`control_api_plane_resources.go`、`control_api_plane_capabilities.go`、`control_api_plane_audit.go`、`control_api_plane_gateway.go` 分别处理资源校验、能力门禁、管理身份审计和 Gateway 配置。
 - `control_plane_deployment_sync.go`、`control_plane_pipeline.go` 负责部署服务注册、流水线完成后的路由发布和系统审计；后台流水线直接调用 `ControlPlane.HandlePipelineSettled`，不依赖 HTTP API。相关测试位于 `control_plane_pipeline_test.go`。
-- `control_api_fixture_test.go` 保存离线 Gateway 和部署 fixture；API 测试按账号、路由、响应契约、部署、设置和请求辅助函数分文件组织。
+- control API 测试夹具按职责组织：`control_api_gateway_fixture_test.go` 提供离线 Gateway，`control_api_backend_fixture_test.go` 提供构建与目录替身，`control_api_data_fixture_test.go` 提供种子数据，`control_api_fixture_test.go` 组装完整 API，`control_api_assertions_test.go` 保存请求和断言辅助函数。API 行为测试按账号、路由、响应契约、部署和设置分文件组织。
 - `internal/gatewayregistry/registry.go` 负责 Registry 状态和通知；`state.go`、`diagnostics.go`、`lifecycle.go` 分别管理快照类型、协议诊断与连接生命周期，`clients.go`、`revision.go`、`reconnect.go` 分别处理用户客户端、版本确认和重连。控制包的 `gateway_registry.go` 只保留类型别名和构造入口。
 - `internal/runtimecontrol` 独立承载 Runtime Agent 的 HTTP 控制协议；`server.go` 负责鉴权和分发，`operations.go`、`protocol.go`、`stream.go` 分别处理操作、协议校验和流式结果。`server` 通过 `http.Handler` 挂载该协议，`app` 提供驱动和构建适配器，控制平面无需依赖该协议实现。
 - `internal/toolpublication/store.go` 负责发布记录存储；`operations.go`、`resolution.go`、`validation.go`、`cloning.go` 分别处理修改、绑定和 MCP App 元数据解析、校验及复制。

@@ -22,9 +22,9 @@ type CatalogLookup interface {
 	// Sync clones or fetches the given repositories (all of them when the slice
 	// is empty) so the scanned entries describe the current source.
 	Sync(ctx context.Context, ids []string) error
-	// FindMcp returns the scanned MCP entry for repoID/mcpID, or nil. It answers
+	// FindMCP returns the scanned MCP entry for repoID/mcpID, or nil. It answers
 	// from the last scan, so a caller that needs current source must Sync first.
-	FindMcp(ctx context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error)
+	FindMCP(ctx context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error)
 	// CheckoutDirectory returns the local checkout directory of a repository.
 	CheckoutDirectory(repoID string) string
 	// Get returns the repository view, or nil when unknown.

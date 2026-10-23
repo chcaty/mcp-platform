@@ -50,7 +50,7 @@ func (m *DeploymentManager) deploy(ctx context.Context, options DeployOptions) (
 		if view != nil && view.Checkout != nil && view.Checkout.Error != "" {
 			return nil, fmt.Errorf("repository %q sync failed: %s", options.RepoID, view.Checkout.Error)
 		}
-		entry, err = m.catalog.FindMcp(ctx, options.RepoID, options.McpID)
+		entry, err = m.catalog.FindMCP(ctx, options.RepoID, options.McpID)
 		if err != nil {
 			return nil, err
 		}

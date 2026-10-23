@@ -79,8 +79,8 @@ func (s *Service) CheckoutDirectory(repoID string) string {
 	return filepath.Join(s.root, repoID)
 }
 
-// FindMcp returns the scanned MCP entry for repoID/mcpID, or nil.
-func (s *Service) FindMcp(ctx context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error) {
+// FindMCP returns the scanned MCP entry for repoID/mcpID, or nil.
+func (s *Service) FindMCP(ctx context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error) {
 	entry, err := s.Entry(ctx, repoID)
 	if err != nil {
 		return nil, err

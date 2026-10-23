@@ -118,9 +118,9 @@ func TestServiceSyncsLocalRepository(t *testing.T) {
 	if _, ok := entry.Mcps["svc"]; !ok {
 		t.Fatalf("mcps = %+v, want the scanned svc service", entry.Mcps)
 	}
-	mcp, err := service.FindMcp(ctx, "demo", "svc")
+	mcp, err := service.FindMCP(ctx, "demo", "svc")
 	if err != nil || mcp == nil {
-		t.Fatalf("FindMcp = %+v, %v", mcp, err)
+		t.Fatalf("FindMCP = %+v, %v", mcp, err)
 	}
 	if !strings.HasSuffix(mcp.ImageRepository, "/svc") {
 		t.Errorf("imageRepository = %q, want a namespace-prefixed svc image", mcp.ImageRepository)

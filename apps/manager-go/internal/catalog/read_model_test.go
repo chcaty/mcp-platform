@@ -72,7 +72,7 @@ func TestCatalogReadersApplyCurrentConfiguration(t *testing.T) {
 			if view.Checkout.Ref != "main" {
 				t.Fatal("historical checkout was relabeled with the current ref")
 			}
-			mcp, err := service.FindMcp(ctx, "repo", "weather")
+			mcp, err := service.FindMCP(ctx, "repo", "weather")
 			if err != nil {
 				t.Fatal(err)
 			}

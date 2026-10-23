@@ -46,7 +46,7 @@ func (f *fakeCatalog) ResolveMCPAtRef(_ context.Context, repoID, mcpID, ref stri
 	return f.entries[repoID+"/"+mcpID], f.syncErr
 }
 
-func (f *fakeCatalog) FindMcp(_ context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error) {
+func (f *fakeCatalog) FindMCP(_ context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error) {
 	return f.entries[repoID+"/"+mcpID], nil
 }
 

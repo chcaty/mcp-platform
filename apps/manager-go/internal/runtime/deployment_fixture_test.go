@@ -40,7 +40,7 @@ func (c *dmFakeCatalog) Sync(_ context.Context, ids []string) error {
 	return nil
 }
 
-func (c *dmFakeCatalog) FindMcp(_ context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error) {
+func (c *dmFakeCatalog) FindMCP(_ context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error) {
 	entry, ok := c.mcps[repoID+"\x00"+mcpID]
 	if !ok {
 		return nil, nil
