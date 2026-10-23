@@ -68,6 +68,7 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - `control_plane_lifecycle.go`、`control_plane_servers.go`：启动恢复与关闭，以及服务读写、重载；恢复顺序和锁语义保持一致。
 - `control_plane_publication.go`：路由发布、副本刷新和协调入口；保留来源优先级、凭据覆盖与发布确认语义。
 - `control_plane_catalog.go`：多来源服务目录协调、期望/观察状态及能力摘要；本地来源在一次协调中只读取一次配置快照。
+- `internal/servicecatalog`：`document.go` 处理持久化文档及旧 `entries` 字段，`catalog.go` 提供目录读写与协调入口，`projection.go` 计算候选来源合并、状态优先级和条目复制；来源管理器仍是权威数据源。
 - `internal/localsources/host.go` 负责本地来源发现、环境覆盖和监督器协调；`publication.go` 统一渐进就绪与最终同步的发布步骤，只对配置变化的本地服务重连。新发现的服务在准备进程前进入目录，显示为“启动中”。`control` 通过 `localsources.Host` 接入本地托管，托管包不依赖控制包；控制包中的本地托管集成测试按发布可见性和来源协调分文件。
 - `internal/envoverrides` 统一校验部署及本地托管的环境覆盖，并在启动前解析密钥引用；控制 API 和本地来源包直接使用它，无需为环境覆盖依赖部署运行时。
 - `internal/gatewaycontrol/routes.go` 将部署投影为 Gateway 路由并组装发布文档；`publisher.go` 管理快照、修订号和订阅通知，按路由内容而非协调次数生成修订号；`pg_store.go` 提供 PostgreSQL 持久化。`control` 汇总各来源并调用发布器，Gateway 控制包不反向依赖控制平面。路由投影测试与发布器测试同包维护。
