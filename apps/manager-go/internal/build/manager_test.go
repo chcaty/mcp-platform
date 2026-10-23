@@ -61,12 +61,13 @@ func (f *fakeCatalog) Get(_ context.Context, repoID string) (*contracts.CatalogE
 
 // fakeExecutor is an in-memory Executor that records the inputs it received.
 type fakeExecutor struct {
-	mu       sync.Mutex
-	received []ExecutionInput
-	result   ExecutionResult
-	err      error
-	gate     chan struct{}
-	started  chan struct{}
+	mu            sync.Mutex
+	received      []ExecutionInput
+	result        ExecutionResult
+	missingDigest bool
+	err           error
+	gate          chan struct{}
+	started       chan struct{}
 }
 
 func (f *fakeExecutor) Probe(_ context.Context) (BuildkitStatus, error) {
@@ -96,7 +97,11 @@ func (f *fakeExecutor) Build(ctx context.Context, input ExecutionInput, onLog fu
 	if f.err != nil {
 		return ExecutionResult{}, f.err
 	}
-	return f.result, nil
+	result := f.result
+	if result.Digest == "" && !f.missingDigest {
+		result.Digest = "sha256:" + strings.Repeat("a", 64)
+	}
+	return result, nil
 }
 
 func (f *fakeExecutor) inputs() []ExecutionInput {
@@ -247,7 +252,7 @@ func TestTriggerQueuesJobAndCompletesBuild(t *testing.T) {
 	}}
 	catalog.directories["repo"] = "/checkouts/repo"
 
-	executor := &fakeExecutor{result: ExecutionResult{Digest: "sha256:deadbeef"}}
+	executor := &fakeExecutor{result: ExecutionResult{Digest: "sha256:" + strings.Repeat("d", 64)}}
 	logDirectory := filepath.Join(t.TempDir(), "logs")
 	manager := NewManager(ManagerOptions{
 		Store:        newBuildStore(t),
@@ -288,7 +293,7 @@ func TestTriggerQueuesJobAndCompletesBuild(t *testing.T) {
 	if current.Commit != "abc123" || current.SourceRevision != "rev-1" || current.ImageRepository != "registry.example.test/mcp" {
 		t.Fatalf("job metadata not recorded: %+v", current)
 	}
-	if current.Digest != "sha256:deadbeef" || current.Manifest == nil || current.Manifest.Commit != "abc123" {
+	if current.Digest != "sha256:"+strings.Repeat("d", 64) || current.Manifest == nil || current.Manifest.Commit != "abc123" {
 		t.Fatalf("build artifact provenance not recorded: %+v", current)
 	}
 	if !timestampTagPattern.MatchString(current.Tag) {
@@ -332,7 +337,7 @@ func TestTriggerQueuesJobAndCompletesBuild(t *testing.T) {
 		t.Fatalf("ReadLog() error = %v", err)
 	}
 	joined := strings.Join(lines, "\n")
-	for _, want := range []string{"[build] mcp started", "[build] syncing repository repo", "[build] checkout /checkouts/repo", "[executor] building", "[build] pushed registry.example.test/mcp:" + current.Tag, "[build] digest sha256:deadbeef"} {
+	for _, want := range []string{"[build] mcp started", "[build] syncing repository repo", "[build] checkout /checkouts/repo", "[executor] building", "[build] pushed registry.example.test/mcp:" + current.Tag, "[build] digest " + current.Digest} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("job log does not contain %q:\n%s", want, joined)
 		}

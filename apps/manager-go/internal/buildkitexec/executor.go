@@ -138,6 +138,17 @@ func (e *buildkitExecutor) Build(ctx context.Context, input Input) (Result, erro
 	if err != nil {
 		return Result{}, err
 	}
+	if _, enabled := input.BuildArgs["PIP_INDEX_URL"]; enabled {
+		contents, err := os.ReadFile(filepath.Join(absoluteContext, dockerfile))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return Result{}, fmt.Errorf("read Dockerfile: %w", err)
+		}
+		if err == nil {
+			if err := checkPipIndexArg(string(contents)); err != nil {
+				return Result{}, err
+			}
+		}
+	}
 
 	client, err := e.connect(ctx)
 	if err != nil {

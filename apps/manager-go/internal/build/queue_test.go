@@ -2,6 +2,7 @@ package build
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -47,7 +48,7 @@ func (e *queueTestExecutor) Build(ctx context.Context, _ ExecutionInput, _ func(
 	e.started <- struct{}{}
 	select {
 	case <-e.release:
-		return ExecutionResult{}, nil
+		return ExecutionResult{Digest: "sha256:" + strings.Repeat("c", 64)}, nil
 	case <-ctx.Done():
 		return ExecutionResult{}, ctx.Err()
 	}

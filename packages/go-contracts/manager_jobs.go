@@ -51,23 +51,30 @@ const (
 )
 
 // BuildJob mirrors the TS BuildJob record.
+type BuildCheck struct {
+	ID     string `json:"id"`
+	Status string `json:"status"`
+	Detail string `json:"detail"`
+}
+
 type BuildJob struct {
-	ID              string      `json:"id"`
-	RepoID          string      `json:"repoId"`
-	McpID           string      `json:"mcpId"`
-	Ref             string      `json:"ref"`
-	PipIndexPreset  string      `json:"pipIndexPreset,omitempty"`
-	PipIndexSource  string      `json:"pipIndexSource,omitempty"`
-	PipIndexURL     string      `json:"pipIndexUrl,omitempty"`
-	Commit          string      `json:"commit,omitempty"`
-	SourceRevision  string      `json:"sourceRevision,omitempty"`
-	ImageRepository string      `json:"imageRepository"`
-	Tag             string      `json:"tag"`
-	Digest          string      `json:"digest,omitempty"`
-	Manifest        *CatalogMcp `json:"manifest,omitempty"`
-	Phase           BuildPhase  `json:"phase"`
-	CreatedAt       string      `json:"createdAt"`
-	StartedAt       string      `json:"startedAt,omitempty"`
-	FinishedAt      string      `json:"finishedAt,omitempty"`
-	Error           string      `json:"error,omitempty"`
+	ID              string       `json:"id"`
+	RepoID          string       `json:"repoId"`
+	McpID           string       `json:"mcpId"`
+	Ref             string       `json:"ref"`
+	PipIndexPreset  string       `json:"pipIndexPreset,omitempty"`
+	PipIndexSource  string       `json:"pipIndexSource,omitempty"`
+	PipIndexURL     string       `json:"pipIndexUrl,omitempty"`
+	Commit          string       `json:"commit,omitempty"`
+	SourceRevision  string       `json:"sourceRevision,omitempty"`
+	ImageRepository string       `json:"imageRepository"`
+	Tag             string       `json:"tag"`
+	Digest          string       `json:"digest,omitempty"`
+	Manifest        *CatalogMcp  `json:"manifest,omitempty"`
+	Checks          []BuildCheck `json:"checks,omitempty"`
+	Phase           BuildPhase   `json:"phase"`
+	CreatedAt       string       `json:"createdAt"`
+	StartedAt       string       `json:"startedAt,omitempty"`
+	FinishedAt      string       `json:"finishedAt,omitempty"`
+	Error           string       `json:"error,omitempty"`
 }

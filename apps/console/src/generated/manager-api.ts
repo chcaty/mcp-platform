@@ -1400,6 +1400,13 @@ export interface components {
             /** @description Pushed image manifest digest, when the builder reported one. */
             digest?: string;
             manifest?: components["schemas"]["CatalogMcp"];
+            checks?: {
+                /** @enum {string} */
+                id: "source" | "configuration" | "image" | "build";
+                /** @enum {string} */
+                status: "passed" | "failed";
+                detail: string;
+            }[];
             phase: components["schemas"]["BuildPhase"];
             /** Format: date-time */
             createdAt: string;

@@ -120,6 +120,16 @@ BuildJob:
       description: Pushed image manifest digest, when the builder reported one.
     manifest:
       $ref: ../openapi.yaml#/components/schemas/CatalogMcp
+    checks:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [id, status, detail]
+        properties:
+          id: {type: string, enum: [source, configuration, image, build]}
+          status: {type: string, enum: [passed, failed]}
+          detail: {type: string}
     phase:
       $ref: ../openapi.yaml#/components/schemas/BuildPhase
     createdAt:

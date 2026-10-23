@@ -3,10 +3,13 @@ package build
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/mcp-platform/contracts"
 )
+
+var validImageDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
 // TimestampTag returns a docker-safe timestamp prefix, e.g. 20250907-193312.
 // The build job ID is appended to make each build's primary tag unique.
@@ -69,6 +72,10 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 	if entry.Commit == "" {
 		return fmt.Errorf("repository %q has no resolved commit to build", job.RepoID)
 	}
+	checks := []contracts.BuildCheck{
+		{ID: "source", Status: "passed", Detail: "Git commit " + entry.Commit},
+		{ID: "configuration", Status: "passed", Detail: fmt.Sprintf("%s; runtime port %d", fallback(entry.ManifestPath, "Dockerfile defaults"), entry.Runtime.Port)},
+	}
 	if directory := m.catalog.CheckoutDirectory(job.RepoID); directory != "" {
 		m.appendLog(job.ID, fmt.Sprintf("[build] checkout %s\n", directory))
 	}
@@ -121,6 +128,7 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 		current.ImageRepository = entry.ImageRepository
 		current.Tag = primaryTag
 		current.Manifest = entry
+		current.Checks = checks
 		current.PipIndexSource = pipIndexSource
 		current.PipIndexURL = buildArgs["PIP_INDEX_URL"]
 		current.Phase = contracts.BuildBuilding
@@ -154,13 +162,13 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 	for _, tag := range tags {
 		m.appendLog(job.ID, fmt.Sprintf("[build] pushed %s:%s\n", entry.ImageRepository, tag))
 	}
-	if result.Digest != "" {
-		m.appendLog(job.ID, fmt.Sprintf("[build] digest %s\n", result.Digest))
-	} else {
-		m.appendLog(job.ID, "[build] digest not reported\n")
+	if !validImageDigest.MatchString(result.Digest) {
+		return fmt.Errorf("build pushed an image but returned no valid image digest; cannot deploy this version safely")
 	}
+	m.appendLog(job.ID, fmt.Sprintf("[build] digest %s\n", result.Digest))
 	return setPhase(func(current *contracts.BuildJob) {
 		current.Digest = result.Digest
+		current.Checks = append(current.Checks, contracts.BuildCheck{ID: "image", Status: "passed", Detail: "Pushed image digest " + result.Digest})
 		current.Phase = contracts.BuildDone
 		current.FinishedAt = nowISO()
 	})

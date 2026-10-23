@@ -113,6 +113,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog, canManage 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-surface-subtle px-5 py-3 max-sm:px-4">
           <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs text-copy">
             {job.imageRepository && <span className="break-all font-mono">{job.imageRepository}:{job.tag || "—"}</span>}
+            {job.pipIndexSource && <span>PyPI 来源：{job.pipIndexSource === "selection" ? "本次选择" : job.pipIndexSource === "project" ? "项目配置" : "默认"}</span>}
             {job.finishedAt && <span>结束于 {new Date(job.finishedAt).toLocaleString()}</span>}
           </div>
           <div className="repo-actions ml-auto flex-wrap justify-end">
@@ -121,6 +122,11 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog, canManage 
             <button className="secondary-button compact" onClick={() => openLog(job)} title="查看该次构建的输出"><ScrollText size={15} />查看日志</button>
           </div>
         </div>
+        {job.checks && job.checks.length > 0 && <div className="flex flex-wrap gap-2 border-t border-border-subtle px-5 py-3 max-sm:px-4" aria-label="构建校验">
+          {job.checks.map((check) => <span key={check.id} className={cx("rounded-pill border px-2.5 py-1 text-xs", check.status === "passed" ? "border-success-border bg-success-soft text-success" : "border-danger-border bg-danger-soft text-danger")} title={check.detail}>
+            {check.id === "source" ? "源码" : check.id === "configuration" ? "配置" : check.id === "image" ? "镜像" : check.id}：{check.status === "passed" ? "通过" : "失败"}
+          </span>)}
+        </div>}
         {job.error && <div className="border-t border-danger-border bg-danger-soft px-5 py-3 max-sm:px-4 [&>strong]:mb-1 [&>strong]:block [&>strong]:text-xs [&>strong]:font-medium [&>strong]:text-danger [&>pre]:m-0 [&>pre]:max-h-40 [&>pre]:overflow-auto [&>pre]:whitespace-pre-wrap [&>pre]:break-all [&>pre]:font-mono [&>pre]:text-xs [&>pre]:leading-5 [&>pre]:text-danger"><strong>构建失败</strong><pre>{job.error}</pre></div>}
       </section>
     ))}

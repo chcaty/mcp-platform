@@ -56,6 +56,7 @@ func (m *Manager) execute(ctx context.Context, job contracts.BuildJob) {
 			current.Phase = contracts.BuildFailed
 			current.FinishedAt = nowISO()
 			current.Error = message
+			current.Checks = append(current.Checks, contracts.BuildCheck{ID: "build", Status: "failed", Detail: message})
 		}); err != nil {
 			slog.Error("build: cannot persist job failure", "jobId", job.ID, "error", err)
 		}
