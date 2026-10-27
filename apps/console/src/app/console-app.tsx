@@ -90,7 +90,7 @@ export default function App() {
     useServiceInventory(api, section === "servers");
   const playgroundIdentity = usePlaygroundIdentity(connecting, stopApp);
   const playgroundApi = playgroundIdentity.api;
-  const { repos, selectedRepoId, setSelectedRepoId, repoQuery, setRepoQuery, filteredRepos, loadRepos } =
+  const { repos, selectedRepoId, setSelectedRepoId, repoQuery, setRepoQuery, filteredRepos, loadRepos, eventsLive } =
     useRepositoryList(api, Boolean(platformMode?.capabilities.repositories), section === "repositories", setError);
 
   useEffect(() => {
@@ -340,7 +340,7 @@ export default function App() {
         </>)
         : <Suspense fallback={<div className="grid min-h-52 place-items-center rounded-card border border-border bg-surface text-sm text-muted">正在加载页面…</div>}>
           {section === "publications" && <ToolPublicationsView api={api} servers={servers} platformMode={platformMode} onServersChanged={connect} onOpenServices={() => void selectSection("servers")} onOpenRepositories={() => void selectSection("repositories")} />}
-          {section === "repositories" && <RepositoriesView repos={repos} repoId={selectedRepoId} isAdmin={account.role === "admin"} repositoriesManaged={platformMode?.repositoriesManaged} onReposChanged={loadRepos} onOpenSettings={() => { if (account.role === "admin") { setSettingsTab("repositories"); setSection("settings"); } }} />}
+          {section === "repositories" && <RepositoriesView repos={repos} repoId={selectedRepoId} live={eventsLive} isAdmin={account.role === "admin"} repositoriesManaged={platformMode?.repositoriesManaged} onReposChanged={loadRepos} onOpenSettings={() => { if (account.role === "admin") { setSettingsTab("repositories"); setSection("settings"); } }} />}
           {section === "observability" && <ObservabilityView api={api} servers={servers} />}
           {section === "settings" && <SettingsView platformMode={platformMode} initialTab={settingsTab} onOpenServices={() => setSection("servers")} onExternalServersChanged={async () => { await stopApp(); await connect(); }} onRepositoriesChanged={loadRepos} />}
         </Suspense>)}

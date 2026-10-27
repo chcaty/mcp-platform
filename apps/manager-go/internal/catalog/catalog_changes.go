@@ -26,11 +26,5 @@ func trackCatalogChanges(store database.StateStore[CatalogDocument]) *changes.In
 	}, func(id string, _ repositoryRecord) changes.Scope { return changes.Scope{Repository: id} })
 }
 
-// WatchRepository wakes on source or configuration writes. API streams still
-// compare the scoped public projection before disclosing a catalog change.
-func (s *Service) WatchRepository(repoID string) changes.Revision {
-	return s.changes.Watch(repoID, nil)
-}
-
 // Watch wakes collection readers; its version must not be exposed to clients.
 func (s *Service) Watch() changes.Revision { return s.changes.WatchAll() }

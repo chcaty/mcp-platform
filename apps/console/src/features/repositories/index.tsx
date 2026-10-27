@@ -32,16 +32,17 @@ import { BUILD_PAGE_SIZE, DEPLOYMENT_PAGE_SIZE, useRepositoryRuntime } from "./u
  * in the left sidebar (managed by the shell); this component renders the
  * selected repository's MCP list, builds and deployments.
  */
-export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged = false, onReposChanged, onOpenSettings }: {
+export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged = false, live = false, onReposChanged, onOpenSettings }: {
   repos: RepositoryView[];
   repoId?: string;
   isAdmin: boolean;
   repositoriesManaged?: boolean;
+  live?: boolean;
   onReposChanged: () => Promise<void>;
   onOpenSettings: () => void;
 }) {
   const api = useApi();
-  const { overview, repoBuilds, repoDeployments, visibleBuilds, visibleDeployments, buildsComplete, deploymentsComplete, buildPage, deploymentPage, setBuildPage, setDeploymentPage, runtimeBusy, runtimeError, loadRuntime } = useRepositoryRuntime(api, repoId);
+  const { overview, repoBuilds, repoDeployments, visibleBuilds, visibleDeployments, buildsComplete, deploymentsComplete, buildPage, deploymentPage, setBuildPage, setDeploymentPage, runtimeBusy, runtimeError, loadRuntime } = useRepositoryRuntime(api, repoId, live);
 
   // MCP master-detail state within the "mcps" tab.
   const [selectedMcpId, setSelectedMcpId] = useState<string>();

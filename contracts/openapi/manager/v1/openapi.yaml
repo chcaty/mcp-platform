@@ -68,6 +68,8 @@ paths:
     $ref: ./paths/publications.yaml#/~1tool-publications~1{publicationId}~1publish
   /repositories:
     $ref: ./paths/repositories.yaml#/~1repositories
+  /events/repositories:
+    $ref: ./paths/repositories.yaml#/~1events~1repositories
   /repositories/{repositoryId}:
     $ref: ./paths/repositories.yaml#/~1repositories~1{repositoryId}
   /repositories/{repositoryId}/sync:
@@ -302,6 +304,8 @@ components:
       $ref: ./schemas/runtime.yaml#/Pipeline
     RepositoryRuntime:
       $ref: ./schemas/repository-runtime.yaml#/RepositoryRuntime
+    RepositoryChangeEvent:
+      $ref: ./schemas/repository-runtime.yaml#/RepositoryChangeEvent
     RepositoryServiceRuntime:
       $ref: ./schemas/repository-runtime.yaml#/RepositoryServiceRuntime
     SourceRevisionState:

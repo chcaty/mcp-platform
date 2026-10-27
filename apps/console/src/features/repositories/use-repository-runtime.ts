@@ -9,7 +9,7 @@ import { ACTIVE_RUNTIME_POLL_MS, IDLE_RUNTIME_POLL_MS, BUILD_PAGE_SIZE, DEPLOYME
 export { BUILD_PAGE_SIZE, DEPLOYMENT_PAGE_SIZE } from "./repository-queries";
 
 /** The overview and each history page have independent, account-scoped queries. */
-export function useRepositoryRuntime(api: ApiClient, repoId = "") {
+export function useRepositoryRuntime(api: ApiClient, repoId = "", live = false) {
   const scope = useManagementScope();
   const client = useQueryClient();
   const [buildPaging, setBuildPaging] = useState({ repoId, page: 0 });
@@ -18,14 +18,15 @@ export function useRepositoryRuntime(api: ApiClient, repoId = "") {
   const deploymentPage = deploymentPaging.repoId === repoId ? deploymentPaging.page : 0;
 
   const summary = useQuery({ ...repositoryOverviewQuery(api, scope, repoId),
-    refetchInterval: (query) => query.state.data?.hasActiveJobs ? ACTIVE_RUNTIME_POLL_MS : IDLE_RUNTIME_POLL_MS,
+    refetchInterval: (query) => live ? false : query.state.data?.hasActiveJobs ? ACTIVE_RUNTIME_POLL_MS : IDLE_RUNTIME_POLL_MS,
+    refetchOnWindowFocus: !live,
   });
   const overview = summary.error instanceof ApiError && [401, 403, 404].includes(summary.error.status) ? undefined : summary.data ?? undefined;
   const legacy = summary.isSuccess && summary.data === null;
-  const builds = useQuery({ ...buildHistoryQuery(api, scope, repoId, buildPage), refetchInterval: (query) => buildPollInterval(query.state.data, overview?.hasActiveJobs) });
-  const deployments = useQuery({ ...deploymentHistoryQuery(api, scope, repoId, deploymentPage), refetchInterval: (query) => deploymentPollInterval(query.state.data, overview?.hasActiveJobs) });
-  const latestBuilds = useQuery({ ...buildHistoryQuery(api, scope, repoId, 0), enabled: Boolean(repoId) && legacy && buildPage > 0, refetchInterval: (query) => buildPollInterval(query.state.data, overview?.hasActiveJobs) });
-  const latestDeployments = useQuery({ ...deploymentHistoryQuery(api, scope, repoId, 0), enabled: Boolean(repoId) && legacy && deploymentPage > 0, refetchInterval: (query) => deploymentPollInterval(query.state.data, overview?.hasActiveJobs) });
+  const builds = useQuery({ ...buildHistoryQuery(api, scope, repoId, buildPage), refetchInterval: (query) => live ? false : buildPollInterval(query.state.data, overview?.hasActiveJobs), refetchOnWindowFocus: !live });
+  const deployments = useQuery({ ...deploymentHistoryQuery(api, scope, repoId, deploymentPage), refetchInterval: (query) => live ? false : deploymentPollInterval(query.state.data, overview?.hasActiveJobs), refetchOnWindowFocus: !live });
+  const latestBuilds = useQuery({ ...buildHistoryQuery(api, scope, repoId, 0), enabled: Boolean(repoId) && legacy && buildPage > 0, refetchInterval: (query) => live ? false : buildPollInterval(query.state.data, overview?.hasActiveJobs), refetchOnWindowFocus: !live });
+  const latestDeployments = useQuery({ ...deploymentHistoryQuery(api, scope, repoId, 0), enabled: Boolean(repoId) && legacy && deploymentPage > 0, refetchInterval: (query) => live ? false : deploymentPollInterval(query.state.data, overview?.hasActiveJobs), refetchOnWindowFocus: !live });
 
   const accessError = [summary.error, builds.error, deployments.error,
     legacy && buildPage > 0 ? latestBuilds.error : null, legacy && deploymentPage > 0 ? latestDeployments.error : null]

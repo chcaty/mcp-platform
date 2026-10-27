@@ -4,7 +4,9 @@ import (
 	"log/slog"
 	"net/http"
 	"sync"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/mcp-platform/manager/internal/accounts"
 )
 
@@ -29,10 +31,12 @@ type ControlAPIOptions struct {
 // itself. An unmatched `/api/...` path is answered here with the Manager's
 // `{"error":"Not found"}` 404.
 type ControlAPI struct {
-	plane    *ControlPlane
-	accounts *accounts.Service
-	logger   *slog.Logger
-	version  string
+	plane          *ControlPlane
+	accounts       *accounts.Service
+	logger         *slog.Logger
+	version        string
+	eventEpoch     string
+	eventHeartbeat time.Duration
 	// Serialize credential binding checks with server mutation and deletion.
 	secretMutationMu sync.Mutex
 	loginLimit       accounts.LoginLimiter
@@ -47,12 +51,14 @@ func NewControlAPI(options ControlAPIOptions) *ControlAPI {
 		logger = slog.Default()
 	}
 	api := &ControlAPI{
-		plane:       options.Plane,
-		accounts:    options.Accounts,
-		logger:      logger,
-		version:     options.Version,
-		route:       http.NewServeMux(),
-		routeAccess: make(map[string]apiRouteAccess),
+		plane:          options.Plane,
+		accounts:       options.Accounts,
+		logger:         logger,
+		version:        options.Version,
+		eventEpoch:     uuid.NewString(),
+		eventHeartbeat: 20 * time.Second,
+		route:          http.NewServeMux(),
+		routeAccess:    make(map[string]apiRouteAccess),
 	}
 	api.register()
 	return api
@@ -63,7 +69,7 @@ func NewControlAPI(options ControlAPIOptions) *ControlAPI {
 // The returned handler only owns those two surfaces: mount it behind a path
 // check (`r.URL.Path == "/health" || strings.HasPrefix(r.URL.Path, "/api/")`)
 // or on a mux pattern that matches them, so the embedded web application and
-// the `/internal/*` endpoints keep their own handlers. Every response is JSON,
+// the `/internal/*` endpoints keep their own handlers. Non-streaming responses are JSON,
 // including the 404 for an unknown `/api/...` path and the 405 for a known path
 // used with the wrong method.
 func (api *ControlAPI) Handler() http.Handler { return api.apiRecover(api.apiAuthenticate(api.route)) }
@@ -117,6 +123,7 @@ func (api *ControlAPI) register() {
 
 	// Repositories.
 	api.registerRoute(apiAdminOnWrite, "/api/repositories", api.apiRepositories)
+	api.registerRoute(apiSignedIn, "/api/events/repositories", api.apiRepositoryEvents)
 	api.registerRoute(apiAdminOnWrite, "/api/repositories/{id}", api.apiRepository)
 	api.registerRoute(apiAdminOnWrite, "/api/repositories/{id}/sync", api.apiRepositorySync)
 	api.registerRoute(apiSignedIn, "/api/repositories/{id}/runtime", api.apiRepositoryRuntime)

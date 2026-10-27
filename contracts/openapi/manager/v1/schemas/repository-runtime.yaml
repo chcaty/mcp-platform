@@ -1,6 +1,23 @@
 SourceRevisionState:
   type: string
   enum: [current, outdated, unknown]
+RepositoryChangeEvent:
+  type: object
+  additionalProperties: false
+  required: [revision, resources]
+  properties:
+    revision:
+      type: string
+      description: Opaque process/scoped revision; not a replay cursor or authorization token.
+    repoId:
+      type: string
+    resources:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      items:
+        type: string
+        enum: [repositories, runtime, builds, deployments]
 RepositoryServiceRuntime:
   type: object
   additionalProperties: false

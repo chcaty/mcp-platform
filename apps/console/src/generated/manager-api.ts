@@ -552,6 +552,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Watch authorized repository and runtime invalidations
+         * @description Cookie-authenticated SSE. Ready always requests a fresh read, including reconnects with Last-Event-ID. Changed events contain RepositoryChangeEvent JSON; access-changed requires refreshing the account. The stream sends no business records or private Gateway snapshot. An omitted repoId watches the directory only.
+         */
+        get: operations["watchRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/repositories/{repositoryId}": {
         parameters: {
             query?: never;
@@ -1498,6 +1518,12 @@ export interface components {
                 outdatedDeployments: number;
                 unknownDeployments: number;
             };
+        };
+        RepositoryChangeEvent: {
+            /** @description Opaque process/scoped revision; not a replay cursor or authorization token. */
+            revision: string;
+            repoId?: string;
+            resources: ("repositories" | "runtime" | "builds" | "deployments")[];
         };
         RepositoryServiceRuntime: {
             mcpId: string;
@@ -2477,6 +2503,31 @@ export interface operations {
                     "application/json": components["schemas"]["RepositoryView"][];
                 };
             };
+        };
+    };
+    watchRepositories: {
+        parameters: {
+            query?: {
+                repoId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 ready/changed SSE events with opaque IDs, plus idle heartbeat comments. A closed stream can be reconnected and resynchronized. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getRepository: {

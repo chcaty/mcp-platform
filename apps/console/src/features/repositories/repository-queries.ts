@@ -16,6 +16,7 @@ export function deploymentPollInterval(items: Deployment[] | undefined, active =
 }
 
 export const repositoryKeys = {
+  list: (scope: string) => ["management", scope, "repositories"] as const,
   all: (scope: string, repoId: string) => ["management", scope, "repository", repoId] as const,
   overview: (scope: string, repoId: string) => [...repositoryKeys.all(scope, repoId), "runtime"] as const,
   builds: (scope: string, repoId: string, page: number) => [...repositoryKeys.all(scope, repoId), "builds", page] as const,

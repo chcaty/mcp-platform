@@ -1,50 +1,39 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { isCancelledError, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError, apiErrorMessage } from "../../api";
+import { useManagementScope } from "../../app/management-queries";
 import type { ApiClient, RepositoryView } from "../../model";
-import { retainUnchangedValue } from "../../lib/polling-state";
-import { createSelectionRequests } from "../../lib/selection-requests";
+import { repositoryKeys } from "./repository-queries";
+import { useRepositoryEvents, type RepositoryEventConnection } from "./use-repository-events";
 
-/** The sidebar and detail page share one repository snapshot and selection. */
+/** The sidebar and detail page share an account-scoped catalog query. */
 export function useRepositoryList(api: ApiClient, enabled: boolean, active: boolean, onError: (message?: string) => void) {
-  const [repos, setRepos] = useState<RepositoryView[]>([]);
-  const [selectedRepoId, setSelectedRepoId] = useState<string>();
+  const scope = useManagementScope();
+  const client = useQueryClient();
+  const [selection, setSelectedRepoId] = useState<string>();
   const [repoQuery, setRepoQuery] = useState("");
-  const requests = useMemo(createSelectionRequests, []);
+  const [connection, setConnection] = useState<RepositoryEventConnection>();
   const deferredQuery = useDeferredValue(repoQuery);
-
+  // Selection is derived from current data, so removed repositories never
+  // retain a stale detail page while another request is being issued.
+  const queryKey = repositoryKeys.list(scope);
+  const queryFn = ({ signal }: { signal: AbortSignal }) => api<RepositoryView[]>("/api/repositories", { signal });
+  const streamLive = enabled && active && connection?.scope === scope;
+  const catalog = useQuery({ queryKey, queryFn, enabled: enabled && active, staleTime: 0,
+    refetchInterval: streamLive ? false : 30_000, refetchOnWindowFocus: !streamLive });
+  const blocked = catalog.error instanceof ApiError && [401, 403, 404].includes(catalog.error.status);
+  const repos = useMemo(() => enabled && !blocked ? catalog.data ?? [] : [], [enabled, blocked, catalog.data]);
+  const selectedRepoId = repos.some((entry) => entry.spec.id === selection) ? selection : repos[0]?.spec.id;
+  useRepositoryEvents(enabled && active && !blocked, selectedRepoId, setConnection);
+  const eventsLive = streamLive && connection?.repoId === selectedRepoId;
+  useEffect(() => { if (active && enabled) onError(catalog.error ? apiErrorMessage(catalog.error) : undefined); }, [active, enabled, catalog.error, onError]);
   const loadRepos = useCallback(async () => {
-    const current = requests.begin();
-    if (!enabled) {
-      setRepos([]);
-      setSelectedRepoId(undefined);
-      return;
-    }
-    try {
-      const list = await api<RepositoryView[]>("/api/repositories");
-      if (!current()) return;
-      setRepos((previous) => retainUnchangedValue(previous, list));
-      setSelectedRepoId((selected) => list.some((entry) => entry.spec.id === selected) ? selected : list[0]?.spec.id);
-      onError(undefined);
-    } catch (reason) {
-      if (current()) onError(reason instanceof Error ? reason.message : String(reason));
-    }
-  }, [api, enabled, onError, requests]);
-
-  // Writes in settings, the API, or another tab can change this list while hidden.
-  useEffect(() => {
-    if (active || !enabled) void loadRepos();
-    return () => requests.invalidate();
-  }, [active, enabled, loadRepos, requests]);
-
-  useEffect(() => {
-    if (!active || !enabled) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void loadRepos();
-    }, 30_000);
-    return () => window.clearInterval(timer);
-  }, [active, enabled, loadRepos]);
-
+    if (!enabled) return;
+    try { await client.fetchQuery({ queryKey: repositoryKeys.list(scope), queryFn: ({ signal }) => api<RepositoryView[]>("/api/repositories", { signal }), staleTime: 0 }); onError(undefined); }
+    catch (reason) { if (!isCancelledError(reason)) onError(apiErrorMessage(reason)); }
+  }, [api, client, enabled, scope, onError]);
   const filteredRepos = useMemo(() => repos.filter((entry) =>
     `${entry.spec.id} ${entry.spec.displayName ?? ""} ${entry.spec.url}`.toLowerCase().includes(deferredQuery.toLowerCase())), [deferredQuery, repos]);
 
-  return { repos, selectedRepoId, setSelectedRepoId, repoQuery, setRepoQuery, filteredRepos, loadRepos };
+  return { repos, selectedRepoId, setSelectedRepoId, repoQuery, setRepoQuery, filteredRepos, loadRepos, eventsLive };
 }

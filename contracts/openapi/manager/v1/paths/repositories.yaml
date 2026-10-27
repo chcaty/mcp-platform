@@ -11,6 +11,30 @@
               type: array
               items:
                 $ref: ../openapi.yaml#/components/schemas/RepositoryView
+/events/repositories:
+  get:
+    summary: Watch authorized repository and runtime invalidations
+    operationId: watchRepositories
+    description: Cookie-authenticated SSE. Ready always requests a fresh read, including reconnects with Last-Event-ID. Changed events contain RepositoryChangeEvent JSON; access-changed requires refreshing the account. The stream sends no business records or private Gateway snapshot. An omitted repoId watches the directory only.
+    parameters:
+      - name: repoId
+        in: query
+        required: false
+        schema:
+          type: string
+    responses:
+      "200":
+        description: UTF-8 ready/changed SSE events with opaque IDs, plus idle heartbeat comments. A closed stream can be reconnected and resynchronized.
+        content:
+          text/event-stream:
+            schema:
+              type: string
+      "401":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "404":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "503":
+        $ref: ../openapi.yaml#/components/responses/Error
 /repositories/{repositoryId}/runtime:
   parameters:
     - $ref: ../openapi.yaml#/components/parameters/RepositoryId
