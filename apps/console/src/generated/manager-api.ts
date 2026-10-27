@@ -1552,6 +1552,14 @@ export interface components {
             runtime?: components["schemas"]["McpRuntimeSpec"];
             envOverrides?: components["schemas"]["DeploymentEnvOverrides"];
             endpoints?: components["schemas"]["McpEndpoint"][];
+            pods?: components["schemas"]["DeploymentPod"][];
+        };
+        DeploymentPod: {
+            podId: string;
+            /** Format: uri */
+            url: string;
+            /** @enum {string} */
+            status: "ready" | "draining" | "terminating";
         };
         DeploymentRevision: {
             repoId: string;

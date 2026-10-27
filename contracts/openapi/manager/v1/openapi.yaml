@@ -310,6 +310,8 @@ components:
       $ref: ./schemas/runtime.yaml#/DeploymentState
     Deployment:
       $ref: ./schemas/runtime.yaml#/Deployment
+    DeploymentPod:
+      $ref: ./schemas/runtime.yaml#/DeploymentPod
     DeploymentRevision:
       $ref: ./schemas/runtime.yaml#/DeploymentRevision
     LogCursor:

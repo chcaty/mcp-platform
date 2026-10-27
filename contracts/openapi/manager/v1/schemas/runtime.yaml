@@ -336,7 +336,24 @@ Deployment:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/McpEndpoint
+    pods:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/DeploymentPod
 
+DeploymentPod:
+  type: object
+  additionalProperties: false
+  required: [podId, url, status]
+  properties:
+    podId:
+      type: string
+    url:
+      type: string
+      format: uri
+    status:
+      type: string
+      enum: [ready, draining, terminating]
 DeploymentRevision:
   type: object
   additionalProperties: false
