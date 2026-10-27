@@ -26,6 +26,8 @@ type JobQueue struct {
 
 	mu          sync.Mutex
 	ids         []string
+	pending     map[string]bool
+	running     map[string]context.CancelFunc
 	active      int
 	concurrency int
 }
@@ -37,13 +39,22 @@ func NewJobQueue(concurrency int, handle func(ctx context.Context, id string)) *
 	if concurrency < 1 {
 		concurrency = 1
 	}
-	return &JobQueue{concurrency: concurrency, handle: handle}
+	return &JobQueue{
+		concurrency: concurrency, handle: handle,
+		pending: make(map[string]bool), running: make(map[string]context.CancelFunc),
+	}
 }
 
-// Enqueue appends id and starts a drain only when a slot is available.
+// Enqueue appends id once and starts a drain only when a slot is available.
+// An id already pending or running is ignored.
 func (q *JobQueue) Enqueue(id string) {
 	q.mu.Lock()
+	if q.pending[id] || q.running[id] != nil {
+		q.mu.Unlock()
+		return
+	}
 	q.ids = append(q.ids, id)
+	q.pending[id] = true
 	start := q.active < q.concurrency
 	if start {
 		q.active++
@@ -58,12 +69,34 @@ func (q *JobQueue) Enqueue(id string) {
 func (q *JobQueue) Queued(id string) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	for _, candidate := range q.ids {
-		if candidate == id {
-			return true
+	return q.pending[id]
+}
+
+// Cancel removes a pending id or cancels its running context. A running job
+// keeps its slot until its handler returns. Managers persist cancellation before
+// calling this method and guard job transitions against late handler results.
+func (q *JobQueue) Cancel(id string) bool {
+	q.mu.Lock()
+	if q.pending[id] {
+		for index, candidate := range q.ids {
+			if candidate == id {
+				copy(q.ids[index:], q.ids[index+1:])
+				q.ids[len(q.ids)-1] = ""
+				q.ids = q.ids[:len(q.ids)-1]
+				break
+			}
 		}
+		delete(q.pending, id)
+		q.mu.Unlock()
+		return true
 	}
-	return false
+	cancel := q.running[id]
+	q.mu.Unlock()
+	if cancel == nil {
+		return false
+	}
+	cancel()
+	return true
 }
 
 // Len returns the number of queued ids, excluding the ones already being handled.
@@ -88,7 +121,6 @@ func (q *JobQueue) Idle() bool {
 func (q *JobQueue) drain() {
 	// Background execution must not inherit the caller's request context: a
 	// build or a pipeline outlives the HTTP request that triggered it.
-	ctx := context.Background()
 	for {
 		q.mu.Lock()
 		if len(q.ids) == 0 {
@@ -97,9 +129,17 @@ func (q *JobQueue) drain() {
 			return
 		}
 		id := q.ids[0]
+		q.ids[0] = ""
 		q.ids = q.ids[1:]
+		delete(q.pending, id)
+		ctx, cancel := context.WithCancel(context.Background())
+		q.running[id] = cancel
 		q.mu.Unlock()
 
 		q.handle(ctx, id)
+		cancel()
+		q.mu.Lock()
+		delete(q.running, id)
+		q.mu.Unlock()
 	}
 }
