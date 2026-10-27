@@ -18,7 +18,7 @@
 // The environment the helper returns is passed to every `go` process this
 // launcher starts. Development allows Go to select the patch release required
 // by go.mod; scripts/check-go.mjs retains GOTOOLCHAIN=local for CI.
-import { constants, copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { spawnManagedProcess, stopProcessTree } from "./process-tree.mjs";
@@ -33,29 +33,6 @@ try {
   loadEnvFile(resolve(root, ".env"));
 } catch (error) {
   if (error?.code !== "ENOENT") throw error;
-}
-
-// Older launchers ran Manager with apps/manager-go as PLATFORM_ROOT. Carry its
-// local documents forward once, without replacing state already at the actual
-// repository root. Runtime snapshots and process state are rebuilt on startup.
-const legacyManagerRoot = resolve(root, "apps/manager-go");
-function copyLegacyDocument(source, destination) {
-  if (!existsSync(source) || existsSync(destination)) return;
-  mkdirSync(dirname(destination), { recursive: true });
-  try {
-    copyFileSync(source, destination, constants.COPYFILE_EXCL);
-    console.log(`[dev:all] Migrated local state: ${destination}`);
-  } catch (error) {
-    if (error?.code !== "EEXIST") throw error;
-  }
-}
-if ([undefined, "", "data", "./data"].includes(process.env.MCP_DATA_DIR)) {
-  for (const name of ["platform-accounts.json", "services.json", "tool-publications.json", "local-runtime-configs.json"]) {
-    copyLegacyDocument(resolve(legacyManagerRoot, "data", name), resolve(root, "data", name));
-  }
-}
-if ([undefined, "", "config/platform.json", "./config/platform.json"].includes(process.env.PLATFORM_CONFIG_PATH)) {
-  copyLegacyDocument(resolve(legacyManagerRoot, "config/platform.json"), resolve(root, "config/platform.json"));
 }
 
 // Resolved after `.env` is loaded, so a GO_BIN/GOCACHE/GOTOOLCHAIN set there is

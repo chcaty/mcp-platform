@@ -65,6 +65,9 @@ func Initialize(ctx context.Context, options StateOptions) (*State, error) {
 		cancelStartup(context.Cause(state.Context()))
 	})
 	defer stopOwnershipWatch()
+	if err := importLegacyState(startupCtx, config); err != nil {
+		return nil, errors.Join(err, state.Close())
+	}
 	if err := initializeDatabase(startupCtx, state, options); err != nil {
 		return nil, errors.Join(err, context.Cause(state.Context()), state.Close())
 	}

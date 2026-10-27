@@ -119,7 +119,7 @@ Windows PowerShell 可直接调用 WSL 内的 Go、Node 和 npm 启动完整开�
 
 两个入口共用同一套启动器；若
 `node_modules` 来自另一个操作系统，启动器会按当前 WSL 环境执行 `npm ci` 重装。
-旧版脚本误将本地状态写入 `apps/manager-go/data`；启动时会把根目录尚不存在的状态文档复制到 `data`，保留原文件。
+旧版脚本误将本地状态写入 `apps/manager-go/data`；JSON 后端启动时，由 Go Manager 在获取状态锁后导入根目录尚不存在的状态文档和配置，保留原文件。显式配置的其他路径不自动导入；直接启动 Go 与一键启动使用同一规则。
 
 同一份状态只允许一个 Manager。重复启动会报告 `manager state is already in use`；先停止原进程再重试，保留 `.manager.lock` 文件。文件存在不代表进程仍持锁。
 
