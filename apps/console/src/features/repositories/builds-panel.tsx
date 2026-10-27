@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Hammer, RefreshCw, Rocket, ScrollText } from "lucide-react";
+import { Hammer, RefreshCw, Rocket, ScrollText, Square } from "lucide-react";
 import type { BuildJob } from "../../model";
 import { buildActions } from "./actions";
 import { cx } from "../../components/common";
@@ -13,11 +13,12 @@ const TERMINAL_BUILD_PHASES: ReadonlySet<string> = new Set(["done", "failed", "c
 const LOG_POLL_MS = 1_200;
 
 /** 构建记录 + 日志：只保留日志列表；成功的记录可直接“部署”，失败的记录可“重试”。 */
-export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog, canManage = true }: {
+export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, canManage = true }: {
   jobs: BuildJob[];
   busy: boolean;
   onDeploy: (job: BuildJob) => void;
   onRetry?: (job: BuildJob) => void;
+  onCancel?: (job: BuildJob) => void;
   canManage?: boolean;
   /** Reads the log lines after `offset`, so the popup can be tailed. */
   readLog: (jobId: string, offset: number, cursor?: ByteLogCursor, signal?: AbortSignal) => Promise<LogSlice>;
@@ -118,6 +119,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, readLog, canManage 
             {job.finishedAt && <span>结束于 {new Date(job.finishedAt).toLocaleString()}</span>}
           </div>
           <div className="repo-actions ml-auto flex-wrap justify-end">
+            {canManage && buildActions(job).cancel?.allowed && onCancel && <button className="secondary-button compact" onClick={() => onCancel(job)} disabled={busy} title="停止本次构建，等待执行器退出后可以重试"><Square size={15} />取消构建</button>}
             {canManage && buildActions(job).deploy.allowed && <button className="secondary-button compact" onClick={() => onDeploy(job)} disabled={busy} title={`部署 ${job.imageRepository}:${job.tag}`}><Rocket size={15} />部署</button>}
             {canManage && buildActions(job).retry.allowed && onRetry && <button className="secondary-button compact" onClick={() => onRetry(job)} disabled={busy} title="从失败处重试：复用 BuildKit 缓存（推送失败时镜像不会全量重建），可实时看日志"><RefreshCw size={15} />重试</button>}
             <button className="secondary-button compact" onClick={() => openLog(job)} title="查看该次构建的输出"><ScrollText size={15} />查看日志</button>

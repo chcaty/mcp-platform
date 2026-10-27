@@ -5,6 +5,7 @@ export const PHASE_LABELS: Record<string, string> = {
   done: "完成",
   failed: "失败",
   canceled: "已取消",
+  canceling: "取消中",
   cloning: "拉取中",
 };
 
@@ -17,6 +18,8 @@ export const STATE_LABELS: Record<string, string> = {
 };
 
 export const PIPELINE_LABELS: Record<string, string> = {
+  canceling: "取消中",
+  canceled: "已取消",
   queued: "排队中",
   building: "构建中",
   deploying: "部署中",
@@ -25,6 +28,9 @@ export const PIPELINE_LABELS: Record<string, string> = {
 };
 
 export function statusPillClass(state: string): string {
+  if (state === "canceled") {
+    return "inline-flex items-center self-start rounded-full bg-surface-muted px-2 text-xs font-medium text-muted";
+  }
   if (state === "healthy" || state === "done") {
     return "inline-flex items-center self-start rounded-full bg-success-soft px-2 text-xs font-medium text-success";
   }

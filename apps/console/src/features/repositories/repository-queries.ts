@@ -8,7 +8,7 @@ export const ACTIVE_RUNTIME_POLL_MS = 2_500;
 export const IDLE_RUNTIME_POLL_MS = 12_000;
 
 export function buildPollInterval(jobs: BuildJob[] | undefined, active = false): number {
-  return active || jobs?.some((job) => ["queued", "cloning", "building", "pushing"].includes(job.phase)) ? ACTIVE_RUNTIME_POLL_MS : IDLE_RUNTIME_POLL_MS;
+  return active || jobs?.some((job) => ["queued", "cloning", "building", "pushing", "canceling"].includes(job.phase)) ? ACTIVE_RUNTIME_POLL_MS : IDLE_RUNTIME_POLL_MS;
 }
 
 export function deploymentPollInterval(items: Deployment[] | undefined, active = false): number {

@@ -321,6 +321,17 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
       .finally(() => { if (version === operationVersion.current) setBusy(false); });
   };
 
+  /** Cancel a running build and keep its final state visible in the task log. */
+  const cancelBuild = (job: BuildJob) => {
+    const version = operationVersion.current;
+    void withError(async () => {
+      await api<BuildJob>(`/api/builds/${encodeURIComponent(job.id)}/cancel`, { method: "POST" });
+      if (version !== operationVersion.current) return;
+      setTask({ kind: "build", id: job.id, title: `取消构建 ${job.mcpId}` });
+      await loadRuntime();
+    });
+  };
+
   /** Retry a failed deployment from where it stopped (container kept if it runs the same image). */
   const retryDeployment = (item: Deployment) => {
     startDeployment(item.id, `重试部署 ${item.id}`, `/api/deployments/${encodeURIComponent(item.id)}/retry`);
@@ -364,7 +375,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
         <PageTabPanels>
           <PageTabPanel><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} runtime={overview?.services} selectedMcpId={selectedMcp?.id} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} canManage={isAdmin} /></PageTabPanel>
           <PageTabPanel>
-            <section><SectionHeading className="mb-3" eyebrow="镜像构建" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} readLog={readBuildLog} canManage={isAdmin} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></section>
+            <section><SectionHeading className="mb-3" eyebrow="镜像构建" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} onCancel={cancelBuild} readLog={readBuildLog} canManage={isAdmin} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></section>
           </PageTabPanel>
           <PageTabPanel><DeploymentsPanel deployments={visibleDeployments} builds={repoBuilds} mcps={repoMcps} busy={busy} act={act} onRetry={retryDeployment} canManage={isAdmin} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={setDeploymentPage} /></PageTabPanel>
           <PageTabPanel>
@@ -380,6 +391,6 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
 
     {specOpen && <RepositorySpecDialog onClose={() => setSpecOpen(false)} />}
     {publishOpen && publishMcp && <McpPublishDialog mcp={publishMcp} pipIndexPreset={pipIndexPreset} setPipIndexPreset={setPipIndexPreset} mcpIdDraft={mcpIdDraft} setMcpIdDraft={setMcpIdDraft} deployTag={deployTag} setDeployTag={setDeployTag} deployCpus={deployCpus} setDeployCpus={setDeployCpus} deployMemory={deployMemory} setDeployMemory={setDeployMemory} deployVolumeSizes={deployVolumeSizes} setDeployVolumeSizes={setDeployVolumeSizes} invalidVolumeSizeNames={invalidVolumeSizes(deployVolumeSizes)} envOverrides={deployEnvOverrides} setEnvOverrides={setDeployEnvOverrides} build={buildMcp} deploy={deployMcp} oneClick={pipelineMcp} busy={busy} syncedAt={selected?.checkout?.syncedAt} onClose={() => setPublishOpen(false)} />}
-    {task && <TaskDialog key={`${task.kind}:${task.kind === "deploy" ? task.operation.id : task.id}:${taskSeq}`} api={api} task={task} onClose={() => { setTask(undefined); void loadRuntime(); }} onRetry={retryTask} />}
+    {task && <TaskDialog key={`${task.kind}:${task.kind === "deploy" ? task.operation.id : task.id}:${taskSeq}`} api={api} task={task} onClose={() => { setTask(undefined); void loadRuntime(); }} onRetry={retryTask} canManage={isAdmin} />}
   </PageBody>;
 }

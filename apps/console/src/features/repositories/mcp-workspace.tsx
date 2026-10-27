@@ -49,9 +49,10 @@ export function McpWorkspace({ repoMcps, builds, deployments, runtime, selectedM
         {repoMcps.map((mcp) => {
           const service = serviceById.get(mcp.id);
           const state = service ? { build: service.latestBuild, deployment: service.deployment, sourceState: service.buildSourceState } : serviceState(mcp, builds, deployments);
-          const building = Boolean(state.build && ["queued", "cloning", "building", "pushing"].includes(state.build.phase));
-          const buildTone = !mcp.dockerfilePresent || state.build?.phase === "failed" ? "danger" : state.sourceState === "current" ? "success" : building || state.sourceState === "outdated" ? "warning" : "neutral";
-          const buildLabel = !mcp.dockerfilePresent ? "缺少 Dockerfile" : state.build?.phase === "failed" ? "构建失败" : state.sourceState === "current" ? "当前源码已构建" : building ? "正在构建" : state.sourceState === "outdated" ? "源码有更新" : state.build?.phase === "done" ? "版本待确认" : buildsComplete ? "等待构建" : "构建状态待确认";
+          const building = Boolean(state.build && ["queued", "cloning", "building", "pushing", "canceling"].includes(state.build.phase));
+          const buildTone = !mcp.dockerfilePresent || state.build?.phase === "failed" ? "danger" : state.build?.phase === "canceled" ? "neutral" : state.sourceState === "current" ? "success" : building || state.sourceState === "outdated" ? "warning" : "neutral";
+          const buildProgressLabel = state.build?.phase === "canceling" ? "正在取消构建" : state.build?.phase === "canceled" ? "构建已取消" : building ? "正在构建" : undefined;
+          const buildLabel = !mcp.dockerfilePresent ? "缺少 Dockerfile" : state.build?.phase === "failed" ? "构建失败" : buildProgressLabel ?? (state.sourceState === "current" ? "当前源码已构建" : state.sourceState === "outdated" ? "源码有更新" : state.build?.phase === "done" ? "版本待确认" : buildsComplete ? "等待构建" : "构建状态待确认");
           const deployTone = state.deployment?.state === "healthy" ? "success" : state.deployment?.state === "error" ? "danger" : state.deployment && state.deployment.state !== "stopped" ? "warning" : "neutral";
           const deployLabel = state.deployment?.state === "healthy" ? "运行中" : state.deployment?.state === "starting" ? "部署中" : state.deployment?.state === "unhealthy" ? "运行异常" : state.deployment?.state === "error" ? "部署失败" : deploymentsComplete ? "未部署" : "部署状态待确认";
           return <article key={mcp.id} className={cx("flex min-w-0 items-start gap-3 rounded-ui border bg-surface px-4 py-3 text-left transition-colors hover:border-border-strong [content-visibility:auto] [contain-intrinsic-size:auto_92px]", selected?.id === mcp.id ? "border-accent/50 bg-accent-soft shadow-sm" : "border-border-subtle")}>
