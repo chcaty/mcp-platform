@@ -3,8 +3,6 @@ package control
 import (
 	"net/http"
 	"regexp"
-
-	"github.com/mcp-platform/contracts"
 )
 
 var apiFullCommitPattern = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
@@ -46,7 +44,7 @@ func (api *ControlAPI) apiBuilds(w http.ResponseWriter, r *http.Request) {
 				apiError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
-			apiWriteJSON(w, http.StatusOK, items)
+			apiWriteJSON(w, http.StatusOK, api.buildViews(r, items))
 			return
 		}
 		jobs, err := manager.List(ctx)
@@ -54,13 +52,7 @@ func (api *ControlAPI) apiBuilds(w http.ResponseWriter, r *http.Request) {
 			apiError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		filtered := make([]contracts.BuildJob, 0, len(jobs))
-		for _, job := range jobs {
-			if api.allowsMCP(r, job.McpID) {
-				filtered = append(filtered, job)
-			}
-		}
-		apiWriteJSON(w, http.StatusOK, filtered)
+		apiWriteJSON(w, http.StatusOK, api.buildViews(r, jobs))
 		return
 	}
 	body, ok := api.apiReadBodyOrFail(w, r)
@@ -97,7 +89,7 @@ func (api *ControlAPI) apiBuilds(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "build.trigger", ServerID: repoID, Target: mcpID})
-	apiWriteJSON(w, http.StatusOK, job)
+	apiWriteJSON(w, http.StatusOK, api.buildView(r, *job))
 }
 
 // apiBuild answers GET /api/builds/:id.
@@ -125,7 +117,7 @@ func (api *ControlAPI) apiBuild(w http.ResponseWriter, r *http.Request) {
 	if !api.requireMCP(w, r, job.McpID) {
 		return
 	}
-	apiWriteJSON(w, http.StatusOK, job)
+	apiWriteJSON(w, http.StatusOK, api.buildView(r, *job))
 }
 
 // apiBuildLog answers GET /api/builds/:id/log. An `offset` parameter selects a
@@ -227,5 +219,5 @@ func (api *ControlAPI) apiBuildRetry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "build.retry", ServerID: job.RepoID, Target: job.McpID})
-	apiWriteJSON(w, http.StatusOK, job)
+	apiWriteJSON(w, http.StatusOK, api.buildView(r, *job))
 }

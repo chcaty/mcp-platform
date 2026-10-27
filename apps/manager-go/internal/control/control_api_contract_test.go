@@ -116,7 +116,11 @@ func TestResponseJSONShapes(t *testing.T) {
 
 	t.Run("deployments-list", func(t *testing.T) {
 		list := decodeAny(t, do(t, fixture.api, http.MethodGet, "/api/deployments", ""))
-		expected, err := json.Marshal([]contracts.Deployment{seededDeployment()})
+		expected, err := json.Marshal([]apiDeploymentView{{Deployment: seededDeployment(), Actions: contracts.DeploymentActions{
+			Retry:    contracts.ActionAvailability{Reason: "deployment_not_retryable"},
+			Rollback: contracts.ActionAvailability{Reason: "rollback_unavailable"},
+			Remove:   contracts.ActionAvailability{Allowed: true},
+		}}})
 		if err != nil {
 			t.Fatalf("marshal expected: %v", err)
 		}
@@ -131,7 +135,10 @@ func TestResponseJSONShapes(t *testing.T) {
 
 	t.Run("builds-list", func(t *testing.T) {
 		list := decodeAny(t, do(t, fixture.api, http.MethodGet, "/api/builds", ""))
-		expected, err := json.Marshal([]contracts.BuildJob{seededBuildJob()})
+		expected, err := json.Marshal([]apiBuildView{{BuildJob: seededBuildJob(), Actions: contracts.BuildActions{
+			Retry:  contracts.ActionAvailability{Reason: "build_not_retryable"},
+			Deploy: contracts.ActionAvailability{Allowed: true},
+		}}})
 		if err != nil {
 			t.Fatalf("marshal expected: %v", err)
 		}

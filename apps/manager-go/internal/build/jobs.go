@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/lifecycle"
 )
 
 // List returns every build job, newest first.
@@ -85,7 +86,7 @@ func (m *Manager) Retry(ctx context.Context, id string) (*contracts.BuildJob, er
 	if err != nil {
 		return nil, err
 	}
-	if job == nil || (job.Phase != contracts.BuildFailed && job.Phase != contracts.BuildCanceled) {
+	if job == nil || !lifecycle.BuildActions(*job).Retry.Allowed {
 		return nil, nil
 	}
 	return m.TriggerWithPreset(ctx, job.RepoID, job.McpID, job.Ref, job.PipIndexPreset)

@@ -221,24 +221,5 @@ export type BuildJob = components["schemas"]["BuildJob"];
 export type DeploymentState = components["schemas"]["DeploymentState"];
 export type Deployment = components["schemas"]["Deployment"];
 
-export type PipelinePhase = "queued" | "building" | "deploying" | "done" | "failed";
-
-export type Pipeline = {
-  id: string;
-  repoId: string;
-  mcpId: string;
-  ref?: string;
-  deployId?: string;
-  buildId?: string;
-  deploymentId?: string;
-  tag?: string;
-  /** Resource overrides applied at deploy time (cpus/memory). */
-  resources?: { cpus?: number; memory?: string };
-  /** PVC size overrides applied at deploy time, keyed by declared volume name. */
-  volumeSizes?: Record<string, string>;
-  envOverrides?: DeploymentEnvOverrides;
-  phase: PipelinePhase;
-  createdAt: string;
-  finishedAt?: string;
-  error?: string;
-};
+export type PipelinePhase = components["schemas"]["PipelinePhase"];
+export type Pipeline = components["schemas"]["Pipeline"];

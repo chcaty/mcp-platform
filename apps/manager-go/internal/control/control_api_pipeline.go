@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/envoverrides"
 	mcpmanifest "github.com/mcp-platform/manager/internal/manifest"
 	"github.com/mcp-platform/manager/internal/pipeline"
@@ -33,13 +32,7 @@ func (api *ControlAPI) apiPipelines(w http.ResponseWriter, r *http.Request) {
 			apiError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		filtered := make([]contracts.Pipeline, 0, len(pipelines))
-		for _, p := range pipelines {
-			if api.allowsMCP(r, p.McpID) {
-				filtered = append(filtered, p)
-			}
-		}
-		apiWriteJSON(w, http.StatusOK, filtered)
+		apiWriteJSON(w, http.StatusOK, api.pipelineViews(r, pipelines))
 		return
 	}
 	body, ok := api.apiReadBodyOrFail(w, r)
@@ -130,7 +123,7 @@ func (api *ControlAPI) apiPipelines(w http.ResponseWriter, r *http.Request) {
 		target += ">" + deployID
 	}
 	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "pipeline.start", ServerID: mcpID, Target: target})
-	apiWriteJSON(w, http.StatusOK, pipeline)
+	apiWriteJSON(w, http.StatusOK, api.pipelineView(r, *pipeline))
 }
 
 // apiPipeline answers GET /api/pipelines/:id.
@@ -158,7 +151,7 @@ func (api *ControlAPI) apiPipeline(w http.ResponseWriter, r *http.Request) {
 	if !api.requireMCP(w, r, pipeline.McpID) {
 		return
 	}
-	apiWriteJSON(w, http.StatusOK, pipeline)
+	apiWriteJSON(w, http.StatusOK, api.pipelineView(r, *pipeline))
 }
 
 // apiPipelineRetry answers POST /api/pipelines/:id/retry.
@@ -208,7 +201,7 @@ func (api *ControlAPI) apiPipelineRetry(w http.ResponseWriter, r *http.Request) 
 		target += "@" + pipeline.Tag
 	}
 	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "pipeline.retry", ServerID: pipeline.McpID, Target: target})
-	apiWriteJSON(w, http.StatusOK, pipeline)
+	apiWriteJSON(w, http.StatusOK, api.pipelineView(r, *pipeline))
 }
 
 // apiDecodeInto re-decodes an already parsed JSON value into a typed target,

@@ -1407,6 +1407,7 @@ export interface components {
                 status: "passed" | "failed";
                 detail: string;
             }[];
+            readonly actions?: components["schemas"]["BuildActions"];
             phase: components["schemas"]["BuildPhase"];
             /** Format: date-time */
             createdAt: string;
@@ -1415,6 +1416,52 @@ export interface components {
             /** Format: date-time */
             finishedAt?: string;
             error?: string;
+        };
+        /** @description Current lifecycle, hosting capability and MCP access assessment. Commands recheck authorization, secret scope and input validation when executed. */
+        ActionAvailability: {
+            allowed: boolean;
+            /** @description Stable unavailability code. Clients must tolerate unknown codes. */
+            reason?: string;
+        };
+        BuildActions: {
+            retry: components["schemas"]["ActionAvailability"];
+            deploy: components["schemas"]["ActionAvailability"];
+        };
+        DeploymentActions: {
+            retry: components["schemas"]["ActionAvailability"];
+            rollback: components["schemas"]["ActionAvailability"];
+            remove: components["schemas"]["ActionAvailability"];
+        };
+        PipelineActions: {
+            retry: components["schemas"]["ActionAvailability"];
+        };
+        /** @enum {string} */
+        PipelinePhase: "queued" | "building" | "deploying" | "done" | "failed";
+        Pipeline: {
+            id: string;
+            repoId: string;
+            mcpId: string;
+            ref?: string;
+            pipIndexPreset?: string;
+            deployId?: string;
+            buildId?: string;
+            deploymentId?: string;
+            tag?: string;
+            resources?: {
+                cpus?: number;
+                memory?: string;
+            };
+            volumeSizes?: {
+                [key: string]: string;
+            };
+            envOverrides?: components["schemas"]["DeploymentEnvOverrides"];
+            phase: components["schemas"]["PipelinePhase"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            error?: string;
+            readonly actions?: components["schemas"]["PipelineActions"];
         };
         /** @enum {string} */
         DeploymentState: "starting" | "healthy" | "unhealthy" | "stopped" | "error";
@@ -1454,6 +1501,7 @@ export interface components {
             /** @description Commit used for the runtime manifest; not an assertion of mutable image-tag provenance. */
             manifestCommit?: string;
             previousRevision?: components["schemas"]["DeploymentRevision"];
+            readonly actions?: components["schemas"]["DeploymentActions"];
             runtime?: components["schemas"]["McpRuntimeSpec"];
             envOverrides?: components["schemas"]["DeploymentEnvOverrides"];
             endpoints?: components["schemas"]["McpEndpoint"][];
@@ -2730,7 +2778,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonArray"];
+            /** @description Authorized pipelines and their current action availability. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pipeline"][];
+                };
+            };
         };
     };
     createPipeline: {
@@ -2742,7 +2798,15 @@ export interface operations {
         };
         requestBody: components["requestBodies"]["JsonObject"];
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description Queued pipeline. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pipeline"];
+                };
+            };
             400: components["responses"]["Error"];
         };
     };
@@ -2757,7 +2821,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description Pipeline and its current action availability. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pipeline"];
+                };
+            };
         };
     };
     retryPipeline: {
@@ -2771,7 +2843,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description Retried pipeline, or the unchanged record when it is not failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pipeline"];
+                };
+            };
         };
     };
     callPlaygroundTool: {

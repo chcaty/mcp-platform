@@ -1,0 +1,48 @@
+// Package lifecycle defines the state rules shared by job commands and read
+// models. Authorization and request validation remain at the API boundary.
+package lifecycle
+
+import "github.com/mcp-platform/contracts"
+
+func availability(allowed bool, reason string) contracts.ActionAvailability {
+	if allowed {
+		return contracts.ActionAvailability{Allowed: true}
+	}
+	return contracts.ActionAvailability{Reason: reason}
+}
+
+func BuildActions(job contracts.BuildJob) contracts.BuildActions {
+	deploy := availability(job.Phase == contracts.BuildDone, "build_incomplete")
+	if deploy.Allowed && (job.ImageRepository == "" || job.Tag == "") {
+		deploy = availability(false, "image_unavailable")
+	}
+	return contracts.BuildActions{
+		Retry:  availability(job.Phase == contracts.BuildFailed || job.Phase == contracts.BuildCanceled, "build_not_retryable"),
+		Deploy: deploy,
+	}
+}
+
+func PipelineActions(job contracts.Pipeline) contracts.PipelineActions {
+	return contracts.PipelineActions{Retry: availability(job.Phase == contracts.PipelineFailed, "pipeline_not_retryable")}
+}
+
+func DeploymentActions(deployment contracts.Deployment) contracts.DeploymentActions {
+	active := deployment.State == contracts.DeploymentStarting || deployment.State == contracts.DeploymentHealthy ||
+		deployment.State == contracts.DeploymentUnhealthy || deployment.State == contracts.DeploymentError
+	retry := availability(deployment.State == contracts.DeploymentError || deployment.State == contracts.DeploymentUnhealthy, "deployment_not_retryable")
+	if retry.Allowed && (deployment.Image == "" || deployment.Runtime == nil) {
+		retry = availability(false, "runtime_unavailable")
+	}
+	rollback := availability(active && deployment.State != contracts.DeploymentStarting, "deployment_not_ready")
+	if rollback.Allowed {
+		previous := deployment.PreviousRevision
+		valid := deployment.PreviousImage != "" && deployment.Runtime != nil
+		if previous != nil {
+			// Never fall back to a legacy image after rejecting a foreign or
+			// incomplete revision. It is an authorization boundary.
+			valid = previous.RepoID == deployment.RepoID && previous.McpID == deployment.McpID && previous.Image != "" && previous.Runtime != nil
+		}
+		rollback = availability(valid, "rollback_unavailable")
+	}
+	return contracts.DeploymentActions{Retry: retry, Rollback: rollback, Remove: availability(active, "deployment_stopped")}
+}

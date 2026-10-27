@@ -220,7 +220,13 @@
     operationId: listPipelines
     responses:
       "200":
-        $ref: ../openapi.yaml#/components/responses/JsonArray
+        description: Authorized pipelines and their current action availability.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../openapi.yaml#/components/schemas/Pipeline
   post:
     summary: Create a build and deployment pipeline
     description: Optional `ref` must be a full Git commit hash. When supplied, build and retry stay pinned to that source version.
@@ -229,7 +235,11 @@
       $ref: ../openapi.yaml#/components/requestBodies/JsonObject
     responses:
       "200":
-        $ref: ../openapi.yaml#/components/responses/JsonObject
+        description: Queued pipeline.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Pipeline
       "400":
         $ref: ../openapi.yaml#/components/responses/Error
 /pipelines/{pipelineId}:
@@ -240,7 +250,11 @@
     operationId: getPipeline
     responses:
       "200":
-        $ref: ../openapi.yaml#/components/responses/JsonObject
+        description: Pipeline and its current action availability.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Pipeline
 /pipelines/{pipelineId}/retry:
   parameters:
     - $ref: ../openapi.yaml#/components/parameters/PipelineId
@@ -249,4 +263,8 @@
     operationId: retryPipeline
     responses:
       "200":
-        $ref: ../openapi.yaml#/components/responses/JsonObject
+        description: Retried pipeline, or the unchanged record when it is not failed.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Pipeline

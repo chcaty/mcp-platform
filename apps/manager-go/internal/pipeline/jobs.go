@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/lifecycle"
 )
 
 // List returns every pipeline, newest first.
@@ -87,7 +88,7 @@ func (m *Manager) Retry(ctx context.Context, id string) (*contracts.Pipeline, er
 	if !ok {
 		return nil, nil
 	}
-	if previous.Phase != contracts.PipelineFailed {
+	if !lifecycle.PipelineActions(previous).Retry.Allowed {
 		snapshot := previous
 		return &snapshot, nil
 	}

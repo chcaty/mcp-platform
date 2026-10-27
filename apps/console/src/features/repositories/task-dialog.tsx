@@ -4,6 +4,7 @@ import { RefreshCw, X } from "lucide-react";
 import { ApiError, apiErrorMessage } from "../../api";
 import type { ApiClient, BuildJob, Deployment, Pipeline } from "../../model";
 import { cx } from "../../components/common";
+import { buildActions, deploymentActions, pipelineActions } from "./actions";
 import { LOG_DIALOG_PANEL_CLASS } from "../../components/log-dialog";
 import { type DeploymentWatch, isAcceptedDeploymentVersion } from "./deployment-watch";
 import { appendLogWindow, logQuery, LOG_WINDOW_NOTICE, readLogPages, type ByteLogCursor, type LogSlice } from "./log-tailing";
@@ -68,6 +69,7 @@ export function TaskDialog({ api, task, onClose, onRetry }: {
   const [lines, setLines] = useState<string[]>([]);
   const [errorText, setErrorText] = useState<string>();
   const [retrying, setRetrying] = useState(false);
+  const [retryAllowed, setRetryAllowed] = useState(false);
   const logRef = useRef<HTMLPreElement>(null);
   const offsetRef = useRef(0);
   const cursorRef = useRef<ByteLogCursor | undefined>(undefined);
@@ -94,6 +96,7 @@ export function TaskDialog({ api, task, onClose, onRetry }: {
     setStatusText("排队中…");
     setPhaseState("run");
     setErrorText(undefined);
+    setRetryAllowed(false);
   }, [task.kind, task.id, operation?.id]);
 
   // Keep the log pane pinned to the newest output while streaming.
@@ -139,6 +142,7 @@ export function TaskDialog({ api, task, onClose, onRetry }: {
           if (cancelled) return;
           setStatusText(PHASE_LABELS[job.phase] ?? job.phase);
           setErrorText(job.error);
+          setRetryAllowed(buildActions(job).retry.allowed);
           setPhaseState(job.phase === "done" ? "ok" : TERMINAL_BUILD_PHASES.has(job.phase) ? "bad" : "run");
           terminal = TERMINAL_BUILD_PHASES.has(job.phase);
           logsComplete = await appendSource({ kind: "build", id: job.id });
@@ -147,6 +151,7 @@ export function TaskDialog({ api, task, onClose, onRetry }: {
             setStatusText("请求失败");
             setPhaseState("bad");
             setErrorText(apiErrorMessage(outcome.error));
+            setRetryAllowed(false);
             return;
           }
           const accepted = outcome && "result" in outcome ? outcome.result : undefined;
@@ -169,6 +174,7 @@ export function TaskDialog({ api, task, onClose, onRetry }: {
           if (current && deployment) {
             setStatusText(STATE_LABELS[deployment.state] ?? deployment.state);
             setErrorText(deployment.error);
+            setRetryAllowed(deploymentActions(deployment).retry.allowed);
             terminal = Boolean(accepted && TERMINAL_DEPLOYMENT_STATES.has(deployment.state));
             setPhaseState(terminal ? deployment.state === "healthy" ? "ok" : "bad" : "run");
             logsComplete = await appendSource({ kind: "deploy", id: deployment.id });
@@ -184,6 +190,7 @@ export function TaskDialog({ api, task, onClose, onRetry }: {
           if (cancelled) return;
           setStatusText(PIPELINE_LABELS[pipeline.phase] ?? pipeline.phase);
           setErrorText(pipeline.error);
+          setRetryAllowed(pipelineActions(pipeline).retry.allowed);
           setPhaseState(pipeline.phase === "done" ? "ok" : TERMINAL_PIPELINE_PHASES.has(pipeline.phase) ? "bad" : "run");
           terminal = TERMINAL_PIPELINE_PHASES.has(pipeline.phase);
           const source = pipelineLogSource(pipeline);
@@ -245,7 +252,7 @@ export function TaskDialog({ api, task, onClose, onRetry }: {
         <span className="flex-none text-xs text-muted" title={LOG_WINDOW_NOTICE}>{running ? "任务进行中…" : phaseState === "ok" ? "✓ 已完成" : "✗ 执行失败"}</span>
         <span className="text-xs text-muted">{LOG_WINDOW_NOTICE}</span>
         {errorText && <span className="min-w-0 flex-1 truncate font-mono text-xs text-danger hover:whitespace-normal hover:break-all">{errorText}</span>}
-        {failed && onRetry && (
+        {failed && retryAllowed && onRetry && (
           <button className="secondary-button" onClick={() => void retry()} disabled={retrying} title="从失败的地方继续：已推好的镜像不会重新构建，部署中会保留已运行的同镜像容器只续等健康检查">
             <RefreshCw size={15} />{retrying ? "重试中…" : "重试"}
           </button>

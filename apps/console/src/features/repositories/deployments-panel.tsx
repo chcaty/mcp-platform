@@ -1,3 +1,4 @@
+import { deploymentActions } from "./actions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, RefreshCw, Rocket, ScrollText } from "lucide-react";
 import { apiErrorMessage, useApi } from "../../api";
@@ -25,7 +26,7 @@ function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetr
   onOpenLog: (item: Deployment) => void;
   canManage: boolean;
 }) {
-  const canRetry = item.state === "error" || item.state === "unhealthy";
+  const actions = deploymentActions(item);
   const resources = item.runtime?.docker?.resources;
   const sourceState = sourceRevisionState(currentMcp, sourceBuild);
   return <section className="min-w-0 overflow-hidden rounded-card border border-border bg-surface shadow-card" data-state={item.state}>
@@ -49,9 +50,9 @@ function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetr
       </div>
       <div className="repo-actions ml-auto flex-wrap justify-end">
         {item.state !== "stopped" && <button className="secondary-button compact" onClick={() => onOpenLog(item)} title="查看该实例的运行时输出"><ScrollText size={15} />运行日志</button>}
-        {canManage && canRetry && onRetry && <button className="secondary-button compact" onClick={() => onRetry(item)} disabled={busy} title="从失败处重试：同镜像容器已在运行则保留并只续等健康检查，不重新拉取/重建"><RefreshCw size={15} />重试</button>}
-        {canManage && item.previousImage && item.state !== "stopped" && <button className="secondary-button compact" onClick={() => void act("rollback", item.id)} disabled={busy} title={`回滚到上一镜像 ${item.previousImage}`}>回滚</button>}
-        {canManage && item.state !== "stopped" && <button className="secondary-button compact danger" onClick={() => void act("remove", item.id)} disabled={busy}>移除</button>}
+        {canManage && actions.retry.allowed && onRetry && <button className="secondary-button compact" onClick={() => onRetry(item)} disabled={busy} title="从失败处重试：同镜像容器已在运行则保留并只续等健康检查，不重新拉取/重建"><RefreshCw size={15} />重试</button>}
+        {canManage && actions.rollback.allowed && <button className="secondary-button compact" onClick={() => void act("rollback", item.id)} disabled={busy} title={`回滚到上一镜像 ${item.previousImage}`}>回滚</button>}
+        {canManage && actions.remove.allowed && <button className="secondary-button compact danger" onClick={() => void act("remove", item.id)} disabled={busy}>移除</button>}
       </div>
     </div>
     {item.previousImage && <div className="border-t border-border-subtle px-5 py-2 text-xs text-muted max-sm:px-4">上一镜像 <span className="break-all font-mono">{item.previousImage}</span></div>}

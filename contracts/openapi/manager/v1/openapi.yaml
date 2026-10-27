@@ -286,6 +286,18 @@ components:
       $ref: ./schemas/runtime.yaml#/BuildPhase
     BuildJob:
       $ref: ./schemas/runtime.yaml#/BuildJob
+    ActionAvailability:
+      $ref: ./schemas/runtime.yaml#/ActionAvailability
+    BuildActions:
+      $ref: ./schemas/runtime.yaml#/BuildActions
+    DeploymentActions:
+      $ref: ./schemas/runtime.yaml#/DeploymentActions
+    PipelineActions:
+      $ref: ./schemas/runtime.yaml#/PipelineActions
+    PipelinePhase:
+      $ref: ./schemas/runtime.yaml#/PipelinePhase
+    Pipeline:
+      $ref: ./schemas/runtime.yaml#/Pipeline
     DeploymentState:
       $ref: ./schemas/runtime.yaml#/DeploymentState
     Deployment:

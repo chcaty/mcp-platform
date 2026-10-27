@@ -44,7 +44,7 @@ func (api *ControlAPI) apiListDeployments(w http.ResponseWriter, r *http.Request
 			apiError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		apiWriteJSON(w, http.StatusOK, items)
+		apiWriteJSON(w, http.StatusOK, api.deploymentViews(r, items))
 		return
 	}
 	if query.paged {
@@ -53,7 +53,7 @@ func (api *ControlAPI) apiListDeployments(w http.ResponseWriter, r *http.Request
 			apiError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		apiWriteJSON(w, http.StatusOK, items)
+		apiWriteJSON(w, http.StatusOK, api.deploymentViews(r, items))
 		return
 	}
 	deployments, err := manager.List(ctx)
@@ -61,13 +61,7 @@ func (api *ControlAPI) apiListDeployments(w http.ResponseWriter, r *http.Request
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	filtered := make([]contracts.Deployment, 0, len(deployments))
-	for _, d := range deployments {
-		if api.allowsMCP(r, d.McpID) {
-			filtered = append(filtered, d)
-		}
-	}
-	apiWriteJSON(w, http.StatusOK, filtered)
+	apiWriteJSON(w, http.StatusOK, api.deploymentViews(r, deployments))
 }
 
 // apiDeploymentLog answers GET /api/deployments/:id/log.

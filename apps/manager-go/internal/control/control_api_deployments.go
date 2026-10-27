@@ -121,7 +121,7 @@ func (api *ControlAPI) apiDeployments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	api.plane.syncDeploymentServers(ctx, deployment, previous)
-	apiWriteJSON(w, http.StatusOK, deployment)
+	apiWriteJSON(w, http.StatusOK, api.deploymentView(r, *deployment))
 }
 
 // apiDeployment answers GET and DELETE /api/deployments/:id.
@@ -144,7 +144,7 @@ func (api *ControlAPI) apiDeployment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodGet {
-		apiWriteJSON(w, http.StatusOK, existing)
+		apiWriteJSON(w, http.StatusOK, api.deploymentView(r, *existing))
 		return
 	}
 	// `?purgeStorage=true` also deletes the PVCs / named volumes behind the
@@ -168,7 +168,7 @@ func (api *ControlAPI) apiDeployment(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	apiWriteJSON(w, http.StatusOK, deployment)
+	apiWriteJSON(w, http.StatusOK, api.deploymentView(r, *deployment))
 }
 
 // apiDeploymentRollback answers POST /api/deployments/:id/rollback.
@@ -233,5 +233,5 @@ func (api *ControlAPI) apiDeploymentAction(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	api.plane.syncDeploymentServers(ctx, deployment, previous)
-	apiWriteJSON(w, http.StatusOK, deployment)
+	apiWriteJSON(w, http.StatusOK, api.deploymentView(r, *deployment))
 }

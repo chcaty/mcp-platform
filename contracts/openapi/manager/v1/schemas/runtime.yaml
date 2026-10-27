@@ -68,6 +68,97 @@ LocalRuntimeConfig:
       type: array
       items:
         type: string
+ActionAvailability:
+  type: object
+  additionalProperties: false
+  required: [allowed]
+  description: Current lifecycle, hosting capability and MCP access assessment. Commands recheck authorization, secret scope and input validation when executed.
+  properties:
+    allowed:
+      type: boolean
+    reason:
+      type: string
+      description: Stable unavailability code. Clients must tolerate unknown codes.
+BuildActions:
+  type: object
+  additionalProperties: false
+  required: [retry, deploy]
+  properties:
+    retry:
+      $ref: ../openapi.yaml#/components/schemas/ActionAvailability
+    deploy:
+      $ref: ../openapi.yaml#/components/schemas/ActionAvailability
+DeploymentActions:
+  type: object
+  additionalProperties: false
+  required: [retry, rollback, remove]
+  properties:
+    retry:
+      $ref: ../openapi.yaml#/components/schemas/ActionAvailability
+    rollback:
+      $ref: ../openapi.yaml#/components/schemas/ActionAvailability
+    remove:
+      $ref: ../openapi.yaml#/components/schemas/ActionAvailability
+PipelineActions:
+  type: object
+  additionalProperties: false
+  required: [retry]
+  properties:
+    retry:
+      $ref: ../openapi.yaml#/components/schemas/ActionAvailability
+PipelinePhase:
+  type: string
+  enum: [queued, building, deploying, done, failed]
+Pipeline:
+  type: object
+  additionalProperties: false
+  required: [id, repoId, mcpId, phase, createdAt]
+  properties:
+    id:
+      type: string
+    repoId:
+      type: string
+    mcpId:
+      type: string
+    ref:
+      type: string
+    pipIndexPreset:
+      type: string
+    deployId:
+      type: string
+    buildId:
+      type: string
+    deploymentId:
+      type: string
+    tag:
+      type: string
+    resources:
+      type: object
+      additionalProperties: false
+      properties:
+        cpus:
+          type: number
+        memory:
+          type: string
+    volumeSizes:
+      type: object
+      additionalProperties:
+        type: string
+    envOverrides:
+      $ref: ../openapi.yaml#/components/schemas/DeploymentEnvOverrides
+    phase:
+      $ref: ../openapi.yaml#/components/schemas/PipelinePhase
+    createdAt:
+      type: string
+      format: date-time
+    finishedAt:
+      type: string
+      format: date-time
+    error:
+      type: string
+    actions:
+      readOnly: true
+      $ref: ../openapi.yaml#/components/schemas/PipelineActions
 BuildPhase:
   type: string
   enum:
@@ -130,6 +221,9 @@ BuildJob:
           id: {type: string, enum: [source, configuration, image, build]}
           status: {type: string, enum: [passed, failed]}
           detail: {type: string}
+    actions:
+      readOnly: true
+      $ref: ../openapi.yaml#/components/schemas/BuildActions
     phase:
       $ref: ../openapi.yaml#/components/schemas/BuildPhase
     createdAt:
@@ -231,6 +325,9 @@ Deployment:
       description: Commit used for the runtime manifest; not an assertion of mutable image-tag provenance.
     previousRevision:
       $ref: ../openapi.yaml#/components/schemas/DeploymentRevision
+    actions:
+      readOnly: true
+      $ref: ../openapi.yaml#/components/schemas/DeploymentActions
     runtime:
       $ref: ../openapi.yaml#/components/schemas/McpRuntimeSpec
     envOverrides:
