@@ -149,6 +149,7 @@ func TestPipelineCancelCanRetryChildCleanupFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	manager := NewManager(Options{Store: store, Builds: builds, PollInterval: time.Millisecond})
+	builds.jobs["child"] = &contracts.BuildJob{ID: "child", RepoID: "repo", McpID: "mcp", Phase: contracts.BuildBuilding}
 	if _, err := manager.Cancel(ctx, "p"); err != nil {
 		t.Fatal(err)
 	}
@@ -158,6 +159,9 @@ func TestPipelineCancelCanRetryChildCleanupFailure(t *testing.T) {
 		t.Fatalf("cleanup failure falsely completed: %+v", p)
 	}
 	builds.cancelErr = nil
+	builds.mu.Lock()
+	builds.jobs["child"].Phase = contracts.BuildCanceled
+	builds.mu.Unlock()
 	if _, err := manager.Cancel(ctx, "p"); err != nil {
 		t.Fatal(err)
 	}

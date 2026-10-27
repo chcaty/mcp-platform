@@ -18,6 +18,7 @@ import (
 	"github.com/mcp-platform/manager/internal/changes"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/work"
 )
 
 // ManagerOptions configures the build manager.
@@ -36,6 +37,9 @@ type ManagerOptions struct {
 	// Concurrency is the number of parallel builds; default 1 (serial keeps the
 	// BuildKit cache warm). Values below 1 are clamped to 1.
 	Concurrency int
+	// DispatchRetryInterval bounds retry of persisted runnable records after a
+	// transient claim/cleanup failure. Zero uses five seconds.
+	DispatchRetryInterval time.Duration
 	// PushRetries is how many times a build whose image was built but whose
 	// registry push failed is re-attempted in place. Zero means unset: it falls
 	// back to MCP_BUILD_PUSH_RETRIES (default 2). A negative value disables
@@ -61,7 +65,9 @@ type Manager struct {
 
 	// queue owns the pending job ids, the active-drain count and the
 	// concurrency limit; it is shared with the pipeline manager.
-	queue *platform.JobQueue
+	queue      *platform.JobQueue
+	dispatcher *work.Dispatcher
+	pending    *work.Pending
 
 	// mu guards logWarnings, which records at most one log-write warning per job.
 	mu          sync.Mutex
@@ -111,6 +117,8 @@ func NewManager(options ManagerOptions) *Manager {
 		logWarnings:      map[string]bool{},
 	}
 	manager.queue = platform.NewJobQueue(concurrency, manager.runQueuedJob)
+	manager.pending = pendingBuilds(options.Store)
+	manager.dispatcher = work.NewDispatcher(manager.queue, manager.pending, options.DispatchRetryInterval)
 	return manager
 }
 

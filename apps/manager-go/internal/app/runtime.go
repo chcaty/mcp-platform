@@ -74,6 +74,7 @@ func startTopologyRefresh(ctx context.Context, plane *control.ControlPlane, conf
 	if config.RuntimeProvider != "kubernetes" || config.PodRefreshInterval <= 0 {
 		return func() {}
 	}
+	ctx, cancel := context.WithCancel(ctx)
 	ticker := time.NewTicker(config.PodRefreshInterval)
 	done := make(chan struct{})
 	var refreshing atomic.Bool
@@ -105,7 +106,7 @@ func startTopologyRefresh(ctx context.Context, plane *control.ControlPlane, conf
 	}()
 
 	return func() {
-		ticker.Stop()
+		cancel()
 		<-done
 	}
 }
@@ -130,6 +131,8 @@ func startTopologyRefresh(ctx context.Context, plane *control.ControlPlane, conf
 // can be tested without a database or a Gateway.
 func startCatalogSync(ctx context.Context, reconcile func(context.Context) error,
 	registry *control.Registry, logger *slog.Logger) func() {
+	ctx, cancel := context.WithCancel(ctx)
+	var workers sync.WaitGroup
 	var (
 		mu      sync.Mutex
 		running bool
@@ -158,7 +161,7 @@ func startCatalogSync(ctx context.Context, reconcile func(context.Context) error
 				mu.Unlock()
 				return
 			}
-			if err := reconcile(ctx); err != nil {
+			if err := reconcile(ctx); err != nil && ctx.Err() == nil {
 				logger.Error("[service-catalog] synchronization failed", "error", err)
 			}
 		}
@@ -173,9 +176,12 @@ func startCatalogSync(ctx context.Context, reconcile func(context.Context) error
 		pending = true
 		start := !running
 		running = true
+		if start {
+			workers.Add(1)
+		}
 		mu.Unlock()
 		if start {
-			go drain()
+			go func() { defer workers.Done(); drain() }()
 		}
 	}
 
@@ -183,8 +189,11 @@ func startCatalogSync(ctx context.Context, reconcile func(context.Context) error
 	return func() {
 		mu.Lock()
 		stopped = true
+		pending = false
 		mu.Unlock()
 		unsubscribe()
+		cancel()
+		workers.Wait()
 	}
 }
 

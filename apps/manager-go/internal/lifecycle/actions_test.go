@@ -78,7 +78,7 @@ func TestDeploymentActions(t *testing.T) {
 }
 
 func TestPipelineActions(t *testing.T) {
-	for _, phase := range []contracts.PipelinePhase{contracts.PipelineQueued, contracts.PipelineBuilding, contracts.PipelineDeploying, contracts.PipelineCanceling, contracts.PipelineCanceled, contracts.PipelineDone, contracts.PipelineFailed, "future"} {
+	for _, phase := range []contracts.PipelinePhase{contracts.PipelineQueued, contracts.PipelineBuilding, contracts.PipelineDeploying, contracts.PipelineCanceling, contracts.PipelineFailing, contracts.PipelineCanceled, contracts.PipelineDone, contracts.PipelineFailed, "future"} {
 		action := PipelineActions(contracts.Pipeline{Phase: phase}).Retry
 		if action.Allowed != (phase == contracts.PipelineFailed || phase == contracts.PipelineCanceled) || !action.Allowed && action.Reason == "" {
 			t.Errorf("%s: %+v", phase, action)

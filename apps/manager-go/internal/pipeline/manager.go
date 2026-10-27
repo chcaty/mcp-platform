@@ -12,6 +12,7 @@ import (
 	"github.com/mcp-platform/manager/internal/changes"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/work"
 )
 
 // PipelineBuilds is the build-manager slice the pipeline needs.
@@ -74,6 +75,9 @@ type Options struct {
 	// (default 1). Each pipeline is independent, so this only bounds how many
 	// run concurrently.
 	Concurrency int
+	// DispatchRetryInterval retries persisted runnable records after temporary
+	// state/child-store failures. Zero uses five seconds.
+	DispatchRetryInterval time.Duration
 	// OnSettled is invoked after a pipeline reaches a terminal phase so the
 	// caller can publish route snapshots or refresh the live gateway registry.
 	//
@@ -96,7 +100,9 @@ type Manager struct {
 
 	// queue owns the pending pipeline ids, the active-drain count and the
 	// concurrency limit; it is shared with the build manager.
-	queue *platform.JobQueue
+	queue      *platform.JobQueue
+	dispatcher *work.Dispatcher
+	pending    *work.Pending
 
 	// mu guards onSettled, which the composition root installs after the
 	// manager is built.
@@ -146,6 +152,8 @@ func NewManager(options Options) *Manager {
 		onSettled:    options.OnSettled,
 	}
 	manager.queue = platform.NewJobQueue(concurrency, manager.runQueuedPipeline)
+	manager.pending = pendingPipelines(options.Store)
+	manager.dispatcher = work.NewDispatcher(manager.queue, manager.pending, options.DispatchRetryInterval)
 	return manager
 }
 

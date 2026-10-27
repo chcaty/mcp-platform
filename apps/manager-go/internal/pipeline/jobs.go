@@ -33,15 +33,13 @@ func (m *Manager) List(ctx context.Context) ([]contracts.Pipeline, error) {
 
 // Get returns one pipeline, or nil when it is unknown.
 func (m *Manager) Get(ctx context.Context, id string) (*contracts.Pipeline, error) {
-	if err := database.EnsureLoaded(ctx, m.store); err != nil {
-		return nil, err
-	}
-	pipeline, ok := m.store.Get().Pipelines[id]
-	if !ok {
-		return nil, nil
-	}
-	snapshot := pipeline
-	return &snapshot, nil
+	return database.ReadProjection(ctx, m.store, func(document PipelinesDocument) *contracts.Pipeline {
+		pipeline, ok := document.Pipelines[id]
+		if !ok {
+			return nil
+		}
+		return &pipeline
+	})
 }
 
 // Trigger starts a build→deploy pipeline and returns the queued record.
@@ -63,14 +61,7 @@ func (m *Manager) Trigger(ctx context.Context, options TriggerOptions) (*contrac
 		Phase:          contracts.PipelineQueued,
 		CreatedAt:      pipelineNowISO(),
 	}
-	if _, err := m.store.Mutate(ctx, func(document *PipelinesDocument) error {
-		document.Pipelines[pipeline.ID] = pipeline
-		return nil
-	}); err != nil {
-		return nil, err
-	}
-	m.queue.Enqueue(pipeline.ID)
-	return &pipeline, nil
+	return m.enqueue(ctx, pipeline)
 }
 
 // Retry retries a failed or canceled pipeline from where it stopped.
@@ -82,16 +73,12 @@ func (m *Manager) Trigger(ctx context.Context, options TriggerOptions) (*contrac
 // checkout make that cheap. A pipeline that is not retryable is returned as-is,
 // and an unknown id returns nil.
 func (m *Manager) Retry(ctx context.Context, id string) (*contracts.Pipeline, error) {
-	if err := database.EnsureLoaded(ctx, m.store); err != nil {
-		return nil, err
+	previous, err := m.Get(ctx, id)
+	if err != nil || previous == nil {
+		return previous, err
 	}
-	previous, ok := m.store.Get().Pipelines[id]
-	if !ok {
-		return nil, nil
-	}
-	if !lifecycle.PipelineActions(previous).Retry.Allowed {
-		snapshot := previous
-		return &snapshot, nil
+	if !lifecycle.PipelineActions(*previous).Retry.Allowed {
+		return previous, nil
 	}
 	pipeline := contracts.Pipeline{
 		ID:             uuid.NewString(),
@@ -114,14 +101,16 @@ func (m *Manager) Retry(ctx context.Context, id string) (*contracts.Pipeline, er
 		pipeline.Tag = previous.Tag
 		pipeline.BuildID = previous.BuildID
 	}
-	if _, err := m.store.Mutate(ctx, func(document *PipelinesDocument) error {
-		document.Pipelines[pipeline.ID] = pipeline
-		return nil
-	}); err != nil {
+	return m.enqueue(ctx, pipeline)
+}
+
+func (m *Manager) enqueue(ctx context.Context, pipeline contracts.Pipeline) (*contracts.Pipeline, error) {
+	saved, err := m.mutate(ctx, pipeline.ID, func(*contracts.Pipeline) (*contracts.Pipeline, error) { return &pipeline, nil })
+	if err != nil {
 		return nil, err
 	}
-	m.queue.Enqueue(pipeline.ID)
-	return &pipeline, nil
+	m.queue.Enqueue(saved.ID)
+	return saved, nil
 }
 
 // clonePipelineEnvOverrides copies an override map so a caller cannot mutate the

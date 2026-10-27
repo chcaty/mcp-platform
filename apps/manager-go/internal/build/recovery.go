@@ -59,7 +59,6 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return err
 	}
-	var resumable []string
 	var interrupted []string
 	if _, err := m.store.Mutate(ctx, func(document *BuildsDocument) error {
 		now := nowISO()
@@ -68,7 +67,6 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 				continue
 			}
 			if job.Phase == contracts.BuildQueued {
-				resumable = append(resumable, id)
 				continue
 			}
 			if job.Phase == contracts.BuildCanceling {
@@ -91,6 +89,10 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 	// inside the mutator could log a job whose write then fails.
 	for _, id := range interrupted {
 		m.appendLog(id, "[build] interrupted: "+BuildInterruptedMessage+"\n")
+	}
+	resumable, err := m.pending.IDs(ctx)
+	if err != nil {
+		return err
 	}
 	for _, id := range resumable {
 		if m.queue.Queued(id) {

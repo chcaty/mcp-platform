@@ -3,9 +3,11 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/mcp-platform/manager/internal/accounts"
@@ -55,6 +57,8 @@ var (
 
 // Run composes the Manager and serves until ctx is canceled.
 func Run(ctx context.Context, logger *slog.Logger) error {
+	ctx, cancelRun := context.WithCancel(ctx)
+	defer cancelRun()
 	config, err := bootstrap.Load()
 	if err != nil {
 		return err
@@ -284,17 +288,28 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	}
 
 	plane := control.NewControlPlane(planeOptions)
+	planeClosed := false
+	defer func() {
+		if planeClosed {
+			return
+		}
+		closeCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		if err := plane.Close(closeCtx); err != nil {
+			logger.Error("control plane cleanup failed", "error", err)
+		}
+	}()
 	if err := plane.Init(ctx); err != nil {
 		return fmt.Errorf("initialize the control plane: %w", err)
 	}
-	stopRepositoryRefresh := startRepositoryRefresh(ctx, plane, logger)
+	stopRepositoryRefresh := sync.OnceFunc(startRepositoryRefresh(ctx, plane, logger))
 	defer stopRepositoryRefresh()
 
 	// The source host publishes through the plane, which only exists now, and it
 	// refreshes the derived catalog the same way the API does after a change.
 	stopLocalSources := func() {}
 	if localSources != nil {
-		stopLocalSources = startLocalSources(ctx, plane, localSources, logger)
+		stopLocalSources = sync.OnceFunc(startLocalSources(ctx, plane, localSources, logger))
 	}
 	defer stopLocalSources()
 
@@ -302,23 +317,17 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	// scales, a node drains, a Pod is replaced), so a publish-triggered refresh
 	// alone would leave the Gateway routing to Pods that are already gone. The
 	// tick exists precisely to observe a change nothing triggered.
-	stopTopologyRefresh := startTopologyRefresh(ctx, plane, config, logger)
+	stopTopologyRefresh := sync.OnceFunc(startTopologyRefresh(ctx, plane, config, logger))
 	defer stopTopologyRefresh()
 
 	// The catalog is derived from the Gateway registry, so it has to be rebuilt
 	// when a Gateway joins, reloads or leaves — not only when a publish happens
 	// to trigger one.
-	stopCatalogSync := startCatalogSync(ctx, plane.Reconcile, registry, logger)
+	stopCatalogSync := sync.OnceFunc(startCatalogSync(ctx, plane.Reconcile, registry, logger))
 	defer stopCatalogSync()
 
 	api := control.NewControlAPI(control.ControlAPIOptions{Plane: plane, Accounts: accountService, Logger: logger, Version: version})
 
-	// A pipeline that finishes must publish the routes and register the servers
-	// it produced, record `pipeline.finish`, and surface a failure to do so on
-	// the pipeline itself. This background work belongs to the control plane.
-	if pipelines := plane.Pipelines(); pipelines != nil {
-		pipelines.SetOnSettled(plane.HandlePipelineSettled)
-	}
 	runtimeControl := runtimecontrol.New(runtimeControlOptions)
 
 	// A nil *database.LearnedResourceStore must stay a nil interface, or the
@@ -354,17 +363,26 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	case err := <-httpServer.ServeErrors():
 		runErr = fmt.Errorf("manager HTTP server stopped: %w", err)
 	}
+	cancelRun()
+	plane.StopWork()
+	stopRepositoryRefresh()
+	stopTopologyRefresh()
+	stopCatalogSync()
+	stopLocalSources()
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 
 	if err := httpServer.Close(shutdownCtx); err != nil {
 		logger.Error("HTTP server shutdown failed", "error", err)
+		runErr = errors.Join(runErr, err)
 	}
 	if err := plane.Close(shutdownCtx); err != nil {
 		logger.Error("control plane shutdown failed", "error", err)
+		runErr = errors.Join(runErr, err)
+	} else {
+		planeClosed = true
 	}
-	state.Close()
 	logger.Info("manager stopped")
 	return runErr
 }

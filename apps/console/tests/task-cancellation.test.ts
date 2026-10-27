@@ -164,3 +164,18 @@ it("offers an explicit cancellation retry after child cleanup failed", async () 
   expect(content()).not.toContain("取消构建失败");
   expect(button("重试")).toBeTruthy();
 });
+
+it("keeps failure cleanup on the child build log and waits before offering retry", async () => {
+  let current: Pipeline = { id: "p", repoId: "r", mcpId: "m", buildId: "child", tag: "built", phase: "failing", stage: "build", createdAt: "2026-10-27T00:00:00Z", error: "build timed out", actions: { retry: { allowed: false }, cancel: { allowed: false } } };
+  api.mockImplementation(async (path: string) => path.includes("/log?") ? emptyLog : current);
+  await render(dialog("pipeline", "p"));
+  expect(content()).toContain("失败收尾中");
+  expect(button("重试")).toBeUndefined();
+  expect(api.mock.calls.some(([path]) => String(path).startsWith("/api/builds/child/log?"))).toBe(true);
+  expect(api.mock.calls.some(([path]) => String(path).startsWith("/api/deployments/"))).toBe(false);
+  current = { ...current, phase: "failed", actions: { retry: { allowed: true }, cancel: { allowed: false } } };
+  await advance(1_200);
+  expect(content()).toContain("执行失败");
+  expect(button("重试")).toBeTruthy();
+  expect(api.mock.calls.some(([path]) => String(path).startsWith("/api/deployments/"))).toBe(false);
+});

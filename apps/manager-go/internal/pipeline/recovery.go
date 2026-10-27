@@ -55,15 +55,32 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 	if err := database.EnsureLoaded(ctx, m.store); err != nil {
 		return err
 	}
-	var resumable []string
+	artifacts, err := m.recoverChildren(ctx)
+	if err != nil {
+		return err
+	}
 	if _, err := m.store.Mutate(ctx, func(document *PipelinesDocument) error {
 		now := pipelineNowISO()
 		for id, pipeline := range document.Pipelines {
+			if pipeline.Stage == "" {
+				switch pipeline.Phase {
+				case contracts.PipelineBuilding, contracts.PipelineFailing:
+					pipeline.Stage = "build"
+				case contracts.PipelineDeploying:
+					pipeline.Stage = "deploy"
+				}
+				if pipeline.Stage != "" {
+					document.Pipelines[id] = pipeline
+				}
+			}
+			if artifact, ok := artifacts[id]; ok {
+				pipeline.Tag = artifact.Tag
+				document.Pipelines[id] = pipeline
+			}
 			if pipelineTerminalPhases[pipeline.Phase] {
 				continue
 			}
-			if pipeline.Phase == contracts.PipelineQueued || pipeline.Phase == contracts.PipelineCanceling {
-				resumable = append(resumable, id)
+			if pipeline.Phase == contracts.PipelineQueued || pipeline.Phase == contracts.PipelineCanceling || pipeline.Phase == contracts.PipelineFailing {
 				continue
 			}
 			pipeline.Phase = contracts.PipelineFailed
@@ -73,6 +90,10 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 		}
 		return nil
 	}); err != nil {
+		return err
+	}
+	resumable, err := m.pending.IDs(ctx)
+	if err != nil {
 		return err
 	}
 	for _, id := range resumable {

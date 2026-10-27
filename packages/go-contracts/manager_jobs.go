@@ -10,6 +10,7 @@ const (
 	PipelineBuilding  PipelinePhase = "building"
 	PipelineDeploying PipelinePhase = "deploying"
 	PipelineCanceling PipelinePhase = "canceling"
+	PipelineFailing   PipelinePhase = "failing"
 	PipelineCanceled  PipelinePhase = "canceled"
 	PipelineDone      PipelinePhase = "done"
 	PipelineFailed    PipelinePhase = "failed"
@@ -32,9 +33,11 @@ type Pipeline struct {
 	// deployment stage of the pipeline.
 	VolumeSizes DeploymentVolumeSizes `json:"volumeSizes,omitempty"`
 	Phase       PipelinePhase         `json:"phase"`
-	CreatedAt   string                `json:"createdAt"`
-	FinishedAt  string                `json:"finishedAt,omitempty"`
-	Error       string                `json:"error,omitempty"`
+	// Stage identifies the operation that last began, including after failure.
+	Stage      string `json:"stage,omitempty"`
+	CreatedAt  string `json:"createdAt"`
+	FinishedAt string `json:"finishedAt,omitempty"`
+	Error      string `json:"error,omitempty"`
 }
 
 // --- Build ---

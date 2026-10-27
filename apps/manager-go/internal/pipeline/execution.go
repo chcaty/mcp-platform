@@ -40,6 +40,7 @@ func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
 		}
 		if err := setPhase(func(current *contracts.Pipeline) {
 			current.Phase = contracts.PipelineBuilding
+			current.Stage = "build"
 			current.BuildID = buildID
 		}); err != nil {
 			return err
@@ -83,6 +84,7 @@ func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
 		current.Tag = tag
 		current.BuildID = buildID
 		current.Phase = contracts.PipelineDeploying
+		current.Stage = "deploy"
 	}); err != nil {
 		return err
 	}
@@ -117,6 +119,7 @@ func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
 	if err := setPhase(func(current *contracts.Pipeline) {
 		current.DeploymentID = deployment.ID
 		current.Phase = contracts.PipelineDone
+		current.Stage = "publish"
 		current.FinishedAt = pipelineNowISO()
 	}); err != nil {
 		return err
@@ -132,11 +135,16 @@ func (m *Manager) fail(ctx context.Context, id string, cause error) {
 	defer cancel()
 	changed := false
 	if _, err := m.mutate(writeCtx, id, func(current *contracts.Pipeline) (*contracts.Pipeline, error) {
-		if current == nil || current.Phase == contracts.PipelineCanceling || pipelineTerminalPhases[current.Phase] {
+		if current == nil || current.Phase == contracts.PipelineCanceling || current.Phase == contracts.PipelineFailing || pipelineTerminalPhases[current.Phase] {
 			return current, nil
 		}
-		current.Phase = contracts.PipelineFailed
-		current.FinishedAt = pipelineNowISO()
+		if current.Phase == contracts.PipelineBuilding && current.BuildID != "" {
+			current.Phase = contracts.PipelineFailing
+			current.Stage = "build"
+		} else {
+			current.Phase = contracts.PipelineFailed
+			current.FinishedAt = pipelineNowISO()
+		}
 		current.Error = message
 		changed = true
 		return current, nil
@@ -145,7 +153,16 @@ func (m *Manager) fail(ctx context.Context, id string, cause error) {
 		return
 	}
 	if changed {
-		m.settle(context.WithoutCancel(ctx), id, nil)
+		current, err := m.Get(writeCtx, id)
+		if err != nil {
+			slog.Error("pipeline: cannot read failure outcome", "pipelineId", id, "error", err)
+			return
+		}
+		if current != nil && current.Phase == contracts.PipelineFailing {
+			m.finishFailure(ctx, id)
+		} else {
+			m.settle(context.WithoutCancel(ctx), id, nil)
+		}
 	}
 }
 
@@ -155,6 +172,10 @@ func (m *Manager) fail(ctx context.Context, id string, cause error) {
 // healthy deployment. Retry then resumes with the same artifact and republishes
 // the route without rebuilding.
 func (m *Manager) settle(ctx context.Context, id string, deployment *contracts.Deployment) {
+	// Terminal publication/audit must finish before queue shutdown closes shared
+	// resources. Detach the worker's stop signal, retaining a bounded budget.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer cancel()
 	pipeline, err := m.Get(ctx, id)
 	if err != nil {
 		slog.Error("pipeline: cannot load settled pipeline", "pipelineId", id, "error", err)
@@ -177,6 +198,7 @@ func (m *Manager) settle(ctx context.Context, id string, deployment *contracts.D
 				return nil
 			}
 			current.Error = "发布路由失败：" + err.Error()
+			current.Stage = "publish"
 			current.Phase = contracts.PipelineFailed
 			document.Pipelines[id] = current
 			return nil

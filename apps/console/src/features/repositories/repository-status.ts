@@ -18,6 +18,7 @@ export const STATE_LABELS: Record<string, string> = {
 };
 
 export const PIPELINE_LABELS: Record<string, string> = {
+  failing: "失败收尾中",
   canceling: "取消中",
   canceled: "已取消",
   queued: "排队中",

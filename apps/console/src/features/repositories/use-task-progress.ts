@@ -34,6 +34,9 @@ function jobStatus(job: BuildJob | Pipeline, kind: "build" | "pipeline"): TaskSt
 function pipelineLogSource(pipeline: Pipeline): LogSource | undefined {
   // A queued pipeline already has its durable child id, but no child exists yet.
   if (pipeline.phase === "queued") return undefined;
+  if (pipeline.stage === "build") return pipeline.buildId ? { kind: "build", id: pipeline.buildId } : undefined;
+  if (pipeline.stage === "deploy" || pipeline.stage === "publish") return { kind: "deploy", id: pipeline.deployId ?? pipeline.mcpId };
+  if (pipeline.phase === "failing") return pipeline.buildId ? { kind: "build", id: pipeline.buildId } : undefined;
   if (pipeline.phase === "building" || pipeline.phase === "canceling" || pipeline.phase === "canceled") {
     if (pipeline.tag) return undefined;
     return pipeline.buildId ? { kind: "build", id: pipeline.buildId } : undefined;

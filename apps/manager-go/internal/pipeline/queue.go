@@ -2,9 +2,11 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/platform"
 )
 
 // The drain loop this file used to own now lives in platform.JobQueue, which
@@ -25,11 +27,17 @@ func (m *Manager) runQueuedPipeline(ctx context.Context, id string) {
 	if pipeline != nil && pipeline.Phase == contracts.PipelineQueued {
 		m.execute(ctx, *pipeline)
 	}
+	if pipeline != nil && pipeline.Phase == contracts.PipelineFailing {
+		m.finishFailure(ctx, id)
+	}
 }
 
 // execute runs one pipeline and records its terminal phase.
 func (m *Manager) execute(ctx context.Context, initial contracts.Pipeline) {
 	if err := m.run(ctx, initial); err != nil {
+		if errors.Is(context.Cause(ctx), platform.ErrJobQueueStopped) {
+			return
+		}
 		m.fail(ctx, initial.ID, err)
 	}
 }

@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -12,6 +13,13 @@ import (
 // state load must abort startup: publishing routes from empty state could revoke
 // access or hide healthy services while the Manager still appears ready.
 func (p *ControlPlane) Init(ctx context.Context) error {
+	if p.options.Builds != nil {
+		p.options.Builds.PauseWork()
+	}
+	if p.options.Pipelines != nil {
+		p.options.Pipelines.PauseWork()
+		p.options.Pipelines.SetOnSettled(p.HandlePipelineSettled)
+	}
 	if p.options.Config != nil {
 		if _, err := p.options.Config.Load(ctx); err != nil {
 			return fmt.Errorf("load platform config: %w", err)
@@ -77,14 +85,16 @@ func (p *ControlPlane) Init(ctx context.Context) error {
 			slog.Warn("deployment restore did not complete", "error", err)
 		}
 	}
-	if p.options.Builds != nil {
-		if err := p.options.Builds.PrepareRecovery(ctx); err != nil {
-			return fmt.Errorf("prepare build recovery: %w", err)
-		}
-	}
 	if p.options.Pipelines != nil {
 		if err := p.options.Pipelines.PrepareRecovery(ctx); err != nil {
 			return fmt.Errorf("prepare pipeline recovery: %w", err)
+		}
+	}
+	// Parent recovery closes abandoned child builds before build recovery can
+	// dispatch them. Both queues remain paused until routing is initialized.
+	if p.options.Builds != nil {
+		if err := p.options.Builds.PrepareRecovery(ctx); err != nil {
+			return fmt.Errorf("prepare build recovery: %w", err)
 		}
 	}
 	if p.options.Registry != nil {
@@ -96,7 +106,21 @@ func (p *ControlPlane) Init(ctx context.Context) error {
 		}
 	}
 	p.registerDeploymentRoutes(ctx)
-	return p.publishRoutesWithoutWaiting(ctx)
+	if err := p.publishRoutesWithoutWaiting(ctx); err != nil {
+		return err
+	}
+	if p.options.Builds != nil {
+		if err := p.options.Builds.StartWork(ctx); err != nil {
+			return fmt.Errorf("start build dispatch: %w", err)
+		}
+	}
+	if p.options.Pipelines != nil {
+		if err := p.options.Pipelines.StartWork(ctx); err != nil {
+			p.StopWork()
+			return fmt.Errorf("start pipeline dispatch: %w", err)
+		}
+	}
+	return nil
 }
 
 // registerDeploymentRoutes re-registers every healthy deployment's gateway
@@ -137,8 +161,30 @@ func (p *ControlPlane) registerDeploymentRoutes(ctx context.Context) {
 	}
 }
 
-// Close releases every subsystem that owns a connection.
+// StopWork signals both queues before waiting for either one. Parent and child
+// handlers may depend on each other while exiting.
+func (p *ControlPlane) StopWork() {
+	if p.options.Pipelines != nil {
+		p.options.Pipelines.StopWork()
+	}
+	if p.options.Builds != nil {
+		p.options.Builds.StopWork()
+	}
+}
+
+// Close releases connections only after workers have finished using them.
 func (p *ControlPlane) Close(ctx context.Context) error {
+	p.StopWork()
+	var failures []error
+	if p.options.Pipelines != nil {
+		failures = append(failures, p.options.Pipelines.WaitWork(ctx))
+	}
+	if p.options.Builds != nil {
+		failures = append(failures, p.options.Builds.WaitWork(ctx))
+	}
+	if err := errors.Join(failures...); err != nil {
+		return err
+	}
 	if p.options.Registry != nil {
 		if err := p.options.Registry.CloseAll(ctx); err != nil {
 			return err

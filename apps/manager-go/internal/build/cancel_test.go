@@ -99,11 +99,16 @@ func TestBuildCancelPersistsRequestAndRejectsLateSuccess(t *testing.T) {
 
 type cancelFailStore struct {
 	database.StateStore[BuildsDocument]
-	fail atomic.Bool
+	fail      atomic.Bool
+	attempted chan struct{}
 }
 
 func (s *cancelFailStore) Mutate(ctx context.Context, change func(*BuildsDocument) error) (BuildsDocument, error) {
 	if s.fail.Load() {
+		select {
+		case s.attempted <- struct{}{}:
+		default:
+		}
 		return BuildsDocument{}, errors.New("disk unavailable")
 	}
 	return s.StateStore.Mutate(ctx, change)

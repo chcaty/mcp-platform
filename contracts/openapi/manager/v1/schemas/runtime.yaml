@@ -114,7 +114,8 @@ PipelineActions:
       $ref: ../openapi.yaml#/components/schemas/ActionAvailability
 PipelinePhase:
   type: string
-  enum: [queued, building, deploying, canceling, canceled, done, failed]
+  description: Failing persists a build-stage failure while the owned child stops; retry is unavailable until cleanup reaches failed.
+  enum: [queued, building, deploying, canceling, failing, canceled, done, failed]
 Pipeline:
   type: object
   additionalProperties: false
@@ -154,6 +155,11 @@ Pipeline:
       $ref: ../openapi.yaml#/components/schemas/DeploymentEnvOverrides
     phase:
       $ref: ../openapi.yaml#/components/schemas/PipelinePhase
+    stage:
+      type: string
+      enum: [build, deploy, publish]
+      readOnly: true
+      description: Last execution stage, retained after failure or recovery. An available tag alone does not imply deployment began. Absent on legacy records.
     createdAt:
       type: string
       format: date-time

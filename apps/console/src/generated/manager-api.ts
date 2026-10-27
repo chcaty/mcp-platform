@@ -1525,8 +1525,11 @@ export interface components {
             cancel?: components["schemas"]["ActionAvailability"];
             retry: components["schemas"]["ActionAvailability"];
         };
-        /** @enum {string} */
-        PipelinePhase: "queued" | "building" | "deploying" | "canceling" | "canceled" | "done" | "failed";
+        /**
+         * @description Failing persists a build-stage failure while the owned child stops; retry is unavailable until cleanup reaches failed.
+         * @enum {string}
+         */
+        PipelinePhase: "queued" | "building" | "deploying" | "canceling" | "failing" | "canceled" | "done" | "failed";
         Pipeline: {
             id: string;
             repoId: string;
@@ -1546,6 +1549,11 @@ export interface components {
             };
             envOverrides?: components["schemas"]["DeploymentEnvOverrides"];
             phase: components["schemas"]["PipelinePhase"];
+            /**
+             * @description Last execution stage, retained after failure or recovery. An available tag alone does not imply deployment began. Absent on legacy records.
+             * @enum {string}
+             */
+            readonly stage?: "build" | "deploy" | "publish";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

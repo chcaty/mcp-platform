@@ -221,6 +221,11 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		api: api, plane: plane, gateway: gateway,
 		registry: registry, publications: publications, pipelineStore: pipelineStore, dir: dir,
 	}
+	t.Cleanup(func() {
+		if err := plane.Close(context.Background()); err != nil {
+			t.Error(err)
+		}
+	})
 
 	ctx := context.Background()
 	demoConfig := contracts.McpServerConfig{
