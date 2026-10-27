@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/gofrs/flock"
 )
@@ -16,19 +17,26 @@ import (
 // ErrInUse means another Manager holds one of the required resources.
 var ErrInUse = errors.New("manager state is already in use by another process")
 
+// ErrLost means a previously acquired database ownership session is no longer valid.
+var ErrLost = errors.New("manager state ownership lost")
+
 // Options names the lock files for this Manager's mutable state resources.
 type Options struct {
-	Files []string
+	Files       []string
+	DatabaseURL string
 }
 
 // Guard owns the resources until Close. The kernel releases file locks if the
 // process exits; lock files must remain in place so contenders use one inode.
 type Guard struct {
-	ctx       context.Context
-	cancel    context.CancelCauseFunc
-	files     []*flock.Flock
-	closeOnce sync.Once
-	closeErr  error
+	ctx         context.Context
+	cancel      context.CancelCauseFunc
+	files       []*flock.Flock
+	session     ownershipSession
+	stopCheck   context.CancelFunc
+	monitorDone chan struct{}
+	closeOnce   sync.Once
+	closeErr    error
 }
 
 // Acquire fails immediately when a resource is in use. Partial acquisitions are
@@ -60,6 +68,17 @@ func Acquire(ctx context.Context, options Options) (*Guard, error) {
 			return nil, errors.Join(fmt.Errorf("%w: %s", ErrInUse, path), guard.Close())
 		}
 	}
+	if options.DatabaseURL != "" {
+		session, err := acquirePostgres(ctx, options.DatabaseURL)
+		if err != nil {
+			return nil, errors.Join(err, guard.Close())
+		}
+		guard.session = session
+		guard.startMonitor(5*time.Second, 2*time.Second)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, errors.Join(err, guard.Close())
+	}
 	return guard, nil
 }
 
@@ -89,6 +108,15 @@ func (g *Guard) Context() context.Context { return g.ctx }
 func (g *Guard) Close() error {
 	g.closeOnce.Do(func() {
 		g.cancel(context.Canceled)
+		if g.stopCheck != nil {
+			g.stopCheck()
+			<-g.monitorDone
+		}
+		if g.session != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			g.closeErr = g.session.Close(ctx)
+			cancel()
+		}
 		for _, file := range slices.Backward(g.files) {
 			g.closeErr = errors.Join(g.closeErr, file.Close())
 		}

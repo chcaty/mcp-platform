@@ -4,6 +4,8 @@
 `deploy/helm/mcp-platform`（chart 0.3.0），运行两个工作负载——**Manager 单副本**（控制面 + 执行面 + 内嵌管理 UI）
 与 **Gateway 多副本**（MCP 数据面）。
 
+Manager 在迁移和恢复前获取 PostgreSQL 会话锁；已有 Manager 持锁时，新进程直接启动失败。连接串须使用直连或 session pooling，不能使用 transaction pooling；连接预算包含一个独立持锁连接。保持单副本与 `Recreate`，升级时等待旧进程退出。会话失效会停止当前 Manager，这项保护不提供网络分区下的自动主备切换。
+
 相关文档：
 
 - 架构与状态边界：[系统架构](architecture.md#状态与密钥边界)

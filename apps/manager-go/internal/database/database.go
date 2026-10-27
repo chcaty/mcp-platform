@@ -32,6 +32,9 @@ type OpenOptions struct {
 	// Strict makes a schema failure a startup error, for a deployment that
 	// would rather not serve with a broken schema.
 	Strict bool
+	// WriterContext is the independent ownership lifetime for Manager startup.
+	// Nil preserves unguarded access for standalone database diagnostics.
+	WriterContext context.Context
 }
 
 // Open creates a new database connection pool and brings the schema up to date.
@@ -42,6 +45,7 @@ func Open(ctx context.Context, connString string, options OpenOptions) (*DB, err
 	}
 	cfg.MaxConns = 10
 	cfg.ConnConfig.RuntimeParams["application_name"] = "mcp-platform-manager"
+	restrictWriter(cfg, options.WriterContext)
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

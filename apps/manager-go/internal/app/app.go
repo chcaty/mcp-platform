@@ -21,6 +21,7 @@ import (
 	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
+	"github.com/mcp-platform/manager/internal/ownership"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
@@ -57,8 +58,8 @@ var (
 
 // Run composes the Manager and serves until ctx is canceled.
 func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
-	ctx, cancelRun := context.WithCancel(ctx)
-	defer cancelRun()
+	ctx, cancelRun := context.WithCancelCause(ctx)
+	defer cancelRun(nil)
 	config, err := bootstrap.Load()
 	if err != nil {
 		return err
@@ -77,6 +78,10 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		return err
 	}
 	defer func() { runErr = errors.Join(runErr, state.Close()) }()
+	stopOwnershipWatch := context.AfterFunc(state.Context(), func() {
+		cancelRun(context.Cause(state.Context()))
+	})
+	defer stopOwnershipWatch()
 
 	hosting := state.Hosting
 	if config.RepositoriesFile != "" && !hosting.Capabilities.Repositories {
@@ -358,11 +363,16 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 
 	select {
 	case <-ctx.Done():
-		logger.Info("shutdown signal received", "reason", ctx.Err())
+		if cause := context.Cause(ctx); errors.Is(cause, ownership.ErrLost) {
+			runErr = cause
+			logger.Error("state ownership lost; stopping Manager", "error", cause)
+		} else {
+			logger.Info("shutdown signal received", "reason", ctx.Err())
+		}
 	case err := <-httpServer.ServeErrors():
 		runErr = fmt.Errorf("manager HTTP server stopped: %w", err)
 	}
-	cancelRun()
+	cancelRun(nil)
 	plane.StopWork()
 	stopRepositoryRefresh()
 	stopTopologyRefresh()

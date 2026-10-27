@@ -41,6 +41,7 @@ Manager 发布新快照后，Gateway 为该版本组装路由和下游连接。�
 
 - Manager 保持单副本，避免两个控制面实例并发修改同一份期望状态；Gateway 可以横向扩展。
 - Manager 在加载状态前用 `gofrs/flock` 获取 `MCP_DATA_DIR/.manager.lock`；JSON 后端还分别锁定配置和快照路径旁的 `.manager.lock` 文件，防止不同数据目录共用同一份缓存状态。资源已被占用时直接拒绝启动；停机等待工作退出并关闭数据库后才释放锁。锁文件保留在原位置，进程退出后内核释放锁，不应通过删除锁文件解除占用。
+- PostgreSQL 后端在迁移和恢复任务前，用独立 pgx 连接持有数据库级[会话 advisory lock](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS)，避免不同机器同时接管 `mcp_platform`。每 5 秒检查锁是否仍由本会话持有，单次期限 2 秒；检查失败即取消 Manager 生命周期、停止调度并关闭服务，不自动重连后继续使用旧状态缓存。连接池通过 [pgxpool 的 PrepareConn](https://pkg.go.dev/github.com/jackc/pgx/v5/pgxpool#Config) 拒绝所有权失效后的新获取，独立收尾 context 也不能绕过。会话锁使用额外的一个数据库连接，连接串必须支持固定会话（直连或 session pooling）。
 - Gateway 就绪以有效快照为前提；存活探针只表示进程仍运行。
 - 部署与构建操作在 Manager 进程中编排。进程重启时由恢复逻辑对未完成记录进行对账，不能假定旧构建客户端会话仍存在。
 - 镜像、RBAC 与模块边界由 `apps/manager-go/internal/architecture/architecture_test.go` 的部分测试约束；部署参数以[Helm 说明](../deploy/helm/mcp-platform/README.md)为准。
@@ -105,7 +106,7 @@ Console 是平台的 Web 管理界面，只负责交互和展示。它不直接�
 已得到镜像 tag 不能作为“部署已开始”的依据，旧记录未提供 stage 时保留原有兼容判断。
 
 部署模板仍要求 Manager 单副本。多个 Manager 的状态缓存、配置和执行副作用尚未具备统一认领与
-隔离机制，不能单独替换队列便扩成多副本。后续拆分执行器时，可在 PostgreSQL 路径评估
+隔离机制，不能单独替换队列便扩成多副本。启动互斥和失效停机用于拦截误启动；已经取得连接的事务及外部执行副作用没有分布式 fencing，不支持网络分区下的自动主备接管。后续拆分执行器时，可在 PostgreSQL 路径评估
 [River 的事务入队与可靠 Worker](https://riverqueue.com/docs/transactional-enqueueing)，同时解决状态一致性、
 幂等执行和日志归属；当前没有增加第二套队列表或隐藏的后端切换。
 

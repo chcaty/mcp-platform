@@ -22,7 +22,11 @@ func acquireOwnership(ctx context.Context, config *Config) (*ownership.Guard, er
 			}
 		}
 	}
-	return ownership.Acquire(ctx, ownership.Options{Files: files})
+	options := ownership.Options{Files: files}
+	if config.DataBackend == DataBackendPostgres {
+		options.DatabaseURL = config.DatabaseURL
+	}
+	return ownership.Acquire(ctx, options)
 }
 
 // Context is canceled when this Manager loses ownership of its state.

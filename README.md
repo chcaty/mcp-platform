@@ -121,6 +121,8 @@ Windows PowerShell 可直接调用 WSL 内的 Go、Node 和 npm 启动完整开�
 `node_modules` 来自另一个操作系统，启动器会按当前 WSL 环境执行 `npm ci` 重装。
 旧版脚本误将本地状态写入 `apps/manager-go/data`；启动时会把根目录尚不存在的状态文档复制到 `data`，保留原文件。
 
+同一份状态只允许一个 Manager。重复启动会报告 `manager state is already in use`；先停止原进程再重试，保留 `.manager.lock` 文件。文件存在不代表进程仍持锁。
+
 默认地址：
 
 | 服务 | 地址 |
@@ -527,6 +529,8 @@ MCP 协议没有统一的工具文件参数类型。需要在测试台选择本�
 npm run go:check                   # 七个 module 的 gofmt / build / vet / test / -race
 npm run go:check:fast              # 同上，跳过 -race
 ```
+
+CI 已配置临时 PostgreSQL。单独运行集成测试时，将 `MANAGER_TEST_POSTGRES_DSN` 指向临时测试库；它覆盖状态存储、会话锁竞争、正常释放和持锁连接被终止后的退出通知。未设置时这些数据库集成测试会明确跳过。
 
 ### 容器与 Compose
 

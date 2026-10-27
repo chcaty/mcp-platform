@@ -59,7 +59,16 @@ func Initialize(ctx context.Context, options StateOptions) (*State, error) {
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap: acquire state ownership: %w", err)
 	}
-	if err := initializeDatabase(ctx, state, options); err != nil {
+	startupCtx, cancelStartup := context.WithCancelCause(ctx)
+	defer cancelStartup(nil)
+	stopOwnershipWatch := context.AfterFunc(state.Context(), func() {
+		cancelStartup(context.Cause(state.Context()))
+	})
+	defer stopOwnershipWatch()
+	if err := initializeDatabase(startupCtx, state, options); err != nil {
+		return nil, errors.Join(err, context.Cause(state.Context()), state.Close())
+	}
+	if err := context.Cause(startupCtx); err != nil {
 		return nil, errors.Join(err, state.Close())
 	}
 	return state, nil
@@ -101,6 +110,7 @@ func initializeDatabase(ctx context.Context, state *State, options StateOptions)
 	db, err := database.Open(ctx, config.DatabaseURL, database.OpenOptions{
 		AuditRetentionDays: &config.AuditRetentionDays,
 		Strict:             config.SchemaStrict,
+		WriterContext:      state.Context(),
 	})
 	if err != nil {
 		if options.RequireDatabase {
