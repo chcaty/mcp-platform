@@ -11,6 +11,7 @@ import { HistoryPagination } from "../src/features/repositories/history-paginati
 import { createDeploymentWatch } from "../src/features/repositories/deployment-watch";
 import { LOG_BYTE_BUDGET, LOG_WINDOW_LINES, type LogSlice } from "../src/features/repositories/log-tailing";
 import { TaskDialog, type WatchTask } from "../src/features/repositories/task-dialog";
+import { managementQueries } from "./helpers/management-queries";
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
 vi.mock("../src/api", async (original) => {
@@ -36,7 +37,7 @@ const emptyLog = { lines: [], hasMore: false, cursor: { generation: "g1", byteOf
 let root: Root;
 let host: HTMLDivElement;
 const body = () => document.body.textContent ?? "";
-async function render(element: React.ReactNode) { await act(async () => { root.render(element); }); }
+async function render(element: React.ReactNode) { await act(async () => { root.render(managementQueries(element)); }); }
 async function click(button: Element | undefined | null) {
   expect(button).toBeTruthy();
   await act(async () => { (button as HTMLElement).click(); });
@@ -316,7 +317,9 @@ describe("bounded repository history in the real DOM", () => {
     });
     await render(repositoryElement());
     await advance(30_000);
-    expect(apiMock).toHaveBeenCalledTimes(2);
+    // Build and deployment histories refresh independently; the pending build
+    // read must remain deduplicated even while deployment reads complete.
+    expect(apiMock.mock.calls.filter(([path]) => String(path).startsWith("/api/builds?"))).toHaveLength(1);
     await render(repositoryElement("other"));
     expect(oldSignal?.aborted).toBe(true);
     await act(async () => old.reject(new Error("old repository failure")));

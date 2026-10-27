@@ -1,113 +1,65 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiErrorMessage, type ApiClient } from "../../api";
-import { createSelectionRequests } from "../../lib/selection-requests";
-import type { BuildJob, Deployment, RepositoryRuntime } from "../../model";
+import { useManagementScope } from "../../app/management-queries";
+import type { BuildJob } from "../../model";
+import { ACTIVE_RUNTIME_POLL_MS, IDLE_RUNTIME_POLL_MS, BUILD_PAGE_SIZE, DEPLOYMENT_PAGE_SIZE,
+  buildHistoryQuery, deploymentHistoryQuery, buildPollInterval, deploymentPollInterval, repositoryKeys, repositoryOverviewQuery } from "./repository-queries";
 
-export const BUILD_PAGE_SIZE = 50;
-export const DEPLOYMENT_PAGE_SIZE = 100;
+export { BUILD_PAGE_SIZE, DEPLOYMENT_PAGE_SIZE } from "./repository-queries";
 
-/** Keep the current repository overview fresh while history pages move independently. */
-export function useRepositoryRuntime(api: ApiClient, repoId?: string) {
-  const [builds, setBuilds] = useState<BuildJob[]>([]);
-  const [deployments, setDeployments] = useState<Deployment[]>([]);
-  const [runtime, setRuntime] = useState<RepositoryRuntime>();
-  const overview = runtime?.repoId === repoId ? runtime : undefined;
-  const [buildHistory, setBuildHistory] = useState<BuildJob[]>([]);
-  const [deploymentHistory, setDeploymentHistory] = useState<Deployment[]>([]);
+/** The overview and each history page have independent, account-scoped queries. */
+export function useRepositoryRuntime(api: ApiClient, repoId = "") {
+  const scope = useManagementScope();
+  const client = useQueryClient();
   const [buildPaging, setBuildPaging] = useState({ repoId, page: 0 });
   const [deploymentPaging, setDeploymentPaging] = useState({ repoId, page: 0 });
   const buildPage = buildPaging.repoId === repoId ? buildPaging.page : 0;
   const deploymentPage = deploymentPaging.repoId === repoId ? deploymentPaging.page : 0;
-  const [runtimeBusy, setRuntimeBusy] = useState(false);
-  const [runtimeError, setRuntimeError] = useState<string>();
-  const [runtimeRepo, setRuntimeRepo] = useState<string>();
-  const runtimeRequests = useRef(createSelectionRequests());
-  const runtimeRequest = useRef<{ key: string; controller: AbortController; promise: Promise<void> } | undefined>(undefined);
-  const runtimeKey = `${repoId ?? ""}:${buildPage}:${deploymentPage}`;
-  runtimeRequests.current.select(runtimeKey);
-  const currentRuntimeKey = useRef(runtimeKey);
-  currentRuntimeKey.current = runtimeKey;
 
-  const loadRuntime = useCallback((): Promise<void> => {
-    if (!repoId || currentRuntimeKey.current !== runtimeKey) return Promise.resolve();
-    if (runtimeRequest.current?.key === runtimeKey) return runtimeRequest.current.promise;
-    runtimeRequest.current?.controller.abort();
-    const controller = new AbortController();
-    const isCurrent = runtimeRequests.current.begin();
-    setRuntimeBusy(true);
-    const promise = (async () => {
-      try {
-        const query = (limit: number, page: number) => `repoId=${encodeURIComponent(repoId)}&limit=${limit}&offset=${page * limit}`;
-        const summary = api<RepositoryRuntime>(`/api/repositories/${encodeURIComponent(repoId)}/runtime`, { signal: controller.signal })
-          .catch((reason: unknown) => { if (reason instanceof ApiError && reason.status === 404 && reason.message !== "Unknown repository") return undefined; throw reason; });
-        const [nextOverview, jobPage, instancePage] = await Promise.all([
-          summary,
-          api<BuildJob[]>(`/api/builds?${query(BUILD_PAGE_SIZE, buildPage)}`, { signal: controller.signal }),
-          api<Deployment[]>(`/api/deployments?${query(DEPLOYMENT_PAGE_SIZE, deploymentPage)}`, { signal: controller.signal }),
-        ]);
-        // Legacy Managers lack the summary route. Keep a bounded compatibility
-        // window while their independent history pages are being browsed.
-        const [jobs, instances]: [BuildJob[], Deployment[]] = nextOverview ? [
-          [...new Map(nextOverview.services.flatMap((service) => [service.latestBuild, service.currentBuild, service.deployedBuild])
-            .filter((job): job is BuildJob => Boolean(job)).map((job) => [job.id, job])).values()],
-          nextOverview.services.flatMap((service) => service.deployment ? [service.deployment] : []),
-        ] : await Promise.all([
-          buildPage === 0 ? jobPage : api<BuildJob[]>(`/api/builds?${query(BUILD_PAGE_SIZE, 0)}`, { signal: controller.signal }),
-          deploymentPage === 0 ? instancePage : api<Deployment[]>(`/api/deployments?${query(DEPLOYMENT_PAGE_SIZE, 0)}`, { signal: controller.signal }),
-        ]);
-        if (!isCurrent()) return;
-        setRuntime(nextOverview);
-        setBuilds(jobs);
-        setDeployments(instances);
-        setBuildHistory(jobPage);
-        setDeploymentHistory(instancePage);
-        setRuntimeRepo(repoId);
-        setRuntimeError(undefined);
-      } catch (reason) {
-        if (isCurrent()) setRuntimeError(apiErrorMessage(reason));
-      } finally {
-        if (isCurrent()) setRuntimeBusy(false);
-        if (runtimeRequest.current?.controller === controller) runtimeRequest.current = undefined;
-      }
-    })();
-    runtimeRequest.current = { key: runtimeKey, controller, promise };
-    return promise;
-  }, [api, repoId, buildPage, deploymentPage, runtimeKey]);
+  const summary = useQuery({ ...repositoryOverviewQuery(api, scope, repoId),
+    refetchInterval: (query) => query.state.data?.hasActiveJobs ? ACTIVE_RUNTIME_POLL_MS : IDLE_RUNTIME_POLL_MS,
+  });
+  const overview = summary.error instanceof ApiError && [401, 403, 404].includes(summary.error.status) ? undefined : summary.data ?? undefined;
+  const legacy = summary.isSuccess && summary.data === null;
+  const builds = useQuery({ ...buildHistoryQuery(api, scope, repoId, buildPage), refetchInterval: (query) => buildPollInterval(query.state.data, overview?.hasActiveJobs) });
+  const deployments = useQuery({ ...deploymentHistoryQuery(api, scope, repoId, deploymentPage), refetchInterval: (query) => deploymentPollInterval(query.state.data, overview?.hasActiveJobs) });
+  const latestBuilds = useQuery({ ...buildHistoryQuery(api, scope, repoId, 0), enabled: Boolean(repoId) && legacy && buildPage > 0, refetchInterval: (query) => buildPollInterval(query.state.data, overview?.hasActiveJobs) });
+  const latestDeployments = useQuery({ ...deploymentHistoryQuery(api, scope, repoId, 0), enabled: Boolean(repoId) && legacy && deploymentPage > 0, refetchInterval: (query) => deploymentPollInterval(query.state.data, overview?.hasActiveJobs) });
 
-  const hasActiveRuntime = overview?.hasActiveJobs ?? (builds.some((job) => ["queued", "cloning", "building", "pushing"].includes(job.phase)) || deployments.some((item) => item.state === "starting"));
-  const runtimePollMs = useRef(12_000);
-  runtimePollMs.current = hasActiveRuntime ? 2_500 : 12_000;
-
+  const accessError = [summary.error, builds.error, deployments.error,
+    legacy && buildPage > 0 ? latestBuilds.error : null, legacy && deploymentPage > 0 ? latestDeployments.error : null]
+    .find((reason) => reason instanceof ApiError && [401, 403, 404].includes(reason.status));
+  const blocked = Boolean(accessError);
   useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const tick = async (initial = false) => {
-      if (initial || document.visibilityState === "visible") await loadRuntime();
-      if (!cancelled) timer = setTimeout(() => void tick(), runtimePollMs.current);
-    };
-    void tick(true);
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-      runtimeRequests.current.invalidate();
-      runtimeRequest.current?.controller.abort();
-      runtimeRequest.current = undefined;
-    };
-  }, [loadRuntime]);
+    if (accessError) window.dispatchEvent(new Event("mcp-platform-auth-changed"));
+  }, [accessError]);
 
-  const repoBuilds = useMemo(() => {
-    const scoped = builds.filter((job) => job.repoId === repoId);
-    return overview ? scoped : scoped.slice(0, BUILD_PAGE_SIZE);
-  }, [builds, repoId, overview]);
-  const repoDeployments = useMemo(() => deployments.filter((item) => item.repoId === repoId), [deployments, repoId]);
-  const visibleBuilds = buildHistory.filter((item) => item.repoId === repoId);
-  const visibleDeployments = deploymentHistory.filter((item) => item.repoId === repoId);
-  const buildsComplete = runtimeRepo === repoId && !runtimeError && (Boolean(overview) || repoBuilds.length < BUILD_PAGE_SIZE);
-  const deploymentsComplete = runtimeRepo === repoId && !runtimeError && (Boolean(overview) || repoDeployments.length < DEPLOYMENT_PAGE_SIZE);
+  const repoBuilds = useMemo(() => blocked ? [] : overview
+    ? [...new Map(overview.services.flatMap((service) => [service.latestBuild, service.currentBuild, service.deployedBuild])
+      .filter((job): job is BuildJob => Boolean(job)).map((job) => [job.id, job])).values()]
+    : (buildPage === 0 ? builds.data : latestBuilds.data)?.filter((job) => job.repoId === repoId) ?? [],
+  [blocked, overview, buildPage, builds.data, latestBuilds.data, repoId]);
+  const repoDeployments = useMemo(() => blocked ? [] : overview
+    ? overview.services.flatMap((service) => service.deployment ? [service.deployment] : [])
+    : (deploymentPage === 0 ? deployments.data : latestDeployments.data)?.filter((item) => item.repoId === repoId) ?? [],
+  [blocked, overview, deploymentPage, deployments.data, latestDeployments.data, repoId]);
+  const visibleBuilds = useMemo(() => blocked ? [] : builds.data?.filter((job) => job.repoId === repoId) ?? [], [blocked, builds.data, repoId]);
+  const visibleDeployments = useMemo(() => blocked ? [] : deployments.data?.filter((item) => item.repoId === repoId) ?? [], [blocked, deployments.data, repoId]);
+  const reason = accessError ?? summary.error ?? builds.error ?? deployments.error ?? (legacy && (latestBuilds.error ?? latestDeployments.error));
+  const runtimeError = reason ? apiErrorMessage(reason) : undefined;
+  // A background refresh with equal JSON keeps the shared object identity and
+  // does not toggle page controls or replace a user's current interaction.
+  const runtimeBusy = Boolean(repoId) && (summary.isLoading || builds.isLoading || deployments.isLoading);
+  const loadRuntime = useCallback(async () => {
+    if (repoId) await client.invalidateQueries({ queryKey: repositoryKeys.all(scope, repoId) });
+  }, [client, scope, repoId]);
+
   return {
-    overview,
-    repoBuilds, repoDeployments, visibleBuilds, visibleDeployments,
-    buildsComplete, deploymentsComplete, buildPage, deploymentPage,
+    overview: blocked ? undefined : overview, repoBuilds, repoDeployments, visibleBuilds, visibleDeployments,
+    buildsComplete: !runtimeError && (Boolean(overview) || legacy && repoBuilds.length < BUILD_PAGE_SIZE),
+    deploymentsComplete: !runtimeError && (Boolean(overview) || legacy && repoDeployments.length < DEPLOYMENT_PAGE_SIZE),
+    buildPage, deploymentPage,
     setBuildPage: (page: number) => setBuildPaging({ repoId, page }),
     setDeploymentPage: (page: number) => setDeploymentPaging({ repoId, page }),
     runtimeBusy, runtimeError, loadRuntime,
