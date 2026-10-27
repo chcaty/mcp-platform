@@ -40,6 +40,7 @@ Manager 发布新快照后，Gateway 为该版本组装路由和下游连接。�
 ## 运行约束
 
 - Manager 保持单副本，避免两个控制面实例并发修改同一份期望状态；Gateway 可以横向扩展。
+- Manager 在加载状态前用 `gofrs/flock` 获取 `MCP_DATA_DIR/.manager.lock`；JSON 后端还分别锁定配置和快照路径旁的 `.manager.lock` 文件，防止不同数据目录共用同一份缓存状态。资源已被占用时直接拒绝启动；停机等待工作退出并关闭数据库后才释放锁。锁文件保留在原位置，进程退出后内核释放锁，不应通过删除锁文件解除占用。
 - Gateway 就绪以有效快照为前提；存活探针只表示进程仍运行。
 - 部署与构建操作在 Manager 进程中编排。进程重启时由恢复逻辑对未完成记录进行对账，不能假定旧构建客户端会话仍存在。
 - 镜像、RBAC 与模块边界由 `apps/manager-go/internal/architecture/architecture_test.go` 的部分测试约束；部署参数以[Helm 说明](../deploy/helm/mcp-platform/README.md)为准。

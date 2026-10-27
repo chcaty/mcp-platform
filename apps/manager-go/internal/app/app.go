@@ -56,7 +56,7 @@ var (
 )
 
 // Run composes the Manager and serves until ctx is canceled.
-func Run(ctx context.Context, logger *slog.Logger) error {
+func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	ctx, cancelRun := context.WithCancel(ctx)
 	defer cancelRun()
 	config, err := bootstrap.Load()
@@ -76,7 +76,7 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	defer state.Close()
+	defer func() { runErr = errors.Join(runErr, state.Close()) }()
 
 	hosting := state.Hosting
 	if config.RepositoriesFile != "" && !hosting.Capabilities.Repositories {
@@ -356,7 +356,6 @@ func Run(ctx context.Context, logger *slog.Logger) error {
 	// the port is published for it (best-effort: see bootstrap.PublishBoundPort).
 	bootstrap.PublishBoundPort(config.DataDir, config.Port, logger)
 
-	var runErr error
 	select {
 	case <-ctx.Done():
 		logger.Info("shutdown signal received", "reason", ctx.Err())

@@ -38,6 +38,7 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 ## Manager
 
 - `cmd/manager/main.go`：日志初始化、命令分发、系统信号和退出码。
+- `internal/ownership`：Manager 共享状态的进程互斥与资源释放；`bootstrap/ownership.go` 按实际后端选择需要保护的文件资源，在加载状态前取得所有权。
 - `internal/app`：应用组装根。`app.go` 连接各组件，`runtime.go` 管理运行时组装与后台任务，`adapters.go` 适配构建和部署端口，`dbcheck.go` 提供数据库检查。业务包不能反向依赖 app。
 - `internal/accounts/login_limiter.go`：管理登录和首次设置的来源、账号、并发与容量限制；零值可用。control 包只把拒绝结果转换为 HTTP 429 和 `Retry-After`。
 - `internal/server/server.go`：HTTP 服务依赖、监听及生命周期；`routing.go`、`middleware.go` 管理路由分发、鉴权与请求记录，`snapshots.go`、`registry.go`、`learned_resources.go` 分别处理快照、内部注册与资源归属接口。保留 SSE Flush、请求大小限制和内部服务凭据规则。

@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
+	"sync"
 
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/ownership"
 	"github.com/mcp-platform/manager/internal/platform"
 )
 
@@ -25,6 +27,10 @@ type State struct {
 	AuditStore *database.AuditStore
 	// LearnedResources is the Gateway's shared dynamic-resource routing table.
 	LearnedResources *database.LearnedResourceStore
+
+	owner     *ownership.Guard
+	closeOnce sync.Once
+	closeErr  error
 }
 
 // StateOptions configures Initialize.
@@ -49,8 +55,12 @@ func Initialize(ctx context.Context, options StateOptions) (*State, error) {
 	}
 
 	state := &State{Config: config, Hosting: hosting}
+	state.owner, err = acquireOwnership(ctx, config)
+	if err != nil {
+		return nil, fmt.Errorf("bootstrap: acquire state ownership: %w", err)
+	}
 	if err := initializeDatabase(ctx, state, options); err != nil {
-		return nil, err
+		return nil, errors.Join(err, state.Close())
 	}
 	return state, nil
 }
@@ -128,13 +138,21 @@ func initializeDatabase(ctx context.Context, state *State, options StateOptions)
 	return nil
 }
 
-// Close releases the database pool, when one was opened.
-func (s *State) Close() {
-	if s == nil || s.Database == nil {
-		return
+// Close releases the database before allowing another Manager to own the state.
+func (s *State) Close() error {
+	if s == nil {
+		return nil
 	}
-	s.Database.Close()
-	s.Database = nil
+	s.closeOnce.Do(func() {
+		if s.Database != nil {
+			s.Database.Close()
+			s.Database = nil
+		}
+		if s.owner != nil {
+			s.closeErr = s.owner.Close()
+		}
+	})
+	return s.closeErr
 }
 
 // databaseHost extracts the host of a connection string for a log line. It never

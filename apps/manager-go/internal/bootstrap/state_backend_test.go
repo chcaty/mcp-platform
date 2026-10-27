@@ -32,6 +32,7 @@ func TestInitializeSelectsBackendFromDataBackend(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Initialize: %v", err)
 		}
+		t.Cleanup(func() { _ = state.Close() })
 		if state.Database != nil {
 			t.Fatal("the json backend must not open PostgreSQL")
 		}

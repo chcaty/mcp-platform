@@ -24,6 +24,7 @@ docs/go-rewrite-audit-*.md
 !.env.example
 !.env.*.example
 config/platform.json
+*.manager.lock
 /apps/manager-go/config/platform.json
 .aws/
 .ssh/
