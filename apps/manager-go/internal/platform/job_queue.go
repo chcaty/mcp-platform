@@ -2,8 +2,12 @@ package platform
 
 import (
 	"context"
+	"errors"
 	"sync"
 )
+
+// ErrJobQueueStopped distinguishes process shutdown from an operator cancel.
+var ErrJobQueueStopped = errors.New("job queue stopped")
 
 // JobQueue is the in-memory work queue a manager's background workers drain.
 //
@@ -27,9 +31,12 @@ type JobQueue struct {
 	mu          sync.Mutex
 	ids         []string
 	pending     map[string]bool
-	running     map[string]context.CancelFunc
+	running     map[string]context.CancelCauseFunc
 	active      int
 	concurrency int
+	paused      bool
+	closed      bool
+	stopped     chan struct{}
 }
 
 // NewJobQueue creates a queue that runs at most concurrency jobs at once.
@@ -41,21 +48,26 @@ func NewJobQueue(concurrency int, handle func(ctx context.Context, id string)) *
 	}
 	return &JobQueue{
 		concurrency: concurrency, handle: handle,
-		pending: make(map[string]bool), running: make(map[string]context.CancelFunc),
+		pending: make(map[string]bool), running: make(map[string]context.CancelCauseFunc),
+		stopped: make(chan struct{}),
 	}
 }
 
 // Enqueue appends id once and starts a drain only when a slot is available.
 // An id already pending or running is ignored.
-func (q *JobQueue) Enqueue(id string) {
+func (q *JobQueue) Enqueue(id string) bool {
 	q.mu.Lock()
+	if q.closed {
+		q.mu.Unlock()
+		return false
+	}
 	if q.pending[id] || q.running[id] != nil {
 		q.mu.Unlock()
-		return
+		return true
 	}
 	q.ids = append(q.ids, id)
 	q.pending[id] = true
-	start := q.active < q.concurrency
+	start := !q.paused && q.active < q.concurrency
 	if start {
 		q.active++
 	}
@@ -63,6 +75,7 @@ func (q *JobQueue) Enqueue(id string) {
 	if start {
 		go q.drain()
 	}
+	return true
 }
 
 // Queued reports whether id is already waiting in the queue.
@@ -95,7 +108,7 @@ func (q *JobQueue) Cancel(id string) bool {
 	if cancel == nil {
 		return false
 	}
-	cancel()
+	cancel(context.Canceled)
 	return true
 }
 
@@ -123,8 +136,8 @@ func (q *JobQueue) drain() {
 	// build or a pipeline outlives the HTTP request that triggered it.
 	for {
 		q.mu.Lock()
-		if len(q.ids) == 0 {
-			q.active--
+		if q.closed || q.paused || len(q.ids) == 0 {
+			q.releaseSlot()
 			q.mu.Unlock()
 			return
 		}
@@ -132,12 +145,12 @@ func (q *JobQueue) drain() {
 		q.ids[0] = ""
 		q.ids = q.ids[1:]
 		delete(q.pending, id)
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancelCause(context.Background())
 		q.running[id] = cancel
 		q.mu.Unlock()
 
 		q.handle(ctx, id)
-		cancel()
+		cancel(nil)
 		q.mu.Lock()
 		delete(q.running, id)
 		q.mu.Unlock()
