@@ -154,5 +154,6 @@ func (s *DocStore[T]) mutateEntity(ctx context.Context, collection, id string, p
 	s.mu.Lock()
 	s.value = candidate
 	s.mu.Unlock()
+	s.notifyObservers(Change[T]{Before: current, After: candidate, Collection: collection, ID: id})
 	return change, nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -48,11 +49,14 @@ type DocStore[T any] struct {
 	mu sync.RWMutex
 	// writeMu serialises writers (Load and Mutate) so two mutations cannot
 	// interleave their clone → mutate → persist sequence.
-	writeMu   sync.Mutex
-	value     T
-	loaded    bool
-	normalize func(T) T
-	backend   documentBackend[T]
+	writeMu sync.Mutex
+	value   T
+	loaded  bool
+	// observers are internal commit hooks, serialized by writeMu.
+	observers    map[uint64]func(Change[T])
+	nextObserver uint64
+	normalize    func(T) T
+	backend      documentBackend[T]
 }
 
 type documentBackend[T any] interface {
@@ -199,6 +203,9 @@ func (s *DocStore[T]) Mutate(ctx context.Context, mutator func(*T) error) (T, er
 	s.mu.Lock()
 	s.value = published
 	s.mu.Unlock()
+	if len(s.observers) > 0 && !reflect.DeepEqual(current, published) {
+		s.notifyObservers(Change[T]{Before: current, After: published})
+	}
 	return snapshot, nil
 }
 

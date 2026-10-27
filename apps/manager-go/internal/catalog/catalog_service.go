@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/manager/internal/catalog/gitrepo"
+	"github.com/mcp-platform/manager/internal/changes"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/platform"
 )
@@ -59,6 +60,7 @@ type SSHKeyProvider interface {
 type Service struct {
 	root           string
 	store          database.StateStore[CatalogDocument]
+	changes        *changes.Index
 	idPattern      *regexp.Regexp
 	imageNamespace string
 	sshKeys        SSHKeyProvider
@@ -87,6 +89,7 @@ func New(options Options) *Service {
 		root:           options.Root,
 		sshKeys:        options.SSHKeys,
 		store:          options.Store,
+		changes:        trackCatalogChanges(options.Store),
 		idPattern:      pattern,
 		imageNamespace: namespace,
 		locks:          platform.NewKeyedLock(),

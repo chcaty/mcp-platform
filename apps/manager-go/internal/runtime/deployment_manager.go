@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/changes"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/platform"
 )
@@ -94,6 +95,7 @@ type DeploymentManagerOptions struct {
 // tracks their state. Mirrors the TypeScript DeploymentManager.
 type DeploymentManager struct {
 	store           database.StateStore[DeploymentsDocument]
+	changes         *changes.Index
 	driver          Driver
 	catalog         CatalogLookup
 	network         string
@@ -141,6 +143,7 @@ func NewDeploymentManager(options DeploymentManagerOptions) *DeploymentManager {
 	}
 	return &DeploymentManager{
 		store:           options.Store,
+		changes:         trackDeploymentChanges(options.Store),
 		driver:          options.Driver,
 		catalog:         options.Catalog,
 		network:         network,

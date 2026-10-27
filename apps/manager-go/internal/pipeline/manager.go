@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/changes"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/platform"
 )
@@ -88,6 +89,7 @@ type Options struct {
 // persists its state.
 type Manager struct {
 	store        database.StateStore[PipelinesDocument]
+	changes      *changes.Index
 	builds       PipelineBuilds
 	deployments  PipelineDeployments
 	pollInterval time.Duration
@@ -137,6 +139,7 @@ func NewManager(options Options) *Manager {
 	}
 	manager := &Manager{
 		store:        options.Store,
+		changes:      trackPipelineChanges(options.Store),
 		builds:       options.Builds,
 		deployments:  options.Deployments,
 		pollInterval: pollInterval,

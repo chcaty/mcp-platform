@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mcp-platform/manager/internal/changes"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/platform"
 )
@@ -50,6 +51,7 @@ type ManagerOptions struct {
 // Manager runs image builds and tracks their jobs.
 type Manager struct {
 	store            database.StateStore[BuildsDocument]
+	changes          *changes.Index
 	catalog          CatalogLookup
 	logDirectory     string
 	builder          string
@@ -99,6 +101,7 @@ func NewManager(options ManagerOptions) *Manager {
 
 	manager := &Manager{
 		store:            options.Store,
+		changes:          trackBuildChanges(options.Store),
 		catalog:          options.Catalog,
 		logDirectory:     options.LogDirectory,
 		builder:          builder,
