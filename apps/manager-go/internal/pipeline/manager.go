@@ -19,13 +19,12 @@ import (
 // It is declared here rather than imported from internal/build so the pipeline
 // manager depends on behaviour, not on the concrete build manager.
 type PipelineBuilds interface {
-	// Trigger queues a build and returns the queued job.
-	Trigger(ctx context.Context, repoID, mcpID, ref string) (*contracts.BuildJob, error)
-	TriggerWithPreset(ctx context.Context, repoID, mcpID, ref, preset string) (*contracts.BuildJob, error)
+	// TriggerWithID idempotently dispatches the child id persisted by the parent.
+	TriggerWithID(ctx context.Context, id, repoID, mcpID, ref, preset string) (*contracts.BuildJob, error)
 	// Job returns one build job, or nil when it is unknown.
 	Job(ctx context.Context, id string) (*contracts.BuildJob, error)
-	// Retry starts a fresh job for a failed/canceled one.
-	Retry(ctx context.Context, id string) (*contracts.BuildJob, error)
+	// Cancel persists cancellation before signaling the child executor.
+	Cancel(ctx context.Context, id string) (*contracts.BuildJob, error)
 }
 
 // PipelineDeployments is the deployment-manager slice the pipeline needs.

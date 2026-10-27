@@ -738,6 +738,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/builds/{buildId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                buildId: components["parameters"]["BuildId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a build
+         * @description Persists cancellation before signaling execution. Queued jobs become canceled immediately; running jobs remain canceling until their executor exits. Repeated cancellation is idempotent. This does not delete images already pushed to the registry.
+         */
+        post: operations["cancelBuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/deployments": {
         parameters: {
             query?: never;
@@ -908,6 +930,28 @@ export interface paths {
         put?: never;
         /** Retry a pipeline */
         post: operations["retryPipeline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pipelines/{pipelineId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipelineId: components["parameters"]["PipelineId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a pipeline before deployment
+         * @description Accepts queued/building pipelines. The persisted deploying transition closes the cancellation boundary and returns 409, since runtime changes may have begun. Running parents stay canceling until their own child build exits. Cleanup failures preserve cancellation intent and allow retrying this operation. Canceled pipelines never enter deployment or publish a new route.
+         */
+        post: operations["cancelPipeline"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1424,7 +1468,7 @@ export interface components {
             reservedNames: string[];
         };
         /** @enum {string} */
-        BuildPhase: "queued" | "cloning" | "building" | "pushing" | "done" | "failed" | "canceled";
+        BuildPhase: "queued" | "cloning" | "building" | "pushing" | "canceling" | "done" | "failed" | "canceled";
         BuildJob: {
             id: string;
             repoId: string;
@@ -1466,6 +1510,8 @@ export interface components {
             reason?: string;
         };
         BuildActions: {
+            /** @description Present on Managers supporting durable build cancellation. Never infer support from a build phase alone. */
+            cancel?: components["schemas"]["ActionAvailability"];
             retry: components["schemas"]["ActionAvailability"];
             deploy: components["schemas"]["ActionAvailability"];
         };
@@ -1475,10 +1521,12 @@ export interface components {
             remove: components["schemas"]["ActionAvailability"];
         };
         PipelineActions: {
+            /** @description Allowed before deployment begins, or to retry a failed child cancellation. Absent on older Managers. */
+            cancel?: components["schemas"]["ActionAvailability"];
             retry: components["schemas"]["ActionAvailability"];
         };
         /** @enum {string} */
-        PipelinePhase: "queued" | "building" | "deploying" | "done" | "failed";
+        PipelinePhase: "queued" | "building" | "deploying" | "canceling" | "canceled" | "done" | "failed";
         Pipeline: {
             id: string;
             repoId: string;
@@ -2749,6 +2797,40 @@ export interface operations {
             200: components["responses"]["JsonObject"];
         };
     };
+    cancelBuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                buildId: components["parameters"]["BuildId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Build with its accepted cancellation state and current actions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildJob"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description Build has already completed or failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listDeployments: {
         parameters: {
             query?: {
@@ -2972,13 +3054,47 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Retried pipeline, or the unchanged record when it is not failed. */
+            /** @description Retried failed/canceled pipeline, or the unchanged record when it is not retryable. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Pipeline"];
+                };
+            };
+        };
+    };
+    cancelPipeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pipelineId: components["parameters"]["PipelineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pipeline with its accepted cancellation state and current actions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pipeline"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description Deployment has begun or the pipeline already finished/failed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

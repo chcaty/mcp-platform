@@ -6,31 +6,24 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
 )
 
 // pipelineWaitingBuildPhases are the build phases a pipeline keeps polling for.
 var pipelineWaitingBuildPhases = map[contracts.BuildPhase]bool{
-	contracts.BuildQueued:   true,
-	contracts.BuildBuilding: true,
-	contracts.BuildPushing:  true,
-	contracts.BuildCloning:  true,
+	contracts.BuildQueued:    true,
+	contracts.BuildBuilding:  true,
+	contracts.BuildPushing:   true,
+	contracts.BuildCloning:   true,
+	contracts.BuildCanceling: true,
 }
 
 // run advances one pipeline from queued to done and returns the first error.
 func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
 	id := initial.ID
 	setPhase := func(apply func(*contracts.Pipeline)) error {
-		_, err := m.store.Mutate(ctx, func(document *PipelinesDocument) error {
-			current, ok := document.Pipelines[id]
-			if !ok {
-				return nil
-			}
-			apply(&current)
-			document.Pipelines[id] = current
-			return nil
-		})
-		return err
+		return m.advance(ctx, id, apply)
 	}
 
 	// Resume point: when this pipeline carries the tag of a previous run that
@@ -42,23 +35,21 @@ func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
 		if m.builds == nil {
 			return fmt.Errorf("构建失败：no build manager configured")
 		}
+		if buildID == "" {
+			buildID = uuid.NewString()
+		}
 		if err := setPhase(func(current *contracts.Pipeline) {
 			current.Phase = contracts.PipelineBuilding
+			current.BuildID = buildID
 		}); err != nil {
 			return err
 		}
-		build, err := m.builds.TriggerWithPreset(ctx, initial.RepoID, initial.McpID, initial.Ref, initial.PipIndexPreset)
+		build, err := m.builds.TriggerWithID(ctx, buildID, initial.RepoID, initial.McpID, initial.Ref, initial.PipIndexPreset)
 		if err != nil {
 			return fmt.Errorf("构建失败：%w", err)
 		}
-		if build == nil {
+		if build == nil || build.ID != buildID {
 			return fmt.Errorf("构建失败：%s", "unknown")
-		}
-		buildID = build.ID
-		if err := setPhase(func(current *contracts.Pipeline) {
-			current.BuildID = build.ID
-		}); err != nil {
-			return err
 		}
 
 		job, err := m.waitForBuild(ctx, build.ID)
@@ -75,6 +66,9 @@ func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
 		artifact = job
 	}
 	if artifact == nil {
+		if m.builds == nil {
+			return fmt.Errorf("读取原构建记录失败：no build manager configured")
+		}
 		var err error
 		artifact, err = m.builds.Job(ctx, buildID)
 		if err != nil {
@@ -134,20 +128,25 @@ func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
 // fail records a pipeline failure and settles it.
 func (m *Manager) fail(ctx context.Context, id string, cause error) {
 	message := cause.Error()
-	if _, err := m.store.Mutate(ctx, func(document *PipelinesDocument) error {
-		current, ok := document.Pipelines[id]
-		if !ok {
-			return nil
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	changed := false
+	if _, err := m.mutate(ctx, id, func(current *contracts.Pipeline) (*contracts.Pipeline, error) {
+		if current == nil || current.Phase == contracts.PipelineCanceling || pipelineTerminalPhases[current.Phase] {
+			return current, nil
 		}
 		current.Phase = contracts.PipelineFailed
 		current.FinishedAt = pipelineNowISO()
 		current.Error = message
-		document.Pipelines[id] = current
-		return nil
+		changed = true
+		return current, nil
 	}); err != nil {
 		slog.Error("pipeline: cannot persist failure", "pipelineId", id, "error", err)
+		return
 	}
-	m.settle(ctx, id, nil)
+	if changed {
+		m.settle(ctx, id, nil)
+	}
 }
 
 // settle hands a terminal pipeline to the caller's hook.

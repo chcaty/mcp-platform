@@ -48,6 +48,16 @@ func (m *Manager) Trigger(ctx context.Context, repoID, mcpID, ref string) (*cont
 
 // TriggerWithPreset queues a build with an optional server-approved PyPI source.
 func (m *Manager) TriggerWithPreset(ctx context.Context, repoID, mcpID, ref, preset string) (*contracts.BuildJob, error) {
+	return m.TriggerWithID(ctx, uuid.NewString(), repoID, mcpID, ref, preset)
+}
+
+// TriggerWithID provides an idempotent handoff for a persisted parent task.
+// The caller records id before asking the build manager to start work. An
+// existing id is reusable only for exactly the same immutable build request.
+func (m *Manager) TriggerWithID(ctx context.Context, id, repoID, mcpID, ref, preset string) (*contracts.BuildJob, error) {
+	if id == "" {
+		return nil, fmt.Errorf("build id is required")
+	}
 	if preset != "" {
 		if _, ok := contracts.PipIndexPresetURL(preset); !ok {
 			return nil, fmt.Errorf("unknown PyPI source %q", preset)
@@ -61,7 +71,7 @@ func (m *Manager) TriggerWithPreset(ctx context.Context, repoID, mcpID, ref, pre
 	// `commit`; resolving the repository's configured ref here made the POST
 	// response differ from the Node Manager's for no consumer's benefit.
 	job := contracts.BuildJob{
-		ID:             uuid.NewString(),
+		ID:             id,
 		RepoID:         repoID,
 		McpID:          mcpID,
 		Ref:            strings.TrimSpace(ref),
@@ -69,13 +79,22 @@ func (m *Manager) TriggerWithPreset(ctx context.Context, repoID, mcpID, ref, pre
 		Phase:          contracts.BuildQueued,
 		CreatedAt:      nowISO(),
 	}
-	if _, err := m.mutateJob(ctx, job.ID, func(*contracts.BuildJob) (*contracts.BuildJob, error) {
+	result, err := m.mutateJob(ctx, job.ID, func(existing *contracts.BuildJob) (*contracts.BuildJob, error) {
+		if existing != nil {
+			if existing.RepoID != job.RepoID || existing.McpID != job.McpID || existing.Ref != job.Ref || existing.PipIndexPreset != job.PipIndexPreset {
+				return nil, fmt.Errorf("build id already belongs to a different request")
+			}
+			return existing, nil
+		}
 		return &job, nil
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
-	m.queue.Enqueue(job.ID)
-	return &job, nil
+	if result.Phase == contracts.BuildQueued {
+		m.queue.Enqueue(result.ID)
+	}
+	return result, nil
 }
 
 // Retry starts a fresh job for the same repository MCP when the given job

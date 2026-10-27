@@ -15,7 +15,7 @@ func (m *Manager) HasActive(ctx context.Context, repoID string, allow func(strin
 				continue
 			}
 			switch pipeline.Phase {
-			case contracts.PipelineQueued, contracts.PipelineBuilding, contracts.PipelineDeploying:
+			case contracts.PipelineQueued, contracts.PipelineBuilding, contracts.PipelineDeploying, contracts.PipelineCanceling:
 				return true
 			}
 		}

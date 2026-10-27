@@ -92,6 +92,32 @@
     responses:
       "200":
         $ref: ../openapi.yaml#/components/responses/JsonObject
+/builds/{buildId}/cancel:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/BuildId
+  post:
+    summary: Cancel a build
+    description: Persists cancellation before signaling execution. Queued jobs become canceled immediately; running jobs remain canceling until their executor exits. Repeated cancellation is idempotent. This does not delete images already pushed to the registry.
+    operationId: cancelBuild
+    responses:
+      "200":
+        description: Build with its accepted cancellation state and current actions.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/BuildJob
+      "401":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "403":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "404":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "409":
+        description: Build has already completed or failed.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Error
 /deployments:
   get:
     summary: List deployments
@@ -263,8 +289,34 @@
     operationId: retryPipeline
     responses:
       "200":
-        description: Retried pipeline, or the unchanged record when it is not failed.
+        description: Retried failed/canceled pipeline, or the unchanged record when it is not retryable.
         content:
           application/json:
             schema:
               $ref: ../openapi.yaml#/components/schemas/Pipeline
+/pipelines/{pipelineId}/cancel:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/PipelineId
+  post:
+    summary: Cancel a pipeline before deployment
+    description: Accepts queued/building pipelines. The persisted deploying transition closes the cancellation boundary and returns 409, since runtime changes may have begun. Running parents stay canceling until their own child build exits. Cleanup failures preserve cancellation intent and allow retrying this operation. Canceled pipelines never enter deployment or publish a new route.
+    operationId: cancelPipeline
+    responses:
+      "200":
+        description: Pipeline with its accepted cancellation state and current actions.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Pipeline
+      "401":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "403":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "404":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "409":
+        description: Deployment has begun or the pipeline already finished/failed.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Error

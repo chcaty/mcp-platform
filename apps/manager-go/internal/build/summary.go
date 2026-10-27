@@ -81,7 +81,7 @@ func (m *Manager) RepositorySummary(ctx context.Context, repoID string, mcps []c
 			}
 			summary.Count++
 			switch job.Phase {
-			case contracts.BuildQueued, contracts.BuildCloning, contracts.BuildBuilding, contracts.BuildPushing:
+			case contracts.BuildQueued, contracts.BuildCloning, contracts.BuildBuilding, contracts.BuildPushing, contracts.BuildCanceling:
 				summary.Active = true
 			}
 			if previous, ok := summary.Latest[job.McpID]; !ok || newerJob(job, previous) {

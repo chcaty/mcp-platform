@@ -84,6 +84,9 @@ BuildActions:
   additionalProperties: false
   required: [retry, deploy]
   properties:
+    cancel:
+      description: Present on Managers supporting durable build cancellation. Never infer support from a build phase alone.
+      $ref: ../openapi.yaml#/components/schemas/ActionAvailability
     retry:
       $ref: ../openapi.yaml#/components/schemas/ActionAvailability
     deploy:
@@ -104,11 +107,14 @@ PipelineActions:
   additionalProperties: false
   required: [retry]
   properties:
+    cancel:
+      description: Allowed before deployment begins, or to retry a failed child cancellation. Absent on older Managers.
+      $ref: ../openapi.yaml#/components/schemas/ActionAvailability
     retry:
       $ref: ../openapi.yaml#/components/schemas/ActionAvailability
 PipelinePhase:
   type: string
-  enum: [queued, building, deploying, done, failed]
+  enum: [queued, building, deploying, canceling, canceled, done, failed]
 Pipeline:
   type: object
   additionalProperties: false
@@ -166,6 +172,7 @@ BuildPhase:
     - cloning
     - building
     - pushing
+    - canceling
     - done
     - failed
     - canceled

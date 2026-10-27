@@ -37,6 +37,7 @@ func (api *ControlAPI) buildView(r *http.Request, job contracts.BuildJob) apiBui
 	actions := lifecycle.BuildActions(job)
 	caps := api.apiCapabilities()
 	actions.Retry = api.action(r, job.McpID, caps.Builds && api.plane.Builds() != nil, actions.Retry)
+	actions.Cancel = api.action(r, job.McpID, caps.Builds && api.plane.Builds() != nil, actions.Cancel)
 	actions.Deploy = api.action(r, job.McpID, caps.Deployments && api.plane.Deployments() != nil, actions.Deploy)
 	return apiBuildView{BuildJob: job, Actions: actions}
 }
@@ -76,6 +77,7 @@ func (api *ControlAPI) deploymentViews(r *http.Request, deployments []contracts.
 func (api *ControlAPI) pipelineView(r *http.Request, job contracts.Pipeline) apiPipelineView {
 	actions := lifecycle.PipelineActions(job)
 	actions.Retry = api.action(r, job.McpID, api.apiCapabilities().Pipelines && api.plane.Pipelines() != nil, actions.Retry)
+	actions.Cancel = api.action(r, job.McpID, api.apiCapabilities().Pipelines && api.plane.Pipelines() != nil, actions.Cancel)
 	return apiPipelineView{Pipeline: job, Actions: actions}
 }
 

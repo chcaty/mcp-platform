@@ -134,6 +134,7 @@ func (api *ControlAPI) register() {
 	api.registerRoute(apiSignedIn, "/api/builds/{id}", api.apiBuild)
 	api.registerRoute(apiSignedIn, "/api/builds/{id}/log", api.apiBuildLog)
 	api.registerRoute(apiSignedIn, "/api/builds/{id}/retry", api.apiBuildRetry)
+	api.registerRoute(apiSignedIn, "/api/builds/{id}/cancel", api.apiBuildCancel)
 
 	// Deployments.
 	api.registerRoute(apiSignedIn, "/api/deployments", api.apiDeployments)
@@ -147,6 +148,7 @@ func (api *ControlAPI) register() {
 	api.registerRoute(apiSignedIn, "/api/pipelines", api.apiPipelines)
 	api.registerRoute(apiSignedIn, "/api/pipelines/{id}", api.apiPipeline)
 	api.registerRoute(apiSignedIn, "/api/pipelines/{id}/retry", api.apiPipelineRetry)
+	api.registerRoute(apiSignedIn, "/api/pipelines/{id}/cancel", api.apiPipelineCancel)
 
 	// Tool publications.
 	api.registerRoute(apiAdmin, "/api/tool-publications", api.apiToolPublications)

@@ -2,6 +2,7 @@ package build
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -17,7 +18,8 @@ import (
 // runQueuedJob builds one queued job. It is the handler platform.JobQueue calls
 // for every id it pops.
 func (m *Manager) runQueuedJob(ctx context.Context, jobID string) {
-	job, err := m.Job(ctx, jobID)
+	defer m.finishCancellation(ctx, jobID)
+	job, err := m.Job(context.WithoutCancel(ctx), jobID)
 	if err != nil {
 		slog.Error("build: cannot load queued job", "jobId", jobID, "error", err)
 		return
@@ -31,8 +33,8 @@ func (m *Manager) runQueuedJob(ctx context.Context, jobID string) {
 func (m *Manager) execute(ctx context.Context, job contracts.BuildJob) {
 	setPhase := func(apply func(*contracts.BuildJob)) error {
 		_, err := m.mutateJob(ctx, job.ID, func(current *contracts.BuildJob) (*contracts.BuildJob, error) {
-			if current == nil {
-				return nil, nil
+			if current == nil || current.Phase == contracts.BuildCanceling || terminalBuildPhases[current.Phase] {
+				return nil, context.Canceled
 			}
 			apply(current)
 			return current, nil
@@ -44,12 +46,17 @@ func (m *Manager) execute(ctx context.Context, job contracts.BuildJob) {
 		current.Phase = contracts.BuildCloning
 		current.StartedAt = nowISO()
 	}); err != nil {
-		slog.Error("build: cannot persist job start", "jobId", job.ID, "error", err)
+		if !errors.Is(err, context.Canceled) {
+			slog.Error("build: cannot persist job start", "jobId", job.ID, "error", err)
+		}
 		return
 	}
 	m.appendLog(job.ID, fmt.Sprintf("[build] %s started\n", job.McpID))
 
 	if err := m.runBuild(ctx, job, setPhase); err != nil {
+		if ctx.Err() != nil {
+			return
+		}
 		message := err.Error()
 		m.appendLog(job.ID, fmt.Sprintf("[build] failed: %s\n", message))
 		if err := setPhase(func(current *contracts.BuildJob) {
@@ -58,7 +65,9 @@ func (m *Manager) execute(ctx context.Context, job contracts.BuildJob) {
 			current.Error = message
 			current.Checks = append(current.Checks, contracts.BuildCheck{ID: "build", Status: "failed", Detail: message})
 		}); err != nil {
-			slog.Error("build: cannot persist job failure", "jobId", job.ID, "error", err)
+			if !errors.Is(err, context.Canceled) {
+				slog.Error("build: cannot persist job failure", "jobId", job.ID, "error", err)
+			}
 		}
 	}
 }

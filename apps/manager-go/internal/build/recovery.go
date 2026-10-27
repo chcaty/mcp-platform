@@ -71,6 +71,12 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 				resumable = append(resumable, id)
 				continue
 			}
+			if job.Phase == contracts.BuildCanceling {
+				job.Phase = contracts.BuildCanceled
+				job.FinishedAt = now
+				document.Jobs[id] = job
+				continue
+			}
 			job.Phase = contracts.BuildFailed
 			job.FinishedAt = now
 			job.Error = BuildInterruptedMessage

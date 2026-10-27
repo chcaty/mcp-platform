@@ -17,13 +17,17 @@ func BuildActions(job contracts.BuildJob) contracts.BuildActions {
 		deploy = availability(false, "image_unavailable")
 	}
 	return contracts.BuildActions{
+		Cancel: availability(job.Phase == contracts.BuildQueued || job.Phase == contracts.BuildCloning || job.Phase == contracts.BuildBuilding || job.Phase == contracts.BuildPushing, "build_not_cancelable"),
 		Retry:  availability(job.Phase == contracts.BuildFailed || job.Phase == contracts.BuildCanceled, "build_not_retryable"),
 		Deploy: deploy,
 	}
 }
 
 func PipelineActions(job contracts.Pipeline) contracts.PipelineActions {
-	return contracts.PipelineActions{Retry: availability(job.Phase == contracts.PipelineFailed, "pipeline_not_retryable")}
+	return contracts.PipelineActions{
+		Retry:  availability(job.Phase == contracts.PipelineFailed || job.Phase == contracts.PipelineCanceled, "pipeline_not_retryable"),
+		Cancel: availability(job.Phase == contracts.PipelineQueued || job.Phase == contracts.PipelineBuilding || job.Phase == contracts.PipelineCanceling && job.Error != "", "pipeline_not_cancelable"),
+	}
 }
 
 func DeploymentActions(deployment contracts.Deployment) contracts.DeploymentActions {

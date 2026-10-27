@@ -16,7 +16,8 @@ import (
 // runQueuedPipeline runs one queued pipeline. It is the handler
 // platform.JobQueue calls for every id it pops.
 func (m *Manager) runQueuedPipeline(ctx context.Context, id string) {
-	pipeline, err := m.Get(ctx, id)
+	defer m.finishCancellation(ctx, id)
+	pipeline, err := m.Get(context.WithoutCancel(ctx), id)
 	if err != nil {
 		slog.Error("pipeline: cannot load queued pipeline", "pipelineId", id, "error", err)
 		return

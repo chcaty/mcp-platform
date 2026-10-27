@@ -8,6 +8,7 @@ type ActionAvailability struct {
 }
 
 type BuildActions struct {
+	Cancel ActionAvailability `json:"cancel"`
 	Retry  ActionAvailability `json:"retry"`
 	Deploy ActionAvailability `json:"deploy"`
 }
@@ -19,5 +20,6 @@ type DeploymentActions struct {
 }
 
 type PipelineActions struct {
-	Retry ActionAvailability `json:"retry"`
+	Cancel ActionAvailability `json:"cancel"`
+	Retry  ActionAvailability `json:"retry"`
 }

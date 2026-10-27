@@ -136,6 +136,7 @@ func TestResponseJSONShapes(t *testing.T) {
 	t.Run("builds-list", func(t *testing.T) {
 		list := decodeAny(t, do(t, fixture.api, http.MethodGet, "/api/builds", ""))
 		expected, err := json.Marshal([]apiBuildView{{BuildJob: seededBuildJob(), Actions: contracts.BuildActions{
+			Cancel: contracts.ActionAvailability{Reason: "build_not_cancelable"},
 			Retry:  contracts.ActionAvailability{Reason: "build_not_retryable"},
 			Deploy: contracts.ActionAvailability{Allowed: true},
 		}}})

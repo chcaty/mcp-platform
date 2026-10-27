@@ -51,6 +51,7 @@ func (m *Manager) Trigger(ctx context.Context, options TriggerOptions) (*contrac
 	}
 	pipeline := contracts.Pipeline{
 		ID:             uuid.NewString(),
+		BuildID:        uuid.NewString(),
 		RepoID:         options.RepoID,
 		McpID:          options.McpID,
 		Ref:            options.Ref,
@@ -72,13 +73,13 @@ func (m *Manager) Trigger(ctx context.Context, options TriggerOptions) (*contrac
 	return &pipeline, nil
 }
 
-// Retry retries a failed pipeline from where it stopped.
+// Retry retries a failed or canceled pipeline from where it stopped.
 //
 // A failure during the deployment stage reuses the image tag the build already
 // produced and skips straight back to deploying it, so a container that is
 // already up is kept and only re-checked for health. A failure during the build
 // stage re-runs build + deploy; the persistent BuildKit cache and the shared
-// checkout make that cheap. A pipeline that is not failed is returned as-is,
+// checkout make that cheap. A pipeline that is not retryable is returned as-is,
 // and an unknown id returns nil.
 func (m *Manager) Retry(ctx context.Context, id string) (*contracts.Pipeline, error) {
 	if err := database.EnsureLoaded(ctx, m.store); err != nil {
@@ -94,6 +95,7 @@ func (m *Manager) Retry(ctx context.Context, id string) (*contracts.Pipeline, er
 	}
 	pipeline := contracts.Pipeline{
 		ID:             uuid.NewString(),
+		BuildID:        uuid.NewString(),
 		RepoID:         previous.RepoID,
 		McpID:          previous.McpID,
 		Ref:            previous.Ref,

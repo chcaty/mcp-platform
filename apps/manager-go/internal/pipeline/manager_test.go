@@ -36,11 +36,15 @@ func (f *fakePipelineBuilds) Trigger(_ context.Context, repoID, mcpID, ref strin
 }
 
 func (f *fakePipelineBuilds) TriggerWithPreset(_ context.Context, repoID, mcpID, ref, preset string) (*contracts.BuildJob, error) {
+	return f.TriggerWithID(context.Background(), uuid.NewString(), repoID, mcpID, ref, preset)
+}
+
+func (f *fakePipelineBuilds) TriggerWithID(_ context.Context, id, repoID, mcpID, ref, preset string) (*contracts.BuildJob, error) {
 	if f.triggerErr != nil {
 		return nil, f.triggerErr
 	}
 	job := &contracts.BuildJob{
-		ID:             uuid.NewString(),
+		ID:             id,
 		RepoID:         repoID,
 		McpID:          mcpID,
 		Ref:            ref,
@@ -64,6 +68,15 @@ func (f *fakePipelineBuilds) TriggerWithPreset(_ context.Context, repoID, mcpID,
 	default:
 	}
 	return job, nil
+}
+
+func (f *fakePipelineBuilds) Cancel(ctx context.Context, id string) (*contracts.BuildJob, error) {
+	f.mu.Lock()
+	if job := f.jobs[id]; job != nil && pipelineWaitingBuildPhases[job.Phase] {
+		job.Phase = contracts.BuildCanceled
+	}
+	f.mu.Unlock()
+	return f.Job(ctx, id)
 }
 
 func (f *fakePipelineBuilds) Job(_ context.Context, id string) (*contracts.BuildJob, error) {

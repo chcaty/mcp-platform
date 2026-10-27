@@ -86,6 +86,8 @@ paths:
     $ref: ./paths/deployments.yaml#/~1builds~1{buildId}~1log
   /builds/{buildId}/retry:
     $ref: ./paths/deployments.yaml#/~1builds~1{buildId}~1retry
+  /builds/{buildId}/cancel:
+    $ref: ./paths/deployments.yaml#/~1builds~1{buildId}~1cancel
   /deployments:
     $ref: ./paths/deployments.yaml#/~1deployments
   /deployments/{deploymentId}:
@@ -104,6 +106,8 @@ paths:
     $ref: ./paths/deployments.yaml#/~1pipelines~1{pipelineId}
   /pipelines/{pipelineId}/retry:
     $ref: ./paths/deployments.yaml#/~1pipelines~1{pipelineId}~1retry
+  /pipelines/{pipelineId}/cancel:
+    $ref: ./paths/deployments.yaml#/~1pipelines~1{pipelineId}~1cancel
   /playground/{serverId}/tools/{toolName}/call:
     $ref: ./paths/playground.yaml#/~1playground~1{serverId}~1tools~1{toolName}~1call
   /playground/{serverId}/resources/read:

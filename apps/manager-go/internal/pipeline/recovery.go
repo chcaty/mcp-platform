@@ -38,8 +38,9 @@ const PipelineInterruptedMessage = "Manager 重启导致流水线中断；请重
 
 // pipelineTerminalPhases are the phases a pipeline never leaves on its own.
 var pipelineTerminalPhases = map[contracts.PipelinePhase]bool{
-	contracts.PipelineDone:   true,
-	contracts.PipelineFailed: true,
+	contracts.PipelineDone:     true,
+	contracts.PipelineFailed:   true,
+	contracts.PipelineCanceled: true,
 }
 
 // PrepareRecovery reconciles persisted pipelines against this fresh process at
@@ -47,7 +48,8 @@ var pipelineTerminalPhases = map[contracts.PipelinePhase]bool{
 //
 // The queue is in memory only, so without this a restart strands every
 // persisted pipeline in a non-terminal phase. Pipelines that never started are
-// re-enqueued; pipelines that were mid-flight are closed out as failed, which
+// re-enqueued; pending cancellations resume child cleanup. Other pipelines that
+// were mid-flight are closed out as failed, which
 // the retry path then resumes from the recorded tag where possible.
 func (m *Manager) PrepareRecovery(ctx context.Context) error {
 	if err := database.EnsureLoaded(ctx, m.store); err != nil {
@@ -60,7 +62,7 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 			if pipelineTerminalPhases[pipeline.Phase] {
 				continue
 			}
-			if pipeline.Phase == contracts.PipelineQueued {
+			if pipeline.Phase == contracts.PipelineQueued || pipeline.Phase == contracts.PipelineCanceling {
 				resumable = append(resumable, id)
 				continue
 			}

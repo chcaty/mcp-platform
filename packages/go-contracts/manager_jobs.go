@@ -9,6 +9,8 @@ const (
 	PipelineQueued    PipelinePhase = "queued"
 	PipelineBuilding  PipelinePhase = "building"
 	PipelineDeploying PipelinePhase = "deploying"
+	PipelineCanceling PipelinePhase = "canceling"
+	PipelineCanceled  PipelinePhase = "canceled"
 	PipelineDone      PipelinePhase = "done"
 	PipelineFailed    PipelinePhase = "failed"
 )
@@ -41,13 +43,14 @@ type Pipeline struct {
 type BuildPhase string
 
 const (
-	BuildQueued   BuildPhase = "queued"
-	BuildCloning  BuildPhase = "cloning"
-	BuildBuilding BuildPhase = "building"
-	BuildPushing  BuildPhase = "pushing"
-	BuildDone     BuildPhase = "done"
-	BuildFailed   BuildPhase = "failed"
-	BuildCanceled BuildPhase = "canceled"
+	BuildQueued    BuildPhase = "queued"
+	BuildCloning   BuildPhase = "cloning"
+	BuildBuilding  BuildPhase = "building"
+	BuildPushing   BuildPhase = "pushing"
+	BuildCanceling BuildPhase = "canceling"
+	BuildDone      BuildPhase = "done"
+	BuildFailed    BuildPhase = "failed"
+	BuildCanceled  BuildPhase = "canceled"
 )
 
 // BuildJob mirrors the TS BuildJob record.

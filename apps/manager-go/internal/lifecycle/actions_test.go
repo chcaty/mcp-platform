@@ -7,10 +7,14 @@ import (
 )
 
 func TestBuildActions(t *testing.T) {
-	for _, phase := range []contracts.BuildPhase{contracts.BuildQueued, contracts.BuildCloning, contracts.BuildBuilding, contracts.BuildPushing, contracts.BuildDone, contracts.BuildFailed, contracts.BuildCanceled, "future"} {
+	for _, phase := range []contracts.BuildPhase{contracts.BuildQueued, contracts.BuildCloning, contracts.BuildBuilding, contracts.BuildPushing, contracts.BuildCanceling, contracts.BuildDone, contracts.BuildFailed, contracts.BuildCanceled, "future"} {
 		t.Run(string(phase), func(t *testing.T) {
 			job := contracts.BuildJob{Phase: phase, ImageRepository: "registry/mcp", Tag: "v1"}
 			actions := BuildActions(job)
+			wantCancel := phase == contracts.BuildQueued || phase == contracts.BuildCloning || phase == contracts.BuildBuilding || phase == contracts.BuildPushing
+			if actions.Cancel.Allowed != wantCancel {
+				t.Errorf("cancel: %+v", actions.Cancel)
+			}
 			if actions.Retry.Allowed != (phase == contracts.BuildFailed || phase == contracts.BuildCanceled) {
 				t.Errorf("retry: %+v", actions.Retry)
 			}
@@ -74,10 +78,17 @@ func TestDeploymentActions(t *testing.T) {
 }
 
 func TestPipelineActions(t *testing.T) {
-	for _, phase := range []contracts.PipelinePhase{contracts.PipelineQueued, contracts.PipelineBuilding, contracts.PipelineDeploying, contracts.PipelineDone, contracts.PipelineFailed, "future"} {
+	for _, phase := range []contracts.PipelinePhase{contracts.PipelineQueued, contracts.PipelineBuilding, contracts.PipelineDeploying, contracts.PipelineCanceling, contracts.PipelineCanceled, contracts.PipelineDone, contracts.PipelineFailed, "future"} {
 		action := PipelineActions(contracts.Pipeline{Phase: phase}).Retry
-		if action.Allowed != (phase == contracts.PipelineFailed) || !action.Allowed && action.Reason == "" {
+		if action.Allowed != (phase == contracts.PipelineFailed || phase == contracts.PipelineCanceled) || !action.Allowed && action.Reason == "" {
 			t.Errorf("%s: %+v", phase, action)
 		}
+		cancel := PipelineActions(contracts.Pipeline{Phase: phase}).Cancel
+		if cancel.Allowed != (phase == contracts.PipelineQueued || phase == contracts.PipelineBuilding) {
+			t.Errorf("%s cancel: %+v", phase, cancel)
+		}
+	}
+	if !PipelineActions(contracts.Pipeline{Phase: contracts.PipelineCanceling, Error: "cleanup failed"}).Cancel.Allowed {
+		t.Fatal("failed cleanup must allow cancellation retry")
 	}
 }
