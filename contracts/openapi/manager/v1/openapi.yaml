@@ -72,6 +72,8 @@ paths:
     $ref: ./paths/repositories.yaml#/~1repositories~1{repositoryId}
   /repositories/{repositoryId}/sync:
     $ref: ./paths/repositories.yaml#/~1repositories~1{repositoryId}~1sync
+  /repositories/{repositoryId}/runtime:
+    $ref: ./paths/repositories.yaml#/~1repositories~1{repositoryId}~1runtime
   /repositories/{repositoryId}/ssh-key:
     $ref: ./paths/repositories.yaml#/~1repositories~1{repositoryId}~1ssh-key
   /builds:
@@ -298,6 +300,12 @@ components:
       $ref: ./schemas/runtime.yaml#/PipelinePhase
     Pipeline:
       $ref: ./schemas/runtime.yaml#/Pipeline
+    RepositoryRuntime:
+      $ref: ./schemas/repository-runtime.yaml#/RepositoryRuntime
+    RepositoryServiceRuntime:
+      $ref: ./schemas/repository-runtime.yaml#/RepositoryServiceRuntime
+    SourceRevisionState:
+      $ref: ./schemas/repository-runtime.yaml#/SourceRevisionState
     DeploymentState:
       $ref: ./schemas/runtime.yaml#/DeploymentState
     Deployment:

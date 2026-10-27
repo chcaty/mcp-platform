@@ -11,6 +11,22 @@
               type: array
               items:
                 $ref: ../openapi.yaml#/components/schemas/RepositoryView
+/repositories/{repositoryId}/runtime:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/RepositoryId
+  get:
+    summary: Summarize complete authorized repository runtime history
+    operationId: getRepositoryRuntime
+    description: Service-level source comparison and image provenance are computed by Manager, independently of history pagination. Mutable image tags alone do not prove which source is running.
+    responses:
+      "200":
+        description: Current service runtime projection and authorized history totals.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/RepositoryRuntime
+      "404":
+        $ref: ../openapi.yaml#/components/responses/Error
 /repositories/{repositoryId}:
   parameters:
     - $ref: ../openapi.yaml#/components/parameters/RepositoryId

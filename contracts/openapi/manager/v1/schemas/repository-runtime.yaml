@@ -1,0 +1,60 @@
+SourceRevisionState:
+  type: string
+  enum: [current, outdated, unknown]
+RepositoryServiceRuntime:
+  type: object
+  additionalProperties: false
+  required: [mcpId, buildSourceState, deploymentSourceState]
+  properties:
+    mcpId:
+      type: string
+    buildSourceState:
+      $ref: ../openapi.yaml#/components/schemas/SourceRevisionState
+    deploymentSourceState:
+      $ref: ../openapi.yaml#/components/schemas/SourceRevisionState
+    latestBuild:
+      $ref: ../openapi.yaml#/components/schemas/BuildJob
+    currentBuild:
+      $ref: ../openapi.yaml#/components/schemas/BuildJob
+    deployedBuild:
+      $ref: ../openapi.yaml#/components/schemas/BuildJob
+    deployment:
+      $ref: ../openapi.yaml#/components/schemas/Deployment
+RepositoryRuntime:
+  type: object
+  additionalProperties: false
+  required: [repoId, buildCount, deploymentCount, hasActiveJobs, services, summary]
+  properties:
+    repoId:
+      type: string
+    sourceCommit:
+      type: string
+    buildCount:
+      type: integer
+      minimum: 0
+    deploymentCount:
+      type: integer
+      minimum: 0
+    hasActiveJobs:
+      type: boolean
+    services:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/RepositoryServiceRuntime
+    summary:
+      type: object
+      additionalProperties: false
+      required: [currentBuilds, currentDeployments, outdatedDeployments, unknownDeployments]
+      properties:
+        currentBuilds:
+          type: integer
+          minimum: 0
+        currentDeployments:
+          type: integer
+          minimum: 0
+        outdatedDeployments:
+          type: integer
+          minimum: 0
+        unknownDeployments:
+          type: integer
+          minimum: 0

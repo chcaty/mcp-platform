@@ -23,8 +23,7 @@ import { McpWorkspace } from "./mcp-workspace";
 import type { PipIndexPreset } from "./pip-index";
 import { RepositorySpecDialog } from "./repository-spec-dialog";
 import { repositorySyncNotice, type RepositorySyncNotice } from "./repository-sync";
-import { sourceRevisionState } from "./source-revision";
-import { buildImageRefs } from "./build-image-refs";
+import { legacyRepositorySummary, sourceRevisionState } from "./source-revision";
 import { TaskDialog, type WatchTask } from "./task-dialog";
 import { BUILD_PAGE_SIZE, DEPLOYMENT_PAGE_SIZE, useRepositoryRuntime } from "./use-repository-runtime";
 
@@ -42,7 +41,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
   onOpenSettings: () => void;
 }) {
   const api = useApi();
-  const { repoBuilds, repoDeployments, visibleBuilds, visibleDeployments, buildsComplete, deploymentsComplete, buildPage, deploymentPage, setBuildPage, setDeploymentPage, runtimeBusy, runtimeError, loadRuntime } = useRepositoryRuntime(api, repoId);
+  const { overview, repoBuilds, repoDeployments, visibleBuilds, visibleDeployments, buildsComplete, deploymentsComplete, buildPage, deploymentPage, setBuildPage, setDeploymentPage, runtimeBusy, runtimeError, loadRuntime } = useRepositoryRuntime(api, repoId);
 
   // MCP master-detail state within the "mcps" tab.
   const [selectedMcpId, setSelectedMcpId] = useState<string>();
@@ -79,20 +78,8 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
   const repoMcps: CatalogMcp[] = useMemo(() => selected?.checkout?.mcps ?? [], [selected]);
   const currentCatalog = useRef(repoMcps);
   currentCatalog.current = repoMcps;
-  const currentCommit = selected?.checkout?.commit;
-  const mcpById = useMemo(() => new Map(repoMcps.map((mcp) => [mcp.id, mcp])), [repoMcps]);
-  const completedCurrentBuilds = useMemo(() => repoBuilds.filter((job) => sourceRevisionState(mcpById.get(job.mcpId), job) === "current"), [repoBuilds, mcpById]);
-  const currentBuildMcpIds = useMemo(() => new Set(completedCurrentBuilds.map((job) => job.mcpId)), [completedCurrentBuilds]);
-  const currentImages = useMemo(() => new Set(completedCurrentBuilds.flatMap(buildImageRefs)), [completedCurrentBuilds]);
-  const successfulBuildByImage = useMemo(() => new Map(repoBuilds.filter((job) => job.phase === "done")
-    .flatMap((job) => buildImageRefs(job).map((image) => [image, job] as const))), [repoBuilds]);
-  const activeDeployments = useMemo(() => repoDeployments.filter((item) => item.state !== "stopped" && item.state !== "error"), [repoDeployments]);
-  const currentDeploymentMcpIds = useMemo(() => new Set(activeDeployments.filter((item) => currentImages.has(item.image)).map((item) => item.mcpId)), [activeDeployments, currentImages]);
-  const outdatedDeploymentMcpIds = useMemo(() => new Set(activeDeployments.filter((item) => {
-    const build = successfulBuildByImage.get(item.image);
-    return sourceRevisionState(mcpById.get(item.mcpId), build) === "outdated";
-  }).map((item) => item.mcpId)), [activeDeployments, mcpById, successfulBuildByImage]);
-  const unknownDeploymentMcpIds = useMemo(() => new Set(activeDeployments.filter((item) => sourceRevisionState(mcpById.get(item.mcpId), successfulBuildByImage.get(item.image)) === "unknown").map((item) => item.mcpId)), [activeDeployments, mcpById, successfulBuildByImage]);
+  const currentCommit = overview?.sourceCommit ?? selected?.checkout?.commit;
+  const runtimeSummary = useMemo(() => overview?.summary ?? legacyRepositorySummary(repoMcps, repoBuilds, repoDeployments), [overview, repoMcps, repoBuilds, repoDeployments]);
 
   const selectedMcp = repoMcps.find((mcp) => mcp.id === selectedMcpId) ?? repoMcps[0];
   const latestCurrentBuildTag = useMemo(() => repoBuilds.find((job) => job.mcpId === selectedMcp?.id && sourceRevisionState(selectedMcp, job) === "current")?.tag, [repoBuilds, selectedMcp]);
@@ -192,6 +179,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
       await withError(async () => {
         const next = await api<RepositoryView>(`/api/repositories/${encodeURIComponent(id)}/sync`, { method: "POST" });
         await onReposChanged();
+        await loadRuntime();
         if (version === operationVersion.current) setSyncNotice(repositorySyncNotice(selected, next));
       });
     } finally {
@@ -352,28 +340,28 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
         <MetricStrip label="仓库版本数据" items={[
           { label: "源码版本", value: currentCommit ? currentCommit.slice(0, 12) : selected.checkout?.error ? "检查失败" : "尚未检查", title: currentCommit, valueClassName: "font-mono text-base text-ink" },
           { label: "服务", value: repoMcps.length },
-          { label: "当前源码已构建", value: currentBuildMcpIds.size },
-          { label: "当前版本运行中", value: currentDeploymentMcpIds.size },
+          { label: "当前源码已构建", value: runtimeSummary.currentBuilds },
+          { label: "当前版本运行中", value: runtimeSummary.currentDeployments },
         ]} />
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-          {outdatedDeploymentMcpIds.size > 0 && <span className="text-warning">{outdatedDeploymentMcpIds.size} 个待更新</span>}
-          {unknownDeploymentMcpIds.size > 0 && <span className="text-warning">{unknownDeploymentMcpIds.size} 个版本来源未知</span>}
+          {runtimeSummary.outdatedDeployments > 0 && <span className="text-warning">{runtimeSummary.outdatedDeployments} 个待更新</span>}
+          {runtimeSummary.unknownDeployments > 0 && <span className="text-warning">{runtimeSummary.unknownDeployments} 个版本来源未知</span>}
           <span className="sm:ml-auto">{selected.checkout?.syncedAt ? `同步于 ${new Date(selected.checkout.syncedAt).toLocaleString()}` : `跟踪 ${selected.spec.ref}`}</span>
         </div>
       </section>
-      <p className="mt-2 text-xs text-muted">概览基于最近 {BUILD_PAGE_SIZE} 条构建和 {DEPLOYMENT_PAGE_SIZE} 条部署记录；未出现在这些记录中的服务状态待确认。历史可在下方分页查看。</p>
+      <p className="mt-2 text-xs text-muted">{overview ? "概览由 Manager 汇总当前账号可访问的完整记录；历史可在下方分页查看。" : `概览基于最近 ${BUILD_PAGE_SIZE} 条构建和 ${DEPLOYMENT_PAGE_SIZE} 条部署记录；未出现在这些记录中的服务状态待确认。历史可在下方分页查看。`}</p>
       {syncNotice && <InlineNotice className="mt-3" tone={syncNotice.tone} onDismiss={dismissSyncNotice} autoDismissMs={syncNotice.tone === "success" ? 4_000 : undefined}>{syncNotice.text}</InlineNotice>}
 
       <PageTabGroup>
         <PageTabBar className="!my-4" label="仓库内容">
           <Tab className={primaryTabClass}><Boxes size={15} />服务<span className={primaryTabCountClass}>{repoMcps.length}</span></Tab>
-          <Tab className={primaryTabClass}><Hammer size={15} />构建<span className={primaryTabCountClass}>{repoBuilds.length}{!buildsComplete ? "+" : ""}</span></Tab>
-          <Tab className={primaryTabClass}><Rocket size={15} />部署<span className={primaryTabCountClass}>{repoDeployments.length}{!deploymentsComplete ? "+" : ""}</span></Tab>
+          <Tab className={primaryTabClass}><Hammer size={15} />构建<span className={primaryTabCountClass}>{overview?.buildCount ?? repoBuilds.length}{!buildsComplete ? "+" : ""}</span></Tab>
+          <Tab className={primaryTabClass}><Rocket size={15} />部署<span className={primaryTabCountClass}>{overview?.deploymentCount ?? repoDeployments.length}{!deploymentsComplete ? "+" : ""}</span></Tab>
           <Tab className={primaryTabClass}><Settings2 size={15} />仓库设置</Tab>
         </PageTabBar>
 
         <PageTabPanels>
-          <PageTabPanel><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} selectedMcpId={selectedMcp?.id} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} canManage={isAdmin} /></PageTabPanel>
+          <PageTabPanel><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} runtime={overview?.services} selectedMcpId={selectedMcp?.id} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} canManage={isAdmin} /></PageTabPanel>
           <PageTabPanel>
             <section><SectionHeading className="mb-3" eyebrow="镜像构建" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} readLog={readBuildLog} canManage={isAdmin} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></section>
           </PageTabPanel>

@@ -215,6 +215,8 @@ export type InfraStatus = {
 
 export type RepositoryCheckout = components["schemas"]["RepositoryCheckout"];
 export type RepositoryView = components["schemas"]["RepositoryView"];
+export type RepositoryRuntime = components["schemas"]["RepositoryRuntime"];
+export type RepositoryServiceRuntime = components["schemas"]["RepositoryServiceRuntime"];
 
 export type BuildPhase = components["schemas"]["BuildPhase"];
 export type BuildJob = components["schemas"]["BuildJob"];

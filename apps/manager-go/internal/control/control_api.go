@@ -119,6 +119,7 @@ func (api *ControlAPI) register() {
 	api.registerRoute(apiAdminOnWrite, "/api/repositories", api.apiRepositories)
 	api.registerRoute(apiAdminOnWrite, "/api/repositories/{id}", api.apiRepository)
 	api.registerRoute(apiAdminOnWrite, "/api/repositories/{id}/sync", api.apiRepositorySync)
+	api.registerRoute(apiSignedIn, "/api/repositories/{id}/runtime", api.apiRepositoryRuntime)
 	api.registerRoute(apiAdmin, "/api/repositories/{id}/ssh-key", api.apiRepositorySSHKey)
 
 	// Builds.

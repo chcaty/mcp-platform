@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { apiErrorMessage, type ApiClient } from "../../api";
+import { ApiError, apiErrorMessage, type ApiClient } from "../../api";
 import { createSelectionRequests } from "../../lib/selection-requests";
-import type { BuildJob, Deployment } from "../../model";
+import type { BuildJob, Deployment, RepositoryRuntime } from "../../model";
 
 export const BUILD_PAGE_SIZE = 50;
 export const DEPLOYMENT_PAGE_SIZE = 100;
@@ -10,6 +10,8 @@ export const DEPLOYMENT_PAGE_SIZE = 100;
 export function useRepositoryRuntime(api: ApiClient, repoId?: string) {
   const [builds, setBuilds] = useState<BuildJob[]>([]);
   const [deployments, setDeployments] = useState<Deployment[]>([]);
+  const [runtime, setRuntime] = useState<RepositoryRuntime>();
+  const overview = runtime?.repoId === repoId ? runtime : undefined;
   const [buildHistory, setBuildHistory] = useState<BuildJob[]>([]);
   const [deploymentHistory, setDeploymentHistory] = useState<Deployment[]>([]);
   const [buildPaging, setBuildPaging] = useState({ repoId, page: 0 });
@@ -36,16 +38,25 @@ export function useRepositoryRuntime(api: ApiClient, repoId?: string) {
     const promise = (async () => {
       try {
         const query = (limit: number, page: number) => `repoId=${encodeURIComponent(repoId)}&limit=${limit}&offset=${page * limit}`;
-        // Overview always uses the newest bounded window. Browsing an older
-        // history page must not replace the service's known current detail.
-        const newestBuilds = api<BuildJob[]>(`/api/builds?${query(BUILD_PAGE_SIZE, 0)}`, { signal: controller.signal });
-        const newestDeployments = api<Deployment[]>(`/api/deployments?${query(DEPLOYMENT_PAGE_SIZE, 0)}`, { signal: controller.signal });
-        const [jobs, instances, jobPage, instancePage] = await Promise.all([
-          newestBuilds, newestDeployments,
-          buildPage === 0 ? newestBuilds : api<BuildJob[]>(`/api/builds?${query(BUILD_PAGE_SIZE, buildPage)}`, { signal: controller.signal }),
-          deploymentPage === 0 ? newestDeployments : api<Deployment[]>(`/api/deployments?${query(DEPLOYMENT_PAGE_SIZE, deploymentPage)}`, { signal: controller.signal }),
+        const summary = api<RepositoryRuntime>(`/api/repositories/${encodeURIComponent(repoId)}/runtime`, { signal: controller.signal })
+          .catch((reason: unknown) => { if (reason instanceof ApiError && reason.status === 404 && reason.message !== "Unknown repository") return undefined; throw reason; });
+        const [nextOverview, jobPage, instancePage] = await Promise.all([
+          summary,
+          api<BuildJob[]>(`/api/builds?${query(BUILD_PAGE_SIZE, buildPage)}`, { signal: controller.signal }),
+          api<Deployment[]>(`/api/deployments?${query(DEPLOYMENT_PAGE_SIZE, deploymentPage)}`, { signal: controller.signal }),
+        ]);
+        // Legacy Managers lack the summary route. Keep a bounded compatibility
+        // window while their independent history pages are being browsed.
+        const [jobs, instances]: [BuildJob[], Deployment[]] = nextOverview ? [
+          [...new Map(nextOverview.services.flatMap((service) => [service.latestBuild, service.currentBuild, service.deployedBuild])
+            .filter((job): job is BuildJob => Boolean(job)).map((job) => [job.id, job])).values()],
+          nextOverview.services.flatMap((service) => service.deployment ? [service.deployment] : []),
+        ] : await Promise.all([
+          buildPage === 0 ? jobPage : api<BuildJob[]>(`/api/builds?${query(BUILD_PAGE_SIZE, 0)}`, { signal: controller.signal }),
+          deploymentPage === 0 ? instancePage : api<Deployment[]>(`/api/deployments?${query(DEPLOYMENT_PAGE_SIZE, 0)}`, { signal: controller.signal }),
         ]);
         if (!isCurrent()) return;
+        setRuntime(nextOverview);
         setBuilds(jobs);
         setDeployments(instances);
         setBuildHistory(jobPage);
@@ -63,7 +74,7 @@ export function useRepositoryRuntime(api: ApiClient, repoId?: string) {
     return promise;
   }, [api, repoId, buildPage, deploymentPage, runtimeKey]);
 
-  const hasActiveRuntime = builds.some((job) => ["queued", "building", "pushing"].includes(job.phase)) || deployments.some((item) => item.state === "starting");
+  const hasActiveRuntime = overview?.hasActiveJobs ?? (builds.some((job) => ["queued", "cloning", "building", "pushing"].includes(job.phase)) || deployments.some((item) => item.state === "starting"));
   const runtimePollMs = useRef(12_000);
   runtimePollMs.current = hasActiveRuntime ? 2_500 : 12_000;
 
@@ -84,13 +95,17 @@ export function useRepositoryRuntime(api: ApiClient, repoId?: string) {
     };
   }, [loadRuntime]);
 
-  const repoBuilds = useMemo(() => builds.filter((job) => job.repoId === repoId).slice(0, BUILD_PAGE_SIZE), [builds, repoId]);
+  const repoBuilds = useMemo(() => {
+    const scoped = builds.filter((job) => job.repoId === repoId);
+    return overview ? scoped : scoped.slice(0, BUILD_PAGE_SIZE);
+  }, [builds, repoId, overview]);
   const repoDeployments = useMemo(() => deployments.filter((item) => item.repoId === repoId), [deployments, repoId]);
   const visibleBuilds = buildHistory.filter((item) => item.repoId === repoId);
   const visibleDeployments = deploymentHistory.filter((item) => item.repoId === repoId);
-  const buildsComplete = runtimeRepo === repoId && !runtimeError && repoBuilds.length < BUILD_PAGE_SIZE;
-  const deploymentsComplete = runtimeRepo === repoId && !runtimeError && repoDeployments.length < DEPLOYMENT_PAGE_SIZE;
+  const buildsComplete = runtimeRepo === repoId && !runtimeError && (Boolean(overview) || repoBuilds.length < BUILD_PAGE_SIZE);
+  const deploymentsComplete = runtimeRepo === repoId && !runtimeError && (Boolean(overview) || repoDeployments.length < DEPLOYMENT_PAGE_SIZE);
   return {
+    overview,
     repoBuilds, repoDeployments, visibleBuilds, visibleDeployments,
     buildsComplete, deploymentsComplete, buildPage, deploymentPage,
     setBuildPage: (page: number) => setBuildPaging({ repoId, page }),

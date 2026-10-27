@@ -592,6 +592,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/repositories/{repositoryId}/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repositoryId: components["parameters"]["RepositoryId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Summarize complete authorized repository runtime history
+         * @description Service-level source comparison and image provenance are computed by Manager, independently of history pagination. Mutable image tags alone do not prove which source is running.
+         */
+        get: operations["getRepositoryRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/repositories/{repositoryId}/ssh-key": {
         parameters: {
             query?: never;
@@ -1463,6 +1485,31 @@ export interface components {
             error?: string;
             readonly actions?: components["schemas"]["PipelineActions"];
         };
+        RepositoryRuntime: {
+            repoId: string;
+            sourceCommit?: string;
+            buildCount: number;
+            deploymentCount: number;
+            hasActiveJobs: boolean;
+            services: components["schemas"]["RepositoryServiceRuntime"][];
+            summary: {
+                currentBuilds: number;
+                currentDeployments: number;
+                outdatedDeployments: number;
+                unknownDeployments: number;
+            };
+        };
+        RepositoryServiceRuntime: {
+            mcpId: string;
+            buildSourceState: components["schemas"]["SourceRevisionState"];
+            deploymentSourceState: components["schemas"]["SourceRevisionState"];
+            latestBuild?: components["schemas"]["BuildJob"];
+            currentBuild?: components["schemas"]["BuildJob"];
+            deployedBuild?: components["schemas"]["BuildJob"];
+            deployment?: components["schemas"]["Deployment"];
+        };
+        /** @enum {string} */
+        SourceRevisionState: "current" | "outdated" | "unknown";
         /** @enum {string} */
         DeploymentState: "starting" | "healthy" | "unhealthy" | "stopped" | "error";
         Deployment: {
@@ -2483,6 +2530,29 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["JsonObject"];
+        };
+    };
+    getRepositoryRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repositoryId: components["parameters"]["RepositoryId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current service runtime projection and authorized history totals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryRuntime"];
+                };
+            };
+            404: components["responses"]["Error"];
         };
     };
     getRepositorySshKey: {

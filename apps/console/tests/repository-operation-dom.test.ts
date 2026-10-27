@@ -13,7 +13,14 @@ import { LOG_BYTE_BUDGET, LOG_WINDOW_LINES, type LogSlice } from "../src/feature
 import { TaskDialog, type WatchTask } from "../src/features/repositories/task-dialog";
 
 const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
-vi.mock("../src/api", async (original) => ({ ...await original<typeof import("../src/api")>(), useApi: () => apiMock }));
+vi.mock("../src/api", async (original) => {
+  const actual = await original<typeof import("../src/api")>();
+  // These scenarios also cover rolling upgrades from Managers without the
+  // repository summary route. Modern summary behavior has its own DOM suite.
+  const legacyApi = (path: string, options?: RequestInit) => /\/repositories\/[^/]+\/runtime$/.test(path)
+    ? Promise.reject(new actual.ApiError("Unknown route", 404)) : apiMock(path, options);
+  return { ...actual, useApi: () => legacyApi };
+});
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
