@@ -21,7 +21,7 @@ func CheckDatabase(ctx context.Context, logger *slog.Logger) error {
 	}
 
 	db, err := database.Open(ctx, config.DatabaseURL, database.OpenOptions{
-		AuditRetentionDays: &config.AuditRetentionDays,
+		ReadOnly: true,
 	})
 	if err != nil {
 		return err

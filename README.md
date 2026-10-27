@@ -530,6 +530,8 @@ npm run go:check                   # 七个 module 的 gofmt / build / vet / tes
 npm run go:check:fast              # 同上，跳过 -race
 ```
 
+`(cd apps/manager-go && go run ./cmd/manager db-check)` 只检查已配置数据库，连接默认只读，不执行迁移、建表或写入默认配置；发现差异时返回非零退出码。正常启动 Manager 才会执行受单写者保护的 schema 初始化。
+
 CI 已配置临时 PostgreSQL。单独运行集成测试时，将 `MANAGER_TEST_POSTGRES_DSN` 指向临时测试库；它覆盖状态存储、会话锁竞争、正常释放和持锁连接被终止后的退出通知。未设置时这些数据库集成测试会明确跳过。
 
 ### 容器与 Compose

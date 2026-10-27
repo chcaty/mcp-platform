@@ -24,7 +24,7 @@ type DB struct {
 	schemaErr error
 }
 
-// OpenOptions configures the schema pass Open performs.
+// OpenOptions configures the pool and optional schema initialization.
 type OpenOptions struct {
 	// AuditRetentionDays bounds PostgreSQL audit history; nil uses the contract
 	// default, and an explicit 0 keeps every partition.
@@ -35,16 +35,27 @@ type OpenOptions struct {
 	// WriterContext is the independent ownership lifetime for Manager startup.
 	// Nil preserves unguarded access for standalone database diagnostics.
 	WriterContext context.Context
+	// ReadOnly skips migrations and seeds, and asks PostgreSQL to reject writes
+	// by default on every connection. Schema diagnostics use this mode.
+	ReadOnly bool
 }
 
-// Open creates a new database connection pool and brings the schema up to date.
+// Open creates a database pool and initializes its schema unless ReadOnly is set.
 func Open(ctx context.Context, connString string, options OpenOptions) (*DB, error) {
 	cfg, err := pgxpool.ParseConfig(connString)
 	if err != nil {
-		return nil, fmt.Errorf("parse connection string: %w", err)
+		return nil, errors.New("invalid PostgreSQL connection configuration")
 	}
+	return openPool(ctx, cfg, options)
+}
+
+func openPool(ctx context.Context, cfg *pgxpool.Config, options OpenOptions) (*DB, error) {
 	cfg.MaxConns = 10
 	cfg.ConnConfig.RuntimeParams["application_name"] = "mcp-platform-manager"
+	if options.ReadOnly {
+		cfg.ConnConfig.RuntimeParams["application_name"] = "mcp-platform-db-check"
+		cfg.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
+	}
 	restrictWriter(cfg, options.WriterContext)
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
@@ -58,6 +69,9 @@ func Open(ctx context.Context, connString string, options OpenOptions) (*DB, err
 	}
 
 	db := &DB{Pool: pool}
+	if options.ReadOnly {
+		return db, nil
+	}
 	migrationErr := runMigrations(ctx, pool)
 	db.schemaErr = errors.Join(migrationErr, db.ensureSchema(ctx, options))
 	if db.schemaErr != nil {
