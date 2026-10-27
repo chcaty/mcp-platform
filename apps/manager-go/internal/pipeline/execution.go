@@ -128,10 +128,10 @@ func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
 // fail records a pipeline failure and settles it.
 func (m *Manager) fail(ctx context.Context, id string, cause error) {
 	message := cause.Error()
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	changed := false
-	if _, err := m.mutate(ctx, id, func(current *contracts.Pipeline) (*contracts.Pipeline, error) {
+	if _, err := m.mutate(writeCtx, id, func(current *contracts.Pipeline) (*contracts.Pipeline, error) {
 		if current == nil || current.Phase == contracts.PipelineCanceling || pipelineTerminalPhases[current.Phase] {
 			return current, nil
 		}
@@ -145,7 +145,7 @@ func (m *Manager) fail(ctx context.Context, id string, cause error) {
 		return
 	}
 	if changed {
-		m.settle(ctx, id, nil)
+		m.settle(context.WithoutCancel(ctx), id, nil)
 	}
 }
 

@@ -52,18 +52,26 @@ func (m *Manager) Cancel(ctx context.Context, id string) (*contracts.BuildJob, e
 func (m *Manager) finishCancellation(ctx context.Context, id string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	changed := false
-	_, err := m.mutateJob(ctx, id, func(job *contracts.BuildJob) (*contracts.BuildJob, error) {
+	job, err := m.Job(ctx, id)
+	if err != nil {
+		slog.Error("build: cannot read cancellation outcome", "jobId", id, "error", err)
+		return
+	}
+	if job == nil || job.Phase != contracts.BuildCanceling {
+		return
+	}
+	// Readers stop tailing once canceled is visible. Flush the final line first,
+	// just as the success/failure paths do. A failed state write leaves canceling
+	// retryable while accurately recording that execution itself has stopped.
+	m.appendLog(id, "[build] canceled\n")
+	_, err = m.mutateJob(ctx, id, func(job *contracts.BuildJob) (*contracts.BuildJob, error) {
 		if job != nil && job.Phase == contracts.BuildCanceling {
 			job.Phase = contracts.BuildCanceled
 			job.FinishedAt = nowISO()
-			changed = true
 		}
 		return job, nil
 	})
 	if err != nil {
 		slog.Error("build: cannot complete cancellation", "jobId", id, "error", err)
-	} else if changed {
-		m.appendLog(id, "[build] canceled\n")
 	}
 }
