@@ -64,6 +64,9 @@ func (m *DeploymentManager) commitObservation(ctx context.Context, id string, ep
 		}
 		update(current)
 		changed = !reflect.DeepEqual(previous, *current)
+		if changed {
+			current.UpdatedAt = deploymentTimestamp()
+		}
 		return current, nil
 	})
 	return changed && err == nil, err
@@ -101,12 +104,13 @@ func (m *DeploymentManager) Reconcile(ctx context.Context) error {
 				}
 				current.InternalURL = observation.InternalURL
 				current.ContainerID = observation.ContainerID
-				current.Pods = observation.Pods
+				if !sameDeploymentPods(current.Pods, observation.Pods) {
+					current.Pods = observation.Pods
+				}
 				if observation.Status == StatusMissing || observation.Status == StatusError {
 					current.InternalURL, current.ContainerID, current.Pods = "", "", nil
 				}
 			}
-			current.UpdatedAt = deploymentTimestamp()
 		})
 		if err != nil {
 			return err
