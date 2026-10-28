@@ -31,6 +31,7 @@ func (p *Plane) RefreshCatalog(ctx context.Context) error {
 	candidates := make([]servicecatalog.Candidate, 0)
 	seen := map[string]bool{}
 	observations := map[string]catalogObservation{}
+	localFailures := map[string]bool{}
 
 	deployments := []contracts.Deployment{}
 	if p.options.Deployments != nil {
@@ -126,6 +127,7 @@ func (p *Plane) RefreshCatalog(ctx context.Context) error {
 			if err := p.options.LocalSources.ServiceError(id); err != nil {
 				observed = contracts.ObservedError
 				serviceError = err.Error()
+				localFailures[id] = true
 			}
 			candidates = append(candidates, servicecatalog.Candidate{
 				ID:          id,
@@ -216,9 +218,14 @@ func (p *Plane) RefreshCatalog(ctx context.Context) error {
 		if !ok {
 			continue
 		}
-		candidates[index].ObservedState = observation.ObservedState
-		if observation.Error != "" {
-			candidates[index].Error = observation.Error
+		// A retained child can still be connected while its desired local
+		// configuration is invalid. Preserve the actionable configuration error
+		// and keep the live capabilities independently.
+		if !localFailures[candidates[index].ID] {
+			candidates[index].ObservedState = observation.ObservedState
+			if observation.Error != "" {
+				candidates[index].Error = observation.Error
+			}
 		}
 		if observation.Capabilities != nil {
 			candidates[index].Capabilities = observation.Capabilities

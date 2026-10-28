@@ -2,6 +2,7 @@ package adminapi
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/mcp-platform/contracts"
 	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
@@ -62,6 +63,11 @@ func (api *API) apiServers(w http.ResponseWriter, r *http.Request) {
 					Conflicts:       apiNonNilStrings(entry.Conflicts),
 					LastSeenAt:      entry.LastSeenAt,
 					LastConnectedAt: entry.LastConnectedAt,
+				}
+				if entry.Error != "" && slices.Contains(view.Catalog.OriginTypes, "local") {
+					// Expose desired-configuration failures through the existing
+					// error field, while retaining the usable live connection.
+					view.Error = entry.Error
 				}
 			}
 		}

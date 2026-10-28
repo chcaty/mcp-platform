@@ -68,7 +68,9 @@ function ServiceRow({ item, selected, collapsed, onSelect }: {
   collapsed: boolean;
   onSelect: (id: string) => void;
 }) {
-  const status = item.live?.status ?? item.catalog?.observedState ?? "disabled";
+  const observed = item.catalog?.observedState;
+  const status = observed === "error" || observed === "degraded"
+    ? observed : item.live?.status ?? observed ?? "disabled";
   const origin = item.catalog?.origins[0]?.type;
   const conflict = Boolean(item.catalog?.conflicts.length);
 
