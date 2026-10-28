@@ -88,3 +88,9 @@ func (h *Host) ServiceError(serviceID string) error {
 	}
 	return h.supervisor.ReconcileError(serviceID)
 }
+
+func (h *Host) discoveryError() error {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.discoveryFailure
+}

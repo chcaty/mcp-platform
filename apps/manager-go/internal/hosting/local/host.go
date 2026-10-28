@@ -97,6 +97,8 @@ type Host struct {
 	// localErrors records failures this host detected before the supervisor was
 	// reached (an unresolvable environment secret, for instance).
 	localErrors map[string]error
+	// discoveryFailure includes invalid new sources whose ids are not yet known.
+	discoveryFailure error
 }
 
 type registration struct {

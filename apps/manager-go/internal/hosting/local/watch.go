@@ -57,7 +57,7 @@ func (h *Host) reconcileWatchedSources(ctx context.Context) error {
 	if _, err := h.Reconcile(ctx); err != nil {
 		return err
 	}
-	var failures []error
+	failures := []error{h.discoveryError()}
 	for id := range h.Sources() {
 		if err := h.ServiceError(id); err != nil {
 			failures = append(failures, fmt.Errorf("local service %s: %w", id, err))

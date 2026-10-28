@@ -8,7 +8,6 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/foundation/configvalue"
 	localprocess "github.com/mcp-platform/manager/internal/hosting/local/process"
-	"github.com/mcp-platform/manager/internal/platform/envoverrides"
 	mcpsource "github.com/mcp-platform/manager/internal/source"
 )
 
@@ -34,51 +33,12 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 	}
 	defer h.reconcileGate.Release(1)
 
-	discovered, err := mcpsource.DiscoverLocalContext(ctx, h.directory)
+	plan, err := h.discover(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("discovering local sources: %w", err)
 	}
-
-	// The Console's per-service environment overrides are part of the desired
-	// spec, so a change to them takes effect on the next reconcile.
-	desired := make([]localprocess.Source, 0, len(discovered))
-	sources := make(map[string]mcpsource.LocalService, len(discovered))
-	nextErrors := map[string]error{}
-	for _, source := range discovered {
-		spec := localprocess.Spec{
-			ServiceID:      source.ID,
-			Command:        source.Deployment.StartCommand,
-			Directory:      source.Deployment.Directory,
-			Env:            source.Deployment.Env,
-			EnvFile:        source.Deployment.EnvFile,
-			InheritEnv:     source.Deployment.InheritEnv,
-			Port:           source.Deployment.RequestedPort,
-			HealthPath:     source.HealthPath,
-			MCPPath:        source.MCPPath,
-			SourceRevision: source.SourceRevision,
-		}
-		if h.overrides != nil {
-			if overrides := h.overrides.Get(source.ID); overrides != nil && len(*overrides) > 0 {
-				source.EnvOverrides = *overrides
-				// Secret references are resolved here, at the last moment before
-				// the child is spawned. A failed preparation prevents replacement
-				// of the existing child, and is reported against that service.
-				resolved, err := envoverrides.Apply(spec.Env, *overrides)
-				if err != nil {
-					nextErrors[source.ID] = err
-					slog.Error("[source-discovery] environment overrides could not be applied",
-						"service", source.ID, "error", err)
-				} else {
-					spec.Env = resolved
-				}
-			}
-		}
-		sources[source.ID] = source
-		desired = append(desired, localprocess.Source{
-			ServiceID: source.ID, Spec: spec, Enabled: true,
-			PreparationError: nextErrors[source.ID],
-		})
-	}
+	desired := h.prepare(plan)
+	sources := plan.sources
 	// Preparing a source can install dependencies for minutes. Publish discovery
 	// before that work so the catalog can show the service as starting.
 	h.mu.Lock()
@@ -90,7 +50,8 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 		}
 	}
 	h.sources = sources
-	h.localErrors = nextErrors
+	h.localErrors = plan.errors
+	h.discoveryFailure = plan.retryError
 	h.mu.Unlock()
 	// Preparation can take minutes. Refresh the catalog now so a newly found
 	// service appears as starting before the supervisor reports it ready.
