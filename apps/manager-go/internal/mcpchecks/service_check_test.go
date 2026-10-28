@@ -4,14 +4,14 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/mcpclient"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 	"github.com/mcp-platform/mcptasks"
 )
 
 func TestServiceCheckDoesNotFailUnlistedAppResource(t *testing.T) {
-	report := ServiceCheckReport(gatewaystate.ServerSnapshot{
-		ID: "weather", Status: gatewaystate.ServerConnected,
+	report := ServiceCheckReport(mcpstate.ServerSnapshot{
+		ID: "weather", Status: mcpstate.ServerConnected,
 		Tools: []mcpclient.Tool{{Name: "weather", InputSchema: map[string]any{"type": "object"},
 			Meta: map[string]any{"ui": map[string]any{"resourceUri": "ui://weather/dashboard"}}}},
 	}, nil)
@@ -27,8 +27,8 @@ func TestServiceCheckDoesNotFailUnlistedAppResource(t *testing.T) {
 }
 
 func TestServiceCheckReportsMalformedTasksDeclaration(t *testing.T) {
-	report := ServiceCheckReport(gatewaystate.ServerSnapshot{
-		ID: "tasks", Status: gatewaystate.ServerConnected,
+	report := ServiceCheckReport(mcpstate.ServerSnapshot{
+		ID: "tasks", Status: mcpstate.ServerConnected,
 		Protocol: &contracts.McpProtocolDiagnostics{
 			NegotiatedVersion: mcptasks.SpecVersion, Era: "modern",
 			Capabilities: map[string]any{"extensions": map[string]any{mcptasks.ExtensionID: nil}},

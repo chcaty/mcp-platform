@@ -15,7 +15,7 @@ func TestPipelineBuildTimeoutStopsBeforeDeployment(t *testing.T) {
 	builds := newFakePipelineBuilds()
 	deployments := &fakePipelineDeployments{}
 	settled := make(chan pipelineSettledCall, 1)
-	manager := NewManager(Options{
+	manager := New(Options{
 		Store: newPipelineTestStore(t), Builds: builds, Deployments: deployments,
 		PollInterval: time.Millisecond,
 		OnSettled: func(_ context.Context, pipeline contracts.Pipeline, deployment *contracts.Deployment) error {
@@ -59,7 +59,7 @@ func TestPipelineRunsBuildThenDeploy(t *testing.T) {
 		result: contracts.Deployment{ID: "dep-1", State: contracts.DeploymentHealthy},
 	}
 	settled := make(chan pipelineSettledCall, 4)
-	manager := NewManager(Options{
+	manager := New(Options{
 		Store:        newPipelineTestStore(t),
 		Builds:       builds,
 		Deployments:  deployments,
@@ -191,7 +191,7 @@ func TestPipelineFailsWhenBuildFails(t *testing.T) {
 	builds := newFakePipelineBuilds()
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-1", State: contracts.DeploymentHealthy}}
 	settled := make(chan pipelineSettledCall, 4)
-	manager := NewManager(Options{
+	manager := New(Options{
 		Store:        newPipelineTestStore(t),
 		Builds:       builds,
 		Deployments:  deployments,
@@ -255,7 +255,7 @@ func TestPipelineFailsWhenDeploymentFails(t *testing.T) {
 	ctx := context.Background()
 	builds := newFakePipelineBuilds()
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-1", State: contracts.DeploymentError, Error: "port in use"}}
-	manager := NewManager(Options{
+	manager := New(Options{
 		Store:        newPipelineTestStore(t),
 		Builds:       builds,
 		Deployments:  deployments,

@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 	"github.com/mcp-platform/manager/internal/platform"
 )
 
@@ -111,5 +111,5 @@ func (api *API) apiServerAuthenticationPut(w http.ResponseWriter, r *http.Reques
 		target = authentication.Type
 	}
 	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "server.authentication.update", ServerID: id, Target: target})
-	apiWriteJSON(w, http.StatusOK, gatewaystate.SafeSnapshot(*snapshot))
+	apiWriteJSON(w, http.StatusOK, mcpstate.RedactSnapshot(*snapshot))
 }

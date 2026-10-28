@@ -9,9 +9,9 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 )
 
 func TestRepositoryEventsRevalidateIdleSessions(t *testing.T) {
@@ -65,8 +65,8 @@ func TestRepositoryEventsRejectBeforeOpeningStream(t *testing.T) {
 		}
 	}
 	f.fixture.configure(func(options *control.Options) {
-		options.Builds = build.NewManager(build.ManagerOptions{Store: struct {
-			database.StateStore[build.BuildsDocument]
+		options.Builds = build.New(build.Options{Store: struct {
+			database.StateStore[build.Document]
 		}{f.builds}})
 	})
 	request := httptest.NewRequest(http.MethodGet, "/api/events/repositories?repoId=repo", nil)
@@ -83,7 +83,7 @@ func TestEventRouteDoesNotReserveRepositoryIDs(t *testing.T) {
 	if _, err := f.catalog.Load(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.catalog.Mutate(t.Context(), func(d *catalog.CatalogDocument) error {
+	if _, err := f.catalog.Mutate(t.Context(), func(d *sourcecatalog.Document) error {
 		d.Repositories["events"] = contracts.RepositorySpec{ID: "events", URL: "https://example.test/events.git", Ref: "main"}
 		return nil
 	}); err != nil {

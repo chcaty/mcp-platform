@@ -7,7 +7,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/deploy"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 )
 
 // DeploymentServerConfig is one gateway registration a deployment expands into.
@@ -68,11 +68,11 @@ func DeploymentServerConfigs(deployment *contracts.Deployment) []DeploymentServe
 // implements it.
 type RegistryLike interface {
 	// Reload (re)connects one route and refreshes its capabilities.
-	Reload(ctx context.Context, id string, config contracts.McpServerConfig) (*gatewaystate.ServerSnapshot, error)
+	Reload(ctx context.Context, id string, config contracts.McpServerConfig) (*mcpstate.ServerSnapshot, error)
 	// Remove forgets one route.
 	Remove(ctx context.Context, id string) error
 	// List returns every route snapshot, in unspecified order.
-	List() []gatewaystate.ServerSnapshot
+	List() []mcpstate.ServerSnapshot
 }
 
 // SweepDeploymentStaleEndpoints removes gateway registrations that point at this

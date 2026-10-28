@@ -1,13 +1,12 @@
 package mcpchecks
 
 import (
+	"slices"
 	"strconv"
 	"time"
 
-	"slices"
-
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 	"github.com/mcp-platform/mcpapps"
 	"github.com/mcp-platform/mcpprotocol"
 )
@@ -24,7 +23,7 @@ type ProbeResult struct {
 // ServiceCheckReport builds the Console's service check report.
 // Mirrors serviceCheckReport in the removed apps/manager/src/service-check.ts, including the
 // operator-facing Chinese labels and messages.
-func ServiceCheckReport(snapshot gatewaystate.ServerSnapshot, probe *ProbeResult) contracts.McpServiceCheckReport {
+func ServiceCheckReport(snapshot mcpstate.ServerSnapshot, probe *ProbeResult) contracts.McpServiceCheckReport {
 	checks := make([]contracts.McpServiceCheck, 0, 8)
 	add := func(id, label string, status contracts.McpCheckStatus, message string) {
 		checks = append(checks, contracts.McpServiceCheck{ID: id, Label: label, Status: status, Message: message})
@@ -35,7 +34,7 @@ func ServiceCheckReport(snapshot gatewaystate.ServerSnapshot, probe *ProbeResult
 		connectionMessage = "服务状态为 " + string(snapshot.Status) + "。"
 	}
 	connectionStatus := contracts.CheckFail
-	if snapshot.Status == gatewaystate.ServerConnected {
+	if snapshot.Status == mcpstate.ServerConnected {
 		connectionStatus = contracts.CheckPass
 		connectionMessage = "下游 MCP 已连接。"
 	}

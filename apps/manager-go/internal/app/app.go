@@ -15,22 +15,22 @@ import (
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/buildkitexec"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/gatewayregistry"
 	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
+	"github.com/mcp-platform/manager/internal/mcpregistry"
 	"github.com/mcp-platform/manager/internal/ownership"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	kuberuntime "github.com/mcp-platform/manager/internal/runtime/kubernetes"
 	"github.com/mcp-platform/manager/internal/runtimecontrol"
 	"github.com/mcp-platform/manager/internal/server"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
 	"github.com/mcp-platform/manager/internal/toolpublication"
 )
@@ -47,16 +47,16 @@ const shutdownTimeout = 30 * time.Second
 // the deployment manager are structural ports (declared in their consumer's
 // package), so a signature drift would otherwise only show up at run time.
 var (
-	_ deploy.CatalogLookup         = (*catalog.Service)(nil)
-	_ build.CatalogLookup          = (*catalog.Service)(nil)
-	_ pipeline.PipelineBuilds      = (*build.Manager)(nil)
+	_ deploy.CatalogLookup         = (*sourcecatalog.Service)(nil)
+	_ build.CatalogLookup          = (*sourcecatalog.Service)(nil)
+	_ pipeline.Builds              = (*build.Manager)(nil)
 	_ gatewaycontrol.SnapshotStore = (*bootstrap.FileSnapshotStore)(nil)
 	_ server.SnapshotSource        = (*gatewaycontrol.Publisher)(nil)
 	_ server.APIHandler            = (*adminapi.API)(nil)
 	_ server.LearnedResourceStore  = (*database.LearnedResourceStore)(nil)
 	_ build.Executor               = buildExecutorAdapter{}
 	_ runtimecontrol.BuildExecutor = runtimeControlBuildExecutor{}
-	_ pipeline.PipelineDeployments = pipelineDeploymentsAdapter{}
+	_ pipeline.Deployments         = pipelineDeploymentsAdapter{}
 )
 
 // Run composes the Manager and serves until ctx is canceled.
@@ -119,7 +119,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 
 	// Registry: the Manager observes capabilities through the Gateway and never
 	// dials a downstream MCP endpoint itself.
-	registry := gatewayregistry.NewRegistry(gatewayregistry.RegistryOptions{
+	registry := mcpregistry.New(mcpregistry.Options{
 		GatewayBaseURL: config.GatewayInternalURL,
 		BearerToken:    configvalue.FirstNonEmpty(config.ManagerGatewayToken, config.ControlToken),
 		ControlToken:   config.ControlToken,
@@ -203,11 +203,11 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		// only a mirror for ssh/git, so a repository's deploy key survives a lost
 		// or ephemeral data volume — the case where a Git host's pasted key would
 		// otherwise stop authenticating.
-		sshKeys := sshkeys.NewSSHKeyStore(sshkeys.SSHKeyStoreOptions{
+		sshKeys := sshkeys.New(sshkeys.Options{
 			Root: config.SSHKeyDirectory,
 			DB:   state.Database,
 		})
-		catalogService := catalog.New(catalog.Options{
+		catalogService := sourcecatalog.New(sourcecatalog.Options{
 			Root:     filepath.Join(config.DataDir, "checkouts"),
 			Declared: config.RepositoriesFile != "",
 			// The credential chain: the repository's own deploy key first, then
@@ -222,10 +222,10 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 				// Node.js implementation so both read the same rows.
 				{Table: "mcp_platform.catalog_repositories", MapKey: "Repositories"},
 				{Table: "mcp_platform.catalog_checkouts", MapKey: "Checkouts"},
-			}, catalog.NewCatalogDocument, catalog.NormalizeCatalogDocument),
+			}, sourcecatalog.DefaultDocument, sourcecatalog.NormalizeDocument),
 		})
 		if config.RepositoriesFile != "" {
-			file, err := catalog.ReadRepositoryFile(config.RepositoriesFile)
+			file, err := sourcecatalog.ReadRepositoryFile(config.RepositoriesFile)
 			if err != nil {
 				return err
 			}
@@ -261,20 +261,20 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 			// shows.
 			Address: config.BuildkitAddress,
 		})
-		builds := build.NewManager(build.ManagerOptions{
+		builds := build.New(build.Options{
 			Store: bootstrap.Store(backend, "builds.json",
 				[]database.PgStateTable{{Table: "mcp_platform.builds", MapKey: "Jobs"}},
-				build.CreateDefaultBuilds, build.NormalizeBuildsDocument),
+				build.DefaultDocument, build.NormalizeDocument),
 			Catalog:      catalogService,
 			LogDirectory: filepath.Join(config.DataDir, "build-logs"),
 			Builder:      config.ImageBuilder,
 			Executor:     buildExecutorAdapter{executor: executor, catalog: catalogService, logger: logger},
 			Concurrency:  config.BuildConcurrency,
 		})
-		pipelines := pipeline.NewManager(pipeline.Options{
+		pipelines := pipeline.New(pipeline.Options{
 			Store: bootstrap.Store(backend, "pipelines.json",
 				[]database.PgStateTable{{Table: "mcp_platform.pipelines", MapKey: "Pipelines"}},
-				pipeline.CreateDefaultPipelines, pipeline.NormalizePipelinesDocument),
+				pipeline.DefaultDocument, pipeline.NormalizeDocument),
 			Builds:      builds,
 			Deployments: pipelineDeploymentsAdapter{manager: deployments},
 			Concurrency: config.BuildConcurrency,

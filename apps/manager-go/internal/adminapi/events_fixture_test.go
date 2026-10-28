@@ -13,11 +13,11 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/pipeline"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 )
 
 type eventFixture struct {
@@ -26,43 +26,45 @@ type eventFixture struct {
 	accounts                   *accounts.Service
 	project                    *accounts.Account
 	adminCookie, projectCookie *http.Cookie
-	builds                     *database.DocStore[build.BuildsDocument]
+	builds                     *database.DocStore[build.Document]
 	deployments                *database.DocStore[deploy.Document]
-	pipelines                  *database.DocStore[pipeline.PipelinesDocument]
-	catalog                    *database.DocStore[catalog.CatalogDocument]
+	pipelines                  *database.DocStore[pipeline.Document]
+	catalog                    *database.DocStore[sourcecatalog.Document]
 }
 
 func newEventFixture(t *testing.T) *eventFixture {
 	t.Helper()
 	f := newAPIFixture(t, false)
 	x := &eventFixture{fixture: f}
-	x.builds = database.NewFileDocStore("", func() build.BuildsDocument {
-		return build.BuildsDocument{Jobs: map[string]contracts.BuildJob{"b": {ID: "b", RepoID: "repo", McpID: "visible", Phase: contracts.BuildDone}}}
+	x.builds = database.NewFileDocStore("", func() build.Document {
+		return build.Document{Jobs: map[string]contracts.BuildJob{"b": {ID: "b", RepoID: "repo", McpID: "visible", Phase: contracts.BuildDone}}}
 	}, nil)
 	x.deployments = database.NewFileDocStore("", func() deploy.Document {
 		return deploy.Document{Deployments: map[string]contracts.Deployment{"d": {ID: "d", RepoID: "repo", McpID: "visible", State: contracts.DeploymentHealthy}}}
 	}, nil)
-	x.pipelines = database.NewFileDocStore("", func() pipeline.PipelinesDocument {
-		return pipeline.PipelinesDocument{Pipelines: map[string]contracts.Pipeline{"p": {ID: "p", RepoID: "repo", McpID: "visible", Phase: contracts.PipelineDone}}}
+	x.pipelines = database.NewFileDocStore("", func() pipeline.Document {
+		return pipeline.Document{Pipelines: map[string]contracts.Pipeline{"p": {ID: "p", RepoID: "repo", McpID: "visible", Phase: contracts.PipelineDone}}}
 	}, nil)
-	x.catalog = database.NewFileDocStore("", func() catalog.CatalogDocument {
+	x.catalog = database.NewFileDocStore("", func() sourcecatalog.Document {
 		repo := contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git", Ref: "main", Enabled: true}
 		hidden := contracts.RepositorySpec{ID: "hidden", URL: "https://example.test/hidden.git", Ref: "main", Enabled: true}
-		return catalog.CatalogDocument{Repositories: map[string]contracts.RepositorySpec{"repo": repo, "hidden": hidden}, Checkouts: map[string]catalog.CatalogEntry{
+		return sourcecatalog.Document{Repositories: map[string]contracts.RepositorySpec{"repo": repo, "hidden": hidden}, Checkouts: map[string]sourcecatalog.Entry{
 			"repo":   {Spec: repo, Checkout: &contracts.RepositoryCheckout{Commit: "head"}, Mcps: map[string]contracts.CatalogMcp{"visible": {ID: "visible", RepoID: "repo"}, "private": {ID: "private", RepoID: "repo"}}},
 			"hidden": {Spec: hidden, Checkout: &contracts.RepositoryCheckout{Commit: "head"}, Mcps: map[string]contracts.CatalogMcp{"other": {ID: "other", RepoID: "hidden"}}},
 		}}
-	}, catalog.NormalizeCatalogDocument)
+	}, sourcecatalog.NormalizeDocument)
 	f.configure(func(options *control.Options) {
-		options.Builds = build.NewManager(build.ManagerOptions{Store: x.builds})
+		options.Builds = build.New(build.Options{Store: x.builds})
 	})
 	f.configure(func(options *control.Options) {
 		options.Deployments = deploy.New(deploy.Options{Store: x.deployments})
 	})
 	f.configure(func(options *control.Options) {
-		options.Pipelines = pipeline.NewManager(pipeline.Options{Store: x.pipelines})
+		options.Pipelines = pipeline.New(pipeline.Options{Store: x.pipelines})
 	})
-	f.configure(func(options *control.Options) { options.Catalog = catalog.New(catalog.Options{Store: x.catalog}) })
+	f.configure(func(options *control.Options) {
+		options.Catalog = sourcecatalog.New(sourcecatalog.Options{Store: x.catalog})
+	})
 	ctx := t.Context()
 	if _, err := x.builds.Load(ctx); err != nil {
 		t.Fatal(err)

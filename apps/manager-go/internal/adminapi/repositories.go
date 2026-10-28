@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/catalog"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
 )
 
@@ -124,7 +124,7 @@ func (api *API) apiRepository(w http.ResponseWriter, r *http.Request) {
 		spec.ID = id
 		view, err := service.Put(ctx, spec)
 		if err != nil {
-			if errors.Is(err, catalog.ErrDeclaredRepositories) {
+			if errors.Is(err, sourcecatalog.ErrDeclaredRepositories) {
 				apiError(w, http.StatusConflict, err.Error())
 				return
 			}
@@ -140,11 +140,11 @@ func (api *API) apiRepository(w http.ResponseWriter, r *http.Request) {
 
 	case http.MethodDelete:
 		if err := service.Remove(ctx, id); err != nil {
-			if errors.Is(err, catalog.ErrDeclaredRepositories) {
+			if errors.Is(err, sourcecatalog.ErrDeclaredRepositories) {
 				apiError(w, http.StatusConflict, err.Error())
 				return
 			}
-			var invalid *catalog.RepositorySpecError
+			var invalid *sourcecatalog.RepositorySpecError
 			if errors.As(err, &invalid) {
 				apiError(w, http.StatusBadRequest, err.Error())
 				return
@@ -220,7 +220,7 @@ func (api *API) apiRepositorySSHKey(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	repoID := r.PathValue("id")
-	if !catalog.RepositoryIDPattern.MatchString(repoID) {
+	if !sourcecatalog.RepositoryIDPattern.MatchString(repoID) {
 		apiError(w, http.StatusBadRequest, "Invalid repository id")
 		return
 	}

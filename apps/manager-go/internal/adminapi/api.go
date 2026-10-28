@@ -11,7 +11,7 @@ import (
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 )
 
 // Options configures the HTTP API surface.
@@ -167,5 +167,5 @@ func (api *API) register() {
 	api.registerRoute(apiScopedServer, "/api/playground/{server}/tools/{tool}/call", api.apiPlaygroundToolCall)
 	api.registerRoute(apiScopedServer, "/api/playground/{server}/resources/read", api.apiPlaygroundResourceRead)
 	api.registerRoute(apiScopedServer, "/api/playground/{server}/prompts/{prompt}/get", api.apiPlaygroundPromptGet)
-	api.registerRoute(apiSignedIn, "/api/platform/tools/"+gatewaystate.PlatformCurrentUserToolName+"/call", api.apiPlatformCurrentUserCall)
+	api.registerRoute(apiSignedIn, "/api/platform/tools/"+mcpstate.PlatformCurrentUserToolName+"/call", api.apiPlatformCurrentUserCall)
 }

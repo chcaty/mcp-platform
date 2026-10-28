@@ -12,7 +12,7 @@ func TestBuildDispatchRecoversQueuedRecordAfterTransientClaimFailure(t *testing.
 	ctx := context.Background()
 	store := &cancelFailStore{StateStore: newBuildStore(t), attempted: make(chan struct{}, 1)}
 	executor := &fakeExecutor{}
-	manager := NewManager(ManagerOptions{Store: store, Catalog: cancellationCatalog(), Executor: executor, LogDirectory: t.TempDir(), DispatchRetryInterval: time.Millisecond})
+	manager := New(Options{Store: store, Catalog: cancellationCatalog(), Executor: executor, LogDirectory: t.TempDir(), DispatchRetryInterval: time.Millisecond})
 	manager.PauseWork()
 	t.Cleanup(func() {
 		manager.StopWork()
@@ -43,7 +43,7 @@ func TestBuildDispatchRecoversQueuedRecordAfterTransientClaimFailure(t *testing.
 func TestBuildStopKeepsWaitingRecordForNextStartup(t *testing.T) {
 	ctx := context.Background()
 	store := newBuildStore(t)
-	manager := NewManager(ManagerOptions{Store: store, LogDirectory: t.TempDir()})
+	manager := New(Options{Store: store, LogDirectory: t.TempDir()})
 	manager.PauseWork()
 	job, err := manager.Trigger(ctx, "repo", "mcp", "")
 	if err != nil {
@@ -58,7 +58,7 @@ func TestBuildStopKeepsWaitingRecordForNextStartup(t *testing.T) {
 		t.Fatalf("shutdown discarded queued state: %+v", current)
 	}
 	executor := &fakeExecutor{}
-	restarted := NewManager(ManagerOptions{Store: store, Catalog: cancellationCatalog(), Executor: executor, LogDirectory: t.TempDir()})
+	restarted := New(Options{Store: store, Catalog: cancellationCatalog(), Executor: executor, LogDirectory: t.TempDir()})
 	t.Cleanup(func() { restarted.StopWork(); _ = restarted.WaitWork(ctx) })
 	if err := restarted.PrepareRecovery(ctx); err != nil {
 		t.Fatal(err)

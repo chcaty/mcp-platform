@@ -7,28 +7,28 @@ import (
 	"sort"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 )
 
 // --- Servers -------------------------------------------------------------
 
 // ListServers returns every registered route as a redacted snapshot, sorted by
 // id for a stable API response.
-func (p *Plane) ListServers() []gatewaystate.ServerSnapshot {
+func (p *Plane) ListServers() []mcpstate.ServerSnapshot {
 	if p.options.Registry == nil {
-		return []gatewaystate.ServerSnapshot{}
+		return []mcpstate.ServerSnapshot{}
 	}
 	snapshots := p.options.Registry.List()
 	sort.Slice(snapshots, func(i, j int) bool { return snapshots[i].ID < snapshots[j].ID })
-	out := make([]gatewaystate.ServerSnapshot, 0, len(snapshots))
+	out := make([]mcpstate.ServerSnapshot, 0, len(snapshots))
 	for _, snapshot := range snapshots {
-		out = append(out, gatewaystate.SafeSnapshot(snapshot))
+		out = append(out, mcpstate.RedactSnapshot(snapshot))
 	}
 	return out
 }
 
 // GetServer returns one redacted snapshot.
-func (p *Plane) GetServer(id string) (*gatewaystate.ServerSnapshot, bool) {
+func (p *Plane) GetServer(id string) (*mcpstate.ServerSnapshot, bool) {
 	if p.options.Registry == nil {
 		return nil, false
 	}
@@ -36,13 +36,13 @@ func (p *Plane) GetServer(id string) (*gatewaystate.ServerSnapshot, bool) {
 	if !ok {
 		return nil, false
 	}
-	safe := gatewaystate.SafeSnapshot(*snapshot)
+	safe := mcpstate.RedactSnapshot(*snapshot)
 	return &safe, true
 }
 
 // GetServerRaw returns one unredacted snapshot. It is used internally by the
 // publication resolver, which needs the real tool descriptors.
-func (p *Plane) GetServerRaw(id string) (*gatewaystate.ServerSnapshot, bool) {
+func (p *Plane) GetServerRaw(id string) (*mcpstate.ServerSnapshot, bool) {
 	if p.options.Registry == nil {
 		return nil, false
 	}

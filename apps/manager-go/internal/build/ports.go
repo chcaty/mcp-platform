@@ -8,7 +8,7 @@ import (
 
 // CatalogLookup is the slice of the repository catalog the build manager needs.
 //
-// It is declared here rather than imported from internal/catalog so the build
+// It is declared here rather than imported from internal/sourcecatalog so the build
 // manager stays testable and does not depend on the concrete catalog service.
 type CatalogLookup interface {
 	// Sync clones or fetches the given repositories (all of them when the slice

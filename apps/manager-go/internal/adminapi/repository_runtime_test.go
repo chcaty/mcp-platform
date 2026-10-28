@@ -12,10 +12,10 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
@@ -26,13 +26,13 @@ func repositoryRuntimeFixture(t *testing.T) *apiFixture {
 	spec.Enabled = true
 	mcp := contracts.CatalogMcp{ID: "svc-1", RepoID: "repo-1", Commit: "head", SourceRevision: "source"}
 	f.configure(func(options *control.Options) {
-		options.Catalog = catalog.New(catalog.Options{
+		options.Catalog = sourcecatalog.New(sourcecatalog.Options{
 			Root: filepath.Join(t.TempDir(), "repositories"),
-			Store: database.NewFileDocStore("", func() catalog.CatalogDocument {
-				return catalog.CatalogDocument{Repositories: map[string]contracts.RepositorySpec{"repo-1": spec}, Checkouts: map[string]catalog.CatalogEntry{
+			Store: database.NewFileDocStore("", func() sourcecatalog.Document {
+				return sourcecatalog.Document{Repositories: map[string]contracts.RepositorySpec{"repo-1": spec}, Checkouts: map[string]sourcecatalog.Entry{
 					"repo-1": {Spec: spec, Checkout: &contracts.RepositoryCheckout{Commit: "head"}, Mcps: map[string]contracts.CatalogMcp{"svc-1": mcp, "svc-2": {ID: "svc-2", RepoID: "repo-1"}}},
 				}}
-			}, catalog.NormalizeCatalogDocument),
+			}, sourcecatalog.NormalizeDocument),
 		})
 	})
 	digest := "sha256:" + strings.Repeat("a", 64)
@@ -42,7 +42,7 @@ func repositoryRuntimeFixture(t *testing.T) *apiFixture {
 		jobs[id] = contracts.BuildJob{ID: id, RepoID: "repo-1", McpID: "svc-2", Phase: contracts.BuildFailed, CreatedAt: "2026"}
 	}
 	f.configure(func(options *control.Options) {
-		options.Builds = build.NewManager(build.ManagerOptions{Store: database.NewFileDocStore("", func() build.BuildsDocument { return build.BuildsDocument{Jobs: jobs} }, nil)})
+		options.Builds = build.New(build.Options{Store: database.NewFileDocStore("", func() build.Document { return build.Document{Jobs: jobs} }, nil)})
 	})
 	f.configure(func(options *control.Options) {
 		options.Deployments = deploy.New(deploy.Options{Store: database.NewFileDocStore("", func() deploy.Document {

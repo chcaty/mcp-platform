@@ -8,12 +8,12 @@ import (
 	"sort"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/catalog"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 )
 
 // publishState keeps route publication, registry discovery and catalog
 // visibility in the same order for progressive and final reconciliation.
-func (h *Host) publishState(ctx context.Context, sources map[string]catalog.DiscoveredSource, configs map[string]contracts.McpServerConfig) error {
+func (h *Host) publishState(ctx context.Context, sources map[string]sourcecatalog.DiscoveredSource, configs map[string]contracts.McpServerConfig) error {
 	err := h.synchronizeRegistry(ctx, configs)
 	if refresh := h.catalogRefresh(); refresh != nil {
 		if refreshErr := refresh(); refreshErr != nil {

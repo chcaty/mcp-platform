@@ -3,7 +3,7 @@ package adminapi
 import (
 	"net/http"
 
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 	"github.com/mcp-platform/manager/internal/playground"
 )
 
@@ -69,7 +69,7 @@ func (api *API) apiPlaygroundResourceRead(w http.ResponseWriter, r *http.Request
 	ctx := r.Context()
 	serverID := r.PathValue("server")
 	entry, ok := registry.Get(serverID)
-	if !ok || entry.Status != gatewaystate.ServerConnected {
+	if !ok || entry.Status != mcpstate.ServerConnected {
 		apiError(w, http.StatusNotFound, "MCP server is not connected")
 		return
 	}
@@ -118,7 +118,7 @@ func (api *API) apiPlaygroundPromptGet(w http.ResponseWriter, r *http.Request) {
 	serverID := r.PathValue("server")
 	promptName := r.PathValue("prompt")
 	entry, ok := registry.Get(serverID)
-	if !ok || entry.Status != gatewaystate.ServerConnected {
+	if !ok || entry.Status != mcpstate.ServerConnected {
 		apiError(w, http.StatusNotFound, "MCP server is not connected")
 		return
 	}

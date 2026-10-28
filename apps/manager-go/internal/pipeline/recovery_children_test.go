@@ -16,7 +16,7 @@ func TestRecoveryClosesOwnedChildrenBeforeRequeueing(t *testing.T) {
 			if _, err := store.Load(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := store.Mutate(ctx, func(d *PipelinesDocument) error {
+			if _, err := store.Mutate(ctx, func(d *Document) error {
 				d.Pipelines["p"] = contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "mcp", BuildID: "child", Phase: phase}
 				return nil
 			}); err != nil {
@@ -24,7 +24,7 @@ func TestRecoveryClosesOwnedChildrenBeforeRequeueing(t *testing.T) {
 			}
 			builds := newFakePipelineBuilds()
 			builds.jobs["child"] = &contracts.BuildJob{ID: "child", RepoID: "repo", McpID: "mcp", Phase: contracts.BuildQueued}
-			manager := NewManager(Options{Store: store, Builds: builds})
+			manager := New(Options{Store: store, Builds: builds})
 			manager.PauseWork()
 			t.Cleanup(func() { manager.StopWork(); _ = manager.WaitWork(ctx) })
 			if err := manager.PrepareRecovery(ctx); err != nil {
@@ -44,7 +44,7 @@ func TestRecoveryRetainsCompletedArtifactAtBuildDeployBoundary(t *testing.T) {
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Mutate(ctx, func(d *PipelinesDocument) error {
+	if _, err := store.Mutate(ctx, func(d *Document) error {
 		d.Pipelines["p"] = contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "mcp", BuildID: "child", Ref: "commit", Phase: contracts.PipelineBuilding}
 		return nil
 	}); err != nil {
@@ -56,7 +56,7 @@ func TestRecoveryRetainsCompletedArtifactAtBuildDeployBoundary(t *testing.T) {
 		Tag: "built", Digest: "sha256:" + strings.Repeat("a", 64), ImageRepository: "registry.test/mcp",
 		Manifest: &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "commit", ImageRepository: "registry.test/mcp"},
 	}
-	manager := NewManager(Options{Store: store, Builds: builds, Deployments: &fakePipelineDeployments{result: contracts.Deployment{ID: "d", State: contracts.DeploymentHealthy}}})
+	manager := New(Options{Store: store, Builds: builds, Deployments: &fakePipelineDeployments{result: contracts.Deployment{ID: "d", State: contracts.DeploymentHealthy}}})
 	t.Cleanup(func() { manager.StopWork(); _ = manager.WaitWork(ctx) })
 	if err := manager.PrepareRecovery(ctx); err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestCancellationDoesNotTouchForeignChild(t *testing.T) {
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Mutate(ctx, func(d *PipelinesDocument) error {
+	if _, err := store.Mutate(ctx, func(d *Document) error {
 		d.Pipelines["p"] = contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "mcp", BuildID: "foreign", Phase: contracts.PipelineBuilding}
 		return nil
 	}); err != nil {
@@ -89,7 +89,7 @@ func TestCancellationDoesNotTouchForeignChild(t *testing.T) {
 	}
 	builds := newFakePipelineBuilds()
 	builds.jobs["foreign"] = &contracts.BuildJob{ID: "foreign", RepoID: "other", McpID: "other", Phase: contracts.BuildQueued}
-	manager := NewManager(Options{Store: store, Builds: builds})
+	manager := New(Options{Store: store, Builds: builds})
 	t.Cleanup(func() { manager.StopWork(); _ = manager.WaitWork(ctx) })
 	if _, err := manager.Cancel(ctx, "p"); err != nil {
 		t.Fatal(err)

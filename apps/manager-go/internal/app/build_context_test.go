@@ -13,8 +13,8 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/buildkitexec"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 )
 
 type committedSourceExecutor struct {
@@ -40,10 +40,10 @@ func (e *committedSourceExecutor) Build(_ context.Context, input buildkitexec.In
 	return buildkitexec.Result{Digest: "sha256:committed"}, nil
 }
 
-func buildSourceFixture(t *testing.T) (*catalog.Service, string, string) {
+func buildSourceFixture(t *testing.T) (*sourcecatalog.Service, string, string) {
 	t.Helper()
 	root := t.TempDir()
-	document := catalog.NewCatalogDocument()
+	document := sourcecatalog.DefaultDocument()
 	for _, id := range []string{"a-main", "b-release"} {
 		directory := filepath.Join(root, id)
 		if err := os.MkdirAll(filepath.Join(directory, "service", "context"), 0o755); err != nil {
@@ -60,11 +60,11 @@ func buildSourceFixture(t *testing.T) (*catalog.Service, string, string) {
 		commit := gitForBuildTest(t, "-C", directory, "rev-parse", "HEAD")
 		spec := contracts.RepositorySpec{ID: id, URL: "https://example.test/shared.git", Ref: id, Enabled: true}
 		document.Repositories[id] = spec
-		document.Checkouts[id] = catalog.CatalogEntry{Spec: spec, Checkout: &contracts.RepositoryCheckout{Commit: commit}}
+		document.Checkouts[id] = sourcecatalog.Entry{Spec: spec, Checkout: &contracts.RepositoryCheckout{Commit: commit}}
 	}
 	store := database.NewFileDocStore(filepath.Join(t.TempDir(), "catalog.json"),
-		func() catalog.CatalogDocument { return document }, catalog.NormalizeCatalogDocument)
-	service := catalog.New(catalog.Options{Root: root, Store: store})
+		func() sourcecatalog.Document { return document }, sourcecatalog.NormalizeDocument)
+	service := sourcecatalog.New(sourcecatalog.Options{Root: root, Store: store})
 	return service, root, document.Checkouts["b-release"].Checkout.Commit
 }
 

@@ -8,8 +8,8 @@ import (
 	"github.com/mcp-platform/manager/internal/work"
 )
 
-func pendingBuilds(store database.StateStore[BuildsDocument]) *work.Pending {
-	return work.Track(store, "Jobs", func(d BuildsDocument) map[string]contracts.BuildJob { return d.Jobs }, func(job contracts.BuildJob) (string, bool) {
+func pendingBuilds(store database.StateStore[Document]) *work.Pending {
+	return work.Track(store, "Jobs", func(d Document) map[string]contracts.BuildJob { return d.Jobs }, func(job contracts.BuildJob) (string, bool) {
 		switch job.Phase {
 		case contracts.BuildCanceling:
 			return "0:" + job.CreatedAt, true

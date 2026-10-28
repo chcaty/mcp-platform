@@ -8,18 +8,18 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 )
 
 // deploymentRegistryStub is an in-memory RegistryLike.
 type deploymentRegistryStub struct {
-	entries []gatewaystate.ServerSnapshot
+	entries []mcpstate.ServerSnapshot
 	removed []string
 	// failOn lists ids whose removal fails.
 	failOn map[string]bool
 }
 
-func (s *deploymentRegistryStub) Reload(_ context.Context, id string, config contracts.McpServerConfig) (*gatewaystate.ServerSnapshot, error) {
+func (s *deploymentRegistryStub) Reload(_ context.Context, id string, config contracts.McpServerConfig) (*mcpstate.ServerSnapshot, error) {
 	for index := range s.entries {
 		if s.entries[index].ID == id {
 			s.entries[index].Config = config
@@ -27,7 +27,7 @@ func (s *deploymentRegistryStub) Reload(_ context.Context, id string, config con
 			return &snapshot, nil
 		}
 	}
-	s.entries = append(s.entries, gatewaystate.ServerSnapshot{ID: id, Config: config})
+	s.entries = append(s.entries, mcpstate.ServerSnapshot{ID: id, Config: config})
 	snapshot := s.entries[len(s.entries)-1]
 	return &snapshot, nil
 }
@@ -37,7 +37,7 @@ func (s *deploymentRegistryStub) Remove(_ context.Context, id string) error {
 		return errors.New("remove failed")
 	}
 	s.removed = append(s.removed, id)
-	kept := make([]gatewaystate.ServerSnapshot, 0, len(s.entries))
+	kept := make([]mcpstate.ServerSnapshot, 0, len(s.entries))
 	for _, entry := range s.entries {
 		if entry.ID != id {
 			kept = append(kept, entry)
@@ -47,8 +47,8 @@ func (s *deploymentRegistryStub) Remove(_ context.Context, id string) error {
 	return nil
 }
 
-func (s *deploymentRegistryStub) List() []gatewaystate.ServerSnapshot {
-	return append([]gatewaystate.ServerSnapshot(nil), s.entries...)
+func (s *deploymentRegistryStub) List() []mcpstate.ServerSnapshot {
+	return append([]mcpstate.ServerSnapshot(nil), s.entries...)
 }
 
 func TestDeploymentServerConfigsSingleEndpoint(t *testing.T) {
@@ -113,7 +113,7 @@ func TestDeploymentServerConfigsMultiEndpoint(t *testing.T) {
 }
 
 func TestSweepDeploymentStaleEndpoints(t *testing.T) {
-	registry := &deploymentRegistryStub{entries: []gatewaystate.ServerSnapshot{
+	registry := &deploymentRegistryStub{entries: []mcpstate.ServerSnapshot{
 		{ID: "mcp-a-old", Config: contracts.McpServerConfig{Transport: "http", URL: "http://10.0.0.2:8001/mcp-old"}},
 		{ID: "mcp-a", Config: contracts.McpServerConfig{Transport: "http", URL: "http://10.0.0.2:8001/mcp"}},
 		{ID: "mcp-b", Config: contracts.McpServerConfig{Transport: "http", URL: "http://10.0.0.9:8001/mcp"}},
@@ -142,7 +142,7 @@ func TestSweepDeploymentStaleEndpoints(t *testing.T) {
 
 func TestSweepDeploymentStaleEndpointsIgnoresRemovalFailure(t *testing.T) {
 	registry := &deploymentRegistryStub{
-		entries: []gatewaystate.ServerSnapshot{
+		entries: []mcpstate.ServerSnapshot{
 			{ID: "mcp-a-old", Config: contracts.McpServerConfig{Transport: "http", URL: "http://10.0.0.2:8001/mcp-old"}},
 		},
 		failOn: map[string]bool{"mcp-a-old": true},
@@ -160,7 +160,7 @@ func TestSweepDeploymentStaleEndpointsIgnoresRemovalFailure(t *testing.T) {
 }
 
 func TestSweepDeploymentStaleEndpointsWithoutInternalURL(t *testing.T) {
-	registry := &deploymentRegistryStub{entries: []gatewaystate.ServerSnapshot{
+	registry := &deploymentRegistryStub{entries: []mcpstate.ServerSnapshot{
 		{ID: "mcp-a", Config: contracts.McpServerConfig{Transport: "http", URL: "http://10.0.0.2:8001/mcp"}},
 	}}
 	SweepDeploymentStaleEndpoints(context.Background(), registry, &contracts.Deployment{ID: "mcp-a"}, nil)

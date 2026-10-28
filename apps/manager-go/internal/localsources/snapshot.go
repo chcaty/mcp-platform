@@ -5,12 +5,12 @@ import (
 	"slices"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/catalog"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 )
 
 // Sources returns the last discovered set, keyed by service id.
-func (h *Host) Sources() map[string]catalog.DiscoveredSource {
+func (h *Host) Sources() map[string]sourcecatalog.DiscoveredSource {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return cloneSourceMap(h.sources)
@@ -23,15 +23,15 @@ func (h *Host) Configs() map[string]contracts.McpServerConfig {
 	return cloneConfigMap(h.configs)
 }
 
-func cloneSourceMap(sources map[string]catalog.DiscoveredSource) map[string]catalog.DiscoveredSource {
-	cloned := make(map[string]catalog.DiscoveredSource, len(sources))
+func cloneSourceMap(sources map[string]sourcecatalog.DiscoveredSource) map[string]sourcecatalog.DiscoveredSource {
+	cloned := make(map[string]sourcecatalog.DiscoveredSource, len(sources))
 	for id, source := range sources {
 		cloned[id] = cloneDiscoveredSource(source)
 	}
 	return cloned
 }
 
-func cloneDiscoveredSource(source catalog.DiscoveredSource) catalog.DiscoveredSource {
+func cloneDiscoveredSource(source sourcecatalog.DiscoveredSource) sourcecatalog.DiscoveredSource {
 	cloned := source
 	cloned.Deployment.StartCommand = slices.Clone(source.Deployment.StartCommand)
 	cloned.Deployment.Env = maps.Clone(source.Deployment.Env)
@@ -43,7 +43,7 @@ func cloneDiscoveredSource(source catalog.DiscoveredSource) catalog.DiscoveredSo
 func cloneConfigMap(configs map[string]contracts.McpServerConfig) map[string]contracts.McpServerConfig {
 	cloned := make(map[string]contracts.McpServerConfig, len(configs))
 	for id, config := range configs {
-		cloned[id] = gatewaystate.CloneConfig(config)
+		cloned[id] = mcpstate.CloneConfig(config)
 	}
 	return cloned
 }

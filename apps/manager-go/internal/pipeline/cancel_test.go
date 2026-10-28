@@ -43,7 +43,7 @@ func TestPipelineCancelWaitsForOwnedBuildAndPreventsDeployment(t *testing.T) {
 	builds := &cancelPipelineBuilds{fakePipelineBuilds: newFakePipelineBuilds(), canceled: make(chan string, 2)}
 	deployments := &fakePipelineDeployments{}
 	var published atomic.Int32
-	manager := NewManager(Options{Store: newPipelineTestStore(t), Builds: builds, Deployments: deployments, PollInterval: time.Millisecond,
+	manager := New(Options{Store: newPipelineTestStore(t), Builds: builds, Deployments: deployments, PollInterval: time.Millisecond,
 		OnSettled: func(context.Context, contracts.Pipeline, *contracts.Deployment) error { published.Add(1); return nil },
 	})
 	p, err := manager.Trigger(ctx, TriggerOptions{RepoID: "repo", McpID: "mcp", Ref: "reviewed", PipIndexPreset: "official"})
@@ -103,7 +103,7 @@ func TestPipelineCancelBoundaryAndRecovery(t *testing.T) {
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Mutate(ctx, func(d *PipelinesDocument) error {
+	if _, err := store.Mutate(ctx, func(d *Document) error {
 		for _, phase := range []contracts.PipelinePhase{contracts.PipelineQueued, contracts.PipelineDeploying, contracts.PipelineDone, contracts.PipelineFailed, contracts.PipelineCanceling, contracts.PipelineCanceled} {
 			d.Pipelines[string(phase)] = contracts.Pipeline{ID: string(phase), RepoID: "repo", McpID: "mcp", Phase: phase}
 		}
@@ -111,7 +111,7 @@ func TestPipelineCancelBoundaryAndRecovery(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	manager := NewManager(Options{Store: store})
+	manager := New(Options{Store: store})
 	for _, phase := range []contracts.PipelinePhase{contracts.PipelineDeploying, contracts.PipelineDone, contracts.PipelineFailed} {
 		before, _ := manager.Get(ctx, string(phase))
 		if _, err := manager.Cancel(ctx, before.ID); !errors.Is(err, lifecycle.ErrNotCancelable) {
@@ -142,13 +142,13 @@ func TestPipelineCancelCanRetryChildCleanupFailure(t *testing.T) {
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Mutate(ctx, func(d *PipelinesDocument) error {
+	if _, err := store.Mutate(ctx, func(d *Document) error {
 		d.Pipelines["p"] = contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "mcp", BuildID: "child", Phase: contracts.PipelineCanceling}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	manager := NewManager(Options{Store: store, Builds: builds, PollInterval: time.Millisecond})
+	manager := New(Options{Store: store, Builds: builds, PollInterval: time.Millisecond})
 	builds.jobs["child"] = &contracts.BuildJob{ID: "child", RepoID: "repo", McpID: "mcp", Phase: contracts.BuildBuilding}
 	if _, err := manager.Cancel(ctx, "p"); err != nil {
 		t.Fatal(err)

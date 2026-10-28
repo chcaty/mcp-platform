@@ -137,7 +137,7 @@ func TestPipelineRetryRevalidatesTargetAndHistoricalSecrets(t *testing.T) {
 			if foreign {
 				mcp = "demo"
 			}
-			_, err := f.pipelineStore.Mutate(context.Background(), func(doc *pipeline.PipelinesDocument) error {
+			_, err := f.pipelineStore.Mutate(context.Background(), func(doc *pipeline.Document) error {
 				p := doc.Pipelines["pipe-1"]
 				p.McpID = mcp
 				p.DeployID = "dep-1"

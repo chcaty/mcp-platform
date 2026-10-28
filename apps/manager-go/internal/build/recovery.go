@@ -7,24 +7,24 @@ import (
 	"github.com/mcp-platform/manager/internal/database"
 )
 
-// BuildsDocument is the persisted build state.
-type BuildsDocument struct {
+// Document is the persisted build state.
+type Document struct {
 	Version int                           `json:"version"`
 	Jobs    map[string]contracts.BuildJob `json:"jobs"`
 }
 
-// CreateDefaultBuilds returns the empty build document.
-func CreateDefaultBuilds() BuildsDocument {
-	return BuildsDocument{Version: 1, Jobs: map[string]contracts.BuildJob{}}
+// DefaultDocument returns the empty build document.
+func DefaultDocument() Document {
+	return Document{Version: 1, Jobs: map[string]contracts.BuildJob{}}
 }
 
-// NormalizeBuildsDocument repairs a partially persisted build document.
-func NormalizeBuildsDocument(value BuildsDocument) BuildsDocument {
+// NormalizeDocument repairs a partially persisted build document.
+func NormalizeDocument(value Document) Document {
 	jobs := value.Jobs
 	if jobs == nil {
 		jobs = map[string]contracts.BuildJob{}
 	}
-	return BuildsDocument{Version: 1, Jobs: jobs}
+	return Document{Version: 1, Jobs: jobs}
 }
 
 // BuildInterruptedMessage is recorded on a job whose build was in flight when
@@ -60,7 +60,7 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 		return err
 	}
 	var interrupted []string
-	if _, err := m.store.Mutate(ctx, func(document *BuildsDocument) error {
+	if _, err := m.store.Mutate(ctx, func(document *Document) error {
 		now := nowISO()
 		for id, job := range document.Jobs {
 			if terminalBuildPhases[job.Phase] {

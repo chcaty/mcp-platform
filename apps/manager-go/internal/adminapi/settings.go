@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts/secretref"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/gatewaynodes"
 	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
 )
 
@@ -140,7 +140,7 @@ func (api *API) apiSettingsSSHPublicKey(w http.ResponseWriter, r *http.Request) 
 			apiError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		publicKey, err := sshkeys.SSHPublicKeyLine(privateKey)
+		publicKey, err := sshkeys.PublicKeyLine(privateKey)
 		if err != nil {
 			apiError(w, http.StatusBadRequest, err.Error())
 			return
@@ -150,13 +150,13 @@ func (api *API) apiSettingsSSHPublicKey(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if reference := catalog.PlatformSecretRef(); reference != "" {
+	if reference := sourcecatalog.PlatformSecretRef(); reference != "" {
 		privateKey, err := secretref.Read(reference)
 		if err != nil {
 			apiError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		publicKey, err := sshkeys.SSHPublicKeyLine(privateKey)
+		publicKey, err := sshkeys.PublicKeyLine(privateKey)
 		if err != nil {
 			apiError(w, http.StatusBadRequest, err.Error())
 			return

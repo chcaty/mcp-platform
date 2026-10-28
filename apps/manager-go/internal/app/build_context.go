@@ -10,8 +10,8 @@ import (
 
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/catalog"
-	"github.com/mcp-platform/manager/internal/catalog/gitrepo"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	"github.com/mcp-platform/manager/internal/sourcecatalog/gitrepo"
 )
 
 var buildCommitPattern = regexp.MustCompile(`^[a-fA-F0-9]{7,64}$`)
@@ -19,7 +19,7 @@ var buildCommitPattern = regexp.MustCompile(`^[a-fA-F0-9]{7,64}$`)
 // prepareBuildContext pins a repository build to copied Git objects and the
 // requested commit. Catalog syncs can then change or remove their own checkout
 // without changing the image being built or its recorded provenance.
-func prepareBuildContext(ctx context.Context, service *catalog.Service, repositoryID, repositoryURL, commit, subdirectory, contextPath string) (string, func(), error) {
+func prepareBuildContext(ctx context.Context, service *sourcecatalog.Service, repositoryID, repositoryURL, commit, subdirectory, contextPath string) (string, func(), error) {
 	cleanup := func() {}
 	contextPath = strings.TrimSpace(contextPath)
 	if contextPath == "" {

@@ -94,7 +94,7 @@ func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
 	// The pipeline deploy request mirrors the TS deploy call, including the
 	// `resume: Boolean(initial.tag)` hint: a retry that already produced a tag
 	// must not repeat the pull and rollout the previous attempt completed.
-	deployment, err := m.deployments.Deploy(ctx, PipelineDeployOptions{
+	deployment, err := m.deployments.Deploy(ctx, DeploymentRequest{
 		RepoID:       initial.RepoID,
 		McpID:        initial.McpID,
 		Tag:          tag,
@@ -192,7 +192,7 @@ func (m *Manager) settle(ctx context.Context, id string, deployment *contracts.D
 	}
 	if err := hook(ctx, *pipeline, deployment); err != nil {
 		slog.Error("pipeline: the settled hook failed", "pipelineId", id, "error", err)
-		_, mutateErr := m.store.Mutate(ctx, func(document *PipelinesDocument) error {
+		_, mutateErr := m.store.Mutate(ctx, func(document *Document) error {
 			current, ok := document.Pipelines[id]
 			if !ok || (current.Phase != contracts.PipelineDone && current.Phase != contracts.PipelineFailed) {
 				return nil

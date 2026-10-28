@@ -13,7 +13,7 @@ func TestTimedOutPipelineWaitsForChildExitBeforeRetry(t *testing.T) {
 	builds := &cancelPipelineBuilds{fakePipelineBuilds: newFakePipelineBuilds(), canceled: make(chan string, 2)}
 	deployments := &fakePipelineDeployments{}
 	settled := make(chan contracts.Pipeline, 1)
-	manager := NewManager(Options{Store: newPipelineTestStore(t), Builds: builds, Deployments: deployments, PollInterval: time.Millisecond,
+	manager := New(Options{Store: newPipelineTestStore(t), Builds: builds, Deployments: deployments, PollInterval: time.Millisecond,
 		OnSettled: func(_ context.Context, p contracts.Pipeline, _ *contracts.Deployment) error { settled <- p; return nil },
 	})
 	manager.buildTimeout = time.Millisecond

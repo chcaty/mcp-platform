@@ -36,7 +36,7 @@ func (fakeDriver) ListPods(context.Context, string, contracts.McpRuntimeSpec) ([
 // PipelineDeployments port, exactly like the composition root does.
 type pipelineDeployments struct{ manager *deploy.Manager }
 
-func (a pipelineDeployments) Deploy(ctx context.Context, options pipeline.PipelineDeployOptions) (*contracts.Deployment, error) {
+func (a pipelineDeployments) Deploy(ctx context.Context, options pipeline.DeploymentRequest) (*contracts.Deployment, error) {
 	return a.manager.Deploy(ctx, deploy.Request{
 		RepoID:       options.RepoID,
 		McpID:        options.McpID,

@@ -5,8 +5,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/mcpclient"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 )
 
 // Credential is the credential used only for Playground calls.
@@ -62,10 +62,10 @@ func New(gateway Gateway) Service { return Service{gateway: gateway} }
 // capabilities. Every other tool requires the addressed route to be connected;
 // a route that is not connected yields "MCP server <id> is not connected".
 func (s Service) CallTool(ctx context.Context, request Request) (any, error) {
-	if request.ToolName == gatewaystate.PlatformCurrentUserToolName {
+	if request.ToolName == mcpstate.PlatformCurrentUserToolName {
 		return s.gateway.WithAggregateUserClient(ctx, request.SimulatedUser.Authorization, request.RequestID,
 			func(client *mcpclient.Client) (any, error) {
-				return client.CallToolWithMeta(ctx, gatewaystate.PlatformCurrentUserToolName, map[string]any{}, request.Meta)
+				return client.CallToolWithMeta(ctx, mcpstate.PlatformCurrentUserToolName, map[string]any{}, request.Meta)
 			})
 	}
 	if request.ToolName == "" {

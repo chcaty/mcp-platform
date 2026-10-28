@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 )
 
 func TestNativeCheckUnavailableWithoutGateway(t *testing.T) {
 	runner := NewConformanceRunner()
-	report := runner.Run(context.Background(), gatewaystate.ServerSnapshot{ID: "demo", Status: gatewaystate.ServerConnected}, nil)
+	report := runner.Run(context.Background(), mcpstate.ServerSnapshot{ID: "demo", Status: mcpstate.ServerConnected}, nil)
 	if report.Status != "unavailable" || report.Reason == "" {
 		t.Fatalf("report = %#v, want unavailable with reason", report)
 	}

@@ -16,7 +16,7 @@ import (
 func TestPipelinePrepareRecovery(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "pipelines.json")
-	document := CreateDefaultPipelines()
+	document := DefaultDocument()
 	document.Pipelines["building"] = contracts.Pipeline{ID: "building", RepoID: "repo", McpID: "mcp", Phase: contracts.PipelineBuilding, CreatedAt: "2025-01-01T00:00:00.000Z"}
 	document.Pipelines["deploying"] = contracts.Pipeline{ID: "deploying", RepoID: "repo", McpID: "mcp", Phase: contracts.PipelineDeploying, Tag: "tag-1", CreatedAt: "2025-01-01T00:00:00.000Z"}
 	document.Pipelines["done"] = contracts.Pipeline{ID: "done", RepoID: "repo", McpID: "mcp", Phase: contracts.PipelineDone, CreatedAt: "2025-01-01T00:00:00.000Z", FinishedAt: "2025-01-01T00:00:02.000Z"}
@@ -32,8 +32,8 @@ func TestPipelinePrepareRecovery(t *testing.T) {
 	builds := newFakePipelineBuilds()
 	builds.autoCompleteTag = "tag-2"
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-9", State: contracts.DeploymentHealthy}}
-	manager := NewManager(Options{
-		Store:        database.NewFileDocStore(path, CreateDefaultPipelines, NormalizePipelinesDocument),
+	manager := New(Options{
+		Store:        database.NewFileDocStore(path, DefaultDocument, NormalizeDocument),
 		Builds:       builds,
 		Deployments:  deployments,
 		PollInterval: 2 * time.Millisecond,
@@ -86,7 +86,7 @@ func TestPipelineRetryResumesFromRecordedTag(t *testing.T) {
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if _, err := store.Mutate(ctx, func(document *PipelinesDocument) error {
+	if _, err := store.Mutate(ctx, func(document *Document) error {
 		document.Pipelines["failed"] = contracts.Pipeline{
 			ID:          "failed",
 			RepoID:      "repo",
@@ -112,7 +112,7 @@ func TestPipelineRetryResumesFromRecordedTag(t *testing.T) {
 		Phase:    contracts.BuildDone,
 	}
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-2", State: contracts.DeploymentHealthy}}
-	manager := NewManager(Options{
+	manager := New(Options{
 		Store:        store,
 		Builds:       builds,
 		Deployments:  deployments,
@@ -178,14 +178,14 @@ func TestPipelineRetryResumesFromRecordedTag(t *testing.T) {
 }
 
 func TestNormalizePipelinesDocument(t *testing.T) {
-	normalized := NormalizePipelinesDocument(PipelinesDocument{})
+	normalized := NormalizeDocument(Document{})
 	if normalized.Version != 1 {
 		t.Fatalf("version = %d, want 1", normalized.Version)
 	}
 	if normalized.Pipelines == nil {
 		t.Fatal("pipelines map is nil, want an empty map")
 	}
-	normalized = NormalizePipelinesDocument(PipelinesDocument{Version: 4, Pipelines: map[string]contracts.Pipeline{"a": {ID: "a"}}})
+	normalized = NormalizeDocument(Document{Version: 4, Pipelines: map[string]contracts.Pipeline{"a": {ID: "a"}}})
 	if normalized.Version != 1 || len(normalized.Pipelines) != 1 {
 		t.Fatalf("normalized = %+v, want version 1 with the existing pipelines", normalized)
 	}

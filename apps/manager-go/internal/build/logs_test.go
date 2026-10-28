@@ -11,7 +11,7 @@ import (
 func TestReadLogSlice(t *testing.T) {
 	ctx := context.Background()
 	directory := t.TempDir()
-	manager := NewManager(ManagerOptions{
+	manager := New(Options{
 		Store:        newBuildStore(t),
 		Catalog:      newFakeCatalog(),
 		LogDirectory: directory,

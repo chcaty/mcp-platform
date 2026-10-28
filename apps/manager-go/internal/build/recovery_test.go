@@ -15,7 +15,7 @@ import (
 func TestPrepareRecovery(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "builds.json")
-	document := CreateDefaultBuilds()
+	document := DefaultDocument()
 	document.Jobs["building"] = contracts.BuildJob{ID: "building", RepoID: "repo", McpID: "mcp", Phase: contracts.BuildBuilding, CreatedAt: "2025-01-01T00:00:00.000Z", StartedAt: "2025-01-01T00:00:01.000Z"}
 	document.Jobs["done"] = contracts.BuildJob{ID: "done", RepoID: "repo", McpID: "mcp", Phase: contracts.BuildDone, CreatedAt: "2025-01-01T00:00:00.000Z", FinishedAt: "2025-01-01T00:00:02.000Z"}
 	document.Jobs["queued"] = contracts.BuildJob{ID: "queued", RepoID: "repo", McpID: "mcp", Phase: contracts.BuildQueued, CreatedAt: "2025-01-01T00:00:00.000Z"}
@@ -30,8 +30,8 @@ func TestPrepareRecovery(t *testing.T) {
 	catalog := newFakeCatalog()
 	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "abc123", ImageRepository: "registry.example.test/mcp"}
 	catalog.repositories["repo"] = &contracts.CatalogEntryView{Spec: contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git", Ref: "main"}}
-	manager := NewManager(ManagerOptions{
-		Store:        database.NewFileDocStore(path, CreateDefaultBuilds, NormalizeBuildsDocument),
+	manager := New(Options{
+		Store:        database.NewFileDocStore(path, DefaultDocument, NormalizeDocument),
 		Catalog:      catalog,
 		LogDirectory: filepath.Join(t.TempDir(), "logs"),
 		Executor:     &fakeExecutor{},
@@ -77,14 +77,14 @@ func TestPrepareRecovery(t *testing.T) {
 }
 
 func TestNormalizeBuildsDocument(t *testing.T) {
-	normalized := NormalizeBuildsDocument(BuildsDocument{})
+	normalized := NormalizeDocument(Document{})
 	if normalized.Version != 1 {
 		t.Fatalf("version = %d, want 1", normalized.Version)
 	}
 	if normalized.Jobs == nil {
 		t.Fatal("jobs map is nil, want an empty map")
 	}
-	normalized = NormalizeBuildsDocument(BuildsDocument{Version: 7, Jobs: map[string]contracts.BuildJob{"a": {ID: "a"}}})
+	normalized = NormalizeDocument(Document{Version: 7, Jobs: map[string]contracts.BuildJob{"a": {ID: "a"}}})
 	if normalized.Version != 1 || len(normalized.Jobs) != 1 {
 		t.Fatalf("normalized = %+v, want version 1 with the existing jobs", normalized)
 	}

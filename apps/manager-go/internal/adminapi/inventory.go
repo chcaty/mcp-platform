@@ -5,8 +5,8 @@ import (
 	"sort"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/mcpclient"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 )
 
 // apiExternalServerView is one entry of /api/external-servers.
@@ -79,7 +79,7 @@ func (api *API) apiPlatformCurrentUserCall(w http.ResponseWriter, r *http.Reques
 	ctx := r.Context()
 	result, err := registry.WithAggregateUserClient(ctx, apiSimulatedUserCredential(r).Authorization, apiRequestID(r),
 		func(client *mcpclient.Client) (any, error) {
-			return client.CallTool(ctx, gatewaystate.PlatformCurrentUserToolName, map[string]any{})
+			return client.CallTool(ctx, mcpstate.PlatformCurrentUserToolName, map[string]any{})
 		})
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())

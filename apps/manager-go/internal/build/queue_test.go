@@ -60,7 +60,7 @@ func TestBuildQueueRespectsConcurrencyAndDrains(t *testing.T) {
 	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{Commit: "abc123", ImageRepository: "registry.example.test/mcp"}
 	catalog.repositories["repo"] = &contracts.CatalogEntryView{Spec: contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git"}}
 	executor := &queueTestExecutor{started: make(chan struct{}, 4), release: make(chan struct{})}
-	manager := NewManager(ManagerOptions{
+	manager := New(Options{
 		Store: newBuildStore(t), Catalog: catalog, Executor: executor,
 		LogDirectory: t.TempDir(), Concurrency: 2,
 	})

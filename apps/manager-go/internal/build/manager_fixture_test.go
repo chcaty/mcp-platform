@@ -108,9 +108,9 @@ func (f *fakeExecutor) inputs() []ExecutionInput {
 }
 
 // newBuildStore creates a file-backed build document store in a temp dir.
-func newBuildStore(t *testing.T) database.StateStore[BuildsDocument] {
+func newBuildStore(t *testing.T) database.StateStore[Document] {
 	t.Helper()
-	return database.NewFileDocStore(filepath.Join(t.TempDir(), "builds.json"), CreateDefaultBuilds, NormalizeBuildsDocument)
+	return database.NewFileDocStore(filepath.Join(t.TempDir(), "builds.json"), DefaultDocument, NormalizeDocument)
 }
 
 // waitForBuildCondition polls until condition holds or the deadline passes.

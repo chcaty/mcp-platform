@@ -6,8 +6,8 @@ import (
 	"github.com/mcp-platform/manager/internal/database"
 )
 
-func trackBuildChanges(store database.StateStore[BuildsDocument]) *changes.Index {
-	return changes.Track(store, "Jobs", func(d BuildsDocument) map[string]contracts.BuildJob { return d.Jobs },
+func trackBuildChanges(store database.StateStore[Document]) *changes.Index {
+	return changes.Track(store, "Jobs", func(d Document) map[string]contracts.BuildJob { return d.Jobs },
 		func(_ string, job contracts.BuildJob) changes.Scope {
 			return changes.Scope{Repository: job.RepoID, MCP: job.McpID}
 		})

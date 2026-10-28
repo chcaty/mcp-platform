@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 	"github.com/mcp-platform/manager/internal/platform"
 )
 
@@ -13,7 +13,7 @@ import (
 // apiServerView is one `/api/servers` entry: the redacted snapshot plus the
 // Console-only projections.
 type apiServerView struct {
-	gatewaystate.ServerSnapshot
+	mcpstate.ServerSnapshot
 	Playground *contracts.ServerPlaygroundConfig `json:"playground,omitempty"`
 	Catalog    *apiServerCatalogView             `json:"catalog,omitempty"`
 }
@@ -140,7 +140,7 @@ func (api *API) apiServerPut(w http.ResponseWriter, r *http.Request) {
 		target = config.URL
 	}
 	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: action, ServerID: id, Target: target})
-	apiWriteJSON(w, http.StatusOK, gatewaystate.SafeSnapshot(*snapshot))
+	apiWriteJSON(w, http.StatusOK, mcpstate.RedactSnapshot(*snapshot))
 }
 
 // apiServerDelete removes one server: it purges the deployment behind it, drops
@@ -205,12 +205,12 @@ func (api *API) apiServerBaseConfig(id string) *contracts.McpServerConfig {
 }
 
 // apiRunningStatus reports whether a route is currently connected.
-func (api *API) apiRunningStatus(id string) (*gatewaystate.ServerSnapshot, bool) {
+func (api *API) apiRunningStatus(id string) (*mcpstate.ServerSnapshot, bool) {
 	snapshot, ok := api.plane.GetServerRaw(id)
 	if !ok {
 		return nil, false
 	}
-	return snapshot, snapshot.Status == gatewaystate.ServerConnected
+	return snapshot, snapshot.Status == mcpstate.ServerConnected
 }
 
 // apiOriginTypes lists the distinct origin types of one catalog entry.

@@ -15,7 +15,7 @@ func TestStopWaitsForTerminalPublicationWithoutCancelingItsContext(t *testing.T)
 	builds.autoCompleteTag = "built"
 	entered, release := make(chan struct{}), make(chan struct{})
 	contextError := make(chan error, 1)
-	manager := NewManager(Options{Store: newPipelineTestStore(t), Builds: builds,
+	manager := New(Options{Store: newPipelineTestStore(t), Builds: builds,
 		Deployments: &fakePipelineDeployments{result: contracts.Deployment{ID: "d", State: contracts.DeploymentHealthy}},
 		OnSettled: func(ctx context.Context, _ contracts.Pipeline, _ *contracts.Deployment) error {
 			close(entered)

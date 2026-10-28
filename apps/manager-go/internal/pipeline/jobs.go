@@ -33,7 +33,7 @@ func (m *Manager) List(ctx context.Context) ([]contracts.Pipeline, error) {
 
 // Get returns one pipeline, or nil when it is unknown.
 func (m *Manager) Get(ctx context.Context, id string) (*contracts.Pipeline, error) {
-	return database.ReadProjection(ctx, m.store, func(document PipelinesDocument) *contracts.Pipeline {
+	return database.ReadProjection(ctx, m.store, func(document Document) *contracts.Pipeline {
 		pipeline, ok := document.Pipelines[id]
 		if !ok {
 			return nil

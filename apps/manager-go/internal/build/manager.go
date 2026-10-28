@@ -2,7 +2,7 @@
 //
 // It resolves catalog metadata for one MCP, hands the actual image build to a
 // language-neutral Executor port (the BuildKit executor lives in
-// internal/runtime), tracks every job phase in a persisted document and
+// internal/buildkitexec), tracks every job phase in a persisted document and
 // streams each job's output into a per-job log file.
 //
 // Mirrors the removed apps/manager/src/build/manager.ts.
@@ -20,10 +20,10 @@ import (
 	"github.com/mcp-platform/manager/internal/work"
 )
 
-// ManagerOptions configures the build manager.
-type ManagerOptions struct {
+// Options configures the build manager.
+type Options struct {
 	// Store persists the build jobs.
-	Store database.StateStore[BuildsDocument]
+	Store database.StateStore[Document]
 	// Catalog resolves repository and MCP metadata.
 	Catalog CatalogLookup
 	// LogDirectory holds one `<jobID>.log` file per job.
@@ -53,7 +53,7 @@ type ManagerOptions struct {
 
 // Manager runs image builds and tracks their jobs.
 type Manager struct {
-	store            database.StateStore[BuildsDocument]
+	store            database.StateStore[Document]
 	changes          *changes.Index
 	catalog          CatalogLookup
 	logDirectory     string
@@ -73,8 +73,8 @@ type Manager struct {
 	logWarnings map[string]bool
 }
 
-// NewManager creates a build manager.
-func NewManager(options ManagerOptions) *Manager {
+// New creates a build manager.
+func New(options Options) *Manager {
 	builder := strings.TrimSpace(options.Builder)
 	if builder == "" {
 		builder = strings.TrimSpace(os.Getenv("IMAGE_BUILDER"))

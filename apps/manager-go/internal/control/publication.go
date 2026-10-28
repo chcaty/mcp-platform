@@ -8,7 +8,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
@@ -19,7 +19,7 @@ func (p *Plane) PublicationSource(id string) (*toolpublication.SourceSnapshot, b
 		return nil, false
 	}
 	return &toolpublication.SourceSnapshot{
-		ID: snapshot.ID, Connected: snapshot.Status == gatewaystate.ServerConnected, Tools: snapshot.Tools,
+		ID: snapshot.ID, Connected: snapshot.Status == mcpstate.ServerConnected, Tools: snapshot.Tools,
 	}, true
 }
 

@@ -14,11 +14,11 @@ import (
 	"github.com/mcp-platform/manager/internal/work"
 )
 
-// PipelineBuilds is the build-manager slice the pipeline needs.
+// Builds is the build-manager slice the pipeline needs.
 //
 // It is declared here rather than imported from internal/build so the pipeline
 // manager depends on behaviour, not on the concrete build manager.
-type PipelineBuilds interface {
+type Builds interface {
 	// TriggerWithID idempotently dispatches the child id persisted by the parent.
 	TriggerWithID(ctx context.Context, id, repoID, mcpID, ref, preset string) (*contracts.BuildJob, error)
 	// Job returns one build job, or nil when it is unknown.
@@ -27,16 +27,16 @@ type PipelineBuilds interface {
 	Cancel(ctx context.Context, id string) (*contracts.BuildJob, error)
 }
 
-// PipelineDeployments is the deployment-manager slice the pipeline needs.
-type PipelineDeployments interface {
+// Deployments is the deployment-manager slice the pipeline needs.
+type Deployments interface {
 	// Deploy builds and starts (or resumes) one MCP instance.
-	Deploy(ctx context.Context, options PipelineDeployOptions) (*contracts.Deployment, error)
+	Deploy(ctx context.Context, options DeploymentRequest) (*contracts.Deployment, error)
 	// Get returns one deployment, or nil when it is unknown.
 	Get(ctx context.Context, id string) (*contracts.Deployment, error)
 }
 
-// PipelineDeployOptions mirrors the deploy request the pipeline issues.
-type PipelineDeployOptions struct {
+// DeploymentRequest mirrors the deploy request the pipeline issues.
+type DeploymentRequest struct {
 	RepoID       string
 	McpID        string
 	Tag          string
@@ -63,11 +63,11 @@ const defaultBuildTimeout = 20 * time.Minute
 // Options configures the pipeline manager.
 type Options struct {
 	// Store persists the pipelines.
-	Store database.StateStore[PipelinesDocument]
+	Store database.StateStore[Document]
 	// Builds triggers and observes build jobs.
-	Builds PipelineBuilds
+	Builds Builds
 	// Deployments deploys the image the build produced.
-	Deployments PipelineDeployments
+	Deployments Deployments
 	// PollInterval is the build poll interval (default 800ms).
 	PollInterval time.Duration
 	// Concurrency is how many pipelines may build+deploy at the same time
@@ -90,10 +90,10 @@ type Options struct {
 // image tag and records the deployment. It executes in the background and
 // persists its state.
 type Manager struct {
-	store        database.StateStore[PipelinesDocument]
+	store        database.StateStore[Document]
 	changes      *changes.Index
-	builds       PipelineBuilds
-	deployments  PipelineDeployments
+	builds       Builds
+	deployments  Deployments
 	pollInterval time.Duration
 	buildTimeout time.Duration
 
@@ -131,8 +131,8 @@ type TriggerOptions struct {
 	VolumeSizes contracts.DeploymentVolumeSizes
 }
 
-// NewManager creates a pipeline manager.
-func NewManager(options Options) *Manager {
+// New creates a pipeline manager.
+func New(options Options) *Manager {
 	pollInterval := options.PollInterval
 	if pollInterval <= 0 {
 		pollInterval = defaultPipelinePollInterval

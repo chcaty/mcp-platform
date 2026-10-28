@@ -7,10 +7,10 @@ import (
 	"sync"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/localmcp"
+	"github.com/mcp-platform/manager/internal/mcpstate"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 )
 
 // Supervisor reconciles locally hosted MCP processes for a source host.
@@ -28,7 +28,7 @@ type Supervisor interface {
 // It is the narrow port the host needs, so its bookkeeping is testable without a
 // live Gateway connection: *Registry satisfies it in production.
 type Registry interface {
-	Reload(ctx context.Context, id string, config contracts.McpServerConfig) (*gatewaystate.ServerSnapshot, error)
+	Reload(ctx context.Context, id string, config contracts.McpServerConfig) (*mcpstate.ServerSnapshot, error)
 	Remove(ctx context.Context, id string) error
 }
 
@@ -53,7 +53,7 @@ type Options struct {
 	RefreshCatalog func() error
 	// OnSynced is called after the supervisor reconciles the desired configs,
 	// so a caller can expose them (the Console's runtime-config view).
-	OnSynced func(sources map[string]catalog.DiscoveredSource, configs map[string]contracts.McpServerConfig)
+	OnSynced func(sources map[string]sourcecatalog.DiscoveredSource, configs map[string]contracts.McpServerConfig)
 }
 
 // Host discovers local source MCPs, supervises them and publishes
@@ -72,13 +72,13 @@ type Host struct {
 	publishMu  sync.RWMutex
 	publish    func(ctx context.Context) error
 	refresh    func() error
-	onSynced   func(map[string]catalog.DiscoveredSource, map[string]contracts.McpServerConfig)
+	onSynced   func(map[string]sourcecatalog.DiscoveredSource, map[string]contracts.McpServerConfig)
 
 	mu sync.RWMutex
 	// sources is the last discovered set, and configs the last reconciled ones.
 	// The Console's runtime-config view reads them, and the next reconcile diffs
 	// against the previous ids to know which registrations to drop.
-	sources map[string]catalog.DiscoveredSource
+	sources map[string]sourcecatalog.DiscoveredSource
 	configs map[string]contracts.McpServerConfig
 	// registered tracks successful local registry writes, so failed removals
 	// remain eligible for retry after the desired configs have changed.
@@ -103,7 +103,7 @@ func New(options Options) *Host {
 		publish:     options.Publish,
 		refresh:     options.RefreshCatalog,
 		onSynced:    options.OnSynced,
-		sources:     map[string]catalog.DiscoveredSource{},
+		sources:     map[string]sourcecatalog.DiscoveredSource{},
 		configs:     map[string]contracts.McpServerConfig{},
 		registered:  map[string]contracts.McpServerConfig{},
 		localErrors: map[string]error{},

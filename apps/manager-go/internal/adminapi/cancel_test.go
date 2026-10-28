@@ -16,25 +16,25 @@ import (
 func TestTaskCancellationRoutesRespectScopeAndPhase(t *testing.T) {
 	f := newAPIFixture(t, false)
 	f.api.accounts = &accounts.Service{}
-	buildStore := database.NewFileDocStore("", func() build.BuildsDocument {
-		return build.BuildsDocument{Jobs: map[string]contracts.BuildJob{
+	buildStore := database.NewFileDocStore("", func() build.Document {
+		return build.Document{Jobs: map[string]contracts.BuildJob{
 			"queued":  {ID: "queued", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.BuildQueued},
 			"foreign": {ID: "foreign", RepoID: "repo-2", McpID: "foreign", Phase: contracts.BuildQueued},
 			"done":    {ID: "done", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.BuildDone},
 		}}
 	}, nil)
 	f.configure(func(options *control.Options) {
-		options.Builds = build.NewManager(build.ManagerOptions{Store: buildStore, LogDirectory: t.TempDir()})
+		options.Builds = build.New(build.Options{Store: buildStore, LogDirectory: t.TempDir()})
 	})
-	pipelineStore := database.NewFileDocStore("", func() pipeline.PipelinesDocument {
-		return pipeline.PipelinesDocument{Pipelines: map[string]contracts.Pipeline{
+	pipelineStore := database.NewFileDocStore("", func() pipeline.Document {
+		return pipeline.Document{Pipelines: map[string]contracts.Pipeline{
 			"queued":    {ID: "queued", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.PipelineQueued},
 			"foreign":   {ID: "foreign", RepoID: "repo-2", McpID: "foreign", Phase: contracts.PipelineQueued},
 			"deploying": {ID: "deploying", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.PipelineDeploying},
 		}}
 	}, nil)
 	f.configure(func(options *control.Options) {
-		options.Pipelines = pipeline.NewManager(pipeline.Options{Store: pipelineStore, Builds: f.options.Builds})
+		options.Pipelines = pipeline.New(pipeline.Options{Store: pipelineStore, Builds: f.options.Builds})
 	})
 	for _, test := range []struct {
 		path   string

@@ -6,17 +6,17 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/gatewayregistry"
 	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
+	"github.com/mcp-platform/manager/internal/mcpregistry"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
 	"github.com/mcp-platform/manager/internal/toolpublication"
 )
@@ -26,15 +26,15 @@ import (
 // left nil in a reduced deployment.
 type Options struct {
 	Config      *database.ConfigStore
-	Registry    *gatewayregistry.Registry
+	Registry    *mcpregistry.Registry
 	Deployments *deploy.Manager
 	Builds      *build.Manager
 	Pipelines   *pipeline.Manager
-	Catalog     *catalog.Service
+	Catalog     *sourcecatalog.Service
 	// LocalSources hosts locally discovered source MCPs. Nil means this Manager
 	// does not supervise local services (the git hosting mode).
 	LocalSources   *localsources.Host
-	SSHKeys        *sshkeys.SSHKeyStore
+	SSHKeys        *sshkeys.Store
 	Publications   *toolpublication.Store
 	ServiceCatalog *servicecatalog.Catalog
 	Conformance    *mcpchecks.ConformanceRunner
@@ -75,8 +75,8 @@ func New(options Options) *Plane {
 // Config returns the platform configuration store.
 func (p *Plane) Config() *database.ConfigStore { return p.options.Config }
 
-// Registry returns the gateway capability registry.
-func (p *Plane) Registry() *gatewayregistry.Registry { return p.options.Registry }
+// Registry returns the Manager-side MCP connection and capability registry.
+func (p *Plane) Registry() *mcpregistry.Registry { return p.options.Registry }
 
 // Deployments returns the deployment manager, or nil when the hosting mode has
 // no managed runtime.
@@ -92,10 +92,10 @@ func (p *Plane) Pipelines() *pipeline.Manager { return p.options.Pipelines }
 func (p *Plane) LocalSources() *localsources.Host { return p.options.LocalSources }
 
 // Catalog returns the repository catalog, or nil.
-func (p *Plane) Catalog() *catalog.Service { return p.options.Catalog }
+func (p *Plane) Catalog() *sourcecatalog.Service { return p.options.Catalog }
 
 // SSHKeys returns the deploy-key store, or nil.
-func (p *Plane) SSHKeys() *sshkeys.SSHKeyStore { return p.options.SSHKeys }
+func (p *Plane) SSHKeys() *sshkeys.Store { return p.options.SSHKeys }
 
 // Publications returns the tool-publication store, or nil.
 func (p *Plane) Publications() *toolpublication.Store {

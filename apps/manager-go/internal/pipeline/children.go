@@ -32,7 +32,7 @@ func completedArtifact(p contracts.Pipeline, job *contracts.BuildJob) bool {
 // work. Interrupted/failed/canceled parents cannot leave queued children running
 // independently. A completed child at the build→deploy boundary is retained.
 func (m *Manager) recoverChildren(ctx context.Context) (map[string]contracts.BuildJob, error) {
-	parents, err := database.ReadProjection(ctx, m.store, func(d PipelinesDocument) []contracts.Pipeline {
+	parents, err := database.ReadProjection(ctx, m.store, func(d Document) []contracts.Pipeline {
 		var parents []contracts.Pipeline
 		for _, p := range d.Pipelines {
 			if p.BuildID != "" && p.Tag == "" && (p.Phase == contracts.PipelineBuilding || p.Phase == contracts.PipelineFailed || p.Phase == contracts.PipelineCanceled || p.Phase == contracts.PipelineCanceling || p.Phase == contracts.PipelineFailing) {

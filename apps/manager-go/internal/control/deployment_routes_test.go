@@ -11,8 +11,8 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
-	"github.com/mcp-platform/manager/internal/gatewayregistry"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpregistry"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
@@ -97,7 +97,7 @@ func TestStartupRegistersDeployedServers(t *testing.T) {
 			Runtime: &contracts.McpRuntimeSpec{Port: 8001, McpPath: "/mcp"},
 		},
 	})
-	registry := gatewayregistry.NewRegistry(gatewayregistry.RegistryOptions{GatewayBaseURL: server.URL})
+	registry := mcpregistry.New(mcpregistry.Options{GatewayBaseURL: server.URL})
 	defer func() { _ = registry.CloseAll(ctx) }()
 	plane := New(Options{Registry: registry, Deployments: deployments})
 
@@ -107,7 +107,7 @@ func TestStartupRegistersDeployedServers(t *testing.T) {
 	if !ok {
 		t.Fatalf("a healthy deployment was not registered: %+v", registry.List())
 	}
-	if snapshot.Status != gatewaystate.ServerConnected {
+	if snapshot.Status != mcpstate.ServerConnected {
 		t.Fatalf("status = %v (%s), want connected", snapshot.Status, snapshot.Error)
 	}
 	if snapshot.Config.URL != "http://10.0.0.9:8000/mcp" {
@@ -123,7 +123,7 @@ func TestDeploymentSyncStoresGatewayVerification(t *testing.T) {
 	deployment := testfixture.Deployment()
 	manager := seededDeployments(t, ctx, map[string]contracts.Deployment{deployment.ID: deployment})
 	gateway := testfixture.NewGateway(t)
-	registry := gatewayregistry.NewRegistry(gatewayregistry.RegistryOptions{GatewayBaseURL: gateway.URL})
+	registry := mcpregistry.New(mcpregistry.Options{GatewayBaseURL: gateway.URL})
 	t.Cleanup(func() { _ = registry.CloseAll(ctx) })
 	plane := New(Options{Registry: registry, Deployments: manager})
 
@@ -172,7 +172,7 @@ func TestStartupReRegistrationKeepsConfiguredRoutes(t *testing.T) {
 	}))
 	defer server.Close()
 
-	registry := gatewayregistry.NewRegistry(gatewayregistry.RegistryOptions{GatewayBaseURL: server.URL})
+	registry := mcpregistry.New(mcpregistry.Options{GatewayBaseURL: server.URL})
 	defer func() { _ = registry.CloseAll(ctx) }()
 	if _, err := registry.Reload(ctx, "external-echo", contracts.McpServerConfig{
 		DisplayName: "external-echo", Transport: "http", URL: "http://echo.internal:3999/mcp", Enabled: true, Expose: true,

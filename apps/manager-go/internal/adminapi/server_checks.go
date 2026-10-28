@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/mcpclient"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 )
 
 // apiServerReload answers POST /api/servers/:id/reload.
@@ -37,7 +37,7 @@ func (api *API) apiServerReload(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	apiWriteJSON(w, http.StatusOK, gatewaystate.SafeSnapshot(*snapshot))
+	apiWriteJSON(w, http.StatusOK, mcpstate.RedactSnapshot(*snapshot))
 }
 
 // apiServerCheck answers GET and POST /api/servers/:id/check. POST probes the
@@ -53,7 +53,7 @@ func (api *API) apiServerCheck(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusNotFound, "Unknown MCP server")
 		return
 	}
-	if r.Method == http.MethodGet || entry.Status != gatewaystate.ServerConnected {
+	if r.Method == http.MethodGet || entry.Status != mcpstate.ServerConnected {
 		apiWriteJSON(w, http.StatusOK, mcpchecks.ServiceCheckReport(*entry, nil))
 		return
 	}

@@ -12,7 +12,7 @@ import (
 
 func TestStatusReportsBuilderAndMissingExecutor(t *testing.T) {
 	ctx := context.Background()
-	manager := NewManager(ManagerOptions{Executor: &fakeExecutor{}})
+	manager := New(Options{Executor: &fakeExecutor{}})
 	status, err := manager.Status(ctx)
 	if err != nil {
 		t.Fatalf("Status() error = %v", err)
@@ -24,7 +24,7 @@ func TestStatusReportsBuilderAndMissingExecutor(t *testing.T) {
 		t.Fatal("Status() must report the builder detail line")
 	}
 
-	if _, err := NewManager(ManagerOptions{}).Status(ctx); err == nil {
+	if _, err := New(Options{}).Status(ctx); err == nil {
 		t.Fatal("Status() without an executor should fail")
 	}
 }
@@ -35,14 +35,14 @@ func TestListReturnsNewestFirst(t *testing.T) {
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if _, err := store.Mutate(ctx, func(document *BuildsDocument) error {
+	if _, err := store.Mutate(ctx, func(document *Document) error {
 		document.Jobs["older"] = contracts.BuildJob{ID: "older", Phase: contracts.BuildDone, CreatedAt: "2025-01-01T00:00:00.000Z"}
 		document.Jobs["newer"] = contracts.BuildJob{ID: "newer", Phase: contracts.BuildDone, CreatedAt: "2025-02-01T00:00:00.000Z"}
 		return nil
 	}); err != nil {
 		t.Fatalf("Mutate() error = %v", err)
 	}
-	manager := NewManager(ManagerOptions{Store: store, Catalog: newFakeCatalog(), LogDirectory: t.TempDir()})
+	manager := New(Options{Store: store, Catalog: newFakeCatalog(), LogDirectory: t.TempDir()})
 	jobs, err := manager.List(ctx)
 	if err != nil {
 		t.Fatalf("List() error = %v", err)
@@ -80,7 +80,7 @@ func TestTriggerQueuesJobAndCompletesBuild(t *testing.T) {
 
 	executor := &fakeExecutor{result: ExecutionResult{Digest: "sha256:" + strings.Repeat("d", 64)}}
 	logDirectory := filepath.Join(t.TempDir(), "logs")
-	manager := NewManager(ManagerOptions{
+	manager := New(Options{
 		Store:        newBuildStore(t),
 		Catalog:      catalog,
 		LogDirectory: logDirectory,
@@ -175,7 +175,7 @@ func TestTriggerKeepsExplicitRef(t *testing.T) {
 	catalog := newFakeCatalog()
 	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "abc123", ImageRepository: "registry.example.test/mcp"}
 	catalog.repositories["repo"] = &contracts.CatalogEntryView{Spec: contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git", Ref: "main"}}
-	manager := NewManager(ManagerOptions{
+	manager := New(Options{
 		Store:        newBuildStore(t),
 		Catalog:      catalog,
 		LogDirectory: t.TempDir(),
@@ -203,7 +203,7 @@ func TestTriggerKeepsExplicitRef(t *testing.T) {
 
 func TestTriggerFailsWhenMcpIsUnknown(t *testing.T) {
 	ctx := context.Background()
-	manager := NewManager(ManagerOptions{
+	manager := New(Options{
 		Store:        newBuildStore(t),
 		Catalog:      newFakeCatalog(),
 		LogDirectory: t.TempDir(),

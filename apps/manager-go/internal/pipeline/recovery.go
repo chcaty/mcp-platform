@@ -7,24 +7,24 @@ import (
 	"github.com/mcp-platform/manager/internal/database"
 )
 
-// PipelinesDocument is the persisted pipeline state.
-type PipelinesDocument struct {
+// Document is the persisted pipeline state.
+type Document struct {
 	Version   int                           `json:"version"`
 	Pipelines map[string]contracts.Pipeline `json:"pipelines"`
 }
 
-// CreateDefaultPipelines returns the empty pipeline document.
-func CreateDefaultPipelines() PipelinesDocument {
-	return PipelinesDocument{Version: 1, Pipelines: map[string]contracts.Pipeline{}}
+// DefaultDocument returns the empty pipeline document.
+func DefaultDocument() Document {
+	return Document{Version: 1, Pipelines: map[string]contracts.Pipeline{}}
 }
 
-// NormalizePipelinesDocument repairs a partially persisted pipeline document.
-func NormalizePipelinesDocument(value PipelinesDocument) PipelinesDocument {
+// NormalizeDocument repairs a partially persisted pipeline document.
+func NormalizeDocument(value Document) Document {
 	pipelines := value.Pipelines
 	if pipelines == nil {
 		pipelines = map[string]contracts.Pipeline{}
 	}
-	return PipelinesDocument{Version: 1, Pipelines: pipelines}
+	return Document{Version: 1, Pipelines: pipelines}
 }
 
 // PipelineInterruptedMessage is recorded on a pipeline that was mid-flight when
@@ -59,7 +59,7 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if _, err := m.store.Mutate(ctx, func(document *PipelinesDocument) error {
+	if _, err := m.store.Mutate(ctx, func(document *Document) error {
 		now := pipelineNowISO()
 		for id, pipeline := range document.Pipelines {
 			if pipeline.Stage == "" {

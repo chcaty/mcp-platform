@@ -16,7 +16,7 @@ func TestPipelineCancelAfterDeploymentStartsPreservesExecution(t *testing.T) {
 	builds := newFakePipelineBuilds()
 	builds.autoCompleteTag = "built"
 	deployments := &fakePipelineDeployments{started: make(chan struct{}, 1), gate: make(chan struct{}), result: contracts.Deployment{ID: "d", State: contracts.DeploymentHealthy}}
-	manager := NewManager(Options{Store: newPipelineTestStore(t), Builds: builds, Deployments: deployments})
+	manager := New(Options{Store: newPipelineTestStore(t), Builds: builds, Deployments: deployments})
 	var release sync.Once
 	t.Cleanup(func() {
 		release.Do(func() { close(deployments.gate) })
@@ -58,7 +58,7 @@ func TestPipelineCancelDuringChildHandoffFindsCommittedChild(t *testing.T) {
 	ctx := context.Background()
 	builds := &delayedPipelineBuilds{fakePipelineBuilds: newFakePipelineBuilds(), entered: make(chan struct{}), release: make(chan struct{})}
 	deployments := &fakePipelineDeployments{}
-	manager := NewManager(Options{Store: newPipelineTestStore(t), Builds: builds, Deployments: deployments, PollInterval: time.Millisecond})
+	manager := New(Options{Store: newPipelineTestStore(t), Builds: builds, Deployments: deployments, PollInterval: time.Millisecond})
 	var release sync.Once
 	t.Cleanup(func() {
 		release.Do(func() { close(builds.release) })

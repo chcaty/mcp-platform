@@ -25,7 +25,7 @@ func TestSettingsSSHPublicKey(t *testing.T) {
 	}
 
 	// An explicit secretRef wins and is reported as unmanaged.
-	operatorKeys := sshkeys.NewSSHKeyStore(sshkeys.SSHKeyStoreOptions{Root: t.TempDir()})
+	operatorKeys := sshkeys.New(sshkeys.Options{Root: t.TempDir()})
 	keyPath, err := operatorKeys.EnsurePrivateKeyPath(context.Background())
 	if err != nil {
 		t.Fatalf("generate key: %v", err)

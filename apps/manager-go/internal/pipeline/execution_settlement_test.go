@@ -18,7 +18,7 @@ func TestSettleHookFailureIsRecordedOnThePipeline(t *testing.T) {
 	ctx := context.Background()
 	builds := newFakePipelineBuilds()
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-1", State: contracts.DeploymentHealthy}}
-	manager := NewManager(Options{
+	manager := New(Options{
 		Store:        newPipelineTestStore(t),
 		Builds:       builds,
 		Deployments:  deployments,

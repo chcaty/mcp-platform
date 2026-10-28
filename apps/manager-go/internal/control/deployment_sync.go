@@ -7,7 +7,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 )
 
 // SyncDeploymentServers keeps the registry in step with a deployment's endpoints.
@@ -47,7 +47,7 @@ func (p *Plane) SyncDeploymentServers(ctx context.Context, deployment *contracts
 			result.Tools = len(snapshot.Tools)
 			result.Resources = len(snapshot.Resources)
 			result.Prompts = len(snapshot.Prompts)
-			if snapshot.Status == gatewaystate.ServerConnected {
+			if snapshot.Status == mcpstate.ServerConnected {
 				result.Status = "passed"
 			} else {
 				result.Error = snapshot.Error

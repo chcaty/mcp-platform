@@ -7,22 +7,22 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/deploy"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 )
 
 func TestRepositoryEventsScopeAndResourceInvalidation(t *testing.T) {
 	f := newEventFixture(t)
 	stream := openEventReader(t, f.api, f.projectCookie, "repo", "")
 	first := stream.next(t, "ready")
-	if _, err := f.builds.Mutate(t.Context(), func(d *build.BuildsDocument) error {
+	if _, err := f.builds.Mutate(t.Context(), func(d *build.Document) error {
 		d.Jobs["hidden"] = contracts.BuildJob{ID: "hidden", RepoID: "repo", McpID: "private", Phase: contracts.BuildBuilding}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	stream.quiet(t)
-	if _, err := f.builds.Mutate(t.Context(), func(d *build.BuildsDocument) error {
+	if _, err := f.builds.Mutate(t.Context(), func(d *build.Document) error {
 		job := d.Jobs["b"]
 		job.Phase = contracts.BuildFailed
 		d.Jobs["b"] = job
@@ -45,7 +45,7 @@ func TestRepositoryEventsScopeAndResourceInvalidation(t *testing.T) {
 	if next := stream.next(t, "changed"); !reflect.DeepEqual(next.Resources, []string{"deployments", "runtime"}) {
 		t.Fatalf("%+v", next)
 	}
-	if _, err := f.builds.Mutate(t.Context(), func(*build.BuildsDocument) error { return nil }); err != nil {
+	if _, err := f.builds.Mutate(t.Context(), func(*build.Document) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
 	stream.quiet(t)
@@ -55,7 +55,7 @@ func TestRepositoryEventsFilterCatalogProjection(t *testing.T) {
 	f := newEventFixture(t)
 	stream := openEventReader(t, f.api, f.projectCookie, "repo", "")
 	stream.next(t, "ready")
-	if _, err := f.catalog.Mutate(t.Context(), func(d *catalog.CatalogDocument) error {
+	if _, err := f.catalog.Mutate(t.Context(), func(d *sourcecatalog.Document) error {
 		spec := d.Repositories["hidden"]
 		spec.DisplayName = "private repository change"
 		d.Repositories["hidden"] = spec
@@ -72,7 +72,7 @@ func TestRepositoryEventsFilterCatalogProjection(t *testing.T) {
 		t.Fatal(err)
 	}
 	stream.quiet(t)
-	if _, err := f.catalog.Mutate(t.Context(), func(d *catalog.CatalogDocument) error {
+	if _, err := f.catalog.Mutate(t.Context(), func(d *sourcecatalog.Document) error {
 		entry := d.Checkouts["repo"]
 		mcp := entry.Mcps["visible"]
 		mcp.DisplayName = "visible change"
@@ -92,7 +92,7 @@ func TestRepositoryEventsReconnectAlwaysResynchronizes(t *testing.T) {
 	stream := openEventReader(t, f.api, f.projectCookie, "repo", "")
 	first := stream.next(t, "ready")
 	stream.close()
-	if _, err := f.builds.Mutate(context.Background(), func(d *build.BuildsDocument) error {
+	if _, err := f.builds.Mutate(context.Background(), func(d *build.Document) error {
 		job := d.Jobs["b"]
 		job.Error = "while disconnected"
 		d.Jobs["b"] = job

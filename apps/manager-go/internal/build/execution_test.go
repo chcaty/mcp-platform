@@ -18,7 +18,7 @@ func TestBuildRejectsStaleCatalogAfterSyncFailure(t *testing.T) {
 		Checkout: &contracts.RepositoryCheckout{Commit: "old-commit", Error: "Git is offline"},
 	}
 	executor := &fakeExecutor{}
-	manager := NewManager(ManagerOptions{Store: newBuildStore(t), Catalog: catalog, Executor: executor, LogDirectory: t.TempDir()})
+	manager := New(Options{Store: newBuildStore(t), Catalog: catalog, Executor: executor, LogDirectory: t.TempDir()})
 	job, err := manager.Trigger(ctx, "repo", "mcp", "")
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestSshKeyRepositoryDoesNotForwardStoredSecretRef(t *testing.T) {
 		SecretRef: "env:SHOULD_NOT_BE_FORWARDED",
 	}}
 	executor := &fakeExecutor{}
-	manager := NewManager(ManagerOptions{
+	manager := New(Options{
 		Store:        newBuildStore(t),
 		Catalog:      catalog,
 		LogDirectory: t.TempDir(),
@@ -78,7 +78,7 @@ func TestBuildSyncsTheRepositoryBeforeResolving(t *testing.T) {
 	catalog.repositories["repo"] = &contracts.CatalogEntryView{
 		Spec: contracts.RepositorySpec{ID: "repo", URL: "https://git.local/repo.git"},
 	}
-	manager := NewManager(ManagerOptions{
+	manager := New(Options{
 		Store:        newBuildStore(t),
 		Catalog:      catalog,
 		LogDirectory: filepath.Join(t.TempDir(), "build-logs"),

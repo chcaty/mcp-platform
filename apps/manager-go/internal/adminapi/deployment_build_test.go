@@ -13,9 +13,9 @@ import (
 
 func setDeploymentTestBuilds(fixture *apiFixture, jobs map[string]contracts.BuildJob) {
 	fixture.configure(func(options *control.Options) {
-		options.Builds = build.NewManager(build.ManagerOptions{Store: database.NewFileDocStore("", func() build.BuildsDocument {
-			return build.BuildsDocument{Version: 1, Jobs: jobs}
-		}, build.NormalizeBuildsDocument)})
+		options.Builds = build.New(build.Options{Store: database.NewFileDocStore("", func() build.Document {
+			return build.Document{Version: 1, Jobs: jobs}
+		}, build.NormalizeDocument)})
 	})
 }
 

@@ -8,7 +8,7 @@ func TestNewManagerDefaults(t *testing.T) {
 	t.Setenv("IMAGE_BUILDER", "")
 	t.Setenv("MCP_BUILD_PUSH_RETRIES", "")
 	t.Setenv("MCP_BUILD_PUSH_RETRY_DELAY_MS", "")
-	manager := NewManager(ManagerOptions{})
+	manager := New(Options{})
 	if manager.BuilderName() != "mcp-builder" {
 		t.Fatalf("BuilderName() = %q, want mcp-builder", manager.BuilderName())
 	}
@@ -25,13 +25,13 @@ func TestNewManagerDefaults(t *testing.T) {
 	t.Setenv("IMAGE_BUILDER", "custom-builder")
 	t.Setenv("MCP_BUILD_PUSH_RETRIES", "5")
 	t.Setenv("MCP_BUILD_PUSH_RETRY_DELAY_MS", "25")
-	fromEnv := NewManager(ManagerOptions{})
+	fromEnv := New(Options{})
 	if fromEnv.BuilderName() != "custom-builder" || fromEnv.pushRetries != 5 || fromEnv.pushRetryDelayMs != 25 {
 		t.Fatalf("environment defaults not applied: builder=%q retries=%d delay=%d",
 			fromEnv.BuilderName(), fromEnv.pushRetries, fromEnv.pushRetryDelayMs)
 	}
 
-	explicit := NewManager(ManagerOptions{Builder: "explicit", Concurrency: 3, PushRetries: 1, PushRetryDelayMs: 10})
+	explicit := New(Options{Builder: "explicit", Concurrency: 3, PushRetries: 1, PushRetryDelayMs: 10})
 	if explicit.BuilderName() != "explicit" || explicit.queue.Concurrency() != 3 || explicit.pushRetries != 1 || explicit.pushRetryDelayMs != 10 {
 		t.Fatalf("explicit options not applied: builder=%q concurrency=%d retries=%d delay=%d",
 			explicit.BuilderName(), explicit.queue.Concurrency(), explicit.pushRetries, explicit.pushRetryDelayMs)

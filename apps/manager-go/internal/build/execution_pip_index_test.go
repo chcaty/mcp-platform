@@ -18,7 +18,7 @@ func TestBuildPipIndexSelectionOverridesProjectValue(t *testing.T) {
 	}
 	catalog.repositories["repo"] = &contracts.CatalogEntryView{Spec: contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git"}}
 	executor := &fakeExecutor{result: ExecutionResult{Digest: "sha256:" + strings.Repeat("b", 64)}}
-	manager := NewManager(ManagerOptions{Store: newBuildStore(t), Catalog: catalog, Executor: executor})
+	manager := New(Options{Store: newBuildStore(t), Catalog: catalog, Executor: executor})
 	if _, err := manager.TriggerWithPreset(ctx, "repo", "mcp", "", "unknown"); err == nil {
 		t.Fatal("unknown preset should be rejected before queueing")
 	}
@@ -53,7 +53,7 @@ func TestBuildUsesStandardPipIndexEnvironmentByDefault(t *testing.T) {
 	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "reviewed-commit", ImageRepository: "registry.test/mcp"}
 	catalog.repositories["repo"] = &contracts.CatalogEntryView{Spec: contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git"}}
 	executor := &fakeExecutor{result: ExecutionResult{Digest: "sha256:" + strings.Repeat("b", 64)}}
-	manager := NewManager(ManagerOptions{Store: newBuildStore(t), Catalog: catalog, Executor: executor})
+	manager := New(Options{Store: newBuildStore(t), Catalog: catalog, Executor: executor})
 	job, err := manager.Trigger(ctx, "repo", "mcp", "")
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +73,7 @@ func TestBuildWithoutValidDigestFails(t *testing.T) {
 	catalog := newFakeCatalog()
 	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "reviewed-commit", ImageRepository: "registry.test/mcp"}
 	catalog.repositories["repo"] = &contracts.CatalogEntryView{Spec: contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git"}}
-	manager := NewManager(ManagerOptions{Store: newBuildStore(t), Catalog: catalog, Executor: &fakeExecutor{missingDigest: true}})
+	manager := New(Options{Store: newBuildStore(t), Catalog: catalog, Executor: &fakeExecutor{missingDigest: true}})
 	job, err := manager.Trigger(ctx, "repo", "mcp", "")
 	if err != nil {
 		t.Fatal(err)

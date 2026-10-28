@@ -9,8 +9,8 @@ import (
 
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/gatewayregistry"
 	"github.com/mcp-platform/manager/internal/localsources"
+	"github.com/mcp-platform/manager/internal/mcpregistry"
 	"github.com/mcp-platform/manager/internal/runtime"
 	dockerruntime "github.com/mcp-platform/manager/internal/runtime/docker"
 	kuberuntime "github.com/mcp-platform/manager/internal/runtime/kubernetes"
@@ -133,7 +133,7 @@ func startTopologyRefresh(ctx context.Context, plane *control.Plane, config *boo
 // `reconcile` is passed in rather than taken from the plane so the coalescing
 // can be tested without a database or a Gateway.
 func startCatalogSync(ctx context.Context, reconcile func(context.Context) error,
-	registry *gatewayregistry.Registry, logger *slog.Logger) func() {
+	registry *mcpregistry.Registry, logger *slog.Logger) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	var (

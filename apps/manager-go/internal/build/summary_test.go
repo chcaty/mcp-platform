@@ -20,8 +20,8 @@ func TestRepositorySummaryCoversHistoryAndScope(t *testing.T) {
 	jobs["cloning"] = contracts.BuildJob{ID: "cloning", RepoID: "repo", McpID: "busy", CreatedAt: "999", Phase: contracts.BuildCloning}
 	jobs["denied"] = contracts.BuildJob{ID: "denied", RepoID: "repo", McpID: "denied", Phase: contracts.BuildQueued}
 	jobs["other"] = contracts.BuildJob{ID: "other", RepoID: "other", McpID: "quiet", Phase: contracts.BuildQueued}
-	store := database.NewFileDocStore("", func() BuildsDocument { return BuildsDocument{Jobs: jobs} }, nil)
-	m := NewManager(ManagerOptions{Store: store})
+	store := database.NewFileDocStore("", func() Document { return Document{Jobs: jobs} }, nil)
+	m := New(Options{Store: store})
 	query := []contracts.CatalogMcp{{ID: "quiet", RepoID: "repo", SourceRevision: "quiet-source"}, {ID: "busy", RepoID: "repo"}}
 	summary, err := m.RepositorySummary(context.Background(), "repo", query, nil, func(id string) bool { return id != "denied" })
 	if err != nil {
@@ -49,8 +49,8 @@ func TestRepositorySummaryPinsDeploymentArtifacts(t *testing.T) {
 		"b": {ID: "b", RepoID: "repo", McpID: "mcp", ImageRepository: "registry.test/mcp", Tag: "latest", Digest: otherDigest, Commit: "new", SourceRevision: "changed", Phase: contracts.BuildDone},
 		"c": {ID: "c", RepoID: "repo", McpID: "foreign", ImageRepository: "registry.test/mcp", Digest: digest, Commit: "old", Phase: contracts.BuildDone},
 	}
-	store := database.NewFileDocStore("", func() BuildsDocument { return BuildsDocument{Jobs: jobs} }, nil)
-	m := NewManager(ManagerOptions{Store: store})
+	store := database.NewFileDocStore("", func() Document { return Document{Jobs: jobs} }, nil)
+	m := New(Options{Store: store})
 	deployments := []contracts.Deployment{
 		{ID: "pinned", RepoID: "repo", McpID: "mcp", Image: "registry.test/mcp:latest", Digest: digest, ManifestCommit: "old"},
 		{ID: "canonical", RepoID: "repo", McpID: "mcp", Image: "registry.test/mcp@" + digest, ManifestCommit: "old"},

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 )
 
 func TestConformanceReportsDoNotExposeCachedChecks(t *testing.T) {
@@ -25,7 +25,7 @@ func TestConformanceReportsDoNotExposeCachedChecks(t *testing.T) {
 	latest := runner.Latest("service")
 	latest.Checks[0].(map[string]string)["status"] = "fail"
 	*latest.ExitCode = 1
-	fromRun := runner.Run(context.Background(), gatewaystate.ServerSnapshot{ID: "service"}, nil)
+	fromRun := runner.Run(context.Background(), mcpstate.ServerSnapshot{ID: "service"}, nil)
 	fromRun.Checks[0].(map[string]string)["status"] = "warning"
 	*fromRun.ExitCode = 2
 

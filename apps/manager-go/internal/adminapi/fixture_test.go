@@ -13,18 +13,18 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
-	"github.com/mcp-platform/manager/internal/gatewayregistry"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
+	"github.com/mcp-platform/manager/internal/mcpregistry"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
 	"github.com/mcp-platform/manager/internal/testfixture"
 	"github.com/mcp-platform/manager/internal/toolpublication"
@@ -38,9 +38,9 @@ type apiFixture struct {
 	plane         *control.Plane
 	options       control.Options
 	gateway       *testfixture.Gateway
-	registry      *gatewayregistry.Registry
+	registry      *mcpregistry.Registry
 	publications  *toolpublication.Store
-	pipelineStore database.StateStore[pipeline.PipelinesDocument]
+	pipelineStore database.StateStore[pipeline.Document]
 	dir           string
 }
 
@@ -95,19 +95,19 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	testfixture.WriteDocument(t, filepath.Join(dir, "deployments.json"), deploy.Document{
 		Version: 1, Deployments: map[string]contracts.Deployment{"dep-1": testfixture.Deployment()},
 	})
-	testfixture.WriteDocument(t, filepath.Join(dir, "builds.json"), build.BuildsDocument{
+	testfixture.WriteDocument(t, filepath.Join(dir, "builds.json"), build.Document{
 		Version: 1, Jobs: map[string]contracts.BuildJob{"job-1": testfixture.BuildJob()},
 	})
-	testfixture.WriteDocument(t, filepath.Join(dir, "pipelines.json"), pipeline.PipelinesDocument{
+	testfixture.WriteDocument(t, filepath.Join(dir, "pipelines.json"), pipeline.Document{
 		Version: 1, Pipelines: map[string]contracts.Pipeline{"pipe-1": testfixture.Pipeline()},
 	})
 	testfixture.WriteDocument(t, filepath.Join(dir, "tool-publications.json"), toolpublication.Document{
 		Version: 1, Publications: map[string]contracts.ToolPublication{"pub-1": testfixture.Publication()},
 	})
-	testfixture.WriteDocument(t, filepath.Join(dir, "catalog.json"), catalog.CatalogDocument{
+	testfixture.WriteDocument(t, filepath.Join(dir, "catalog.json"), sourcecatalog.Document{
 		Version:      1,
 		Repositories: map[string]contracts.RepositorySpec{"repo-1": testfixture.Repository()},
-		Checkouts:    map[string]catalog.CatalogEntry{},
+		Checkouts:    map[string]sourcecatalog.Entry{},
 	})
 	if local {
 		testfixture.WriteDocument(t, filepath.Join(dir, "local-runtime.json"), localmcp.ConfigDocument{
@@ -125,7 +125,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	// The Manager authenticates its own inventory traffic with the control
 	// credential, so the fixture carries one: without it a probe would present
 	// nothing and the fake Gateway could not tell the two apart.
-	registry := gatewayregistry.NewRegistry(gatewayregistry.RegistryOptions{
+	registry := mcpregistry.New(mcpregistry.Options{
 		GatewayBaseURL: gateway.URL,
 		ControlToken:   "test-control-token",
 	})
@@ -142,10 +142,10 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	if err := serviceCatalog.Load(context.Background()); err != nil {
 		t.Fatalf("load service catalog: %v", err)
 	}
-	builds := build.NewManager(build.ManagerOptions{
+	builds := build.New(build.Options{
 		Store: database.NewFileDocStore(
 			filepath.Join(dir, "builds.json"),
-			build.CreateDefaultBuilds, build.NormalizeBuildsDocument),
+			build.DefaultDocument, build.NormalizeDocument),
 		Catalog:      testfixture.Catalog{},
 		LogDirectory: filepath.Join(dir, "build-logs"),
 		Executor:     testfixture.BuildExecutor{},
@@ -160,17 +160,17 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	})
 	pipelineStore := database.NewFileDocStore(
 		filepath.Join(dir, "pipelines.json"),
-		pipeline.CreateDefaultPipelines, pipeline.NormalizePipelinesDocument)
-	pipelines := pipeline.NewManager(pipeline.Options{
+		pipeline.DefaultDocument, pipeline.NormalizeDocument)
+	pipelines := pipeline.New(pipeline.Options{
 		Store:       pipelineStore,
 		Builds:      builds,
 		Deployments: pipelineDeployments{manager: deployments},
 	})
-	catalogService := catalog.New(catalog.Options{
+	catalogService := sourcecatalog.New(sourcecatalog.Options{
 		Root: filepath.Join(dir, "repositories"),
 		Store: database.NewFileDocStore(
 			filepath.Join(dir, "catalog.json"),
-			catalog.NewCatalogDocument, catalog.NormalizeCatalogDocument),
+			sourcecatalog.DefaultDocument, sourcecatalog.NormalizeDocument),
 	})
 
 	var localRuntime *localmcp.ConfigStore
@@ -233,7 +233,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		Builds:         builds,
 		Pipelines:      pipelines,
 		Catalog:        catalogService,
-		SSHKeys:        sshkeys.NewSSHKeyStore(sshkeys.SSHKeyStoreOptions{Root: filepath.Join(dir, "ssh-keys")}),
+		SSHKeys:        sshkeys.New(sshkeys.Options{Root: filepath.Join(dir, "ssh-keys")}),
 		Publications:   publications,
 		ServiceCatalog: serviceCatalog,
 		Conformance:    mcpchecks.NewConformanceRunner(),
@@ -260,7 +260,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		Headers: map[string]string{"Authorization": "Bearer super-secret"},
 		Enabled: true, Expose: true,
 	}
-	if snapshot, err := registry.Reload(ctx, "demo", demoConfig); err != nil || snapshot.Status != gatewaystate.ServerConnected {
+	if snapshot, err := registry.Reload(ctx, "demo", demoConfig); err != nil || snapshot.Status != mcpstate.ServerConnected {
 		t.Fatalf("register demo: status=%v err=%v (fake gateway handshake failed)", snapshot, err)
 	}
 	if _, err := registry.Reload(ctx, "offdemo", contracts.McpServerConfig{

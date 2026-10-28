@@ -11,10 +11,10 @@ import (
 func TestHasActiveRespectsPhaseAndScope(t *testing.T) {
 	for _, phase := range []contracts.PipelinePhase{contracts.PipelineQueued, contracts.PipelineBuilding, contracts.PipelineDeploying, contracts.PipelineCanceling, contracts.PipelineFailing, contracts.PipelineCanceled, contracts.PipelineDone, contracts.PipelineFailed} {
 		t.Run(string(phase), func(t *testing.T) {
-			store := database.NewFileDocStore("", func() PipelinesDocument {
-				return PipelinesDocument{Pipelines: map[string]contracts.Pipeline{"p": {RepoID: "repo", McpID: "mcp", Phase: phase}}}
+			store := database.NewFileDocStore("", func() Document {
+				return Document{Pipelines: map[string]contracts.Pipeline{"p": {RepoID: "repo", McpID: "mcp", Phase: phase}}}
 			}, nil)
-			manager := NewManager(Options{Store: store})
+			manager := New(Options{Store: store})
 			active, err := manager.HasActive(context.Background(), "repo", nil)
 			want := phase == contracts.PipelineQueued || phase == contracts.PipelineBuilding || phase == contracts.PipelineDeploying || phase == contracts.PipelineCanceling || phase == contracts.PipelineFailing
 			if err != nil || active != want {

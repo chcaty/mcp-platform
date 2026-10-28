@@ -11,7 +11,7 @@ import (
 func TestBuildHandoffIsIdempotentAndKeepsCanceledOutcome(t *testing.T) {
 	ctx := context.Background()
 	executor := &fakeExecutor{gate: make(chan struct{}), started: make(chan struct{}, 1)}
-	manager := NewManager(ManagerOptions{Store: newBuildStore(t), Catalog: cancellationCatalog(), Executor: executor, LogDirectory: t.TempDir()})
+	manager := New(Options{Store: newBuildStore(t), Catalog: cancellationCatalog(), Executor: executor, LogDirectory: t.TempDir()})
 	t.Cleanup(func() {
 		manager.queue.Cancel("child")
 		close(executor.gate)

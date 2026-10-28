@@ -9,9 +9,9 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/buildkitexec"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/pipeline"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 )
 
 // --- Build executor adapters ---------------------------------------------
@@ -22,7 +22,7 @@ import (
 // Repository builds use an independent snapshot pinned to the recorded commit.
 type buildExecutorAdapter struct {
 	executor buildkitexec.Executor
-	catalog  *catalog.Service
+	catalog  *sourcecatalog.Service
 	logger   *slog.Logger
 }
 
@@ -69,7 +69,7 @@ func (a buildExecutorAdapter) Build(ctx context.Context, input build.ExecutionIn
 // BuildExecutionInput.
 type runtimeControlBuildExecutor struct {
 	executor buildkitexec.Executor
-	catalog  *catalog.Service
+	catalog  *sourcecatalog.Service
 	logger   *slog.Logger
 }
 
@@ -152,7 +152,7 @@ type pipelineDeploymentsAdapter struct {
 }
 
 // Deploy builds and starts (or resumes) one MCP instance.
-func (a pipelineDeploymentsAdapter) Deploy(ctx context.Context, options pipeline.PipelineDeployOptions) (*contracts.Deployment, error) {
+func (a pipelineDeploymentsAdapter) Deploy(ctx context.Context, options pipeline.DeploymentRequest) (*contracts.Deployment, error) {
 	return a.manager.Deploy(ctx, deploy.Request{
 		RepoID:       options.RepoID,
 		McpID:        options.McpID,

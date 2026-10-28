@@ -16,14 +16,14 @@ func TestRetryStartsAFreshJob(t *testing.T) {
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if _, err := store.Mutate(ctx, func(document *BuildsDocument) error {
+	if _, err := store.Mutate(ctx, func(document *Document) error {
 		document.Jobs["failed"] = contracts.BuildJob{ID: "failed", RepoID: "repo", McpID: "mcp", Ref: "reviewed-commit", Phase: contracts.BuildFailed, CreatedAt: "2025-01-01T00:00:00.000Z"}
 		document.Jobs["done"] = contracts.BuildJob{ID: "done", RepoID: "repo", McpID: "mcp", Phase: contracts.BuildDone, CreatedAt: "2025-01-01T00:00:00.000Z"}
 		return nil
 	}); err != nil {
 		t.Fatalf("Mutate() error = %v", err)
 	}
-	manager := NewManager(ManagerOptions{Store: store, Catalog: catalog, LogDirectory: t.TempDir(), Executor: &fakeExecutor{}})
+	manager := New(Options{Store: store, Catalog: catalog, LogDirectory: t.TempDir(), Executor: &fakeExecutor{}})
 	// Retry starts a background build. Drain it before TempDir cleanup, even
 	// when an assertion fails, so log/state writes cannot race directory removal.
 	t.Cleanup(func() {

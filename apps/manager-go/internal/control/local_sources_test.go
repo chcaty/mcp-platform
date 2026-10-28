@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 )
 
 func TestLocalSourceHostPublishesEachReadyService(t *testing.T) {
@@ -116,7 +116,7 @@ func TestLocalSourceHostPublishesDiscoveredServices(t *testing.T) {
 		Overrides:      harness.overrides,
 		Publish:        func(context.Context) error { harness.publishes++; return nil },
 		RefreshCatalog: func() error { harness.catalogs++; return nil },
-		OnSynced: func(_ map[string]catalog.DiscoveredSource, configs map[string]contracts.McpServerConfig) {
+		OnSynced: func(_ map[string]sourcecatalog.DiscoveredSource, configs map[string]contracts.McpServerConfig) {
 			harness.synced = configs
 		},
 	})

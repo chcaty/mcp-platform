@@ -14,7 +14,7 @@ import (
 
 // List returns every build job, newest first.
 func (m *Manager) List(ctx context.Context) ([]contracts.BuildJob, error) {
-	jobs, err := database.ReadProjection(ctx, m.store, func(document BuildsDocument) []contracts.BuildJob {
+	jobs, err := database.ReadProjection(ctx, m.store, func(document Document) []contracts.BuildJob {
 		jobs := make([]contracts.BuildJob, 0, len(document.Jobs))
 		for _, job := range document.Jobs {
 			jobs = append(jobs, job)
@@ -30,7 +30,7 @@ func (m *Manager) List(ctx context.Context) ([]contracts.BuildJob, error) {
 
 // Job returns one build job, or nil when it is unknown.
 func (m *Manager) Job(ctx context.Context, id string) (*contracts.BuildJob, error) {
-	return database.ReadProjection(ctx, m.store, func(document BuildsDocument) *contracts.BuildJob {
+	return database.ReadProjection(ctx, m.store, func(document Document) *contracts.BuildJob {
 		job, ok := document.Jobs[id]
 		if !ok {
 			return nil

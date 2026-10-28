@@ -9,9 +9,9 @@ import (
 	"strconv"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/envoverrides"
 	"github.com/mcp-platform/manager/internal/serviceorigin"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 )
 
 // apiServerOriginView is the provenance body of GET /api/servers/:id/origin.
@@ -294,13 +294,13 @@ func (api *API) apiServerLocalRuntimeConfig(w http.ResponseWriter, r *http.Reque
 }
 
 // localSource returns one discovered local source.
-func (api *API) localSource(id string) (catalog.DiscoveredSource, bool) {
+func (api *API) localSource(id string) (sourcecatalog.DiscoveredSource, bool) {
 	if api.plane == nil {
-		return catalog.DiscoveredSource{}, false
+		return sourcecatalog.DiscoveredSource{}, false
 	}
 	host := api.plane.LocalSources()
 	if host == nil {
-		return catalog.DiscoveredSource{}, false
+		return sourcecatalog.DiscoveredSource{}, false
 	}
 	source, ok := host.Sources()[id]
 	return source, ok
@@ -313,7 +313,7 @@ func (api *API) localSource(id string) (catalog.DiscoveredSource, bool) {
 // names it inherits. Those members used to be empty, which left the Console's
 // local-variable editor blank and its reserved-name checks ineffective — the
 // store only ever held the overrides.
-func apiLocalRuntimeConfigView(source catalog.DiscoveredSource, overrides contracts.DeploymentEnvOverrides) contracts.LocalRuntimeConfig {
+func apiLocalRuntimeConfigView(source sourcecatalog.DiscoveredSource, overrides contracts.DeploymentEnvOverrides) contracts.LocalRuntimeConfig {
 	if overrides == nil {
 		overrides = contracts.DeploymentEnvOverrides{}
 	}

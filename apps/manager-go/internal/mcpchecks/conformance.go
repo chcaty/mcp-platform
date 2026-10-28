@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/mcpclient"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 	"github.com/mcp-platform/mcpconformance"
 	"github.com/mcp-platform/mcpprotocol"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -54,7 +54,7 @@ func (c *ConformanceRunner) Latest(serverID string) *contracts.McpConformanceRep
 	return &copy
 }
 
-func (c *ConformanceRunner) Run(ctx context.Context, snapshot gatewaystate.ServerSnapshot, gateway Gateway) contracts.McpConformanceReport {
+func (c *ConformanceRunner) Run(ctx context.Context, snapshot mcpstate.ServerSnapshot, gateway Gateway) contracts.McpConformanceReport {
 	c.mu.Lock()
 	if existing, ok := c.running[snapshot.ID]; ok {
 		c.mu.Unlock()
@@ -79,9 +79,9 @@ func (c *ConformanceRunner) Run(ctx context.Context, snapshot gatewaystate.Serve
 	return cloneConformanceReport(report)
 }
 
-func (c *ConformanceRunner) execute(ctx context.Context, snapshot gatewaystate.ServerSnapshot, gateway Gateway) contracts.McpConformanceReport {
+func (c *ConformanceRunner) execute(ctx context.Context, snapshot mcpstate.ServerSnapshot, gateway Gateway) contracts.McpConformanceReport {
 	started := time.Now().UTC().Format(time.RFC3339)
-	if snapshot.Status != gatewaystate.ServerConnected || snapshot.GatewayURL == "" || gateway == nil {
+	if snapshot.Status != mcpstate.ServerConnected || snapshot.GatewayURL == "" || gateway == nil {
 		return nativeUnavailableAt(snapshot.ID, started, "服务未连接或 Gateway MCP 地址不可用。")
 	}
 	runCtx, cancel := context.WithTimeout(ctx, conformanceTimeout())

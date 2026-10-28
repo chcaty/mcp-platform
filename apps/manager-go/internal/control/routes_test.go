@@ -11,14 +11,14 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/gatewayregistry"
 	"github.com/mcp-platform/manager/internal/localsources"
+	"github.com/mcp-platform/manager/internal/mcpregistry"
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
+	"github.com/mcp-platform/manager/internal/sourcecatalog"
 )
 
 func TestPublishRoutesReportsMissingGatewayAcknowledgement(t *testing.T) {
@@ -29,7 +29,7 @@ func TestPublishRoutesReportsMissingGatewayAcknowledgement(t *testing.T) {
 	defer gatewayHTTP.Close()
 	plane := New(Options{
 		Gateway:  gatewaycontrol.NewPublisher(nil),
-		Registry: gatewayregistry.NewRegistry(gatewayregistry.RegistryOptions{GatewayBaseURL: gatewayHTTP.URL, ApplyTimeout: time.Millisecond}),
+		Registry: mcpregistry.New(mcpregistry.Options{GatewayBaseURL: gatewayHTTP.URL, ApplyTimeout: time.Millisecond}),
 	})
 	if err := plane.PublishRoutes(context.Background()); err == nil || !strings.Contains(err.Error(), "did not acknowledge") {
 		t.Fatalf("PublishRoutes() error = %v, want missing acknowledgement", err)
@@ -153,10 +153,10 @@ func TestReconcileCatalogBuildsEveryDesiredSource(t *testing.T) {
 		}
 	}
 
-	catalogService := catalog.New(catalog.Options{
+	catalogService := sourcecatalog.New(sourcecatalog.Options{
 		Root: t.TempDir(),
 		Store: database.NewFileDocStore(filepath.Join(t.TempDir(), "catalog.json"),
-			catalog.NewCatalogDocument, catalog.NormalizeCatalogDocument),
+			sourcecatalog.DefaultDocument, sourcecatalog.NormalizeDocument),
 	})
 	if err := catalogService.Load(ctx); err != nil {
 		t.Fatalf("load catalog: %v", err)
@@ -214,14 +214,14 @@ func TestReconcileCatalogIncludesRepositoryServices(t *testing.T) {
 	ctx := context.Background()
 
 	store := database.NewFileDocStore(filepath.Join(t.TempDir(), "catalog.json"),
-		catalog.NewCatalogDocument, catalog.NormalizeCatalogDocument)
+		sourcecatalog.DefaultDocument, sourcecatalog.NormalizeDocument)
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatalf("load catalog store: %v", err)
 	}
 	spec := contracts.RepositorySpec{ID: "repo", URL: "https://git.test/repo.git", Ref: "main", Auth: contracts.RepositoryAuthHTTPSToken, Enabled: true}
-	if _, err := store.Mutate(ctx, func(document *catalog.CatalogDocument) error {
+	if _, err := store.Mutate(ctx, func(document *sourcecatalog.Document) error {
 		document.Repositories["repo"] = spec
-		document.Checkouts["repo"] = catalog.CatalogEntry{
+		document.Checkouts["repo"] = sourcecatalog.Entry{
 			Spec: spec,
 			Mcps: map[string]contracts.CatalogMcp{
 				"weather": {
@@ -238,14 +238,14 @@ func TestReconcileCatalogIncludesRepositoryServices(t *testing.T) {
 		t.Fatalf("seed catalog: %v", err)
 	}
 	// A repository that was never synced has no checkout and declares nothing.
-	if _, err := store.Mutate(ctx, func(document *catalog.CatalogDocument) error {
+	if _, err := store.Mutate(ctx, func(document *sourcecatalog.Document) error {
 		document.Repositories["empty"] = contracts.RepositorySpec{ID: "empty", URL: "https://git.test/empty.git"}
 		return nil
 	}); err != nil {
 		t.Fatalf("seed empty repository: %v", err)
 	}
 
-	catalogService := catalog.New(catalog.Options{Root: t.TempDir(), Store: store})
+	catalogService := sourcecatalog.New(sourcecatalog.Options{Root: t.TempDir(), Store: store})
 	if err := catalogService.Load(ctx); err != nil {
 		t.Fatalf("load catalog: %v", err)
 	}
@@ -288,7 +288,7 @@ func TestReconcileCatalogIncludesRepositoryServices(t *testing.T) {
 		},
 		func(spec *contracts.RepositorySpec) { spec.MCPSelection = nil; spec.Enabled = false },
 	} {
-		if _, err := store.Mutate(ctx, func(document *catalog.CatalogDocument) error {
+		if _, err := store.Mutate(ctx, func(document *sourcecatalog.Document) error {
 			spec := document.Repositories["repo"]
 			change(&spec)
 			document.Repositories["repo"] = spec

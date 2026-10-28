@@ -2,17 +2,18 @@ package pipeline
 
 import (
 	"context"
-	"github.com/google/uuid"
-	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/database"
 )
 
-// fakePipelineBuilds is an in-memory PipelineBuilds.
+// fakePipelineBuilds is an in-memory Builds.
 type fakePipelineBuilds struct {
 	mu          sync.Mutex
 	jobs        map[string]*contracts.BuildJob
@@ -129,17 +130,17 @@ func (f *fakePipelineBuilds) triggeredIDs() []string {
 	return ids
 }
 
-// fakePipelineDeployments is an in-memory PipelineDeployments.
+// fakePipelineDeployments is an in-memory Deployments.
 type fakePipelineDeployments struct {
 	mu      sync.Mutex
-	calls   []PipelineDeployOptions
+	calls   []DeploymentRequest
 	gate    chan struct{}
 	result  contracts.Deployment
 	err     error
 	started chan struct{}
 }
 
-func (f *fakePipelineDeployments) Deploy(ctx context.Context, options PipelineDeployOptions) (*contracts.Deployment, error) {
+func (f *fakePipelineDeployments) Deploy(ctx context.Context, options DeploymentRequest) (*contracts.Deployment, error) {
 	f.mu.Lock()
 	f.calls = append(f.calls, options)
 	f.mu.Unlock()
@@ -179,11 +180,11 @@ func (f *fakePipelineDeployments) callCount() int {
 	return len(f.calls)
 }
 
-func (f *fakePipelineDeployments) firstCall() (PipelineDeployOptions, bool) {
+func (f *fakePipelineDeployments) firstCall() (DeploymentRequest, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(f.calls) == 0 {
-		return PipelineDeployOptions{}, false
+		return DeploymentRequest{}, false
 	}
 	return f.calls[0], true
 }
@@ -195,9 +196,9 @@ type pipelineSettledCall struct {
 }
 
 // newPipelineTestStore creates a file-backed pipeline document store.
-func newPipelineTestStore(t *testing.T) database.StateStore[PipelinesDocument] {
+func newPipelineTestStore(t *testing.T) database.StateStore[Document] {
 	t.Helper()
-	return database.NewFileDocStore(filepath.Join(t.TempDir(), "pipelines.json"), CreateDefaultPipelines, NormalizePipelinesDocument)
+	return database.NewFileDocStore(filepath.Join(t.TempDir(), "pipelines.json"), DefaultDocument, NormalizeDocument)
 }
 
 // waitForPipelineCondition polls until condition holds or the deadline passes.

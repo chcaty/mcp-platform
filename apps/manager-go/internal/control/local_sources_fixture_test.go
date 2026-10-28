@@ -11,9 +11,9 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/database"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/localsources"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 )
 
 // localProviderStub records the desired sets it was handed and answers with the
@@ -122,7 +122,7 @@ type fakeSourceRegistry struct {
 	removeErr   error
 }
 
-func (r *fakeSourceRegistry) Reload(_ context.Context, id string, config contracts.McpServerConfig) (*gatewaystate.ServerSnapshot, error) {
+func (r *fakeSourceRegistry) Reload(_ context.Context, id string, config contracts.McpServerConfig) (*mcpstate.ServerSnapshot, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.reloads[id] = config
@@ -130,7 +130,7 @@ func (r *fakeSourceRegistry) Reload(_ context.Context, id string, config contrac
 		r.reloadCount = map[string]int{}
 	}
 	r.reloadCount[id]++
-	return &gatewaystate.ServerSnapshot{ID: id, Config: config}, nil
+	return &mcpstate.ServerSnapshot{ID: id, Config: config}, nil
 }
 
 func (r *fakeSourceRegistry) countReloads(id string) int {

@@ -10,8 +10,8 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/mcpclient"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 )
 
@@ -292,13 +292,13 @@ func catalogExternalTarget(server contracts.McpServerConfig) string {
 	return strings.TrimSpace(server.Command)
 }
 
-func observedStateFor(status gatewaystate.ServerStatus) contracts.McpServiceObservedState {
+func observedStateFor(status mcpstate.ServerStatus) contracts.McpServiceObservedState {
 	switch status {
-	case gatewaystate.ServerConnected:
+	case mcpstate.ServerConnected:
 		return contracts.ObservedConnected
-	case gatewaystate.ServerError:
+	case mcpstate.ServerError:
 		return contracts.ObservedError
-	case gatewaystate.ServerDisabled:
+	case mcpstate.ServerDisabled:
 		return contracts.ObservedDisabled
 	default:
 		return contracts.ObservedDiscovered

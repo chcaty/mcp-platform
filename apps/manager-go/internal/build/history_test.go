@@ -12,8 +12,8 @@ import (
 )
 
 func TestHistoryPageFiltersBeforePaginationAndDeterministicTies(t *testing.T) {
-	store := database.NewFileDocStore("", func() BuildsDocument {
-		return BuildsDocument{Jobs: map[string]contracts.BuildJob{
+	store := database.NewFileDocStore("", func() Document {
+		return Document{Jobs: map[string]contracts.BuildJob{
 			"5": {ID: "5", RepoID: "other", McpID: "allowed", CreatedAt: "2026"},
 			"4": {ID: "4", RepoID: "repo", McpID: "denied", CreatedAt: "2026"},
 			"3": {ID: "3", RepoID: "repo", McpID: "allowed", CreatedAt: "2026"},
@@ -21,7 +21,7 @@ func TestHistoryPageFiltersBeforePaginationAndDeterministicTies(t *testing.T) {
 			"1": {ID: "1", RepoID: "repo", McpID: "allowed", CreatedAt: "2025"},
 		}}
 	}, nil)
-	m := NewManager(ManagerOptions{Store: store})
+	m := New(Options{Store: store})
 	page, err := m.ListPage(context.Background(), "repo", "", 1, 1, func(id string) bool { return id == "allowed" })
 	if err != nil {
 		t.Fatal(err)
@@ -67,8 +67,8 @@ func BenchmarkHistoryRead(b *testing.B) {
 				id := fmt.Sprintf("job-%09d", i)
 				jobs[id] = contracts.BuildJob{ID: id, RepoID: fmt.Sprintf("repo-%d", i%10), McpID: "mcp", CreatedAt: fmt.Sprintf("%09d", i), ImageRepository: "registry.example.test/mcp", Tag: "latest", Phase: contracts.BuildDone}
 			}
-			store := database.NewFileDocStore("", func() BuildsDocument { return BuildsDocument{Jobs: jobs} }, nil)
-			m := NewManager(ManagerOptions{Store: store})
+			store := database.NewFileDocStore("", func() Document { return Document{Jobs: jobs} }, nil)
+			m := New(Options{Store: store})
 			ctx := context.Background()
 			if _, err := store.Load(ctx); err != nil {
 				b.Fatal(err)

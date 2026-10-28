@@ -18,7 +18,7 @@ import (
 
 type startupDeployments struct{}
 
-func (startupDeployments) Deploy(context.Context, pipeline.PipelineDeployOptions) (*contracts.Deployment, error) {
+func (startupDeployments) Deploy(context.Context, pipeline.DeploymentRequest) (*contracts.Deployment, error) {
 	return &contracts.Deployment{ID: "d", State: contracts.DeploymentHealthy}, nil
 }
 func (startupDeployments) Get(context.Context, string) (*contracts.Deployment, error) {
@@ -27,11 +27,11 @@ func (startupDeployments) Get(context.Context, string) (*contracts.Deployment, e
 
 func TestStartupPipelinePublishesAndAuditsAfterRecovery(t *testing.T) {
 	ctx := context.Background()
-	builds := build.NewManager(build.ManagerOptions{Store: database.NewFileDocStore("", func() build.BuildsDocument {
-		return build.BuildsDocument{Jobs: map[string]contracts.BuildJob{"b": {ID: "b", RepoID: "r", McpID: "m", Phase: contracts.BuildDone, Tag: "built", Manifest: &contracts.CatalogMcp{ID: "m", RepoID: "r"}}}}
+	builds := build.New(build.Options{Store: database.NewFileDocStore("", func() build.Document {
+		return build.Document{Jobs: map[string]contracts.BuildJob{"b": {ID: "b", RepoID: "r", McpID: "m", Phase: contracts.BuildDone, Tag: "built", Manifest: &contracts.CatalogMcp{ID: "m", RepoID: "r"}}}}
 	}, nil)})
-	pipelines := pipeline.NewManager(pipeline.Options{Store: database.NewFileDocStore("", func() pipeline.PipelinesDocument {
-		return pipeline.PipelinesDocument{Pipelines: map[string]contracts.Pipeline{"p": {ID: "p", RepoID: "r", McpID: "m", BuildID: "b", Tag: "built", Phase: contracts.PipelineQueued}}}
+	pipelines := pipeline.New(pipeline.Options{Store: database.NewFileDocStore("", func() pipeline.Document {
+		return pipeline.Document{Pipelines: map[string]contracts.Pipeline{"p": {ID: "p", RepoID: "r", McpID: "m", BuildID: "b", Tag: "built", Phase: contracts.PipelineQueued}}}
 	}, nil), Builds: builds, Deployments: startupDeployments{}})
 	path := filepath.Join(t.TempDir(), "audit.jsonl")
 	plane := New(Options{Builds: builds, Pipelines: pipelines, Audit: database.NewFileAuditStore(path)})
@@ -99,8 +99,8 @@ func TestStartupDoesNotDispatchBeforeInitialPublicationSucceeds(t *testing.T) {
 	ctx := context.Background()
 	store := &blockedStartupSnapshot{entered: make(chan struct{}), release: make(chan struct{})}
 	started := make(chan struct{})
-	builds := build.NewManager(build.ManagerOptions{Store: database.NewFileDocStore("", func() build.BuildsDocument {
-		return build.BuildsDocument{Jobs: map[string]contracts.BuildJob{"b": {ID: "b", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.BuildQueued}}}
+	builds := build.New(build.Options{Store: database.NewFileDocStore("", func() build.Document {
+		return build.Document{Jobs: map[string]contracts.BuildJob{"b": {ID: "b", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.BuildQueued}}}
 	}, nil), Executor: startupBuildExecutor{started: started}, Catalog: startupBuildCatalog{}, LogDirectory: t.TempDir()})
 	plane := New(Options{Builds: builds, Gateway: gatewaycontrol.NewPublisher(store)})
 	finished := make(chan error, 1)

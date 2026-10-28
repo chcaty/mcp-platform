@@ -48,7 +48,7 @@ func cancellationCatalog() *fakeCatalog {
 func TestBuildCancelPersistsRequestAndRejectsLateSuccess(t *testing.T) {
 	ctx := context.Background()
 	executor := &cancelExecutor{started: make(chan struct{}), canceled: make(chan struct{}), release: make(chan struct{})}
-	manager := NewManager(ManagerOptions{Store: newBuildStore(t), Catalog: cancellationCatalog(), Executor: executor, LogDirectory: t.TempDir()})
+	manager := New(Options{Store: newBuildStore(t), Catalog: cancellationCatalog(), Executor: executor, LogDirectory: t.TempDir()})
 	var release sync.Once
 	t.Cleanup(func() {
 		jobs, _ := manager.List(ctx)
@@ -98,18 +98,18 @@ func TestBuildCancelPersistsRequestAndRejectsLateSuccess(t *testing.T) {
 }
 
 type cancelFailStore struct {
-	database.StateStore[BuildsDocument]
+	database.StateStore[Document]
 	fail      atomic.Bool
 	attempted chan struct{}
 }
 
-func (s *cancelFailStore) Mutate(ctx context.Context, change func(*BuildsDocument) error) (BuildsDocument, error) {
+func (s *cancelFailStore) Mutate(ctx context.Context, change func(*Document) error) (Document, error) {
 	if s.fail.Load() {
 		select {
 		case s.attempted <- struct{}{}:
 		default:
 		}
-		return BuildsDocument{}, errors.New("disk unavailable")
+		return Document{}, errors.New("disk unavailable")
 	}
 	return s.StateStore.Mutate(ctx, change)
 }
@@ -118,7 +118,7 @@ func TestBuildCancelFailureDoesNotStopExecutor(t *testing.T) {
 	ctx := context.Background()
 	store := &cancelFailStore{StateStore: newBuildStore(t)}
 	executor := &fakeExecutor{gate: make(chan struct{}), started: make(chan struct{}, 1)}
-	manager := NewManager(ManagerOptions{Store: store, Catalog: cancellationCatalog(), Executor: executor, LogDirectory: t.TempDir()})
+	manager := New(Options{Store: store, Catalog: cancellationCatalog(), Executor: executor, LogDirectory: t.TempDir()})
 	var release sync.Once
 	t.Cleanup(func() {
 		store.fail.Store(false)
@@ -152,7 +152,7 @@ func TestBuildCancelTerminalAndRecovery(t *testing.T) {
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Mutate(ctx, func(d *BuildsDocument) error {
+	if _, err := store.Mutate(ctx, func(d *Document) error {
 		for _, phase := range []contracts.BuildPhase{contracts.BuildDone, contracts.BuildFailed, contracts.BuildCanceled, contracts.BuildCanceling} {
 			d.Jobs[string(phase)] = contracts.BuildJob{ID: string(phase), RepoID: "repo", McpID: "mcp", Phase: phase}
 		}
@@ -160,7 +160,7 @@ func TestBuildCancelTerminalAndRecovery(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	manager := NewManager(ManagerOptions{Store: store, LogDirectory: t.TempDir()})
+	manager := New(Options{Store: store, LogDirectory: t.TempDir()})
 	if job, err := manager.Cancel(ctx, "missing"); err != nil || job != nil {
 		t.Fatalf("unknown cancel: %+v %v", job, err)
 	}

@@ -13,8 +13,8 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/database"
-	"github.com/mcp-platform/manager/internal/gatewayregistry"
-	"github.com/mcp-platform/manager/internal/gatewaystate"
+	"github.com/mcp-platform/manager/internal/mcpregistry"
+	"github.com/mcp-platform/manager/internal/mcpstate"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
@@ -116,7 +116,7 @@ func TestPipelineSettlementReturnsAuditFailure(t *testing.T) {
 
 func TestPipelineSettlementRegistersHealthyDeployment(t *testing.T) {
 	gateway := testfixture.NewGateway(t)
-	registry := gatewayregistry.NewRegistry(gatewayregistry.RegistryOptions{GatewayBaseURL: gateway.URL})
+	registry := mcpregistry.New(mcpregistry.Options{GatewayBaseURL: gateway.URL})
 	t.Cleanup(func() { _ = registry.CloseAll(context.Background()) })
 	plane := New(Options{Registry: registry})
 	deployment := testfixture.Deployment()
@@ -128,7 +128,7 @@ func TestPipelineSettlementRegistersHealthyDeployment(t *testing.T) {
 	if !ok {
 		t.Fatalf("pipeline settlement did not register %q", deployment.ID)
 	}
-	if snapshot.Status != gatewaystate.ServerConnected {
+	if snapshot.Status != mcpstate.ServerConnected {
 		t.Fatalf("registered server status = %q, want connected: %s", snapshot.Status, snapshot.Error)
 	}
 }
@@ -138,7 +138,7 @@ func TestPipelineSettlementKeepsUnreachableDeploymentVisible(t *testing.T) {
 		http.Error(w, "route unavailable", http.StatusServiceUnavailable)
 	}))
 	defer gateway.Close()
-	registry := gatewayregistry.NewRegistry(gatewayregistry.RegistryOptions{GatewayBaseURL: gateway.URL})
+	registry := mcpregistry.New(mcpregistry.Options{GatewayBaseURL: gateway.URL})
 	defer func() { _ = registry.CloseAll(context.Background()) }()
 	plane := New(Options{Registry: registry})
 	deployment := testfixture.Deployment()
@@ -152,7 +152,7 @@ func TestPipelineSettlementKeepsUnreachableDeploymentVisible(t *testing.T) {
 	if !ok {
 		t.Fatalf("unreachable deployment %q disappeared from the registry", deployment.ID)
 	}
-	if snapshot.Status != gatewaystate.ServerError || snapshot.Error == "" {
+	if snapshot.Status != mcpstate.ServerError || snapshot.Error == "" {
 		t.Fatalf("registered server = %+v, want a visible error snapshot", snapshot)
 	}
 }
