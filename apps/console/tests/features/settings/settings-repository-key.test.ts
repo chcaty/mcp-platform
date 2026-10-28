@@ -149,7 +149,7 @@ describe("Repository deploy key panel", () => {
 });
 
 describe("Repository credential form", () => {
-  const settings = source("../../../src/features/settings/index.tsx");
+  const settings = source("../../../src/features/settings/repository-settings.tsx");
 
   it("offers the Secret 引用 field for https-token only", () => {
     // ssh-key pulls with the repository's own deploy key or the platform key and
@@ -169,7 +169,7 @@ describe("Repository credential form", () => {
 });
 
 describe("Repository list refresh", () => {
-  const settings = source("../../../src/features/settings/index.tsx");
+  const settings = source("../../../src/features/settings/repository-settings.tsx");
   const entry = source("../../../src/app/console-app.tsx");
 
   it("refreshes the console-wide list on every repository write", () => {
@@ -185,6 +185,6 @@ describe("Repository list refresh", () => {
     expect(entry).toContain("onRepositoriesChanged={loadRepos}");
     // Entering the section re-reads as well: the list can also change outside the
     // settings form (management API, another tab).
-    expect(entry).toContain('section === "repositories", setError');
+    expect(entry).toMatch(/useRepositoryList\(api,[^;\n]+section === "repositories"/);
   });
 });
