@@ -559,9 +559,9 @@ kubectl -n mcp get pods
     平台账号文档加载失败（`load platform accounts: ...`）。
 - 下面几项**只在真正用到时报错**，启动自检不拦：
   - `IMAGE_NAMESPACE` **没有任何校验**：留空回落到 `127.0.0.1:5000/mcp`
-    （`internal/catalog/catalog_service.go` 的 `defaultImageNamespace`），仍是占位值
+    （`internal/sourcecatalog/service.go` 的 `defaultImageNamespace`），仍是占位值
     `registry.example.com/mcp` 也照单全收，只在构建推送（401/403）或 kubelet 拉取（`ImagePullBackOff`）时暴露。
-  - Kubernetes API 的连通性也不在启动路径上：`NewKubernetesDriver` 不拨号，`restConfig` 到驱动真正部署 /
+  - Kubernetes API 的连通性也不在启动路径上：`runtime/kubernetes.New` 不拨号，`restConfig` 到驱动真正部署 /
     探测时才解析 in-cluster 或 kubeconfig，报 `in-cluster Kubernetes configuration is unavailable: ...`。
   - 状态卷（PVC）没绑定则 Pod 停在 `Pending`/`ContainerCreating`，进程根本没起来，也就谈不上启动自检。
 - BuildKit 状态是**按需**探测，不在启动路径上：`client.New` 本身不建连（不可达时也返回成功），显式 `Info`

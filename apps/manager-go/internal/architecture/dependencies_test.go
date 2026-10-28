@@ -24,8 +24,11 @@ func TestManagerPackageBoundaries(t *testing.T) {
 		"runtime/kubernetes": {manager + "deploy", manager + "runtime/docker", "github.com/moby"},
 		"platform":           {"net/http", "sync", manager + "work", manager + "keylock", manager + "ports"},
 		"work":               {manager + "platform", manager + "control", manager + "adminapi", manager + "app"},
-		"keylock":            {manager + "platform", manager + "deploy", manager + "catalog"},
+		"keylock":            {manager + "platform", manager + "deploy", manager + "sourcecatalog"},
 		"jsonvalue":          {manager + "platform", manager + "database", manager + "mcpclient"},
+		"sourcecatalog":      {manager + "control", manager + "adminapi"},
+		"mcpregistry":        {manager + "gatewaynodes", manager + "control", manager + "adminapi"},
+		"mcpstate":           {manager + "mcpregistry", manager + "control", manager + "adminapi"},
 	}
 	for directory, forbidden := range boundaries {
 		files, err := filepath.Glob(filepath.Join(root, "apps/manager-go/internal", directory, "*.go"))
@@ -78,6 +81,29 @@ func TestGoProductionDoesNotImportTesting(t *testing.T) {
 		})
 		if err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestGatewayTokenAndDownloadBoundaries(t *testing.T) {
+	root := repoRoot(t)
+	const gateway = "github.com/mcp-platform/gateway/internal/"
+	boundaries := map[string][]string{
+		"tasktoken": {"net/http", gateway + "download", gateway + "node", gateway + "gateway"},
+		"download":  {gateway + "tasktoken", gateway + "node", gateway + "gateway"},
+	}
+	for directory, forbidden := range boundaries {
+		files, err := filepath.Glob(filepath.Join(root, "apps/gateway-go/internal", directory, "*.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(files) == 0 {
+			t.Errorf("missing package %s", directory)
+		}
+		for _, file := range files {
+			if !strings.HasSuffix(file, "_test.go") {
+				checkImports(t, root, file, forbidden)
+			}
 		}
 	}
 }
