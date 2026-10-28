@@ -103,7 +103,7 @@ func newTestServer(t *testing.T, mutate func(*Options)) (*Server, *stubAPI, *stu
 
 	options := Options{
 		Config:  testConfig(),
-		Plane:   control.NewControlPlane(control.PlaneOptions{}),
+		Plane:   control.New(control.Options{}),
 		API:     api,
 		Gateway: gateway,
 		Learned: learned,

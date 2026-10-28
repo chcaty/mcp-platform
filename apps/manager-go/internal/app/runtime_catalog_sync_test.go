@@ -9,20 +9,20 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/control"
+	"github.com/mcp-platform/manager/internal/gatewayregistry"
 )
 
 // newSyncRegistry builds a registry with no Gateway behind it.
-func newSyncRegistry(t *testing.T) *control.Registry {
+func newSyncRegistry(t *testing.T) *gatewayregistry.Registry {
 	t.Helper()
-	return control.NewRegistry(control.RegistryOptions{GatewayBaseURL: "http://gateway.invalid:8090"})
+	return gatewayregistry.NewRegistry(gatewayregistry.RegistryOptions{GatewayBaseURL: "http://gateway.invalid:8090"})
 }
 
 // triggerChange fires the registry's change notification without any network
 // traffic: a disabled route is stored and finished without a connection, which
 // is exactly what notify() needs. Reload calls notify() synchronously, so every
 // trigger has registered its request by the time it returns.
-func triggerChange(t *testing.T, r *control.Registry) {
+func triggerChange(t *testing.T, r *gatewayregistry.Registry) {
 	t.Helper()
 	if _, err := r.Reload(context.Background(), "sync-test", contracts.McpServerConfig{Enabled: false}); err != nil {
 		t.Fatalf("Reload: %v", err)

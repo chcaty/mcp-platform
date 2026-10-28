@@ -13,7 +13,7 @@ import (
 
 // startRepositoryRefresh discovers new commits without building or deploying.
 // One goroutine performs each sync, so a slow fetch cannot overlap the next one.
-func startRepositoryRefresh(ctx context.Context, plane *control.ControlPlane, logger *slog.Logger) func() {
+func startRepositoryRefresh(ctx context.Context, plane *control.Plane, logger *slog.Logger) func() {
 	if plane == nil || plane.Catalog() == nil {
 		return func() {}
 	}

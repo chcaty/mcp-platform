@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/manager/internal/accounts"
+	"github.com/mcp-platform/manager/internal/adminapi"
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/buildkitexec"
@@ -18,6 +19,7 @@ import (
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
+	"github.com/mcp-platform/manager/internal/gatewayregistry"
 	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpchecks"
@@ -49,7 +51,7 @@ var (
 	_ pipeline.PipelineBuilds      = (*build.Manager)(nil)
 	_ gatewaycontrol.SnapshotStore = (*bootstrap.FileSnapshotStore)(nil)
 	_ server.SnapshotSource        = (*gatewaycontrol.Publisher)(nil)
-	_ server.APIHandler            = (*control.ControlAPI)(nil)
+	_ server.APIHandler            = (*adminapi.API)(nil)
 	_ server.LearnedResourceStore  = (*database.LearnedResourceStore)(nil)
 	_ build.Executor               = buildExecutorAdapter{}
 	_ runtimecontrol.BuildExecutor = runtimeControlBuildExecutor{}
@@ -116,7 +118,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 
 	// Registry: the Manager observes capabilities through the Gateway and never
 	// dials a downstream MCP endpoint itself.
-	registry := control.NewRegistry(control.RegistryOptions{
+	registry := gatewayregistry.NewRegistry(gatewayregistry.RegistryOptions{
 		GatewayBaseURL: config.GatewayInternalURL,
 		BearerToken:    platform.FirstNonEmpty(config.ManagerGatewayToken, config.ControlToken),
 		ControlToken:   config.ControlToken,
@@ -164,7 +166,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		})
 	}
 
-	planeOptions := control.PlaneOptions{
+	planeOptions := control.Options{
 		Config:         state.ConfigStore,
 		LocalSources:   localSources,
 		Registry:       registry,
@@ -292,7 +294,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		}
 	}
 
-	plane := control.NewControlPlane(planeOptions)
+	plane := control.New(planeOptions)
 	planeClosed := false
 	defer func() {
 		if planeClosed {
@@ -331,7 +333,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	stopCatalogSync := sync.OnceFunc(startCatalogSync(ctx, plane.Reconcile, registry, logger))
 	defer stopCatalogSync()
 
-	api := control.NewControlAPI(control.ControlAPIOptions{Plane: plane, Accounts: accountService, Logger: logger, Version: version})
+	api := adminapi.New(adminapi.Options{Plane: plane, Accounts: accountService, Audit: state.AuditStore, Logger: logger, Version: version})
 
 	runtimeControl := runtimecontrol.New(runtimeControlOptions)
 

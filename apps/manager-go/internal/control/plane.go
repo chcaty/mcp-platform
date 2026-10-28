@@ -1,0 +1,130 @@
+package control
+
+import (
+	"sync"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/build"
+	"github.com/mcp-platform/manager/internal/catalog"
+	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/gatewaycontrol"
+	"github.com/mcp-platform/manager/internal/gatewayregistry"
+	"github.com/mcp-platform/manager/internal/localmcp"
+	"github.com/mcp-platform/manager/internal/localsources"
+	"github.com/mcp-platform/manager/internal/mcpchecks"
+	"github.com/mcp-platform/manager/internal/pipeline"
+	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/servicecatalog"
+	"github.com/mcp-platform/manager/internal/sshkeys"
+	"github.com/mcp-platform/manager/internal/toolpublication"
+)
+
+// Options are the subsystems the control plane composes. Only Config and
+// Registry are required; every other field enables one capability and may be
+// left nil in a reduced deployment.
+type Options struct {
+	Config      *database.ConfigStore
+	Registry    *gatewayregistry.Registry
+	Deployments *runtime.DeploymentManager
+	Builds      *build.Manager
+	Pipelines   *pipeline.Manager
+	Catalog     *catalog.Service
+	// LocalSources hosts locally discovered source MCPs. Nil means this Manager
+	// does not supervise local services (the git hosting mode).
+	LocalSources   *localsources.Host
+	SSHKeys        *sshkeys.SSHKeyStore
+	Publications   *toolpublication.Store
+	ServiceCatalog *servicecatalog.Catalog
+	Conformance    *mcpchecks.ConformanceRunner
+	LocalRuntime   *localmcp.ConfigStore
+	Gateway        *gatewaycontrol.Publisher
+	Audit          *database.AuditStore
+	Learned        *database.LearnedResourceStore
+	Hosting        platform.HostingModeInfo
+	PlatformRoot   string
+	// AutoscalingDefaults are the platform-wide MCP_AUTOSCALING_* values. They
+	// are resolved at the composition root and published with each deployment
+	// route so the Gateway sizes its admission ceiling against the same target
+	// the HPA scales on.
+	AutoscalingDefaults *contracts.McpAutoscalingSpec
+}
+
+// Plane is the Manager's application core. It owns the platform
+// configuration, the gateway registry, and the deploy/build/catalog
+// subsystems, and it is the single entry point the HTTP layer talks to.
+type Plane struct {
+	options Options
+
+	mu       sync.Mutex
+	revision int64
+
+	// reconcileMu serialises Reconcile. It has more than one caller (the local
+	// source loop and the Gateway-registry change sync), and Reconcile mutates
+	// the deployment store and the service catalog before publishing, so
+	// overlapping runs would interleave those writes.
+	reconcileMu sync.Mutex
+}
+
+// New composes the subsystems into the application core.
+func New(options Options) *Plane {
+	return &Plane{options: options}
+}
+
+// Config returns the platform configuration store.
+func (p *Plane) Config() *database.ConfigStore { return p.options.Config }
+
+// Registry returns the gateway capability registry.
+func (p *Plane) Registry() *gatewayregistry.Registry { return p.options.Registry }
+
+// Deployments returns the deployment manager, or nil when the hosting mode has
+// no managed runtime.
+func (p *Plane) Deployments() *runtime.DeploymentManager { return p.options.Deployments }
+
+// Builds returns the build manager, or nil when image builds are disabled.
+func (p *Plane) Builds() *build.Manager { return p.options.Builds }
+
+// Pipelines returns the build→deploy pipeline manager, or nil.
+func (p *Plane) Pipelines() *pipeline.Manager { return p.options.Pipelines }
+
+// LocalSources returns the local source host, or nil.
+func (p *Plane) LocalSources() *localsources.Host { return p.options.LocalSources }
+
+// Catalog returns the repository catalog, or nil.
+func (p *Plane) Catalog() *catalog.Service { return p.options.Catalog }
+
+// SSHKeys returns the deploy-key store, or nil.
+func (p *Plane) SSHKeys() *sshkeys.SSHKeyStore { return p.options.SSHKeys }
+
+// Publications returns the tool-publication store, or nil.
+func (p *Plane) Publications() *toolpublication.Store {
+	return p.options.Publications
+}
+
+// ServiceCatalog returns the unified service catalog, or nil.
+func (p *Plane) ServiceCatalog() *servicecatalog.Catalog {
+	return p.options.ServiceCatalog
+}
+
+// Conformance returns the platform-native MCP check runner, or nil.
+func (p *Plane) Conformance() *mcpchecks.ConformanceRunner { return p.options.Conformance }
+
+// LocalRuntime returns the local runtime configuration store, or nil.
+func (p *Plane) LocalRuntime() *localmcp.ConfigStore { return p.options.LocalRuntime }
+
+// Hosting describes the resolved hosting mode and its capabilities.
+func (p *Plane) Hosting() platform.HostingModeInfo { return p.options.Hosting }
+
+// Revision returns the last gateway route revision this Manager published.
+func (p *Plane) Revision() int64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.revision
+}
+
+func (p *Plane) currentConfig() *contracts.PlatformConfig {
+	if p.options.Config == nil {
+		return nil
+	}
+	return p.options.Config.Get()
+}

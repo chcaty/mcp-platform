@@ -9,6 +9,7 @@ import (
 
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/control"
+	"github.com/mcp-platform/manager/internal/gatewayregistry"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
@@ -34,7 +35,7 @@ func newRuntimeDriver(config *bootstrap.Config) (runtime.Driver, error) {
 // The first reconcile runs in the background, deliberately: the Node Manager does
 // not block its HTTP listener on a source-tree scan, because on a large tree the
 // Console would see connection refusals for as long as the scan takes.
-func startLocalSources(ctx context.Context, plane *control.ControlPlane, host *localsources.Host, logger *slog.Logger) func() {
+func startLocalSources(ctx context.Context, plane *control.Plane, host *localsources.Host, logger *slog.Logger) func() {
 	if plane == nil || host == nil {
 		return func() {}
 	}
@@ -70,7 +71,7 @@ func planSourceDirectory(host *localsources.Host) string {
 // local and any deploy republishes anyway. Mirrors scheduleTopologyRefresh in
 // the removed apps/manager/src/main.ts, including its "never keep the process alive to poll"
 // behaviour and its tolerance of a runtime hiccup.
-func startTopologyRefresh(ctx context.Context, plane *control.ControlPlane, config *bootstrap.Config, logger *slog.Logger) func() {
+func startTopologyRefresh(ctx context.Context, plane *control.Plane, config *bootstrap.Config, logger *slog.Logger) func() {
 	if config.RuntimeProvider != "kubernetes" || config.PodRefreshInterval <= 0 {
 		return func() {}
 	}
@@ -130,7 +131,7 @@ func startTopologyRefresh(ctx context.Context, plane *control.ControlPlane, conf
 // `reconcile` is passed in rather than taken from the plane so the coalescing
 // can be tested without a database or a Gateway.
 func startCatalogSync(ctx context.Context, reconcile func(context.Context) error,
-	registry *control.Registry, logger *slog.Logger) func() {
+	registry *gatewayregistry.Registry, logger *slog.Logger) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	var (

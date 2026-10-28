@@ -1,0 +1,70 @@
+package architecture
+
+import (
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// Package boundaries protect responsibilities, independently of how a package's
+// implementation and behavioral tests are divided into files.
+func TestManagerPackageBoundaries(t *testing.T) {
+	root := repoRoot(t)
+	const manager = "github.com/mcp-platform/manager/internal/"
+	boundaries := map[string][]string{
+		"control":  {"net/http", manager + "adminapi", manager + "server", manager + "app"},
+		"adminapi": {manager + "server", manager + "app"},
+	}
+	for directory, forbidden := range boundaries {
+		files, err := filepath.Glob(filepath.Join(root, "apps/manager-go/internal", directory, "*.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(files) == 0 {
+			t.Errorf("missing package %s", directory)
+		}
+		for _, file := range files {
+			if strings.HasSuffix(file, "_test.go") {
+				continue
+			}
+			checkImports(t, root, file, forbidden)
+		}
+	}
+	err := filepath.WalkDir(filepath.Join(root, "apps/manager-go/internal"), func(file string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() || !strings.HasSuffix(file, ".go") || strings.HasSuffix(file, "_test.go") || strings.Contains(filepath.ToSlash(file), "/testfixture/") {
+			return nil
+		}
+		checkImports(t, root, file, []string{manager + "testfixture"})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func checkImports(t *testing.T, root, file string, forbidden []string) {
+	t.Helper()
+	tree, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, spec := range tree.Imports {
+		imported, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, dependency := range forbidden {
+			if imported == dependency || strings.HasPrefix(imported, dependency+"/") {
+				relative, _ := filepath.Rel(root, file)
+				t.Errorf("%s imports %s across its package boundary", filepath.ToSlash(relative), imported)
+			}
+		}
+	}
+}

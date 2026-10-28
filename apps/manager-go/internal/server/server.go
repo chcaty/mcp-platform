@@ -51,7 +51,7 @@ type LearnedResourceStore interface {
 }
 
 // APIHandler is the management API surface /api and /health are delegated to.
-// *control.ControlAPI satisfies it.
+// *adminapi.API satisfies it.
 type APIHandler interface {
 	// Handler returns the API's HTTP handler, which owns its own 404.
 	Handler() http.Handler
@@ -65,7 +65,7 @@ type Options struct {
 	// Config is the resolved bootstrap configuration.
 	Config *bootstrap.Config
 	// Plane is the composed application core.
-	Plane *control.ControlPlane
+	Plane *control.Plane
 	// API serves /api/* and /health.
 	API APIHandler
 	// RuntimeControl serves /internal/runtime-control/*.
@@ -81,7 +81,7 @@ type Options struct {
 // Server is the Manager HTTP server.
 type Server struct {
 	config         *bootstrap.Config
-	plane          *control.ControlPlane
+	plane          *control.Plane
 	api            APIHandler
 	runtimeControl http.Handler
 	gateway        SnapshotSource
