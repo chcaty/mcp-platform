@@ -80,6 +80,7 @@ func (n *Node) selectPod(serverID string) string {
 // releasePod returns a reserved replica slot.
 func (n *Node) releasePod(serverID, podID string) {
 	n.reg.ReleasePod(serverID, podID)
+	n.pumpAdmission()
 }
 
 // refreshTaskLoads re-reads the per-server task backlog admission sizes itself

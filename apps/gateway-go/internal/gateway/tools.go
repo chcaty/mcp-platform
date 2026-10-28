@@ -170,9 +170,14 @@ func (h *Handler) handleToolsCall(w http.ResponseWriter, httpReq *http.Request, 
 		}
 	}
 	if admissionRelease != nil {
-		// The replica reservation now carries the load; the admission reservation
-		// would otherwise count the same call twice.
-		admissionRelease()
+		if podID != "" && h.tasks.ReleasePod != nil {
+			// The replica reservation now carries the load.
+			admissionRelease()
+		} else {
+			// A single URL (or disabled spreading) has no replica reservation.
+			// Keep admission's slot until the whole call has finished.
+			defer admissionRelease()
+		}
 	}
 	if podID != "" && h.tasks.ReleasePod != nil {
 		defer h.tasks.ReleasePod(entry.ID, podID)

@@ -30,6 +30,14 @@ has a three-second deadline. These counts are eventually consistent observations
 not a global hard task quota; concurrent Gateways may still admit against the
 same observed capacity.
 
+A call hands admission's temporary reservation to a replica only when a replica
+reservation actually exists. Single-URL calls and calls with spreading disabled
+hold the admission slot until completion. Releasing a replica also wakes queued
+callers; it does not wait for the next task-count refresh. A closed controller or
+canceled caller cannot obtain a new reservation, including when admission mode
+is off. Shutdown rejects queued callers rather than randomly granting them as
+their channels close.
+
 Task retention runs at startup and every 30 seconds with jitter. Each database
 statement deletes at most 500 expired rows with `FOR UPDATE SKIP LOCKED`, and one
 maintenance iteration has at most eight batches and a three-second budget. A full

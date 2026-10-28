@@ -465,12 +465,12 @@ func TestCloseStopsAdmissionAndReleasesWaiters(t *testing.T) {
 
 	c.Close()
 
-	// The pending waiter must return promptly. Which branch it takes
-	// (granted via the closed channel or rejected via the cancelled wait
-	// context) is timing-dependent in the implementation, so this only pins
-	// that it does not hang and that the queue is drained.
+	// Closing the controller wakes a waiter without granting new work.
 	select {
-	case <-blocked:
+	case verdict := <-blocked:
+		if verdict.Allowed {
+			t.Fatal("shutdown admitted a queued call")
+		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("Close did not release the pending waiter")
 	}
@@ -481,10 +481,10 @@ func TestCloseStopsAdmissionAndReleasesWaiters(t *testing.T) {
 		t.Fatalf("waiter queue not drained by Close: %d left", remaining)
 	}
 
-	// Fresh calls after Close are allowed (treated like disabled admission).
+	// Shutdown is distinct from disabled admission: fresh calls must be refused.
 	v := c.Admit(context.Background(), "srv", KindTask, 1, 100)
-	if !v.Allowed {
-		t.Fatalf("admission after Close must be allowed: %+v", v)
+	if v.Allowed {
+		t.Fatalf("admission after Close must be refused: %+v", v)
 	}
 }
 

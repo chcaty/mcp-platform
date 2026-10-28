@@ -181,7 +181,11 @@ func (c *Controller) Admit(ctx context.Context, serverID string, kind Kind, capa
 func (c *Controller) AdmitWithProbe(ctx context.Context, serverID string, kind Kind, capacity, inFlight int, probe func() (int, int)) *Verdict {
 	c.mu.Lock()
 
-	if !c.Enabled() || capacity <= 0 || c.closed {
+	if c.closed || ctx.Err() != nil {
+		c.mu.Unlock()
+		return &Verdict{Allowed: false, InFlight: inFlight, Capacity: capacity, RetryAfterMs: int(c.config.RetryAfter.Milliseconds())}
+	}
+	if !c.Enabled() || capacity <= 0 {
 		c.mu.Unlock()
 		return &Verdict{Allowed: true, InFlight: inFlight, Capacity: capacity}
 	}
@@ -251,7 +255,17 @@ func (c *Controller) AdmitWithProbe(ctx context.Context, serverID string, kind K
 
 	// Wait for a slot or timeout.
 	select {
-	case release := <-w.ch:
+	case release, ok := <-w.ch:
+		c.mu.Lock()
+		stopped := c.closed || waitCtx.Err() != nil
+		c.mu.Unlock()
+		if !ok || stopped {
+			waitCancel()
+			if release != nil {
+				release()
+			}
+			return &Verdict{Allowed: false, InFlight: totalInFlight, Capacity: capacity, RetryAfterMs: int(c.config.RetryAfter.Milliseconds())}
+		}
 		// Pump reserved globally before signaling; never take a second reservation.
 		waitCancel()
 		return &Verdict{
