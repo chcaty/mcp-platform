@@ -54,7 +54,7 @@ func pathSlug(endpointPath string) string {
 
 // validateEndpoints reports the first endpoint id conflict, or "" when every
 // declared endpoint can be registered.
-func (s *checkoutScanner) validateEndpoints(mcpID string, declared []contracts.McpEndpointSpec) string {
+func (s *checkoutScanner) validateEndpoints(subdir, mcpID string, declared []contracts.McpEndpointSpec) string {
 	reserved := map[string]bool{mcpID: true}
 	for _, item := range declared {
 		endpointID := item.ID
@@ -65,6 +65,9 @@ func (s *checkoutScanner) validateEndpoints(mcpID string, declared []contracts.M
 			return fmt.Sprintf("mcp.yaml endpoint %s: server id %q does not match %s", item.Path, endpointID, IDPattern)
 		}
 		if reserved[endpointID] || s.seenIDs[endpointID] {
+			if previous, exists := s.idDirectories[endpointID]; exists {
+				s.recordFailure(previous, fmt.Sprintf("endpoint server id %q is also claimed by %s", endpointID, subdir), true)
+			}
 			return fmt.Sprintf("mcp.yaml endpoint %s: server id %q is already used", item.Path, endpointID)
 		}
 		reserved[endpointID] = true

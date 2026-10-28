@@ -77,16 +77,26 @@ func Scan(options ScanOptions) (ScanResult, error) {
 // scanCheckout is the shared implementation. computeSourceRevision is false for
 // local source discovery, which fingerprints its own tree.
 func scanCheckout(options ScanOptions, computeSourceRevision bool) (ScanResult, error) {
+	result, err := scanCheckoutWithFailures(options, computeSourceRevision)
+	return result.ScanResult, err
+}
+
+type checkoutResult struct {
+	ScanResult
+	failures map[string]scanFailure
+}
+
+func scanCheckoutWithFailures(options ScanOptions, computeSourceRevision bool) (checkoutResult, error) {
 	root, err := filepath.Abs(options.Root)
 	if err != nil {
-		return ScanResult{}, fmt.Errorf("resolve checkout root: %w", err)
+		return checkoutResult{}, fmt.Errorf("resolve checkout root: %w", err)
 	}
 	rootReal, err := filepath.EvalSymlinks(root)
 	if err != nil {
-		return ScanResult{}, fmt.Errorf("resolve checkout root: %w", err)
+		return checkoutResult{}, fmt.Errorf("resolve checkout root: %w", err)
 	}
 	if info, err := os.Stat(rootReal); err != nil || !info.IsDir() {
-		return ScanResult{}, fmt.Errorf("checkout root %s is not a directory", root)
+		return checkoutResult{}, fmt.Errorf("checkout root %s is not a directory", root)
 	}
 	options.Root = root
 	scanner := &checkoutScanner{
@@ -94,11 +104,13 @@ func scanCheckout(options ScanOptions, computeSourceRevision bool) (ScanResult, 
 		rootReal:              rootReal,
 		computeSourceRevision: computeSourceRevision,
 		seenIDs:               make(map[string]bool),
+		idDirectories:         make(map[string]string),
+		failures:              make(map[string]scanFailure),
 		issues:                []ScanIssue{},
 	}
 	visited, err := scanner.visit("")
 	if err != nil {
-		return ScanResult{}, err
+		return checkoutResult{}, err
 	}
-	return ScanResult{Mcps: visited.entries, Issues: scanner.issues}, nil
+	return checkoutResult{ScanResult: ScanResult{Mcps: visited.entries, Issues: scanner.issues}, failures: scanner.failures}, nil
 }

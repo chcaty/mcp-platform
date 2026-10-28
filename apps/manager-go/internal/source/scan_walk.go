@@ -18,6 +18,8 @@ type checkoutScanner struct {
 	computeSourceRevision bool
 	issues                []ScanIssue
 	seenIDs               map[string]bool
+	idDirectories         map[string]string
+	failures              map[string]scanFailure
 }
 
 // visitResult is the outcome of visiting one directory.
@@ -56,14 +58,14 @@ func (s *checkoutScanner) visit(subdir string) (visitResult, error) {
 		return visitResult{}, err
 	}
 	if manifestInvalid != "" {
-		s.issues = append(s.issues, ScanIssue{Path: subdir, Message: manifestName + " " + manifestInvalid})
+		s.blockingIssue(subdir, manifestName+" "+manifestInvalid, true)
 		return visitResult{entries: []contracts.CatalogMcp{}, manifestBelow: true}, nil
 	}
 	if found {
 		parsed := mcpmanifest.Parse(manifestText)
 		if len(parsed.Issues) > 0 || parsed.Manifest == nil {
 			for _, item := range parsed.Issues {
-				s.issues = append(s.issues, ScanIssue{Path: subdir, Message: mcpmanifest.FormatIssue(manifestName, item)})
+				s.blockingIssue(subdir, mcpmanifest.FormatIssue(manifestName, item), true)
 			}
 			return visitResult{entries: []contracts.CatalogMcp{}, manifestBelow: true}, nil
 		}
@@ -89,7 +91,7 @@ func (s *checkoutScanner) visit(subdir string) (visitResult, error) {
 			if invalid == "" {
 				invalid = "is missing"
 			}
-			s.issues = append(s.issues, ScanIssue{Path: subdir, Message: fmt.Sprintf("%s build context %q %s", manifestName, dockerContext, invalid)})
+			s.blockingIssue(subdir, fmt.Sprintf("%s build context %q %s", manifestName, dockerContext, invalid), true)
 			return visitResult{entries: []contracts.CatalogMcp{}, manifestBelow: true}, nil
 		}
 		info, err := os.Stat(actualContext)
@@ -97,7 +99,7 @@ func (s *checkoutScanner) visit(subdir string) (visitResult, error) {
 			return visitResult{}, err
 		}
 		if !info.IsDir() {
-			s.issues = append(s.issues, ScanIssue{Path: subdir, Message: fmt.Sprintf("%s build context %q is not a directory", manifestName, dockerContext)})
+			s.blockingIssue(subdir, fmt.Sprintf("%s build context %q is not a directory", manifestName, dockerContext), true)
 			return visitResult{entries: []contracts.CatalogMcp{}, manifestBelow: true}, nil
 		}
 		_, present, invalid, err := scanOptionalText(filepath.Join(s.absolute(subdir), filepath.FromSlash(dockerfileAt)), actualContext)
@@ -105,14 +107,11 @@ func (s *checkoutScanner) visit(subdir string) (visitResult, error) {
 			return visitResult{}, err
 		}
 		if invalid != "" {
-			s.issues = append(s.issues, ScanIssue{Path: subdir, Message: fmt.Sprintf("%s Dockerfile %q %s", manifestName, dockerfileAt, invalid)})
+			s.blockingIssue(subdir, fmt.Sprintf("%s Dockerfile %q %s", manifestName, dockerfileAt, invalid), true)
 			return visitResult{entries: []contracts.CatalogMcp{}, manifestBelow: true}, nil
 		}
 		if !present {
-			s.issues = append(s.issues, ScanIssue{
-				Path:    subdir,
-				Message: fmt.Sprintf("%s declares an MCP but %q is missing", manifestName, dockerfileAt),
-			})
+			s.blockingIssue(subdir, fmt.Sprintf("%s declares an MCP but %q is missing", manifestName, dockerfileAt), true)
 			return visitResult{entries: []contracts.CatalogMcp{}, manifestBelow: true}, nil
 		}
 		entry, err := s.toEntry(subdir, manifest, manifestName)
@@ -154,7 +153,7 @@ func (s *checkoutScanner) visit(subdir string) (visitResult, error) {
 		return visitResult{}, err
 	}
 	if dockerfileInvalid != "" {
-		s.issues = append(s.issues, ScanIssue{Path: subdir, Message: "Dockerfile " + dockerfileInvalid})
+		s.blockingIssue(subdir, "Dockerfile "+dockerfileInvalid, false)
 		return visitResult{entries: entries, manifestBelow: manifestBelow}, nil
 	}
 	if dockerfilePresent {

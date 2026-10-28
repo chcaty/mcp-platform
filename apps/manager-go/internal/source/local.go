@@ -72,20 +72,27 @@ func DiscoverLocal(root string) ([]LocalService, error) {
 // DiscoverLocalContext cancels local content fingerprinting between files and
 // streaming reads. The shared manifest scanner completes its current scan.
 func DiscoverLocalContext(ctx context.Context, root string) ([]LocalService, error) {
+	result, err := DiscoverLocalResult(ctx, root)
+	return result.Services, err
+}
+
+// DiscoverLocalResult discovers valid local services and reports per-directory
+// failures independently. A global scan failure or cancellation returns an error.
+func DiscoverLocalResult(ctx context.Context, root string) (LocalDiscovery, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return LocalDiscovery{}, err
 	}
 	if err := os.MkdirAll(root, 0o755); err != nil {
-		return nil, err
+		return LocalDiscovery{}, err
 	}
-	result, err := scanCheckout(ScanOptions{
+	result, err := scanCheckoutWithFailures(ScanOptions{
 		RepoID:                localSourceRepoID,
 		Commit:                localSourceCommit,
 		Root:                  root,
 		DefaultImageNamespace: localSourceImageNamespace,
 	}, false)
 	if err != nil {
-		return nil, err
+		return LocalDiscovery{}, err
 	}
 	for _, issue := range result.Issues {
 		location := issue.Path
@@ -96,16 +103,27 @@ func DiscoverLocalContext(ctx context.Context, root string) ([]LocalService, err
 	}
 
 	sources := make([]LocalService, 0, len(result.Mcps))
+	failures := make([]LocalFailure, 0, len(result.failures))
+	for subdir, failure := range result.failures {
+		directory, err := filepath.Abs(filepath.Join(root, filepath.FromSlash(subdir)))
+		if err != nil {
+			return LocalDiscovery{}, err
+		}
+		failures = append(failures, LocalFailure{Directory: directory, Err: failure.err, CoversDescendants: failure.coversDescendants})
+	}
 	for _, mcp := range result.Mcps {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return LocalDiscovery{}, err
+		}
+		if _, failed := result.failures[mcp.Subdir]; failed {
+			continue
 		}
 		if mcp.Development == nil {
 			continue
 		}
 		directory, err := filepath.Abs(filepath.Join(root, filepath.FromSlash(mcp.Subdir)))
 		if err != nil {
-			return nil, err
+			return LocalDiscovery{}, err
 		}
 		manifestPath := mcp.ManifestPath
 		if manifestPath == "" {
@@ -126,7 +144,11 @@ func DiscoverLocalContext(ctx context.Context, root string) ([]LocalService, err
 		if autoRestart {
 			revision, err = localSourceRevision(ctx, directory, envFile)
 			if err != nil {
-				return nil, err
+				if ctx.Err() != nil {
+					return LocalDiscovery{}, ctx.Err()
+				}
+				failures = append(failures, LocalFailure{Directory: directory, Err: err, CoversDescendants: true})
+				continue
 			}
 		}
 		sources = append(sources, LocalService{
@@ -152,10 +174,11 @@ func DiscoverLocalContext(ctx context.Context, root string) ([]LocalService, err
 		})
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return LocalDiscovery{}, err
 	}
 	sort.Slice(sources, func(left, right int) bool { return sources[left].ID < sources[right].ID })
-	return sources, nil
+	sort.Slice(failures, func(left, right int) bool { return failures[left].Directory < failures[right].Directory })
+	return LocalDiscovery{Services: sources, Failures: failures}, nil
 }
 
 // mergeStringMaps overlays the second map on the first without mutating either.

@@ -36,14 +36,11 @@ func (s *checkoutScanner) toEntry(subdir string, manifest *contracts.McpYaml, ma
 		if display == "" {
 			display = "(empty)"
 		}
-		s.issues = append(s.issues, ScanIssue{
-			Path:    subdir,
-			Message: fmt.Sprintf("directory cannot become an MCP: id %q does not match %s", display, IDPattern),
-		})
+		s.blockingIssue(subdir, fmt.Sprintf("directory cannot become an MCP: id %q does not match %s", display, IDPattern), manifestName != "")
 		return nil, nil
 	}
 	if s.seenIDs[id] {
-		s.issues = append(s.issues, ScanIssue{Path: subdir, Message: fmt.Sprintf("duplicate MCP id %q", id)})
+		s.conflictingID(subdir, id, fmt.Sprintf("duplicate MCP id %q", id))
 		return nil, nil
 	}
 
@@ -147,16 +144,18 @@ func (s *checkoutScanner) toEntry(subdir string, manifest *contracts.McpYaml, ma
 	// Resolve declared endpoints into gateway servers. Endpoint server ids share
 	// the MCP id namespace, so duplicates/conflicts are scan issues.
 	if runtimeEndpoints != nil {
-		if message := s.validateEndpoints(id, runtimeEndpoints); message != "" {
-			s.issues = append(s.issues, ScanIssue{Path: subdir, Message: message})
+		if message := s.validateEndpoints(subdir, id, runtimeEndpoints); message != "" {
+			s.blockingIssue(subdir, message, true)
 			return nil, nil
 		}
 		entry.Endpoints = ResolveEndpoints(id, displayName, entry.Runtime)
 	}
 
 	s.seenIDs[id] = true
+	s.idDirectories[id] = subdir
 	for _, endpoint := range entry.Endpoints {
 		s.seenIDs[endpoint.ID] = true
+		s.idDirectories[endpoint.ID] = subdir
 	}
 	return entry, nil
 }
