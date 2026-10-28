@@ -11,7 +11,7 @@
 //
 // Toolchain: the Go version in go.mod is newer than what many images ship, so the
 // lookup (GO_BIN, eligible vendored SDK, PATH, then cached Go toolchain) lives in
-// scripts/go-toolchain.mjs, shared with the development launcher.
+// scripts/lib/go-toolchain.mjs, shared with the development launcher.
 //
 // Whatever it finds must satisfy go.mod: the modules never download a toolchain
 // (GOTOOLCHAIN=local), so a too-old `go` fails loudly instead of silently
@@ -23,7 +23,7 @@ import { access, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { resolveToolchain } from "./go-toolchain.mjs";
+import { resolveToolchain } from "./lib/go-toolchain.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = new Set(process.argv.slice(2));

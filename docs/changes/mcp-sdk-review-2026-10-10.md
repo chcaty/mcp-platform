@@ -70,7 +70,7 @@
 
 当前协议 43 个客户端场景的初次交叉运行：29 个没有失败或跳过，5 个全跳过，9 个有失败。修复后 CIMD、预注册单独复跑均通过，尚未以此推断整批通过。
 
-各场景的原始 check ID、status 和错误摘要保存于 [mcp-sdk-crosscheck.json](../mcp-sdk-crosscheck.json)，供后续同目标差分复核。
+各场景的原始 check ID、status 和错误摘要保存于 [crosscheck.json](mcp-sdk/crosscheck.json)，供后续同目标差分复核。
 
 失败不能全部归因于 Go：固定版本的 everything-client 不支持 custom/invalid headers、Skills 等场景；其当前协议 tools_call 缺少必需的 Mcp-Method；OAuth 仍使用有状态 SDK client；metadata-var2 发送的 resource 与无路径 PRM identifier 不一致。Go 不应为了让这些参考客户端通过而放宽协议约束。需要以官方 runner 对相同目标的判定完成双向比较。
 
@@ -86,7 +86,7 @@ Apps 的 `InspectToolMeta` / `ValidateReadResult` 是平台诊断 API：URI sche
 
 采用 typed structs、枚举常量、`context.Context`、SDK 参数/结果 base、error 返回、`maps.Clone`、`sync.OnceValues` 和不可变 schema catalog。可选标量用指针，可选 map/slice 使用 `omitzero` 保留显式空集合；动态 JSON 的 map 保留在协议边界。
 
-独立 API 清单见 [mcp-sdk-upstream-api.json](../mcp-sdk-upstream-api.json)：Tasks core 16、core/v1 55、core/v2 93、client 70、receiver 10，Apps server 16 个导出符号。数量包括类型、schema 和函数，不能视为相同数量的可执行功能。
+独立 API 清单见 [upstream-api.json](mcp-sdk/upstream-api.json)：Tasks core 16、core/v1 55、core/v2 93、client 70、receiver 10，Apps server 16 个导出符号。数量包括类型、schema 和函数，不能视为相同数量的可执行功能。
 
 Go schema 对照使用官方 `safeParse` 的接受/拒绝结果：Apps 1,052 条、Tasks 2,009 条，共 3,061 条样本，覆盖全部 104 个 schema 的至少一个合法样本。另有 SDK 会话、能力门禁、元数据、嵌套错误输入、SSE 和 JSON-RPC 负向测试。这是固定样本的判定一致性，不能证明全部可能输入或运行时行为等价。
 

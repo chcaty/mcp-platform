@@ -7,7 +7,7 @@
 // VITE_PLATFORM_URL / MANAGER_CONSOLE_TOKEN are passed to it rather than to the
 // browser.
 //
-// The Go toolchain comes from the shared scripts/go-toolchain.mjs helper, which
+// The Go toolchain comes from the shared scripts/lib/go-toolchain.mjs helper, which
 // is exactly what scripts/check-go.mjs uses:
 //
 //   1. GO_BIN, an explicit path to a `go` binary;
@@ -21,12 +21,12 @@
 import { existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { spawnManagedProcess, stopProcessTree } from "./process-tree.mjs";
+import { spawnManagedProcess, stopProcessTree } from "./lib/process-tree.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
 import { loadEnvFile } from "node:process";
-import { resolveToolchain } from "./go-toolchain.mjs";
+import { resolveToolchain } from "./lib/go-toolchain.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 try {
@@ -162,7 +162,7 @@ const consoleAccessToken = process.env.MANAGER_CONSOLE_TOKEN?.trim() || randomBy
 // accepted by the matching Gateway without requiring local .env setup.
 const downloadSecret = process.env.GATEWAY_DOWNLOAD_SECRET?.trim() || randomBytes(32).toString("hex");
 
-start("Manager", air || go, air ? ["-c", "scripts/air.manager.toml"] : ["run", "./cmd/manager"], {
+start("Manager", air || go, air ? ["-c", "scripts/dev/air.manager.toml"] : ["run", "./cmd/manager"], {
   PLATFORM_ROOT: root,
   PORT: platformPort,
   MANAGER_HOST: "127.0.0.1",
@@ -184,7 +184,7 @@ try {
   await shutdown(1);
 }
 
-start("Gateway", air || go, air ? ["-c", "scripts/air.gateway.toml"] : ["run", "./cmd/gateway"], {
+start("Gateway", air || go, air ? ["-c", "scripts/dev/air.gateway.toml"] : ["run", "./cmd/gateway"], {
   PLATFORM_ROOT: root,
   GATEWAY_PORT: gatewayPort,
   GATEWAY_CONTROL_ADDRESS: platformUrl,

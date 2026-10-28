@@ -59,7 +59,7 @@ try {
       }).sort((left, right) => left.name.localeCompare(right.name))];
     }));
   };
-  await write(path.join(workspace, 'docs/mcp-sdk-upstream-api.json'), {
+  await write(path.join(workspace, 'docs/changes/mcp-sdk/upstream-api.json'), {
     tasks: { commit: commit(tasksRoot), modules: apiInventory(tasksRoot, {
       core: 'packages/ext-tasks/src/core/index.ts',
       'core/v1': 'packages/ext-tasks/src/core/v1/index.ts',

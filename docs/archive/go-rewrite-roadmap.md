@@ -248,7 +248,7 @@ Gateway 业务代码 TS 4,686 行 → Go 8,171 行（**+74%**）。这 74% **不
   `npm run go:check:fast`（跳过 `-race`）、`npm run contracts:check`。
 - 分支与提交：`feat/gateway-go-rewrite`，本文覆盖范围 `34ae6eb..4845c3c`（34 个提交）。
 - Go 版本与工具链：`apps/manager-go/go.mod` 声明 `go 1.26.8`（buildkit v0.34 的下限），
-  另两个 module 声明 `go 1.26`；GOTOOLCHAIN 与缓存由 `scripts/go-toolchain.mjs` 统一决定，
+  另两个 module 声明 `go 1.26`；GOTOOLCHAIN 与缓存由 `scripts/lib/go-toolchain.mjs` 统一决定，
   `scripts/check-go.mjs` 与 `scripts/run-dev-all.mjs` 都按 `GO_BIN` → `.go-sdk/`（取版本号最大的
   一个）→ PATH 查找。**链上任何一条路径都强制 `GOTOOLCHAIN=local`**：版本不够时要报错，
   而不是静默下载另一个工具链。CI（`.workflow/go-check.yml`）的 `GO_VERSION` 必须 ≥ 上面那个
