@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"reflect"
 	"sync"
@@ -33,9 +34,9 @@ type routeReconciler struct {
 	routeTimeout time.Duration
 }
 
-func (r routeReconciler) reconcile(ctx context.Context, servers map[string]contracts.RouteServerEntry) {
+func (r routeReconciler) reconcile(ctx context.Context, servers map[string]contracts.RouteServerEntry) error {
 	if ctx.Err() != nil {
-		return
+		return ctx.Err()
 	}
 	// Reconcile servers.
 	nextIDs := make(map[string]bool)
@@ -63,7 +64,7 @@ dispatch:
 	close(jobs)
 	wg.Wait()
 	if ctx.Err() != nil {
-		return
+		return ctx.Err()
 	}
 
 	// Remove servers no longer in the snapshot.
@@ -79,15 +80,23 @@ dispatch:
 			}
 		}
 	}
+	return r.verifyRoutes(servers)
 }
 
-func (r routeReconciler) reconcileRoute(ctx context.Context, id string, entry contracts.RouteServerEntry) {
-	if r.routeTimeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, r.routeTimeout)
-		defer cancel()
+// verifyRoutes distinguishes an applied but unreachable route from an abandoned
+// reload that left the old configuration intact. Only the former can be ACKed.
+func (r routeReconciler) verifyRoutes(servers map[string]contracts.RouteServerEntry) error {
+	for id, entry := range servers {
+		current := r.registry.Get(id)
+		if current == nil || !reflect.DeepEqual(current.Config, routeConfig(entry)) {
+			return fmt.Errorf("route %s has not applied the desired configuration", id)
+		}
 	}
-	routeCfg := registry.RouteConfig{
+	return nil
+}
+
+func routeConfig(entry contracts.RouteServerEntry) registry.RouteConfig {
+	return registry.RouteConfig{
 		DisplayName:        entry.DisplayName,
 		URL:                entry.URL,
 		Pods:               entry.Pods,
@@ -99,6 +108,15 @@ func (r routeReconciler) reconcileRoute(ctx context.Context, id string, entry co
 		Autoscaling:        entry.Autoscaling,
 		Enabled:            true,
 	}
+}
+
+func (r routeReconciler) reconcileRoute(ctx context.Context, id string, entry contracts.RouteServerEntry) {
+	if r.routeTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, r.routeTimeout)
+		defer cancel()
+	}
+	routeCfg := routeConfig(entry)
 	// A stable, fully connected route needs no repeated discovery. Failed
 	// routes or replicas are retried even when the document revision is unchanged.
 	previous := r.registry.Get(id)

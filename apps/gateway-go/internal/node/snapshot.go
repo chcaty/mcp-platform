@@ -41,7 +41,9 @@ func (n *Node) applySnapshotContext(ctx context.Context, doc *contracts.RoutesDo
 		}
 	}()
 	previous := n.reg.List()
-	n.reconcilerFor(staged).reconcile(ctx, detached.Servers)
+	if err := n.reconcilerFor(staged).reconcile(ctx, detached.Servers); err != nil {
+		return err
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}

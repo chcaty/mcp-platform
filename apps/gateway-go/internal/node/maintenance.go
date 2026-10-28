@@ -163,7 +163,7 @@ func (n *Node) reconnectRoutes(ctx context.Context) {
 		return
 	}
 	// Unchanged healthy generations require no publication or session churn.
-	needsReconnect := false
+	needsReconnect := n.reconcilerFor(n.reg).verifyRoutes(doc.Servers) != nil
 	for _, snapshot := range n.reg.List() {
 		if snapshot.Status != "connected" {
 			needsReconnect = true
@@ -180,7 +180,11 @@ func (n *Node) reconnectRoutes(ctx context.Context) {
 		return
 	}
 	staged := n.reg.Fork()
-	n.reconcilerFor(staged).reconcile(ctx, doc.Servers)
+	if err := n.reconcilerFor(staged).reconcile(ctx, doc.Servers); err != nil {
+		n.discardCandidate(staged)
+		slog.Warn("route reconciliation did not apply the desired configuration; retrying", "error", err)
+		return
+	}
 	if ctx.Err() != nil {
 		n.discardCandidate(staged)
 		return

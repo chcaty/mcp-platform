@@ -46,7 +46,7 @@ func (f *topologyFixture) Reload(ctx context.Context, id string, route registry.
 			Status: registry.ConnectionStatus(pod.Status),
 		})
 	}
-	f.servers[id] = registry.ServerSnapshot{ID: id, Pods: pods}
+	f.servers[id] = registry.ServerSnapshot{ID: id, Config: route, Pods: pods}
 	return nil
 }
 
@@ -118,5 +118,25 @@ func TestRouteReconcilerWithoutTaskStore(t *testing.T) {
 	routeReconciler{registry: reg}.reconcile(context.Background(), nil)
 	if len(reg.servers) != 0 {
 		t.Fatal("empty snapshot retained a route")
+	}
+}
+
+func TestRouteReconcilerRediscoversRestartedChildAtSameURL(t *testing.T) {
+	for _, revision := range []string{"first-child", "second-child"} {
+		t.Run(revision, func(t *testing.T) {
+			entry := contracts.RouteServerEntry{URL: "http://127.0.0.1:9000/mcp", Transport: "http", Expose: true, CapabilityRevision: revision}
+			reg := &topologyFixture{
+				servers: map[string]registry.ServerSnapshot{"local": {
+					ID: "local", Status: registry.StatusConnected,
+					Config: registry.RouteConfig{URL: entry.URL, Transport: entry.Transport, Expose: true, Enabled: true, CapabilityRevision: "first-child"},
+				}},
+				routes: make(map[string]registry.RouteConfig),
+			}
+			routeReconciler{registry: reg}.reconcile(t.Context(), map[string]contracts.RouteServerEntry{"local": entry})
+			_, reloaded := reg.routes["local"]
+			if reloaded != (revision == "second-child") {
+				t.Fatalf("capability revision %q: reloaded = %v", revision, reloaded)
+			}
+		})
 	}
 }

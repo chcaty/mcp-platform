@@ -88,7 +88,9 @@ func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.Route
 				switch eventType {
 				case "snapshot", "":
 					if err := c.handleSnapshotData(data, onSnapshot); err != nil {
-						slog.Error("failed to process SSE snapshot", "error", err)
+						// Keep the applied cursor unchanged and enter the existing
+						// polling fallback. Heartbeats alone cannot retry this version.
+						return fmt.Errorf("process SSE snapshot: %w", err)
 					}
 				case "ping":
 					var confirmation struct {
