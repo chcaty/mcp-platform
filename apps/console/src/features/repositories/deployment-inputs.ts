@@ -2,6 +2,18 @@ import type { CatalogMcp, DeploymentEnvOverrides } from "../../model";
 
 const MEMORY_PATTERN = /^\d+(\.\d+)?[kmg]$/i;
 
+/** Keep invalid user input visible instead of silently replacing it with defaults. */
+export function resourceInputErrors(cpus: string, memory: string): { cpus?: string; memory?: string } {
+  const errors: { cpus?: string; memory?: string } = {};
+  if (cpus.trim() && (!Number.isFinite(Number(cpus)) || Number(cpus) <= 0)) {
+    errors.cpus = "CPU 核数必须是大于 0 的数字，例如 0.5 或 2。";
+  }
+  if (memory.trim() && (!MEMORY_PATTERN.test(memory.trim()) || Number(memory.trim().slice(0, -1)) <= 0)) {
+    errors.memory = "内存格式不合法，请填写大于 0 的容量，例如 512m 或 2g。";
+  }
+  return errors;
+}
+
 /**
  * Parse deploy-time resource inputs into a resources override object. Returns
  * undefined when both fields are blank (no override, mcp.yaml/defaults apply).

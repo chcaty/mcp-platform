@@ -52,6 +52,9 @@ export function useRepositoryRuntime(api: ApiClient, repoId = "", live = false) 
   // A background refresh with equal JSON keeps the shared object identity and
   // does not toggle page controls or replace a user's current interaction.
   const runtimeBusy = Boolean(repoId) && (summary.isLoading || builds.isLoading || deployments.isLoading);
+  const runtimeLoaded = !blocked && (Boolean(overview) || legacy && builds.data !== undefined && deployments.data !== undefined);
+  const buildsLoaded = !blocked && builds.data !== undefined;
+  const deploymentsLoaded = !blocked && deployments.data !== undefined;
   const loadRuntime = useCallback(async () => {
     if (repoId) await client.invalidateQueries({ queryKey: repositoryKeys.all(scope, repoId) });
   }, [client, scope, repoId]);
@@ -63,6 +66,6 @@ export function useRepositoryRuntime(api: ApiClient, repoId = "", live = false) 
     buildPage, deploymentPage,
     setBuildPage: (page: number) => setBuildPaging({ repoId, page }),
     setDeploymentPage: (page: number) => setDeploymentPaging({ repoId, page }),
-    runtimeBusy, runtimeError, loadRuntime,
+    runtimeBusy, runtimeLoaded, buildsLoaded, deploymentsLoaded, runtimeError, loadRuntime,
   };
 }

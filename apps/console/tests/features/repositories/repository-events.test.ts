@@ -18,8 +18,8 @@ let visibility: ReturnType<typeof vi.spyOn>;
 const repository = (id: string): RepositoryView => ({ spec: { id, url: `https://example.test/${id}`, ref: "main", enabled: true, auth: "https-token" } });
 const summary = (id: string, commit = "current"): RepositoryRuntime => ({ repoId: id, sourceCommit: commit, buildCount: 0, deploymentCount: 0, hasActiveJobs: true, services: [], summary: { currentBuilds: 0, currentDeployments: 0, outdatedDeployments: 0, unknownDeployments: 0 } });
 const frame = (revision: string, resources = ["repositories", "runtime", "builds", "deployments"], repoId = "alpha") => ({ revision, resources, repoId });
-function Probe({ active = true }: { active?: boolean }) {
-  list = useRepositoryList(api as ApiClient, true, active, onError);
+function Probe({ active = true, initialRepoId }: { active?: boolean; initialRepoId?: string }) {
+  list = useRepositoryList(api as ApiClient, true, active, onError, initialRepoId);
   runtime = useRepositoryRuntime(api as ApiClient, active ? list.selectedRepoId : undefined, list.eventsLive);
   return React.createElement("output", null, runtime.overview?.sourceCommit ?? "loading");
 }
@@ -48,6 +48,16 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount()); host.remove();
   focusManager.setFocused(undefined); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals();
+});
+
+it("retains the deep-linked repository while its first catalog request is pending", async () => {
+  let resolveCatalog!: (items: RepositoryView[]) => void;
+  const catalog = new Promise<RepositoryView[]>((resolve) => { resolveCatalog = resolve; });
+  api.mockImplementation(async (path: string) => path === "/api/repositories" ? catalog : path.endsWith("/runtime") ? summary("beta") : []);
+  await act(async () => root.render(managementQueries(React.createElement(Probe, { initialRepoId: "beta" }))));
+  expect(list.selectedRepoId).toBe("beta");
+  await act(async () => resolveCatalog([repository("alpha"), repository("beta")]));
+  expect(list.selectedRepoId).toBe("beta");
 });
 
 it("stops directory and runtime polling while a reliable stream is ready", async () => {

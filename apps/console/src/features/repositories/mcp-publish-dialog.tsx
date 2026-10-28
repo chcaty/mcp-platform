@@ -6,6 +6,7 @@ import { TextField } from "../../components/form-fields";
 import { LOG_DIALOG_PANEL_CLASS } from "../../components/log-dialog";
 import { StatePill } from "./state-pill";
 import { PIP_INDEX_PRESETS, type PipIndexPreset } from "./pip-index";
+import { resourceInputErrors } from "./deployment-inputs";
 
 /**
  * Publish workspace for one repository MCP. Selecting a service card opens this
@@ -55,6 +56,8 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
   // The caller parses the same state and refuses to submit; here it only has to
   // be visible next to the field that is wrong.
   const volumeSizesValid = invalidVolumeSizeNames.length === 0;
+  const resourceErrors = resourceInputErrors(deployCpus, deployMemory);
+  const resourcesValid = !resourceErrors.cpus && !resourceErrors.memory;
   const selectedIndex = PIP_INDEX_PRESETS.find((preset) => preset.id === pipIndexPreset);
   const projectIndex = mcp.build?.buildArgs?.PIP_INDEX_URL;
 
@@ -83,8 +86,8 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
     footer={<>
       <span className="mr-auto hidden text-xs text-muted sm:block">发布任务在弹窗关闭后仍会继续执行。</span>
       <button className="secondary-button" onClick={build} disabled={busy || !mcp.dockerfilePresent}><Hammer aria-hidden="true" size={15} />仅构建</button>
-      <button className="secondary-button" onClick={deploy} disabled={busy || !deployTag.trim() || !environmentValid || !volumeSizesValid} title={!deployTag.trim() ? "请先填写已有镜像 Tag" : !environmentValid ? "请填写完整的 Secret 引用" : !volumeSizesValid ? "请修正卷容量格式" : undefined}><Rocket aria-hidden="true" size={15} />部署已有镜像</button>
-      <button className="primary-button min-w-32" onClick={oneClick} disabled={busy || !mcp.dockerfilePresent || !environmentValid || !volumeSizesValid} title={!environmentValid ? "请填写完整的 Secret 引用" : !volumeSizesValid ? "请修正卷容量格式" : "构建当前源码并部署"}><Zap aria-hidden="true" size={15} />构建并部署</button>
+      <button className="secondary-button" onClick={deploy} disabled={busy || !deployTag.trim() || !environmentValid || !volumeSizesValid || !resourcesValid} title={!deployTag.trim() ? "请先填写已有镜像 Tag" : !environmentValid ? "请填写完整的 Secret 引用" : !volumeSizesValid ? "请修正卷容量格式" : !resourcesValid ? "请修正 CPU 或内存配置" : undefined}><Rocket aria-hidden="true" size={15} />部署已有镜像</button>
+      <button className="primary-button min-w-32" onClick={oneClick} disabled={busy || !mcp.dockerfilePresent || !environmentValid || !volumeSizesValid || !resourcesValid} title={!environmentValid ? "请填写完整的 Secret 引用" : !volumeSizesValid ? "请修正卷容量格式" : !resourcesValid ? "请修正 CPU 或内存配置" : "构建当前源码并部署"}><Zap aria-hidden="true" size={15} />构建并部署</button>
     </>}
   >
           <div className="rounded-ui border border-border-subtle bg-surface-subtle px-4 py-3">
@@ -118,8 +121,8 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
             <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <TextField label="MCP ID（部署 / 路由 ID）" hint={multiEndpoint ? `多端点 MCP 固定为 ${mcp.id}` : idChanged ? `将部署为 ${mcpIdDraft.trim()}` : `默认来自 mcp.yaml：${mcp.id}`} value={mcpIdDraft} onChange={(event) => setMcpIdDraft(event.target.value)} placeholder={mcp.id} disabled={multiEndpoint} spellCheck={false} />
               <TextField label="已有镜像 Tag" hint="仅支持平台成功构建的 Tag；找不到构建清单时不会部署。上方配置展示的是当前源码。" value={deployTag} onChange={(event) => setDeployTag(event.target.value)} placeholder="填写构建列表中的 Tag" spellCheck={false} />
-              <TextField label="CPU 核数" hint="留空使用 mcp.yaml 声明值或平台默认。" value={deployCpus} onChange={(event) => setDeployCpus(event.target.value)} placeholder={declaredResources?.cpus ? String(declaredResources.cpus) : "1"} inputMode="decimal" spellCheck={false} />
-              <TextField label="内存上限" hint="留空使用默认；格式如 512m / 2g。" value={deployMemory} onChange={(event) => setDeployMemory(event.target.value)} placeholder={declaredResources?.memory ?? "512m"} spellCheck={false} />
+              <TextField label="CPU 核数" error={resourceErrors.cpus} hint="留空使用 mcp.yaml 声明值或平台默认。" value={deployCpus} onChange={(event) => setDeployCpus(event.target.value)} placeholder={declaredResources?.cpus ? String(declaredResources.cpus) : "1"} inputMode="decimal" spellCheck={false} />
+              <TextField label="内存上限" error={resourceErrors.memory} hint="留空使用默认；格式如 512m / 2g。" value={deployMemory} onChange={(event) => setDeployMemory(event.target.value)} placeholder={declaredResources?.memory ?? "512m"} spellCheck={false} />
             </div>
             {declaredVolumes.length > 0 && <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
               {declaredVolumes.map((volume) => <TextField key={volume.name} label={`卷 ${volume.name} 容量`} hint={volume.size ? `mcp.yaml 声明 ${volume.size}；留空则用它。` : "留空使用平台默认。格式如 5Gi / 500Mi。"}
@@ -145,9 +148,9 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
                 const value = override?.kind === "literal" ? override.value : override?.kind === "secret" ? override.secretRef : declared ?? "";
                 const source = override ? override.kind === "remove" ? "本次移除" : override.kind === "secret" ? "Secret" : "部署覆盖" : "mcp.yaml";
                 return <div key={name} className="grid grid-cols-[minmax(140px,0.6fr)_110px_minmax(180px,1fr)_auto] items-center gap-2 border-t border-border-subtle px-3 py-2.5 first:border-t-0 max-sm:grid-cols-1">
-                  <div className="min-w-0"><strong className="block truncate font-mono text-xs font-medium text-ink">{name}</strong><span className="text-[10px] text-muted">{source}{override && declared !== undefined && override.kind !== "remove" ? ` · 默认 ${declared}` : ""}</span></div>
-                  {removed ? <span className="text-xs text-muted">不注入</span> : <select className="h-9 rounded-control border border-border bg-surface px-2 text-xs text-ink" value={kind} onChange={(event) => setOverride(name, event.target.value === "secret" ? { kind: "secret", secretRef: "" } : { kind: "literal", value })}><option value="literal">普通值</option><option value="secret">Secret 引用</option></select>}
-                  {removed ? <span className="text-xs text-muted">该变量不会传入容器</span> : <input className="h-9 min-w-0 rounded-control border border-border bg-surface px-3 font-mono text-xs text-ink outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/30" type={valuesVisible ? "text" : "password"} value={value} placeholder={kind === "secret" ? "env:NAME / file:/path / secret-name" : "变量值"} onChange={(event) => setOverride(name, kind === "secret" ? { kind: "secret", secretRef: event.target.value } : { kind: "literal", value: event.target.value })} spellCheck={false} />}
+                  <div className="min-w-0"><strong className="block break-all font-mono text-xs font-medium text-ink">{name}</strong><span className="break-all text-[10px] text-muted">{source}{valuesVisible && override && declared !== undefined && override.kind !== "remove" ? ` · 默认 ${declared}` : ""}</span></div>
+                  {removed ? <span className="text-xs text-muted">不注入</span> : <select aria-label={`${name} 值类型`} className="h-9 rounded-control border border-border bg-surface px-2 text-xs text-ink" value={kind} onChange={(event) => setOverride(name, event.target.value === "secret" ? { kind: "secret", secretRef: "" } : { kind: "literal", value })}><option value="literal">普通值</option><option value="secret">Secret 引用</option></select>}
+                  {removed ? <span className="text-xs text-muted">该变量不会传入容器</span> : <input aria-label={`${name} ${kind === "secret" ? "Secret 引用" : "变量值"}`} className="h-9 min-w-0 rounded-control border border-border bg-surface px-3 font-mono text-xs text-ink outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/30" type={valuesVisible ? "text" : "password"} value={value} placeholder={kind === "secret" ? "env:NAME / file:/path / secret-name" : "变量值"} onChange={(event) => setOverride(name, kind === "secret" ? { kind: "secret", secretRef: event.target.value } : { kind: "literal", value: event.target.value })} spellCheck={false} />}
                   <div className="flex justify-end gap-1">
                     {override && <button className="icon-button compact" type="button" onClick={() => restoreVariable(name)} title={declared !== undefined ? "恢复 mcp.yaml 声明" : "删除变量"} aria-label={declared !== undefined ? `恢复 ${name}` : `删除 ${name}`}>{declared !== undefined ? <RotateCcw size={14} /> : <Trash2 size={14} />}</button>}
                     {!removed && declared !== undefined && <button className="icon-button compact" type="button" onClick={() => setOverride(name, { kind: "remove" })} title="本次部署不注入" aria-label={`移除 ${name}`}><Trash2 size={14} /></button>}
@@ -157,7 +160,7 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
             </div>
 
             <div className="mt-3 flex gap-2">
-              <input className="h-9 min-w-0 flex-1 rounded-control border border-border bg-surface px-3 font-mono text-xs text-ink outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/30" value={newVariable} onChange={(event) => setNewVariable(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addVariable(); } }} placeholder="新增变量名，例如 LOG_LEVEL" spellCheck={false} />
+              <input aria-label="新增环境变量名" className="h-9 min-w-0 flex-1 rounded-control border border-border bg-surface px-3 font-mono text-xs text-ink outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/30" value={newVariable} onChange={(event) => setNewVariable(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addVariable(); } }} placeholder="新增变量名，例如 LOG_LEVEL" spellCheck={false} />
               <button className="secondary-button compact" type="button" onClick={addVariable} disabled={!ENVIRONMENT_NAME.test(newVariable.trim()) || environmentNames.includes(newVariable.trim())}><Plus size={14} />新增</button>
             </div>
             {newVariable && !ENVIRONMENT_NAME.test(newVariable.trim()) && <p className="mt-2 text-xs text-danger">变量名必须以字母或下划线开头，只能包含字母、数字和下划线。</p>}

@@ -7,15 +7,15 @@ import { repositoryKeys } from "./repository-queries";
 import { useRepositoryEvents, type RepositoryEventConnection } from "./use-repository-events";
 
 /** The sidebar and detail page share an account-scoped catalog query. */
-export function useRepositoryList(api: ApiClient, enabled: boolean, active: boolean, onError: (message?: string) => void) {
+export function useRepositoryList(api: ApiClient, enabled: boolean, active: boolean, onError: (message?: string) => void, initialRepoId?: string) {
   const scope = useManagementScope();
   const client = useQueryClient();
-  const [selection, setSelectedRepoId] = useState<string>();
+  const [selection, setSelectedRepoId] = useState<string | undefined>(initialRepoId);
   const [repoQuery, setRepoQuery] = useState("");
   const [connection, setConnection] = useState<RepositoryEventConnection>();
   const deferredQuery = useDeferredValue(repoQuery);
-  // Selection is derived from current data, so removed repositories never
-  // retain a stale detail page while another request is being issued.
+  // Keep a deep link while the first catalog loads; then derive selection from
+  // current data so a removed repository cannot retain a stale detail page.
   const queryKey = repositoryKeys.list(scope);
   const queryFn = ({ signal }: { signal: AbortSignal }) => api<RepositoryView[]>("/api/repositories", { signal });
   const streamLive = enabled && active && connection?.scope === scope;
@@ -23,7 +23,8 @@ export function useRepositoryList(api: ApiClient, enabled: boolean, active: bool
     refetchInterval: streamLive ? false : 30_000, refetchOnWindowFocus: !streamLive });
   const blocked = catalog.error instanceof ApiError && [401, 403, 404].includes(catalog.error.status);
   const repos = useMemo(() => enabled && !blocked ? catalog.data ?? [] : [], [enabled, blocked, catalog.data]);
-  const selectedRepoId = repos.some((entry) => entry.spec.id === selection) ? selection : repos[0]?.spec.id;
+  const selectedRepoId = catalog.data === undefined && !blocked ? selection
+    : repos.some((entry) => entry.spec.id === selection) ? selection : repos[0]?.spec.id;
   useRepositoryEvents(enabled && active && !blocked, selectedRepoId, setConnection);
   const eventsLive = streamLive && connection?.repoId === selectedRepoId;
   useEffect(() => { if (active && enabled) onError(catalog.error ? apiErrorMessage(catalog.error) : undefined); }, [active, enabled, catalog.error, onError]);
