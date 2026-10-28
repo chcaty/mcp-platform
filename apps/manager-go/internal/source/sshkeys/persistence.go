@@ -25,9 +25,9 @@ import (
 //     by an earlier json-backend deployment or by a peer instance;
 //  3. only then is a pair generated, and the INSERT adopts the winner when a
 //     concurrent instance won the row, so every mirror stays on one key pair.
-func (s *Store) ensureKeyFile(path string, rowID string) (string, bool, error) {
+func (s *Store) ensureKeyFile(ctx context.Context, path string, rowID string) (string, bool, error) {
 	if s.pool != nil {
-		stored, err := s.readDatabaseKey(context.Background(), rowID)
+		stored, err := s.readDatabaseKey(ctx, rowID)
 		if err != nil {
 			return "", false, err
 		}
@@ -46,15 +46,11 @@ func (s *Store) ensureKeyFile(path string, rowID string) (string, bool, error) {
 				return "", false, err
 			}
 		}
-		winner, err := s.storeDatabaseKey(context.Background(), rowID, pem)
+		winner, err := s.storeDatabaseKey(ctx, rowID, pem)
 		if err != nil {
 			return "", false, err
 		}
-		if winner != pem {
-			s.materializeKeyFile(path, winner)
-		} else {
-			s.materializeKeyFile(path, pem)
-		}
+		s.materializeKeyFile(path, winner)
 		return winner, filePEM == "" && winner == pem, nil
 	}
 
@@ -180,7 +176,7 @@ func (s *Store) materializeKeyFile(path, privateKeyPEM string) {
 	delete(s.mirrorErrors, path)
 }
 
-// mirrorFileError must be called under s.mu. Errors are scoped to one key so
+// mirrorFileError must be called while holding s.gate. Errors are scoped to one key so
 // a successful write of another mirror cannot conceal a stale identity file.
 func (s *Store) mirrorFileError(path string) error {
 	if err := s.mirrorErrors[path]; err != nil {

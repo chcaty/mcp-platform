@@ -16,8 +16,10 @@ func (s *Store) RepositoryKeyPath(ctx context.Context, repoID string) (string, e
 	if err != nil || key == nil {
 		return "", err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	if err := s.gate.Acquire(ctx, 1); err != nil {
+		return "", err
+	}
+	defer s.gate.Release(1)
 	if cause := s.mirrorFileError(key.PrivateKeyPath); cause != nil {
 		return "", fmt.Errorf(
 			"repository SSH private key could not be materialized as a file for git at %s: %w",
@@ -39,12 +41,14 @@ func (s *Store) RepositoryKey(ctx context.Context, repoID string) (*RepositorySS
 		return nil, err
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	if err := s.gate.Acquire(ctx, 1); err != nil {
+		return nil, err
+	}
+	defer s.gate.Release(1)
 
 	privateKey := ""
 	if s.pool != nil {
-		stored, err := s.readDatabaseKey(context.Background(), sshKeyRepositoryRowPrefix+id)
+		stored, err := s.readDatabaseKey(ctx, sshKeyRepositoryRowPrefix+id)
 		if err != nil {
 			return nil, err
 		}
@@ -90,10 +94,12 @@ func (s *Store) EnsureRepositoryKey(ctx context.Context, repoID string) (*Reposi
 		return nil, err
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	if err := s.gate.Acquire(ctx, 1); err != nil {
+		return nil, err
+	}
+	defer s.gate.Release(1)
 
-	privateKey, created, err := s.ensureKeyFile(path, sshKeyRepositoryRowPrefix+id)
+	privateKey, created, err := s.ensureKeyFile(ctx, path, sshKeyRepositoryRowPrefix+id)
 	if err != nil {
 		return nil, err
 	}
@@ -121,8 +127,10 @@ func (s *Store) RegenerateRepositoryKey(ctx context.Context, repoID string) (*Re
 		return nil, err
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	if err := s.gate.Acquire(ctx, 1); err != nil {
+		return nil, err
+	}
+	defer s.gate.Release(1)
 
 	privateKey, err := sshKeyGeneratePEM()
 	if err != nil {
@@ -130,7 +138,7 @@ func (s *Store) RegenerateRepositoryKey(ctx context.Context, repoID string) (*Re
 	}
 	// Rotation is the one operation allowed to replace an existing key.
 	if s.pool != nil {
-		if err := s.overwriteDatabaseKey(context.Background(), sshKeyRepositoryRowPrefix+id, privateKey); err != nil {
+		if err := s.overwriteDatabaseKey(ctx, sshKeyRepositoryRowPrefix+id, privateKey); err != nil {
 			return nil, err
 		}
 	}

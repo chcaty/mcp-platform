@@ -61,9 +61,9 @@ func TestRepositoryKeyPathsReadMirrorFailuresUnderLock(t *testing.T) {
 	go func() {
 		defer workers.Done()
 		for range 50 {
-			store.mu.Lock()
+			_ = store.gate.Acquire(context.Background(), 1)
 			store.mirrorErrors = map[string]error{key.PrivateKeyPath: errors.New("mirror unavailable")}
-			store.mu.Unlock()
+			store.gate.Release(1)
 		}
 	}()
 	go func() {

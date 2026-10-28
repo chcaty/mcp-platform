@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/sync/semaphore"
 )
 
 // Platform-managed SSH deploy keys, generated and persisted inside the control
@@ -82,9 +82,9 @@ type Store struct {
 	pool  *pgxpool.Pool
 	table string
 
-	// mu serialises key generation so concurrent callers observe a single key
-	// pair instead of racing to write several.
-	mu sync.Mutex
+	// gate serializes key generation and mirror bookkeeping. Waiting honors
+	// request cancellation, including when a database operation holds the gate.
+	gate *semaphore.Weighted
 
 	// mirrorErrors records failed mirror writes by path. The database stays
 	// authoritative, but a caller about to hand the path to git must refuse a
@@ -98,7 +98,7 @@ func New(options Options) *Store {
 	if table == "" {
 		table = sshKeyDeployTable
 	}
-	return &Store{root: options.Root, pool: options.Pool, table: table}
+	return &Store{root: options.Root, pool: options.Pool, table: table, gate: semaphore.NewWeighted(1)}
 }
 
 // PlatformSecretRef returns the value of MCP_GIT_SSH_SECRET when set: an

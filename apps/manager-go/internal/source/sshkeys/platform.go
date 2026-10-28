@@ -16,10 +16,12 @@ func (s *Store) EnsurePrivateKeyPath(ctx context.Context) (string, error) {
 		return "", err
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	if err := s.gate.Acquire(ctx, 1); err != nil {
+		return "", err
+	}
+	defer s.gate.Release(1)
 
-	if _, _, err := s.ensureKeyFile(path, sshKeyDeployRow); err != nil {
+	if _, _, err := s.ensureKeyFile(ctx, path, sshKeyDeployRow); err != nil {
 		return "", err
 	}
 	// A read-only data directory leaves the key unavailable as a file; fail
@@ -44,10 +46,12 @@ func (s *Store) PublicKey(ctx context.Context) (string, error) {
 		return "", err
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	if err := s.gate.Acquire(ctx, 1); err != nil {
+		return "", err
+	}
+	defer s.gate.Release(1)
 
-	privateKey, _, err := s.ensureKeyFile(path, sshKeyDeployRow)
+	privateKey, _, err := s.ensureKeyFile(ctx, path, sshKeyDeployRow)
 	if err != nil {
 		return "", err
 	}
