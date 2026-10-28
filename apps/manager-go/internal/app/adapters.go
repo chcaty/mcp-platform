@@ -11,7 +11,7 @@ import (
 	"github.com/mcp-platform/manager/internal/buildkitexec"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/pipeline"
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 )
 
 // --- Build executor adapters ---------------------------------------------

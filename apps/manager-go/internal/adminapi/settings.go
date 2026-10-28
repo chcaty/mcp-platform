@@ -9,8 +9,8 @@ import (
 	"github.com/mcp-platform/contracts/secretref"
 	"github.com/mcp-platform/manager/internal/gatewaynodes"
 	"github.com/mcp-platform/manager/internal/platform"
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
-	"github.com/mcp-platform/manager/internal/sshkeys"
+	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
+	"github.com/mcp-platform/manager/internal/source/sshkeys"
 )
 
 // --- Session, settings and inventory -------------------------------------

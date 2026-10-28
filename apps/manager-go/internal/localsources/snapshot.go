@@ -6,11 +6,11 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/mcpstate"
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	mcpsource "github.com/mcp-platform/manager/internal/source"
 )
 
 // Sources returns the last discovered set, keyed by service id.
-func (h *Host) Sources() map[string]sourcecatalog.DiscoveredSource {
+func (h *Host) Sources() map[string]mcpsource.LocalService {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return cloneSourceMap(h.sources)
@@ -23,15 +23,15 @@ func (h *Host) Configs() map[string]contracts.McpServerConfig {
 	return cloneConfigMap(h.configs)
 }
 
-func cloneSourceMap(sources map[string]sourcecatalog.DiscoveredSource) map[string]sourcecatalog.DiscoveredSource {
-	cloned := make(map[string]sourcecatalog.DiscoveredSource, len(sources))
+func cloneSourceMap(sources map[string]mcpsource.LocalService) map[string]mcpsource.LocalService {
+	cloned := make(map[string]mcpsource.LocalService, len(sources))
 	for id, source := range sources {
 		cloned[id] = cloneDiscoveredSource(source)
 	}
 	return cloned
 }
 
-func cloneDiscoveredSource(source sourcecatalog.DiscoveredSource) sourcecatalog.DiscoveredSource {
+func cloneDiscoveredSource(source mcpsource.LocalService) mcpsource.LocalService {
 	cloned := source
 	cloned.Deployment.StartCommand = slices.Clone(source.Deployment.StartCommand)
 	cloned.Deployment.Env = maps.Clone(source.Deployment.Env)

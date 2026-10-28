@@ -17,7 +17,7 @@ import (
 	"github.com/mcp-platform/manager/internal/mcpregistry"
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 	configstore "github.com/mcp-platform/manager/internal/storage/config"
 	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )

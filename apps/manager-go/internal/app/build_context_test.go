@@ -13,7 +13,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/buildkitexec"
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 

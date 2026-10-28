@@ -10,7 +10,7 @@ import (
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 

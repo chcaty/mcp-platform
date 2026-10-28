@@ -25,9 +25,12 @@ func TestManagerPackageBoundaries(t *testing.T) {
 		"ctxwait":            {"github.com/mcp-platform/manager", "github.com/mcp-platform/contracts"},
 		"platform":           {"net/http", "sync", manager + "work", manager + "keylock", manager + "ports"},
 		"work":               {manager + "platform", manager + "control", manager + "adminapi", manager + "app"},
-		"keylock":            {manager + "platform", manager + "deploy", manager + "sourcecatalog"},
+		"keylock":            {manager + "platform", manager + "deploy", manager + "source/catalog"},
 		"jsonvalue":          {manager + "platform", manager + "storage", manager + "mcpclient"},
-		"sourcecatalog":      {manager + "control", manager + "adminapi"},
+		"source/catalog":     {manager + "control", manager + "adminapi"},
+		"source":             {"github.com/go-git", "github.com/jackc", manager + "storage", manager + "source/catalog", manager + "source/gitrepo", manager + "source/sshkeys", manager + "control", manager + "adminapi", manager + "app"},
+		"source/gitrepo":     {manager + "source", manager + "storage", manager + "control", manager + "adminapi"},
+		"localsources":       {manager + "source/catalog", manager + "source/gitrepo"},
 		"mcpregistry":        {manager + "gatewaynodes", manager + "control", manager + "adminapi"},
 		"mcpstate":           {manager + "mcpregistry", manager + "control", manager + "adminapi"},
 		"storage/state":      {"github.com/jackc", manager + "storage", manager + "control", manager + "adminapi", manager + "app"},
@@ -36,7 +39,7 @@ func TestManagerPackageBoundaries(t *testing.T) {
 		"storage/audit":      {manager + "storage/postgres", manager + "control", manager + "adminapi", manager + "app"},
 		"storage/resources":  {manager + "storage/postgres", manager + "control", manager + "adminapi", manager + "app"},
 	}
-	for _, domain := range []string{"build", "pipeline", "deploy", "sourcecatalog", "servicecatalog", "localmcp", "toolpublication", "work", "changes"} {
+	for _, domain := range []string{"build", "pipeline", "deploy", "source/catalog", "servicecatalog", "localmcp", "toolpublication", "work", "changes"} {
 		boundaries[domain] = append(boundaries[domain], manager+"storage/document", manager+"storage/postgres")
 	}
 	for directory, forbidden := range boundaries {

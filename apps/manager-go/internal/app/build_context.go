@@ -10,8 +10,8 @@ import (
 
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
-	"github.com/mcp-platform/manager/internal/sourcecatalog/gitrepo"
+	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
+	"github.com/mcp-platform/manager/internal/source/gitrepo"
 )
 
 var buildCommitPattern = regexp.MustCompile(`^[a-fA-F0-9]{7,64}$`)

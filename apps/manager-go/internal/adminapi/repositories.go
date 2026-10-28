@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
-	"github.com/mcp-platform/manager/internal/sshkeys"
+	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
+	"github.com/mcp-platform/manager/internal/source/sshkeys"
 )
 
 // --- Repositories ---------------------------------------------------------

@@ -5,15 +5,15 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	mcpsource "github.com/mcp-platform/manager/internal/source"
 )
 
 func TestHostSnapshotsDoNotExposeMutableState(t *testing.T) {
 	host := &Host{
-		sources: map[string]sourcecatalog.DiscoveredSource{
+		sources: map[string]mcpsource.LocalService{
 			"sample": {
 				ID: "sample",
-				Deployment: sourcecatalog.LocalSourceDeployment{
+				Deployment: mcpsource.LocalCommand{
 					StartCommand: []string{"python", "server.py"},
 					Env:          map[string]string{"MODE": "original"},
 					InheritEnv:   []string{"PATH"},
@@ -59,13 +59,13 @@ func TestHostSnapshotsDoNotExposeMutableState(t *testing.T) {
 }
 
 func TestHostSyncCallbackCannotMutatePublishedState(t *testing.T) {
-	sources := map[string]sourcecatalog.DiscoveredSource{
-		"sample": {ID: "sample", Deployment: sourcecatalog.LocalSourceDeployment{Env: map[string]string{"MODE": "original"}}},
+	sources := map[string]mcpsource.LocalService{
+		"sample": {ID: "sample", Deployment: mcpsource.LocalCommand{Env: map[string]string{"MODE": "original"}}},
 	}
 	configs := map[string]contracts.McpServerConfig{
 		"sample": {Headers: map[string]string{"X-Test": "original"}},
 	}
-	host := &Host{onSynced: func(receivedSources map[string]sourcecatalog.DiscoveredSource, receivedConfigs map[string]contracts.McpServerConfig) {
+	host := &Host{onSynced: func(receivedSources map[string]mcpsource.LocalService, receivedConfigs map[string]contracts.McpServerConfig) {
 		receivedSources["sample"].Deployment.Env["MODE"] = "changed"
 		receivedConfigs["sample"].Headers["X-Test"] = "changed"
 		delete(receivedSources, "sample")

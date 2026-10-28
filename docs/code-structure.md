@@ -42,8 +42,11 @@ apps/manager-go/
 │   ├── runtime/                 # 执行接口、观察类型和共同命名契约
 │   │   ├── docker/              # Docker Engine 驱动
 │   │   └── kubernetes/          # client-go 驱动、对象、HPA 和 PVC
-│   ├── sourcecatalog/gitrepo/   # 源码目录与 Git 检出实现
-│   ├── manifest/                # 清单解析和校验
+│   ├── source/                  # 两种托管模式共用的扫描、指纹和本地发现/监听
+│   │   ├── catalog/            # 仓库定义、版本和同步状态
+│   │   ├── gitrepo/            # Git 检出和固定 commit 的构建快照
+│   │   ├── manifest/           # 清单解析和校验
+│   │   └── sshkeys/            # 仓库 SSH 密钥及文件镜像
 │   ├── localmcp/                # 本地进程监督、就绪与日志
 │   ├── localsources/            # 本地发现、渐进就绪与来源协调
 │   ├── gatewaycontrol/          # Gateway 路由投影、版本与快照
@@ -65,7 +68,6 @@ apps/manager-go/
 │   │   ├── audit/              # 审计存储与文件回退
 │   │   ├── resources/          # 动态资源归属记录
 │   │   └── postgres/           # 连接、schema、迁移与只读诊断
-│   ├── sshkeys/                 # SSH 密钥及文件镜像
 │   ├── platform/                # 托管模式、能力和平台配置规则
 │   ├── work/                    # 队列、持久化待办索引和重试分发
 │   ├── keylock/                 # 按资源键串行化
@@ -112,6 +114,8 @@ flowchart LR
 
 业务状态机只依赖 `storage/state.Store` 及其读投影、单实体修改和变更订阅契约。`storage/document` 实现这些可选操作，保留复制隔离、持久化成功后发布与通知、JSON 原子替换及 PostgreSQL 行级事务。配置、审计和动态资源存储直接接收连接池，连接与 schema 生命周期由 bootstrap 持有。共享离线 PostgreSQL 协议夹具位于 `testfixture/pgwire`，存储测试不复制协议模拟器。
 
+`source` 独立处理目录边界、清单扫描、构建输入指纹和本地服务发现/监听，不依赖 Git 或存储。仓库托管由 `source/catalog` 调用同一套扫描逻辑；本地托管直接调用 `source.DiscoverLocal` 和 `source.Watch`，无需经过仓库服务。`source/gitrepo`、`source/manifest` 与 `source/sshkeys` 各自保留实现边界，共用测试文件写入器位于 `testfixture/files`。
+
 ## Gateway
 
 | 包 | 边界 |
@@ -148,13 +152,14 @@ Manager 和 Gateway 的原始 MCP 调用继续保留未知扩展、JSON-RPC ID�
 
 | 功能 | 包 | 主要类型或入口 |
 |---|---|---|
-| 仓库及本地源码中的 MCP 定义 | `sourcecatalog` | `Service`、`Document`、`Entry` |
+| 公共 MCP 源码扫描、本地发现与监听 | `source` | `Scan`、`DiscoverLocal`、`Watch` |
+| Git 仓库目录、版本及同步状态 | `source/catalog` | `Service`、`Document`、`Entry` |
 | 多来源合并后的平台服务目录 | `servicecatalog` | `Catalog`、`Document` |
 | Manager 访问 MCP 服务的连接与能力 | `mcpregistry` | `Registry`、`Options`、`New` |
 | MCP 服务的连接快照与脱敏视图 | `mcpstate` | `ServerSnapshot`、`RedactSnapshot` |
 | Gateway 节点发现与健康探测 | `gatewaynodes` | `DiscoverGatewayNodes`、`ProbeGatewayNodes` |
 | Gateway 路由及版本快照发布 | `gatewaycontrol` | `Publisher` |
-| SSH 平台密钥与仓库部署密钥 | `sshkeys` | `Store`、`Options`、`New` |
+| SSH 平台密钥与仓库部署密钥 | `source/sshkeys` | `Store`、`Options`、`New` |
 | 镜像构建、流水线与部署管理 | `build`、`pipeline`、`deploy` | `Manager`、`Options`、`New` |
 | 签名任务 ID 与路由亲和 | Gateway `tasktoken` | `Codec`、`Route`、`New` |
 | 签名下载与代理 | Gateway `download` | `Proxy`、`New` |

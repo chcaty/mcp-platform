@@ -16,7 +16,7 @@ import (
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/pipeline"
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 

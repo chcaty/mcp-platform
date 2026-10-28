@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	mcpsource "github.com/mcp-platform/manager/internal/source"
 )
 
 // StartReconcileLoop reconciles on startup and source changes, retrying failures.
@@ -13,7 +13,7 @@ import (
 // It returns immediately: the Node Manager deliberately does not block its HTTP
 // listener on a source-tree scan, because on a large tree the Console would see
 // connection refusals for a long time.
-func (h *Host) StartReconcileLoop(ctx context.Context) *sourcecatalog.SourceWatcher {
+func (h *Host) StartReconcileLoop(ctx context.Context) *mcpsource.Watcher {
 	go func() {
 		for {
 			if _, err := h.Reconcile(ctx); err == nil {
@@ -31,9 +31,9 @@ func (h *Host) StartReconcileLoop(ctx context.Context) *sourcecatalog.SourceWatc
 		}
 	}()
 
-	watcher, err := sourcecatalog.WatchSources(ctx, sourcecatalog.SourceWatchOptions{
+	watcher, err := mcpsource.Watch(ctx, mcpsource.WatchOptions{
 		Root: h.directory,
-		OnChangeErr: func([]sourcecatalog.DiscoveredSource) error {
+		OnChangeErr: func([]mcpsource.LocalService) error {
 			_, err := h.Reconcile(ctx)
 			return err
 		},

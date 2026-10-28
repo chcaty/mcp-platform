@@ -6,8 +6,8 @@ import (
 
 	"github.com/mcp-platform/manager/internal/envoverrides"
 	"github.com/mcp-platform/manager/internal/jsonvalue"
-	mcpmanifest "github.com/mcp-platform/manager/internal/manifest"
 	"github.com/mcp-platform/manager/internal/pipeline"
+	mcpmanifest "github.com/mcp-platform/manager/internal/source/manifest"
 )
 
 // --- Pipelines ------------------------------------------------------------

@@ -11,7 +11,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	mcpsource "github.com/mcp-platform/manager/internal/source"
 	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
@@ -116,7 +116,7 @@ func TestLocalSourceHostPublishesDiscoveredServices(t *testing.T) {
 		Overrides:      harness.overrides,
 		Publish:        func(context.Context) error { harness.publishes++; return nil },
 		RefreshCatalog: func() error { harness.catalogs++; return nil },
-		OnSynced: func(_ map[string]sourcecatalog.DiscoveredSource, configs map[string]contracts.McpServerConfig) {
+		OnSynced: func(_ map[string]mcpsource.LocalService, configs map[string]contracts.McpServerConfig) {
 			harness.synced = configs
 		},
 	})

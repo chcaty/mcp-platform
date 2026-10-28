@@ -9,7 +9,7 @@ import (
 	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/envoverrides"
 	"github.com/mcp-platform/manager/internal/localmcp"
-	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	mcpsource "github.com/mcp-platform/manager/internal/source"
 )
 
 // Reconcile discovers the sources, brings the supervised set in line with them
@@ -25,7 +25,7 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 	h.reconcileMu.Lock()
 	defer h.reconcileMu.Unlock()
 
-	discovered, err := sourcecatalog.DiscoverSources(h.directory)
+	discovered, err := mcpsource.DiscoverLocal(h.directory)
 	if err != nil {
 		return nil, fmt.Errorf("discovering local sources: %w", err)
 	}
@@ -33,7 +33,7 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 	// The Console's per-service environment overrides are part of the desired
 	// spec, so a change to them takes effect on the next reconcile.
 	desired := make([]localmcp.Source, 0, len(discovered))
-	sources := make(map[string]sourcecatalog.DiscoveredSource, len(discovered))
+	sources := make(map[string]mcpsource.LocalService, len(discovered))
 	nextErrors := map[string]error{}
 	for _, source := range discovered {
 		spec := localmcp.Spec{
@@ -133,7 +133,7 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 	return configs, h.publishState(ctx, sources, configs)
 }
 
-func localSourceServerConfig(source localmcp.Source, discovered sourcecatalog.DiscoveredSource) contracts.McpServerConfig {
+func localSourceServerConfig(source localmcp.Source, discovered mcpsource.LocalService) contracts.McpServerConfig {
 	return contracts.McpServerConfig{
 		DisplayName: configvalue.FirstNonEmpty(discovered.DisplayName, source.ServiceID),
 		Transport:   "http",
