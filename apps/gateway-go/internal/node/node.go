@@ -25,6 +25,7 @@ import (
 	"github.com/mcp-platform/gateway/internal/resourcestore"
 	"github.com/mcp-platform/gateway/internal/taskstore"
 	"github.com/mcp-platform/gateway/internal/tasktoken"
+	"golang.org/x/sync/semaphore"
 )
 
 // Node is the top-level Gateway data-plane process.
@@ -35,10 +36,11 @@ type Node struct {
 	generations       map[*routingGeneration]struct{}
 	retirementContext context.Context
 	retirementCancel  context.CancelFunc
-	closing           bool
+	closing           bool // guarded by mu; cancellation may precede closeGate
 	closeGate         chan struct{}
 	closed            bool // guarded by closeGate
 	closeErr          error
+	dependencies      dependencyCleanup
 	startAttempted    bool // guarded by closeGate
 	requestCancel     context.CancelFunc
 	cfg               *config.Config
@@ -59,7 +61,7 @@ type Node struct {
 	taskTokens    *tasktoken.Codec
 	learned       resourcestore.Store
 
-	snapshotMu           sync.Mutex
+	snapshotGate         *semaphore.Weighted
 	loadMu               sync.Mutex
 	podLoadMu            sync.Mutex
 	taskChanges          chan struct{}
@@ -79,7 +81,7 @@ type Node struct {
 	taskCleanupBacklog   bool
 	taskCleanupError     string
 	taskCleanupUpdatedAt time.Time
-	controlCancel        context.CancelFunc
+	controlCancel        context.CancelFunc // guarded by mu
 	// replicaRiskSignature suppresses repeated unchanged replica-risk warnings.
 	replicaRiskSignature string
 	applyingSnapshot     bool
@@ -132,8 +134,9 @@ func NewWithContext(ctx context.Context, cfg *config.Config) (*Node, error) {
 	retirementContext, retirementCancel := context.WithCancel(context.Background())
 	n := &Node{
 		generations: make(map[*routingGeneration]struct{}), retirementContext: retirementContext, retirementCancel: retirementCancel,
-		closeGate: make(chan struct{}, 1),
-		cfg:       cfg,
+		closeGate:    make(chan struct{}, 1),
+		snapshotGate: semaphore.NewWeighted(1),
+		cfg:          cfg,
 		reg: registry.New(
 			registry.WithConnectTimeout(cfg.ConnectTimeout),
 			registry.WithRequestTimeout(cfg.RequestTimeout),

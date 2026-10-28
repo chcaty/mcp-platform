@@ -1,15 +1,8 @@
 // Package registry manages downstream MCP server connections.
 //
-// Go optimizations over the Node.js implementation:
-//   - sync.RWMutex instead of topologyQueue serialization: reads (request path)
-//     are fully concurrent; only writes (snapshot apply, reconnect) take the
-//     write lock. No more serializing every request behind a Promise chain.
-//   - P2C (Power of Two Choices) for pod selection instead of pendingSelections
-//     compensation. P2C picks two random pods and chooses the less loaded one,
-//     which naturally spreads bursts without any bookkeeping. The Node.js Gateway
-//     needed pendingSelections because least-loaded with a stale view sends an
-//     entire burst to one pod; P2C avoids this by construction.
-//   - HTTP/2 transport to downstream MCP servers for connection multiplexing.
+// Topology views share reference-counted sessions across routing generations.
+// Route probes run outside the readers' lock; per-route locks serialize changes
+// to one server. Replica selection uses power of two choices to spread calls.
 package registry
 
 import (
@@ -29,10 +22,9 @@ import (
 // Registry manages connections to downstream MCP servers.
 //
 // Concurrency model: sync.RWMutex protects the servers map. Request-path
-// operations (Get, List, ClientFor, RoutablePods, SelectPod) take RLock and
-// run fully concurrently. Topology mutations (Reload, Remove) take Lock and
-// block readers briefly. This replaces the Node.js topologyQueue which
-// serialized ALL operations including reads.
+// operations take RLock and run concurrently. Topology mutations take Lock only
+// while publishing their prepared state. Each view admits and joins mutations
+// separately from the lifetime of its shared connections.
 type Registry struct {
 	// Every topology view owns its mutation lifetime. Closing a retired view
 	// must not cancel requests using a connection retained by another view.

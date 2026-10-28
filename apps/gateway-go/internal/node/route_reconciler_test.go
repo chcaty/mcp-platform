@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"testing/synctest"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/registry"
@@ -71,7 +72,8 @@ func TestRouteReconcilerUpdatesTopologyAndTasks(t *testing.T) {
 		{name: "failed reload retains previous replicas", reloadErr: errors.New("unavailable")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ctx, cancel := context.WithCancel(context.Background())
+			type callerKey struct{}
+			ctx, cancel := context.WithCancel(context.WithValue(t.Context(), callerKey{}, "caller"))
 			defer cancel()
 			reg := &topologyFixture{servers: map[string]registry.ServerSnapshot{
 				"active":  {ID: "active", Pods: []registry.PodConnection{{PodID: "departed"}, {PodID: "draining", Status: "draining"}}},
@@ -83,7 +85,10 @@ func TestRouteReconcilerUpdatesTopologyAndTasks(t *testing.T) {
 			entry := contracts.RouteServerEntry{DisplayName: "Active", URL: "http://active/mcp", Transport: "http", Expose: true,
 				Headers: map[string]string{"X-Test": "value"}, CapabilityRevision: "revision",
 				Pods: []contracts.RoutePodEntry{{PodID: "draining", Status: "draining"}, {PodID: "new", Status: "ready"}}}
-			reconciler.reconcile(ctx, map[string]contracts.RouteServerEntry{"active": entry})
+			err := reconciler.reconcile(ctx, map[string]contracts.RouteServerEntry{"active": entry})
+			if (err != nil) != (tc.reloadErr != nil) {
+				t.Fatalf("reconcile returned %v, reload error = %v", err, tc.reloadErr)
+			}
 			if reg.Get("removed") != nil || !reflect.DeepEqual(missing, []string{"removed"}) {
 				t.Fatalf("removed route or notification incorrect: %v", missing)
 			}
@@ -106,11 +111,53 @@ func TestRouteReconcilerUpdatesTopologyAndTasks(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("route = %+v, want %+v", got, want)
 			}
-			if reg.ctx != ctx || (len(tc.wantDeparted) > 0 && tasks.ctx != ctx) {
+			if reg.ctx.Value(callerKey{}) != "caller" || (len(tc.wantDeparted) > 0 && tasks.ctx.Value(callerKey{}) != "caller") {
 				t.Fatal("reconciliation did not propagate the caller context")
 			}
 		})
 	}
+}
+
+type blockedRoutes struct {
+	entered chan string
+	exited  chan string
+}
+
+func (r *blockedRoutes) Get(string) *registry.ServerSnapshot { return nil }
+func (r *blockedRoutes) List() []registry.ServerSnapshot     { return nil }
+func (r *blockedRoutes) Remove(string)                       {}
+func (r *blockedRoutes) Reload(ctx context.Context, id string, _ registry.RouteConfig) error {
+	r.entered <- id
+	<-ctx.Done()
+	r.exited <- id
+	return ctx.Err()
+}
+
+func TestRouteReconcilerBoundsConnectionsAndJoinsCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		reg := &blockedRoutes{entered: make(chan string, 3), exited: make(chan string, 3)}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		done := make(chan error, 1)
+		go func() {
+			done <- (routeReconciler{registry: reg, concurrency: 2}).reconcile(ctx, map[string]contracts.RouteServerEntry{
+				"one": {}, "two": {}, "three": {},
+			})
+		}()
+		synctest.Wait()
+		if got := len(reg.entered); got != 2 {
+			t.Fatalf("concurrent connection attempts = %d, want 2", got)
+		}
+		<-reg.entered
+		<-reg.entered
+		cancel()
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Fatalf("reconcile returned %v, want canceled", err)
+		}
+		if len(reg.entered) != 0 || len(reg.exited) != 2 {
+			t.Fatalf("queued work started or active work not joined: entered=%d, exited=%d", len(reg.entered), len(reg.exited))
+		}
+	})
 }
 
 func TestRouteReconcilerWithoutTaskStore(t *testing.T) {

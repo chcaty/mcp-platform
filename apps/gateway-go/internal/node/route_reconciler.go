@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
-	"sync"
 	"time"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/registry"
+	"golang.org/x/sync/errgroup"
 )
 
 // routeRegistry is the topology boundary required by snapshot reconciliation.
@@ -43,26 +43,23 @@ func (r routeReconciler) reconcile(ctx context.Context, servers map[string]contr
 	for id := range servers {
 		nextIDs[id] = true
 	}
-	workers := max(1, min(r.concurrency, len(servers)))
-	jobs := make(chan string)
-	var wg sync.WaitGroup
-	for range workers {
-		wg.Go(func() {
-			for id := range jobs {
-				r.reconcileRoute(ctx, id, servers[id])
+	group, work := errgroup.WithContext(ctx)
+	group.SetLimit(max(1, r.concurrency))
+	for id, entry := range servers {
+		if ctx.Err() != nil {
+			break
+		}
+		group.Go(func() error {
+			if err := work.Err(); err != nil {
+				return err
 			}
+			r.reconcileRoute(work, id, entry)
+			return work.Err()
 		})
 	}
-dispatch:
-	for id := range servers {
-		select {
-		case jobs <- id:
-		case <-ctx.Done():
-			break dispatch
-		}
+	if err := group.Wait(); err != nil {
+		return err
 	}
-	close(jobs)
-	wg.Wait()
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -163,7 +160,7 @@ func podIDs(snapshot *registry.ServerSnapshot) []string {
 // `working` would strand every caller polling them *and* keep inflating the
 // autoscaler's backlog, which is the one way a scale-down could feed a
 // scale-up. A replica that is merely `draining` is still published, so this only
-// fires when it is really gone (mirrors forgetDepartedPods in node.ts).
+// fires when it is really gone.
 func (r routeReconciler) failTasksOnDepartedPods(ctx context.Context, serverID string, previous, current []string) {
 	tasks := r.tasks
 	if tasks == nil || len(previous) == 0 {

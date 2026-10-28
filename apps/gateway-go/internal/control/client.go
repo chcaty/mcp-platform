@@ -1,20 +1,19 @@
 // Package control implements the Gateway's snapshot subscription client.
 //
-// Unlike the Node.js Gateway which polls GET /internal/snapshot every 5s,
-// this Go implementation uses Server-Sent Events (SSE) for push-based updates.
-// The Manager streams snapshot changes over a single long-lived connection,
-// eliminating polling latency and reducing HTTP overhead. Falls back to
-// polling automatically if the Manager does not support SSE.
+// It restores a last-known-good snapshot before subscribing to Manager updates
+// through Server-Sent Events, with polling fallback when the stream fails.
 package control
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -45,12 +44,13 @@ type Client struct {
 	sseHeaderTimeout     time.Duration
 	sseIdleTimeout       time.Duration
 
-	cancel context.CancelFunc
-	done   chan struct{}
-	// started records whether subscribeLoop is running. Close() waits on done,
-	// and that channel is only closed by the loop, so without this guard Close()
-	// on a client whose Start() never ran would block forever.
-	started atomic.Bool
+	lifecycleMu sync.Mutex
+	cancel      context.CancelFunc
+	done        chan struct{}
+	// Startup owns resources while applying LKG, before the subscription loop.
+	// The same completion covers both stages and permits only one start attempt.
+	started bool
+	closed  bool
 }
 
 // NewClient creates a snapshot subscription client.
@@ -77,7 +77,24 @@ func NewClient(address, lkgPath, instanceID, token string, pollInterval time.Dur
 
 // Start begins subscribing. onSnapshot is called for each new document.
 func (c *Client) Start(ctx context.Context, onSnapshot func(doc *contracts.RoutesDocument) error) error {
+	c.lifecycleMu.Lock()
+	if c.closed || c.started {
+		c.lifecycleMu.Unlock()
+		return errors.New("control client is already started or closed")
+	}
+	if err := ctx.Err(); err != nil {
+		c.lifecycleMu.Unlock()
+		return err
+	}
 	ctx, c.cancel = context.WithCancel(ctx)
+	c.started = true
+	c.lifecycleMu.Unlock()
+	loopStarted := false
+	defer func() {
+		if !loopStarted {
+			close(c.done)
+		}
+	}()
 
 	// Load LKG first so we have routes before the first update.
 	if lkg, err := c.loadLKG(); err == nil && lkg != nil {
@@ -86,6 +103,9 @@ func (c *Client) Start(ctx context.Context, onSnapshot func(doc *contracts.Route
 		if err := c.applyPolicy(policy, &lkg.Document, onSnapshot); err != nil {
 			slog.Warn("failed to apply LKG snapshot", "error", err)
 		} else {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
 			c.appliedWireChecksum.Store(c.loadedSourceChecksum)
 			c.appliedTypedChecksum.Store(lkg.ChecksumSHA256)
 			c.revision.Store(lkg.Revision)
@@ -93,7 +113,10 @@ func (c *Client) Start(ctx context.Context, onSnapshot func(doc *contracts.Route
 		}
 	}
 
-	c.started.Store(true)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	loopStarted = true
 	go c.subscribeLoop(ctx, onSnapshot)
 	return nil
 }
@@ -107,13 +130,22 @@ func (c *Client) Close() {
 // CloseContext requests cancellation and waits within the caller's deadline.
 // A timed-out caller may wait again without releasing an in-use dependency.
 func (c *Client) CloseContext(ctx context.Context) error {
-	if c.cancel != nil {
-		c.cancel()
+	c.lifecycleMu.Lock()
+	c.closed = true
+	cancel, started := c.cancel, c.started
+	c.lifecycleMu.Unlock()
+	if cancel != nil {
+		cancel()
 	}
-	if c.started.Load() {
+	if started {
 		select {
 		case <-c.done:
-			c.started.Store(false)
+			return nil
+		default:
+		}
+		select {
+		case <-c.done:
+			return nil
 		case <-ctx.Done():
 			return ctx.Err()
 		}

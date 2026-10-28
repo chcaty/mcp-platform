@@ -16,8 +16,10 @@ func (n *Node) applySnapshot(doc *contracts.RoutesDocument) error {
 }
 
 func (n *Node) applySnapshotContext(ctx context.Context, doc *contracts.RoutesDocument) error {
-	n.snapshotMu.Lock()
-	defer n.snapshotMu.Unlock()
+	if err := n.snapshotGate.Acquire(ctx, 1); err != nil {
+		return err
+	}
+	defer n.snapshotGate.Release(1)
 	if err := ctx.Err(); err != nil {
 		return err
 	}

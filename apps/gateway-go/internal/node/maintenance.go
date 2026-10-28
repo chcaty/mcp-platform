@@ -152,10 +152,10 @@ func (n *Node) cleanupTasks(ctx context.Context) bool {
 }
 func (n *Node) reconnectRoutes(ctx context.Context) {
 	// Apply and reconnect cannot publish different topologies out of order.
-	if !n.snapshotMu.TryLock() {
+	if !n.snapshotGate.TryAcquire(1) {
 		return
 	}
-	defer n.snapshotMu.Unlock()
+	defer n.snapshotGate.Release(1)
 	n.mu.RLock()
 	doc := n.document
 	n.mu.RUnlock()
