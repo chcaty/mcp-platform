@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/jsonvalue"
+	"github.com/mcp-platform/manager/internal/foundation/jsonvalue"
 )
 
 // clonePublication copies a publication's slices and revisions so callers cannot

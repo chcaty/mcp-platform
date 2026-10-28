@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/mcpclient"
+	mcpclient "github.com/mcp-platform/manager/internal/mcp/client"
 )
 
 // ResolveBindings resolves a publication's draft against the live

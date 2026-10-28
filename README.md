@@ -856,10 +856,19 @@ LKG 只是重启时的兜底快照，写失败不影响在线转发；但审计�
 ```text
 mcp-platform/
 ├─ apps/console/                   # React + Tailwind CSS + Headless UI 管理台（独立前端工程）
-├─ apps/manager-go/                # Manager：内部控制面 + 执行面 + 管理 API（Go）
+├─ apps/manager-go/                # Manager：控制面、构建部署与管理 API（Go）
+│  └─ internal/
+│     ├─ source/                  # 公共扫描、仓库、Git、清单与 SSH 密钥
+│     ├─ hosting/local/           # 本地托管及子进程监督
+│     ├─ build/                   # 构建状态机及 BuildKit 实现
+│     ├─ runtime/                 # 执行接口、Docker/K8s 驱动及 Runtime Agent
+│     ├─ mcp/                     # 客户端、连接注册、快照、检查与 Playground
+│     ├─ gateway/                 # 路由发布与 Gateway 节点发现
+│     ├─ storage/                 # 存储契约、实现、连接与迁移
+│     └─ foundation/              # 按职责独立的基础组件
 ├─ apps/gateway-go/                # 独立 MCP 数据面（Go）
-├─ apps/manager-go/internal/runtime/  # 执行面：Docker/K8s 驱动、BuildKit、本地进程
 ├─ packages/go-contracts/          # 共享契约的 Go 实现（module github.com/mcp-platform/contracts）
+├─ packages/go-mcp-*/              # 独立协议、Apps、Tasks 与一致性 SDK
 ├─ packages/ui-tokens/             # Console 设计 token 的唯一代码实现
 ├─ contracts/                      # 跨服务契约：OpenAPI YAML 与版本化 JSON Schema
 ├─ mcp-services/                   # 本地源码 MCP（开发目录）
@@ -870,6 +879,8 @@ mcp-platform/
 ├─ docs/                           # 架构、接入规范、状态边界与 UI 设计
 └─ scripts/                        # 开发、构建、部署和迁移脚本
 ```
+
+Manager 的完整包职责与依赖边界见[代码结构说明](docs/code-structure.md)。
 
 `apps/console` 与 `packages/ui-tokens` 由根目录 npm workspaces 和唯一的根 `package-lock.json`
 统一安装；Console 通过 `@mcp-platform/ui-tokens` 的公开 exports 使用设计 token，不直接引用

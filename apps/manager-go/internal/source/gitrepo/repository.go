@@ -1,15 +1,11 @@
 // Package gitrepo owns the Git operations the catalog drives.
 //
-// It replaces the installed `git` binary the catalog used to shell out to
-// (internal/sourcecatalog/gitcli). That process boundary was one of the three reasons
-// the Manager image had to be a full Debian userland: `git` pulled in its own
-// closure, and Git-over-SSH additionally needed an `openssh-client`. Everything
-// here runs in process through go-git and golang.org/x/crypto/ssh, so the image
-// ships no VCS binaries at all.
+// Git operations run in process through go-git and golang.org/x/crypto/ssh,
+// so the runtime image needs no Git or OpenSSH executables.
 //
 // The one thing go-git does not provide is a Go-native *local* transport: its
 // `file://` client runs `git-upload-pack`. A local or `file://` remote — which
-// repository_spec.go accepts — is therefore served by copying the source's
+// source/catalog accepts — is therefore served by copying the source's
 // object store and mirroring its refs, which is all a local Git clone is.
 package gitrepo
 

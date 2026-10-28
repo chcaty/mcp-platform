@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/mcp-platform/manager/internal/playground"
+	"github.com/mcp-platform/manager/internal/mcp/playground"
 )
 
 // apiMaxJSONBodyBytesDefault mirrors the TypeScript readJson default

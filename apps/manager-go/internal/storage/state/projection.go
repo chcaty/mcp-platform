@@ -3,7 +3,7 @@ package state
 import (
 	"context"
 
-	"github.com/mcp-platform/manager/internal/jsonvalue"
+	"github.com/mcp-platform/manager/internal/foundation/jsonvalue"
 )
 
 // ReadProjection copies only a selected result rather than the whole document.

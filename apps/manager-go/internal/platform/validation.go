@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/jsonvalue"
+	"github.com/mcp-platform/manager/internal/foundation/jsonvalue"
 )
 
 // StdioNotSupported is the rejection reason for a stdio server registration.

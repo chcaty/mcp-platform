@@ -8,7 +8,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/buildkitexec"
+	"github.com/mcp-platform/manager/internal/build/buildkit"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
@@ -21,7 +21,7 @@ import (
 //
 // Repository builds use an independent snapshot pinned to the recorded commit.
 type buildExecutorAdapter struct {
-	executor buildkitexec.Executor
+	executor buildkit.Executor
 	catalog  *sourcecatalog.Service
 	logger   *slog.Logger
 }
@@ -50,7 +50,7 @@ func (a buildExecutorAdapter) Build(ctx context.Context, input build.ExecutionIn
 		return build.ExecutionResult{}, err
 	}
 	defer cleanup()
-	result, err := a.executor.Build(ctx, buildkitexec.Input{
+	result, err := a.executor.Build(ctx, buildkit.Input{
 		ContextDir: contextDir,
 		Dockerfile: input.Dockerfile,
 		Image:      input.ImageRepository,
@@ -68,7 +68,7 @@ func (a buildExecutorAdapter) Build(ctx context.Context, input build.ExecutionIn
 // Control protocol, whose build request is the JSON form of the TypeScript
 // BuildExecutionInput.
 type runtimeControlBuildExecutor struct {
-	executor buildkitexec.Executor
+	executor buildkit.Executor
 	catalog  *sourcecatalog.Service
 	logger   *slog.Logger
 }
@@ -128,7 +128,7 @@ func (a runtimeControlBuildExecutor) Build(ctx context.Context, request map[stri
 		return nil, err
 	}
 	defer cleanup()
-	result, err := a.executor.Build(ctx, buildkitexec.Input{
+	result, err := a.executor.Build(ctx, buildkit.Input{
 		ContextDir: contextDir,
 		Dockerfile: input.Dockerfile,
 		Image:      input.ImageRepository,

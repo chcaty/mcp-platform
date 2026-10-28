@@ -2,7 +2,7 @@
 //
 // It resolves catalog metadata for one MCP, hands the actual image build to a
 // language-neutral Executor port (the BuildKit executor lives in
-// internal/buildkitexec), tracks every job phase in a persisted document and
+// internal/build/buildkit), tracks every job phase in a persisted document and
 // streams each job's output into a per-job log file.
 //
 // Mirrors the removed apps/manager/src/build/manager.ts.

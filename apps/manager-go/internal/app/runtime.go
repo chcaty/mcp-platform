@@ -9,8 +9,8 @@ import (
 
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/localsources"
-	"github.com/mcp-platform/manager/internal/mcpregistry"
+	localhosting "github.com/mcp-platform/manager/internal/hosting/local"
+	mcpregistry "github.com/mcp-platform/manager/internal/mcp/registry"
 	"github.com/mcp-platform/manager/internal/runtime"
 	dockerruntime "github.com/mcp-platform/manager/internal/runtime/docker"
 	kuberuntime "github.com/mcp-platform/manager/internal/runtime/kubernetes"
@@ -37,7 +37,7 @@ func newRuntimeDriver(config *bootstrap.Config) (runtime.Driver, error) {
 // The first reconcile runs in the background, deliberately: the Node Manager does
 // not block its HTTP listener on a source-tree scan, because on a large tree the
 // Console would see connection refusals for as long as the scan takes.
-func startLocalSources(ctx context.Context, plane *control.Plane, host *localsources.Host, logger *slog.Logger) func() {
+func startLocalSources(ctx context.Context, plane *control.Plane, host *localhosting.Host, logger *slog.Logger) func() {
 	if plane == nil || host == nil {
 		return func() {}
 	}
@@ -59,7 +59,7 @@ func startLocalSources(ctx context.Context, plane *control.Plane, host *localsou
 }
 
 // planSourceDirectory describes the configured sources root for the startup log.
-func planSourceDirectory(host *localsources.Host) string {
+func planSourceDirectory(host *localhosting.Host) string {
 	if host == nil {
 		return ""
 	}

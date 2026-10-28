@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/httpx"
+	"github.com/mcp-platform/manager/internal/foundation/httpx"
 )
 
 // learnedResourceKeyPattern is the shape of a learned-resource lookup key: a

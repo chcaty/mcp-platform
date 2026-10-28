@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/jsonvalue"
+	"github.com/mcp-platform/manager/internal/foundation/jsonvalue"
 	"github.com/mcp-platform/manager/internal/runtime"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )

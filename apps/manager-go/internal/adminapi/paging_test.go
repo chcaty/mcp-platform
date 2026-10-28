@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/mcp-platform/manager/internal/logreader"
+	"github.com/mcp-platform/manager/internal/foundation/logreader"
 )
 
 func TestHistoryPagingQueryValidation(t *testing.T) {

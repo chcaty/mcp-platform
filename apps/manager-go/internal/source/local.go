@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/configvalue"
+	"github.com/mcp-platform/manager/internal/foundation/configvalue"
 )
 
 // Local source discovery identifies the local mcp-services checkout. It mirrors

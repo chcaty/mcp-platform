@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/mcpregistry"
-	"github.com/mcp-platform/manager/internal/mcpstate"
+	mcpregistry "github.com/mcp-platform/manager/internal/mcp/registry"
+	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 	auditstore "github.com/mcp-platform/manager/internal/storage/audit"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )

@@ -7,7 +7,7 @@ import (
 	"sort"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/mcpstate"
+	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 )
 
 // --- Servers -------------------------------------------------------------

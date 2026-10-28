@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/mcp-platform/manager/internal/logreader"
+	"github.com/mcp-platform/manager/internal/foundation/logreader"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 

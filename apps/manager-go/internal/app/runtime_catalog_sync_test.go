@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/mcpregistry"
+	mcpregistry "github.com/mcp-platform/manager/internal/mcp/registry"
 )
 
 // newSyncRegistry builds a registry with no Gateway behind it.

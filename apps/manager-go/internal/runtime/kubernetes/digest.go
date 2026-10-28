@@ -3,7 +3,7 @@ package kubernetes
 import (
 	"context"
 
-	"github.com/mcp-platform/manager/internal/imageref"
+	"github.com/mcp-platform/manager/internal/foundation/imageref"
 	"github.com/mcp-platform/manager/internal/runtime"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"

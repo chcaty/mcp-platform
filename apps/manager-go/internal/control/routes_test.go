@@ -12,9 +12,9 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/deploy"
-	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/localsources"
-	"github.com/mcp-platform/manager/internal/mcpregistry"
+	gatewaypublish "github.com/mcp-platform/manager/internal/gateway/publish"
+	localhosting "github.com/mcp-platform/manager/internal/hosting/local"
+	mcpregistry "github.com/mcp-platform/manager/internal/mcp/registry"
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
@@ -29,7 +29,7 @@ func TestPublishRoutesReportsMissingGatewayAcknowledgement(t *testing.T) {
 	}))
 	defer gatewayHTTP.Close()
 	plane := New(Options{
-		Gateway:  gatewaycontrol.NewPublisher(nil),
+		Gateway:  gatewaypublish.NewPublisher(nil),
 		Registry: mcpregistry.New(mcpregistry.Options{GatewayBaseURL: gatewayHTTP.URL, ApplyTimeout: time.Millisecond}),
 	})
 	if err := plane.PublishRoutes(context.Background()); err == nil || !strings.Contains(err.Error(), "did not acknowledge") {
@@ -110,7 +110,7 @@ func TestPublishRoutesRefreshesReplicasBeforeReading(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 
-	gateway := gatewaycontrol.NewPublisher(nil)
+	gateway := gatewaypublish.NewPublisher(nil)
 	plane := New(Options{Deployments: deployments, Gateway: gateway})
 	if err := plane.publishRoutesWithoutWaiting(ctx); err != nil {
 		t.Fatalf("publishRoutesWithoutWaiting: %v", err)
@@ -316,7 +316,7 @@ func TestReconcileCatalogIncludesLocalSources(t *testing.T) {
 	root := t.TempDir()
 	writeLocalSource(t, root, "weather", "id: weather\nruntime:\n  port: 8080\ndevelopment:\n  startCommand:\n    - run\n")
 	harness := newLocalSourceHarness(t, root)
-	harness.host = localsources.New(localsources.Options{
+	harness.host = localhosting.New(localhosting.Options{
 		Directory: root, Supervisor: harness.provider, Config: harness.config,
 	})
 	if _, err := harness.host.Reconcile(ctx); err != nil {

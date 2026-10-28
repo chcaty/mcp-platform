@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/mcp-platform/manager/internal/jsonvalue"
+	"github.com/mcp-platform/manager/internal/foundation/jsonvalue"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 

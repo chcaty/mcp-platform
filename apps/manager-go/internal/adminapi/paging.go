@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/mcp-platform/manager/internal/logreader"
+	"github.com/mcp-platform/manager/internal/foundation/logreader"
 )
 
 type historyQuery struct {

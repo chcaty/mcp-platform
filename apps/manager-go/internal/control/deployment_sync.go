@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/mcpstate"
+	gatewaypublish "github.com/mcp-platform/manager/internal/gateway/publish"
+	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 )
 
 // SyncDeploymentServers keeps the registry in step with a deployment's endpoints.
@@ -18,7 +18,7 @@ func (p *Plane) SyncDeploymentServers(ctx context.Context, deployment *contracts
 	if registry == nil {
 		return
 	}
-	previousIDs := gatewaycontrol.DeploymentServerIDs(previous)
+	previousIDs := gatewaypublish.DeploymentServerIDs(previous)
 	if deployment == nil || deployment.State != contracts.DeploymentHealthy || deployment.InternalURL == "" {
 		for _, id := range previousIDs {
 			_ = registry.Remove(ctx, id)

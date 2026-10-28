@@ -7,7 +7,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/deploy"
-	"github.com/mcp-platform/manager/internal/mcpstate"
+	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 )
 
 // DeploymentServerConfig is one gateway registration a deployment expands into.

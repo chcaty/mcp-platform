@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/localmcp"
-	"github.com/mcp-platform/manager/internal/localsources"
-	"github.com/mcp-platform/manager/internal/mcpstate"
+	localhosting "github.com/mcp-platform/manager/internal/hosting/local"
+	localprocess "github.com/mcp-platform/manager/internal/hosting/local/process"
+	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 	configstore "github.com/mcp-platform/manager/internal/storage/config"
 	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
@@ -21,7 +21,7 @@ import (
 // URLs it was told to publish.
 type localProviderStub struct {
 	mu       sync.Mutex
-	received [][]localmcp.Source
+	received [][]localprocess.Source
 	errors   map[string]error
 	// fail, when set, makes Reconcile answer with it.
 	fail error
@@ -37,14 +37,14 @@ type stagedLocalProvider struct {
 	release    chan struct{}
 }
 
-func (*stagedLocalProvider) Reconcile(context.Context, []localmcp.Source) ([]localmcp.Source, error) {
+func (*stagedLocalProvider) Reconcile(context.Context, []localprocess.Source) ([]localprocess.Source, error) {
 	return nil, errors.New("progressive reconciliation was not used")
 }
 
 func (*stagedLocalProvider) ReconcileError(string) error { return nil }
 
-func (p *stagedLocalProvider) ReconcileWithProgress(ctx context.Context, sources []localmcp.Source, onReady func(localmcp.Source)) ([]localmcp.Source, error) {
-	active := make([]localmcp.Source, 0, len(sources))
+func (p *stagedLocalProvider) ReconcileWithProgress(ctx context.Context, sources []localprocess.Source, onReady func(localprocess.Source)) ([]localprocess.Source, error) {
+	active := make([]localprocess.Source, 0, len(sources))
 	for index, source := range sources {
 		source.URL = "http://127.0.0.1:4711" + source.Spec.MCPPath
 		onReady(source)
@@ -61,7 +61,7 @@ func (p *stagedLocalProvider) ReconcileWithProgress(ctx context.Context, sources
 	return active, nil
 }
 
-func (p *blockingLocalProvider) Reconcile(ctx context.Context, _ []localmcp.Source) ([]localmcp.Source, error) {
+func (p *blockingLocalProvider) Reconcile(ctx context.Context, _ []localprocess.Source) ([]localprocess.Source, error) {
 	close(p.entered)
 	select {
 	case <-p.release:
@@ -73,14 +73,14 @@ func (p *blockingLocalProvider) Reconcile(ctx context.Context, _ []localmcp.Sour
 
 func (*blockingLocalProvider) ReconcileError(string) error { return nil }
 
-func (s *localProviderStub) Reconcile(_ context.Context, sources []localmcp.Source) ([]localmcp.Source, error) {
+func (s *localProviderStub) Reconcile(_ context.Context, sources []localprocess.Source) ([]localprocess.Source, error) {
 	s.mu.Lock()
-	s.received = append(s.received, append([]localmcp.Source(nil), sources...))
+	s.received = append(s.received, append([]localprocess.Source(nil), sources...))
 	s.mu.Unlock()
 	if s.fail != nil {
 		return nil, s.fail
 	}
-	active := make([]localmcp.Source, 0, len(sources))
+	active := make([]localprocess.Source, 0, len(sources))
 	for _, source := range sources {
 		if !source.Enabled {
 			continue
@@ -93,10 +93,10 @@ func (s *localProviderStub) Reconcile(_ context.Context, sources []localmcp.Sour
 
 func (s *localProviderStub) ReconcileError(serviceID string) error { return s.errors[serviceID] }
 
-func (s *localProviderStub) desiredSets() [][]localmcp.Source {
+func (s *localProviderStub) desiredSets() [][]localprocess.Source {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([][]localmcp.Source(nil), s.received...)
+	return append([][]localprocess.Source(nil), s.received...)
 }
 
 // writeLocalSource creates one discoverable source directory.
@@ -170,11 +170,11 @@ func (r *fakeSourceRegistry) removedIDs() []string {
 
 // localSourceHarness wires a host over a stub provider and a recording registry.
 type localSourceHarness struct {
-	host      *localsources.Host
+	host      *localhosting.Host
 	provider  *localProviderStub
 	registry  *fakeSourceRegistry
 	config    *configstore.Store
-	overrides *localmcp.ConfigStore
+	overrides *localprocess.ConfigStore
 	publishes int
 	catalogs  int
 	synced    map[string]contracts.McpServerConfig
@@ -191,9 +191,9 @@ func newLocalSourceHarness(t *testing.T, root string) *localSourceHarness {
 		t.Fatal(err)
 	}
 	harness.config = configStore
-	overrides := localmcp.NewConfigStore(docstore.NewFile(
+	overrides := localprocess.NewConfigStore(docstore.NewFile(
 		filepath.Join(t.TempDir(), "overrides.json"),
-		localmcp.DefaultConfig, localmcp.NormalizeConfig))
+		localprocess.DefaultConfig, localprocess.NormalizeConfig))
 	if err := overrides.Load(context.Background()); err != nil {
 		t.Fatal(err)
 	}

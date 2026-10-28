@@ -3,8 +3,8 @@ package adminapi
 import (
 	"net/http"
 
-	"github.com/mcp-platform/manager/internal/mcpstate"
-	"github.com/mcp-platform/manager/internal/playground"
+	"github.com/mcp-platform/manager/internal/mcp/playground"
+	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 )
 
 // --- Playground -----------------------------------------------------------

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/localsources"
+	localhosting "github.com/mcp-platform/manager/internal/hosting/local"
 )
 
 // TestLocalSourceHostDropsRegistrationsOfRemovedSources pins the other half of
@@ -23,7 +23,7 @@ func TestLocalSourceHostDropsRegistrationsOfRemovedSources(t *testing.T) {
 	writeLocalSource(t, root, "beta", "id: beta\nruntime:\n  port: 8080\ndevelopment:\n  startCommand:\n    - run\n")
 
 	harness := newLocalSourceHarness(t, root)
-	harness.host = localsources.New(localsources.Options{
+	harness.host = localhosting.New(localhosting.Options{
 		Directory: root, Supervisor: harness.provider, Registry: harness.registry, Config: harness.config,
 	})
 	harness.reconcile(t, ctx)
@@ -59,7 +59,7 @@ func TestLocalSourceHostLeavesConfiguredServicesAlone(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("SetServer: %v", err)
 	}
-	harness.host = localsources.New(localsources.Options{
+	harness.host = localhosting.New(localhosting.Options{
 		Directory: root, Supervisor: harness.provider, Registry: harness.registry, Config: harness.config,
 	})
 	harness.reconcile(t, ctx)
@@ -95,7 +95,7 @@ func TestLocalSourceHostAppliesConsoleOverrides(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
-	harness.host = localsources.New(localsources.Options{
+	harness.host = localhosting.New(localhosting.Options{
 		Directory: root, Supervisor: harness.provider, Config: harness.config, Overrides: harness.overrides,
 	})
 
@@ -128,7 +128,7 @@ func TestLocalSourceHostKeepsThePlatformConfigurationAuthoritative(t *testing.T)
 	}); err != nil {
 		t.Fatalf("SetServer: %v", err)
 	}
-	harness.host = localsources.New(localsources.Options{
+	harness.host = localhosting.New(localhosting.Options{
 		Directory: root, Supervisor: harness.provider, Config: harness.config,
 	})
 
@@ -154,7 +154,7 @@ func TestLocalSourceHostReportsDiscoveryAndSupervisorFailures(t *testing.T) {
 
 	harness := newLocalSourceHarness(t, root)
 	harness.provider.fail = errors.New("supervisor is unavailable")
-	harness.host = localsources.New(localsources.Options{
+	harness.host = localhosting.New(localhosting.Options{
 		Directory: root, Supervisor: harness.provider, Config: harness.config,
 	})
 	if _, err := harness.host.Reconcile(ctx); err == nil {
@@ -162,7 +162,7 @@ func TestLocalSourceHostReportsDiscoveryAndSupervisorFailures(t *testing.T) {
 	}
 
 	// A host without a supervisor cannot host anything, and says so.
-	empty := localsources.New(localsources.Options{Directory: root})
+	empty := localhosting.New(localhosting.Options{Directory: root})
 	if _, err := empty.Reconcile(ctx); err == nil {
 		t.Fatal("a host without a supervisor must refuse to reconcile")
 	}
@@ -195,7 +195,7 @@ func TestLocalSourceHostKeepsAServiceFailureIsolated(t *testing.T) {
 
 	harness := newLocalSourceHarness(t, root)
 	harness.provider.errors["alpha"] = errors.New("alpha failed to start")
-	harness.host = localsources.New(localsources.Options{
+	harness.host = localhosting.New(localhosting.Options{
 		Directory: root, Supervisor: harness.provider, Config: harness.config,
 	})
 	configs := harness.reconcile(t, ctx)
@@ -218,7 +218,7 @@ func TestLocalSourceHostRetriesFailedPublicationAndRemoval(t *testing.T) {
 	harness := newLocalSourceHarness(t, root)
 	publishErr := errors.New("gateway unavailable")
 	publishAttempts := 0
-	harness.host = localsources.New(localsources.Options{
+	harness.host = localhosting.New(localhosting.Options{
 		Directory: root, Supervisor: harness.provider, Registry: harness.registry,
 		Publish: func(context.Context) error {
 			publishAttempts++
@@ -267,7 +267,7 @@ func TestLocalSourceHostReloadsOnlyChangedLocalRegistration(t *testing.T) {
 	manifest := "id: weather\ndisplayName: Weather\nruntime:\n  port: 8080\ndevelopment:\n  startCommand: [run]\n"
 	writeLocalSource(t, root, "weather", manifest)
 	harness := newLocalSourceHarness(t, root)
-	harness.host = localsources.New(localsources.Options{
+	harness.host = localhosting.New(localhosting.Options{
 		Directory: root, Supervisor: harness.provider, Registry: harness.registry, Config: harness.config,
 	})
 	harness.reconcile(t, ctx)

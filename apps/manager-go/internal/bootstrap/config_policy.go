@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/mcp-platform/manager/internal/configvalue"
+	"github.com/mcp-platform/manager/internal/foundation/configvalue"
 )
 
 // resolveDataBackend reads DATA_BACKEND. Anything that is not "postgres" keeps

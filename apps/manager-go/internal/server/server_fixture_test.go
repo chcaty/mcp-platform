@@ -12,8 +12,8 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/httpx"
-	"github.com/mcp-platform/manager/internal/runtimecontrol"
+	"github.com/mcp-platform/manager/internal/foundation/httpx"
+	runtimeagent "github.com/mcp-platform/manager/internal/runtime/agent"
 )
 
 // Test credentials. None of them is a real secret; they exist so the routing and
@@ -108,7 +108,7 @@ func newTestServer(t *testing.T, mutate func(*Options)) (*Server, *stubAPI, *stu
 		Gateway: gateway,
 		Learned: learned,
 		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
-		RuntimeControl: runtimecontrol.New(runtimecontrol.Options{
+		RuntimeControl: runtimeagent.New(runtimeagent.Options{
 			Token: testInternalToken,
 		}),
 	}

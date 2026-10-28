@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/mcpstate"
+	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 	auditstore "github.com/mcp-platform/manager/internal/storage/audit"
 )
 

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/manager/internal/changes"
-	"github.com/mcp-platform/manager/internal/keylock"
+	"github.com/mcp-platform/manager/internal/foundation/keylock"
 	"github.com/mcp-platform/manager/internal/source/gitrepo"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )

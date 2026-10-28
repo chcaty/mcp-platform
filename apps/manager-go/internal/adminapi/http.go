@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mcp-platform/manager/internal/httpx"
+	"github.com/mcp-platform/manager/internal/foundation/httpx"
 )
 
 // apiRecover turns a handler panic into the same 500 the TypeScript server's

@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/configvalue"
-	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/mcpclient"
-	"github.com/mcp-platform/manager/internal/mcpstate"
+	"github.com/mcp-platform/manager/internal/foundation/configvalue"
+	gatewaypublish "github.com/mcp-platform/manager/internal/gateway/publish"
+	mcpclient "github.com/mcp-platform/manager/internal/mcp/client"
+	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 )
 
@@ -61,7 +61,7 @@ func (p *Plane) RefreshCatalog(ctx context.Context) error {
 
 	for index := range deployments {
 		deployment := &deployments[index]
-		for _, id := range gatewaycontrol.DeploymentServerIDs(deployment) {
+		for _, id := range gatewaypublish.DeploymentServerIDs(deployment) {
 			if seen[id] {
 				continue
 			}

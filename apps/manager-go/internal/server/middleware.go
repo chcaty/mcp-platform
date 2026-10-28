@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/httpx"
+	"github.com/mcp-platform/manager/internal/foundation/httpx"
 )
 
 // --- Authorization -------------------------------------------------------

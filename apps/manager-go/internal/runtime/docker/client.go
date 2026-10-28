@@ -12,8 +12,8 @@ import (
 	"github.com/distribution/reference"
 	units "github.com/docker/go-units"
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/dockerconfig"
 	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/runtime/dockerconfig"
 	"github.com/moby/moby/api/types/container"
 	mobyclient "github.com/moby/moby/client"
 )

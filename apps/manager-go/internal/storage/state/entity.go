@@ -6,7 +6,7 @@ import (
 	"maps"
 	"reflect"
 
-	"github.com/mcp-platform/manager/internal/jsonvalue"
+	"github.com/mcp-platform/manager/internal/foundation/jsonvalue"
 )
 
 // EnsureLoaded initializes a store when necessary without asking it to clone a

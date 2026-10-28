@@ -10,26 +10,26 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/buildkitexec"
+	"github.com/mcp-platform/manager/internal/build/buildkit"
 )
 
 type executorFixture struct {
-	status buildkitexec.Status
+	status buildkit.Status
 	err    error
-	input  buildkitexec.Input
+	input  buildkit.Input
 	ctx    context.Context
 }
 
-func (f *executorFixture) Status(ctx context.Context) (buildkitexec.Status, error) {
+func (f *executorFixture) Status(ctx context.Context) (buildkit.Status, error) {
 	f.ctx = ctx
 	return f.status, f.err
 }
-func (f *executorFixture) Build(ctx context.Context, input buildkitexec.Input) (buildkitexec.Result, error) {
+func (f *executorFixture) Build(ctx context.Context, input buildkit.Input) (buildkit.Result, error) {
 	f.ctx, f.input = ctx, input
 	if input.OnLog != nil {
 		input.OnLog("building")
 	}
-	return buildkitexec.Result{Digest: "sha256:test"}, f.err
+	return buildkit.Result{Digest: "sha256:test"}, f.err
 }
 
 func TestBuildAdapterProbe(t *testing.T) {
@@ -46,7 +46,7 @@ func TestBuildAdapterProbe(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
-			executor := &executorFixture{status: buildkitexec.Status{Available: tc.available, Builder: "builder", Detail: "detail", Error: "unavailable"}, err: tc.err}
+			executor := &executorFixture{status: buildkit.Status{Available: tc.available, Builder: "builder", Detail: "detail", Error: "unavailable"}, err: tc.err}
 			got, err := (buildExecutorAdapter{executor: executor}).Probe(ctx)
 			if !errors.Is(err, tc.err) {
 				t.Fatalf("Probe error = %v, want %v", err, tc.err)
@@ -72,7 +72,7 @@ func TestBuildAdapterExecution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantInput := buildkitexec.Input{
+	wantInput := buildkit.Input{
 		ContextDir: input.Context,
 		Dockerfile: input.Dockerfile,
 		Image:      input.ImageRepository,

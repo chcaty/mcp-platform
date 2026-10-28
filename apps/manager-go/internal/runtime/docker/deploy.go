@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/ctxwait"
-	"github.com/mcp-platform/manager/internal/imageref"
+	"github.com/mcp-platform/manager/internal/foundation/ctxwait"
+	"github.com/mcp-platform/manager/internal/foundation/imageref"
 	"github.com/mcp-platform/manager/internal/runtime"
 	mobyclient "github.com/moby/moby/client"
 )

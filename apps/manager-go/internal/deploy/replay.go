@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/configvalue"
+	"github.com/mcp-platform/manager/internal/foundation/configvalue"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 

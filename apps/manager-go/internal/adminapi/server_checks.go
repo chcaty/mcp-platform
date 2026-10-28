@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/mcpchecks"
-	"github.com/mcp-platform/manager/internal/mcpclient"
-	"github.com/mcp-platform/manager/internal/mcpstate"
+	mcpchecks "github.com/mcp-platform/manager/internal/mcp/checks"
+	mcpclient "github.com/mcp-platform/manager/internal/mcp/client"
+	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 )
 
 // apiServerReload answers POST /api/servers/:id/reload.

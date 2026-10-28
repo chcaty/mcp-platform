@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts/envfile"
-	"github.com/mcp-platform/manager/internal/configvalue"
+	"github.com/mcp-platform/manager/internal/foundation/configvalue"
+	"github.com/mcp-platform/manager/internal/foundation/ports"
 	"github.com/mcp-platform/manager/internal/platform"
-	"github.com/mcp-platform/manager/internal/ports"
 )
 
 // Load reads and resolves the Manager configuration from the environment.

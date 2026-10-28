@@ -16,31 +16,46 @@ func TestManagerPackageBoundaries(t *testing.T) {
 	root := repoRoot(t)
 	const manager = "github.com/mcp-platform/manager/internal/"
 	boundaries := map[string][]string{
-		"control":            {"net/http", manager + "adminapi", manager + "server", manager + "app"},
-		"adminapi":           {manager + "server", manager + "app"},
-		"deploy":             {manager + "runtime/docker", manager + "runtime/kubernetes", "github.com/moby", "k8s.io"},
-		"runtime":            {manager + "deploy", manager + "runtime/docker", manager + "runtime/kubernetes", manager + "storage", "github.com/moby", "k8s.io"},
-		"runtime/docker":     {manager + "deploy", manager + "runtime/kubernetes", manager + "lifecycle", "k8s.io"},
-		"runtime/kubernetes": {manager + "deploy", manager + "runtime/docker", manager + "lifecycle", "github.com/moby"},
-		"ctxwait":            {"github.com/mcp-platform/manager", "github.com/mcp-platform/contracts"},
-		"platform":           {"net/http", "sync", manager + "work", manager + "keylock", manager + "ports"},
-		"work":               {manager + "platform", manager + "control", manager + "adminapi", manager + "app"},
-		"keylock":            {manager + "platform", manager + "deploy", manager + "source/catalog"},
-		"jsonvalue":          {manager + "platform", manager + "storage", manager + "mcpclient"},
-		"source/catalog":     {manager + "control", manager + "adminapi"},
-		"source":             {"github.com/go-git", "github.com/jackc", manager + "storage", manager + "source/catalog", manager + "source/gitrepo", manager + "source/sshkeys", manager + "control", manager + "adminapi", manager + "app"},
-		"source/gitrepo":     {manager + "source", manager + "storage", manager + "control", manager + "adminapi"},
-		"localsources":       {manager + "source/catalog", manager + "source/gitrepo"},
-		"mcpregistry":        {manager + "gatewaynodes", manager + "control", manager + "adminapi"},
-		"mcpstate":           {manager + "mcpregistry", manager + "control", manager + "adminapi"},
-		"storage/state":      {"github.com/jackc", manager + "storage", manager + "control", manager + "adminapi", manager + "app"},
-		"storage/document":   {manager + "storage/postgres", manager + "storage/config", manager + "storage/audit", manager + "storage/resources", manager + "control", manager + "adminapi", manager + "app"},
-		"storage/config":     {manager + "storage/postgres", manager + "control", manager + "adminapi", manager + "app"},
-		"storage/audit":      {manager + "storage/postgres", manager + "control", manager + "adminapi", manager + "app"},
-		"storage/resources":  {manager + "storage/postgres", manager + "control", manager + "adminapi", manager + "app"},
+		"control":              {"net/http", manager + "adminapi", manager + "server", manager + "app"},
+		"adminapi":             {manager + "server", manager + "app"},
+		"deploy":               {manager + "runtime/docker", manager + "runtime/kubernetes", "github.com/moby", "k8s.io"},
+		"runtime":              {manager + "deploy", manager + "runtime/docker", manager + "runtime/kubernetes", manager + "storage", "github.com/moby", "k8s.io"},
+		"runtime/docker":       {manager + "deploy", manager + "runtime/kubernetes", manager + "lifecycle", "k8s.io"},
+		"runtime/kubernetes":   {manager + "deploy", manager + "runtime/docker", manager + "lifecycle", "github.com/moby"},
+		"foundation/ctxwait":   {"github.com/mcp-platform/manager", "github.com/mcp-platform/contracts"},
+		"platform":             {"net/http", "sync", manager + "work", manager + "foundation/keylock", manager + "foundation/ports"},
+		"work":                 {manager + "platform", manager + "control", manager + "adminapi", manager + "app"},
+		"foundation/keylock":   {manager + "platform", manager + "deploy", manager + "source/catalog"},
+		"foundation/jsonvalue": {manager + "platform", manager + "storage", manager + "mcp/client"},
+		"source/catalog":       {manager + "control", manager + "adminapi"},
+		"source":               {"github.com/go-git", "github.com/jackc", manager + "storage", manager + "source/catalog", manager + "source/gitrepo", manager + "source/sshkeys", manager + "control", manager + "adminapi", manager + "app"},
+		"source/gitrepo":       {manager + "source", manager + "storage", manager + "control", manager + "adminapi"},
+		"hosting/local":        {manager + "source/catalog", manager + "source/gitrepo"},
+		"mcp/registry":         {manager + "gateway/nodes", manager + "control", manager + "adminapi"},
+		"mcp/state":            {manager + "mcp/registry", manager + "control", manager + "adminapi"},
+		"storage/state":        {"github.com/jackc", manager + "storage", manager + "control", manager + "adminapi", manager + "app"},
+		"storage/document":     {manager + "storage/postgres", manager + "storage/config", manager + "storage/audit", manager + "storage/resources", manager + "control", manager + "adminapi", manager + "app"},
+		"storage/config":       {manager + "storage/postgres", manager + "control", manager + "adminapi", manager + "app"},
+		"storage/audit":        {manager + "storage/postgres", manager + "control", manager + "adminapi", manager + "app"},
+		"storage/resources":    {manager + "storage/postgres", manager + "control", manager + "adminapi", manager + "app"},
 	}
-	for _, domain := range []string{"build", "pipeline", "deploy", "source/catalog", "servicecatalog", "localmcp", "toolpublication", "work", "changes"} {
+	for _, domain := range []string{"build", "pipeline", "deploy", "source/catalog", "servicecatalog", "hosting/local/process", "toolpublication", "work", "changes"} {
 		boundaries[domain] = append(boundaries[domain], manager+"storage/document", manager+"storage/postgres")
+	}
+	boundaries["build"] = append(boundaries["build"], manager+"build/buildkit", "github.com/moby/buildkit")
+	boundaries["build/buildkit"] = []string{manager + "build", manager + "deploy", manager + "pipeline", manager + "control", manager + "adminapi", manager + "app"}
+	boundaries["runtime"] = append(boundaries["runtime"], manager+"runtime/agent", manager+"runtime/dockerconfig")
+	boundaries["runtime/agent"] = []string{manager + "build", manager + "deploy", manager + "pipeline", manager + "storage", manager + "control", manager + "adminapi", manager + "app"}
+	boundaries["hosting/local/process"] = append(boundaries["hosting/local/process"], manager+"hosting/local", manager+"source/catalog", manager+"source/gitrepo", manager+"mcp/registry")
+	boundaries["mcp/client"] = []string{manager + "mcp/registry", manager + "mcp/state", manager + "mcp/checks", manager + "mcp/playground", manager + "control", manager + "adminapi", manager + "app"}
+	boundaries["mcp/registry"] = append(boundaries["mcp/registry"], manager+"mcp/checks", manager+"mcp/playground")
+	boundaries["mcp/checks"] = []string{manager + "mcp/registry", manager + "control", manager + "adminapi", manager + "app"}
+	boundaries["mcp/playground"] = []string{manager + "mcp/registry", manager + "control", manager + "adminapi", manager + "app"}
+	for _, helper := range []string{"configvalue", "ctxwait", "history", "httpx", "imageref", "jsonvalue", "keylock", "logreader", "ports"} {
+		for _, domain := range []string{"app", "adminapi", "bootstrap", "control", "build", "pipeline", "deploy", "runtime", "source", "storage", "hosting", "mcp", "gateway", "platform", "accounts", "toolpublication", "servicecatalog", "serviceorigin", "work", "changes", "ownership"} {
+			key := "foundation/" + helper
+			boundaries[key] = append(boundaries[key], manager+domain)
+		}
 	}
 	for directory, forbidden := range boundaries {
 		files, err := filepath.Glob(filepath.Join(root, "apps/manager-go/internal", directory, "*.go"))

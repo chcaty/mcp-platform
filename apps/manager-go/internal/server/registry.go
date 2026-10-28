@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/httpx"
+	"github.com/mcp-platform/manager/internal/foundation/httpx"
 )
 
 // serverIDPattern is the id shape an internal registration may name. Mirrors

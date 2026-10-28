@@ -10,7 +10,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/gatewaycontrol"
+	gatewaypublish "github.com/mcp-platform/manager/internal/gateway/publish"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	auditstore "github.com/mcp-platform/manager/internal/storage/audit"
 	docstore "github.com/mcp-platform/manager/internal/storage/document"
@@ -103,7 +103,7 @@ func TestStartupDoesNotDispatchBeforeInitialPublicationSucceeds(t *testing.T) {
 	builds := build.New(build.Options{Store: docstore.NewFile("", func() build.Document {
 		return build.Document{Jobs: map[string]contracts.BuildJob{"b": {ID: "b", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.BuildQueued}}}
 	}, nil), Executor: startupBuildExecutor{started: started}, Catalog: startupBuildCatalog{}, LogDirectory: t.TempDir()})
-	plane := New(Options{Builds: builds, Gateway: gatewaycontrol.NewPublisher(store)})
+	plane := New(Options{Builds: builds, Gateway: gatewaypublish.NewPublisher(store)})
 	finished := make(chan error, 1)
 	go func() { finished <- plane.Init(ctx) }()
 	t.Cleanup(func() {

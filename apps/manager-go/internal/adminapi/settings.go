@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts/secretref"
-	"github.com/mcp-platform/manager/internal/gatewaynodes"
+	gatewaynodes "github.com/mcp-platform/manager/internal/gateway/nodes"
 	"github.com/mcp-platform/manager/internal/platform"
 	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 	"github.com/mcp-platform/manager/internal/source/sshkeys"
@@ -75,7 +75,7 @@ type apiInfraStatusView struct {
 
 // apiInfraGatewayView nests the probed Gateway nodes.
 type apiInfraGatewayView struct {
-	Nodes []gatewaynodes.GatewayNodeStatus `json:"nodes"`
+	Nodes []gatewaynodes.Status `json:"nodes"`
 }
 
 // apiSettingsInfraStatus answers GET /api/settings/infra-status.
@@ -92,7 +92,7 @@ func (api *API) apiSettingsInfraStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	nodes := gatewaynodes.ProbeGatewayNodes(ctx, apiGatewayProbeInputs(ctx), 0)
+	nodes := gatewaynodes.Probe(ctx, apiGatewayProbeInputs(ctx), 0)
 	status, err := builds.Status(ctx)
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())

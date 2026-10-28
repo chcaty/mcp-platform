@@ -6,7 +6,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/deploy"
-	"github.com/mcp-platform/manager/internal/envoverrides"
+	"github.com/mcp-platform/manager/internal/platform/envoverrides"
 	mcpmanifest "github.com/mcp-platform/manager/internal/source/manifest"
 )
 

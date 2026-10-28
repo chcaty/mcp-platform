@@ -14,19 +14,19 @@ import (
 	"github.com/mcp-platform/manager/internal/adminapi"
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/buildkitexec"
-	"github.com/mcp-platform/manager/internal/configvalue"
+	"github.com/mcp-platform/manager/internal/build/buildkit"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/deploy"
-	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/localmcp"
-	"github.com/mcp-platform/manager/internal/localsources"
-	"github.com/mcp-platform/manager/internal/mcpchecks"
-	"github.com/mcp-platform/manager/internal/mcpregistry"
+	"github.com/mcp-platform/manager/internal/foundation/configvalue"
+	gatewaypublish "github.com/mcp-platform/manager/internal/gateway/publish"
+	localhosting "github.com/mcp-platform/manager/internal/hosting/local"
+	localprocess "github.com/mcp-platform/manager/internal/hosting/local/process"
+	mcpchecks "github.com/mcp-platform/manager/internal/mcp/checks"
+	mcpregistry "github.com/mcp-platform/manager/internal/mcp/registry"
 	"github.com/mcp-platform/manager/internal/ownership"
 	"github.com/mcp-platform/manager/internal/pipeline"
+	runtimeagent "github.com/mcp-platform/manager/internal/runtime/agent"
 	kuberuntime "github.com/mcp-platform/manager/internal/runtime/kubernetes"
-	"github.com/mcp-platform/manager/internal/runtimecontrol"
 	"github.com/mcp-platform/manager/internal/server"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
@@ -51,12 +51,12 @@ var (
 	_ deploy.CatalogLookup         = (*sourcecatalog.Service)(nil)
 	_ build.CatalogLookup          = (*sourcecatalog.Service)(nil)
 	_ pipeline.Builds              = (*build.Manager)(nil)
-	_ gatewaycontrol.SnapshotStore = (*bootstrap.FileSnapshotStore)(nil)
-	_ server.SnapshotSource        = (*gatewaycontrol.Publisher)(nil)
+	_ gatewaypublish.SnapshotStore = (*bootstrap.FileSnapshotStore)(nil)
+	_ server.SnapshotSource        = (*gatewaypublish.Publisher)(nil)
 	_ server.APIHandler            = (*adminapi.API)(nil)
 	_ server.LearnedResourceStore  = (*resourcestore.Store)(nil)
 	_ build.Executor               = buildExecutorAdapter{}
-	_ runtimecontrol.BuildExecutor = runtimeControlBuildExecutor{}
+	_ runtimeagent.BuildExecutor   = runtimeControlBuildExecutor{}
 	_ pipeline.Deployments         = pipelineDeploymentsAdapter{}
 )
 
@@ -110,13 +110,13 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 
 	// Gateway control: builds the route snapshot the Gateway data plane polls,
 	// and keeps the revision across restarts.
-	var snapshots gatewaycontrol.SnapshotStore
+	var snapshots gatewaypublish.SnapshotStore
 	if state.Database != nil {
-		snapshots = gatewaycontrol.NewPGSnapshotStore(state.Database.Pool, config.GatewaySnapshotTable)
+		snapshots = gatewaypublish.NewPGSnapshotStore(state.Database.Pool, config.GatewaySnapshotTable)
 	} else {
 		snapshots = bootstrap.NewFileSnapshotStore(config.GatewaySnapshotPath)
 	}
-	gateway := gatewaycontrol.NewPublisher(snapshots)
+	gateway := gatewaypublish.NewPublisher(snapshots)
 
 	// Registry: the Manager observes capabilities through the Gateway and never
 	// dials a downstream MCP endpoint itself.
@@ -134,9 +134,9 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	publications := toolpublication.New(bootstrap.Store(backend, "tool-publications.json",
 		[]docstore.Table{{Table: "mcp_platform.tool_publications", MapKey: "Publications"}},
 		toolpublication.CreateDefault, toolpublication.NormalizeDocument))
-	localRuntime := localmcp.NewConfigStore(bootstrap.Store(backend, "local-runtime-configs.json",
+	localRuntime := localprocess.NewConfigStore(bootstrap.Store(backend, "local-runtime-configs.json",
 		[]docstore.Table{{Table: "mcp_platform.local_runtime_config", MapKey: "Services"}},
-		localmcp.DefaultConfig, localmcp.NormalizeConfig))
+		localprocess.DefaultConfig, localprocess.NormalizeConfig))
 	var accountRepository accounts.Repository
 	if backend.Pool != nil {
 		accountRepository = accounts.NewPostgresRepository(backend.Pool)
@@ -151,13 +151,13 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	// Local source hosting: the supervisor, the discovery that feeds it and the
 	// registration of what it publishes. Only a local deployment gets one; a git
 	// deployment leaves it nil and the plane tolerates that.
-	var localSources *localsources.Host
+	var localSources *localhosting.Host
 	if hosting.LocalSourcesEnabled {
-		supervisor := localmcp.NewSupervisor(localmcp.Options{
+		supervisor := localprocess.NewSupervisor(localprocess.Options{
 			Root:         filepath.Join(config.DataDir, "local-processes"),
 			StartTimeout: config.LocalProcessStartTimeout,
 		})
-		localSources = localsources.New(localsources.Options{
+		localSources = localhosting.New(localhosting.Options{
 			Directory:      config.McpSourcesDir,
 			Supervisor:     supervisor,
 			Registry:       registry,
@@ -191,7 +191,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	// The Runtime Agent's control endpoint always exists, so a Runtime Agent
 	// gets a clear "not configured" answer rather than a 404 in a hosting mode
 	// that has no managed runtime.
-	runtimeControlOptions := runtimecontrol.Options{
+	runtimeControlOptions := runtimeagent.Options{
 		Token:     config.InternalServiceToken,
 		Namespace: config.KubeNamespace,
 	}
@@ -253,7 +253,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 			LogDirectory:    filepath.Join(config.DataDir, "deploy-logs"),
 		})
 
-		executor := buildkitexec.New(buildkitexec.Options{
+		executor := buildkit.New(buildkit.Options{
 			Builder: config.ImageBuilder,
 			// BUILDKIT_ADDRESS: the buildkitd endpoint. In Kubernetes the chart
 			// deploys buildkitd and points this at its Service; the executor speaks
@@ -337,7 +337,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 
 	api := adminapi.New(adminapi.Options{Plane: plane, Accounts: accountService, Audit: state.AuditStore, Logger: logger, Version: version})
 
-	runtimeControl := runtimecontrol.New(runtimeControlOptions)
+	runtimeControl := runtimeagent.New(runtimeControlOptions)
 
 	// A nil *resourcestore.Store must stay a nil interface, or the
 	// endpoint would answer "configured" and then dereference a nil pool.

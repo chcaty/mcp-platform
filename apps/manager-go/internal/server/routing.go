@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mcp-platform/manager/internal/httpx"
+	"github.com/mcp-platform/manager/internal/foundation/httpx"
 )
 
 // buildHandler wires the request log around the router.

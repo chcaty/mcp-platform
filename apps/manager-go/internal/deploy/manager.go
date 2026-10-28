@@ -13,7 +13,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/changes"
-	"github.com/mcp-platform/manager/internal/keylock"
+	"github.com/mcp-platform/manager/internal/foundation/keylock"
 	"github.com/mcp-platform/manager/internal/runtime"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )

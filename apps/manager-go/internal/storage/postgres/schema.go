@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/configvalue"
+	"github.com/mcp-platform/manager/internal/foundation/configvalue"
 )
 
 // The platform's PostgreSQL schema, as the Manager creates it.

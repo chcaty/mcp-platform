@@ -9,7 +9,7 @@ import (
 	"strconv"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/envoverrides"
+	"github.com/mcp-platform/manager/internal/platform/envoverrides"
 	"github.com/mcp-platform/manager/internal/serviceorigin"
 	mcpsource "github.com/mcp-platform/manager/internal/source"
 )

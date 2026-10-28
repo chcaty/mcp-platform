@@ -5,8 +5,8 @@ import (
 	"sort"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/mcpclient"
-	"github.com/mcp-platform/manager/internal/mcpstate"
+	mcpclient "github.com/mcp-platform/manager/internal/mcp/client"
+	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 )
 
 // apiExternalServerView is one entry of /api/external-servers.

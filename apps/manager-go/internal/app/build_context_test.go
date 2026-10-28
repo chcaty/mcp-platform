@@ -12,7 +12,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/buildkitexec"
+	"github.com/mcp-platform/manager/internal/build/buildkit"
 	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
@@ -24,11 +24,11 @@ type committedSourceExecutor struct {
 	directory string
 }
 
-func (e *committedSourceExecutor) Status(context.Context) (buildkitexec.Status, error) {
-	return buildkitexec.Status{Available: true}, nil
+func (e *committedSourceExecutor) Status(context.Context) (buildkit.Status, error) {
+	return buildkit.Status{Available: true}, nil
 }
 
-func (e *committedSourceExecutor) Build(_ context.Context, input buildkitexec.Input) (buildkitexec.Result, error) {
+func (e *committedSourceExecutor) Build(_ context.Context, input buildkit.Input) (buildkit.Result, error) {
 	e.directory = input.ContextDir
 	if e.mutate != nil {
 		e.mutate()
@@ -37,7 +37,7 @@ func (e *committedSourceExecutor) Build(_ context.Context, input buildkitexec.In
 	if err != nil || string(contents) != e.want {
 		e.t.Fatalf("built source = %q, error = %v, want %q", contents, err, e.want)
 	}
-	return buildkitexec.Result{Digest: "sha256:committed"}, nil
+	return buildkit.Result{Digest: "sha256:committed"}, nil
 }
 
 func buildSourceFixture(t *testing.T) (*sourcecatalog.Service, string, string) {

@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/mcpstate"
+	gatewaypublish "github.com/mcp-platform/manager/internal/gateway/publish"
+	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 )
 
 // deploymentRegistryStub is an in-memory RegistryLike.
@@ -74,7 +74,7 @@ func TestDeploymentServerConfigsSingleEndpoint(t *testing.T) {
 	if configs[0].Config.Transport != "http" || !configs[0].Config.Enabled || !configs[0].Config.Expose {
 		t.Errorf("unexpected registration: %+v", configs[0].Config)
 	}
-	if ids := gatewaycontrol.DeploymentServerIDs(deployment); !reflect.DeepEqual(ids, []string{"mcp-a"}) {
+	if ids := gatewaypublish.DeploymentServerIDs(deployment); !reflect.DeepEqual(ids, []string{"mcp-a"}) {
 		t.Errorf("server ids = %v, want [mcp-a]", ids)
 	}
 }
@@ -106,7 +106,7 @@ func TestDeploymentServerConfigsMultiEndpoint(t *testing.T) {
 	if configs[0].Config.DisplayName != "One" || configs[1].Config.DisplayName != "Two" {
 		t.Errorf("display names = [%q %q], want [One Two]", configs[0].Config.DisplayName, configs[1].Config.DisplayName)
 	}
-	ids := gatewaycontrol.DeploymentServerIDs(deployment)
+	ids := gatewaypublish.DeploymentServerIDs(deployment)
 	if !reflect.DeepEqual(ids, []string{"mcp-a-one", "mcp-a-two"}) {
 		t.Errorf("server ids = %v, want [mcp-a-one mcp-a-two]", ids)
 	}

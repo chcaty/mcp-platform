@@ -7,11 +7,11 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/deploy"
-	"github.com/mcp-platform/manager/internal/gatewaycontrol"
-	"github.com/mcp-platform/manager/internal/localmcp"
-	"github.com/mcp-platform/manager/internal/localsources"
-	"github.com/mcp-platform/manager/internal/mcpchecks"
-	"github.com/mcp-platform/manager/internal/mcpregistry"
+	gatewaypublish "github.com/mcp-platform/manager/internal/gateway/publish"
+	localhosting "github.com/mcp-platform/manager/internal/hosting/local"
+	localprocess "github.com/mcp-platform/manager/internal/hosting/local/process"
+	mcpchecks "github.com/mcp-platform/manager/internal/mcp/checks"
+	mcpregistry "github.com/mcp-platform/manager/internal/mcp/registry"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
@@ -35,13 +35,13 @@ type Options struct {
 	Catalog     *sourcecatalog.Service
 	// LocalSources hosts locally discovered source MCPs. Nil means this Manager
 	// does not supervise local services (the git hosting mode).
-	LocalSources   *localsources.Host
+	LocalSources   *localhosting.Host
 	SSHKeys        *sshkeys.Store
 	Publications   *toolpublication.Store
 	ServiceCatalog *servicecatalog.Catalog
 	Conformance    *mcpchecks.ConformanceRunner
-	LocalRuntime   *localmcp.ConfigStore
-	Gateway        *gatewaycontrol.Publisher
+	LocalRuntime   *localprocess.ConfigStore
+	Gateway        *gatewaypublish.Publisher
 	Audit          *auditstore.Store
 	Learned        *resourcestore.Store
 	Hosting        platform.HostingModeInfo
@@ -91,7 +91,7 @@ func (p *Plane) Builds() *build.Manager { return p.options.Builds }
 func (p *Plane) Pipelines() *pipeline.Manager { return p.options.Pipelines }
 
 // LocalSources returns the local source host, or nil.
-func (p *Plane) LocalSources() *localsources.Host { return p.options.LocalSources }
+func (p *Plane) LocalSources() *localhosting.Host { return p.options.LocalSources }
 
 // Catalog returns the repository catalog, or nil.
 func (p *Plane) Catalog() *sourcecatalog.Service { return p.options.Catalog }
@@ -113,7 +113,7 @@ func (p *Plane) ServiceCatalog() *servicecatalog.Catalog {
 func (p *Plane) Conformance() *mcpchecks.ConformanceRunner { return p.options.Conformance }
 
 // LocalRuntime returns the local runtime configuration store, or nil.
-func (p *Plane) LocalRuntime() *localmcp.ConfigStore { return p.options.LocalRuntime }
+func (p *Plane) LocalRuntime() *localprocess.ConfigStore { return p.options.LocalRuntime }
 
 // Hosting describes the resolved hosting mode and its capabilities.
 func (p *Plane) Hosting() platform.HostingModeInfo { return p.options.Hosting }

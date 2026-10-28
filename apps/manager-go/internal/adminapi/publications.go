@@ -5,7 +5,7 @@ import (
 	"strconv"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/jsonvalue"
+	"github.com/mcp-platform/manager/internal/foundation/jsonvalue"
 	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 

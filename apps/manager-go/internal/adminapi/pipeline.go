@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mcp-platform/manager/internal/envoverrides"
-	"github.com/mcp-platform/manager/internal/jsonvalue"
+	"github.com/mcp-platform/manager/internal/foundation/jsonvalue"
 	"github.com/mcp-platform/manager/internal/pipeline"
+	"github.com/mcp-platform/manager/internal/platform/envoverrides"
 	mcpmanifest "github.com/mcp-platform/manager/internal/source/manifest"
 )
 

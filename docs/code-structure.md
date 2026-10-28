@@ -27,66 +27,71 @@ Go 服务和共享模块按实际职责划包。`cmd/` 放进程入口，应用�
 
 ```text
 apps/manager-go/
-├── cmd/manager/                 # 日志、信号、命令分发与退出码
+├── cmd/manager/                 # 命令入口
 ├── internal/
-│   ├── app/                     # 组装依赖、启动与关闭后台任务
-│   ├── bootstrap/               # 环境配置、状态初始化和迁移
-│   ├── ownership/               # 文件锁、PG 会话锁和所有权失效
-│   ├── server/                  # HTTP 监听、内部接口、Console embed
-│   ├── adminapi/                # 管理 API、Session、权限和 HTTP 响应
-│   ├── control/                 # 多来源协调、恢复和 Gateway 发布
+│   ├── app/                     # 组装、启动、恢复与关闭
+│   ├── bootstrap/               # 配置、状态初始化和迁移
+│   ├── ownership/               # 文件/PG 锁及所有权失效
+│   ├── server/                  # HTTP、内部接口与 Console embed
+│   ├── adminapi/                # 管理 API、Session 和权限
+│   ├── control/                 # 多来源协调、服务目录与 Gateway 发布
+│   ├── source/                  # 公共扫描、指纹、本地发现和监听
+│   │   ├── catalog/             # 仓库定义、版本与同步
+│   │   ├── gitrepo/             # Git 检出和固定 commit 的构建快照
+│   │   ├── manifest/            # 清单解析和校验
+│   │   └── sshkeys/             # 平台/仓库 SSH 密钥与文件镜像
+│   ├── hosting/local/           # 本地发现、渐进就绪与注册协调
+│   │   └── process/             # 子进程、健康检查、日志和环境配置
 │   ├── build/                   # 构建任务与状态机
-│   ├── buildkitexec/            # BuildKit 执行适配
+│   │   └── buildkit/            # BuildKit 执行实现
 │   ├── pipeline/                # 构建到部署的持久化流程
-│   ├── deploy/                  # 部署状态机、回滚、重试和记录
-│   ├── runtime/                 # 执行接口、观察类型和共同命名契约
+│   ├── deploy/                  # 部署状态机、回滚与重试
+│   ├── runtime/                 # 执行接口、观察类型与卷命名
 │   │   ├── docker/              # Docker Engine 驱动
-│   │   └── kubernetes/          # client-go 驱动、对象、HPA 和 PVC
-│   ├── source/                  # 两种托管模式共用的扫描、指纹和本地发现/监听
-│   │   ├── catalog/            # 仓库定义、版本和同步状态
-│   │   ├── gitrepo/            # Git 检出和固定 commit 的构建快照
-│   │   ├── manifest/           # 清单解析和校验
-│   │   └── sshkeys/            # 仓库 SSH 密钥及文件镜像
-│   ├── localmcp/                # 本地进程监督、就绪与日志
-│   ├── localsources/            # 本地发现、渐进就绪与来源协调
-│   ├── gatewaycontrol/          # Gateway 路由投影、版本与快照
-│   ├── mcpregistry/             # 服务能力注册和连接生命周期
-│   ├── mcpstate/                # 连接快照及脱敏视图
-│   ├── gatewaynodes/            # Gateway 副本发现和探测
-│   ├── mcpclient/               # 官方 SDK 传输与原始 MCP 调用
-│   ├── mcpchecks/               # 声明检查和一致性报告
-│   ├── toolpublication/         # 工具发布集、版本与绑定
-│   ├── servicecatalog/          # 统一服务目录及来源合并
-│   ├── serviceorigin/           # 服务归属和删除范围
-│   ├── playground/              # 独立模拟用户调用
-│   ├── runtimecontrol/          # Runtime Agent HTTP 协议
-│   ├── accounts/                # 管理账号、Session 和登录限流
+│   │   ├── kubernetes/          # client-go 驱动、HPA 与 PVC
+│   │   ├── agent/               # Runtime Agent 私有 HTTP 协议
+│   │   └── dockerconfig/        # 构建与拉取共用的 Docker 凭据策略
+│   ├── mcp/
+│   │   ├── client/              # 官方 SDK 传输和原始调用
+│   │   ├── registry/            # MCP 连接及能力生命周期
+│   │   ├── state/               # 连接快照、复制与脱敏
+│   │   ├── checks/              # 声明检查与一致性报告
+│   │   └── playground/          # 独立模拟用户调用
+│   ├── gateway/
+│   │   ├── publish/             # Gateway 路由投影、版本与快照发布
+│   │   └── nodes/               # Gateway 副本发现与探测
 │   ├── storage/
-│   │   ├── state/              # 文档契约与可选优化操作，不依赖后端
-│   │   ├── document/           # 文档实现、JSON 文件和 PostgreSQL 行级更新
-│   │   ├── config/             # 平台配置存储
-│   │   ├── audit/              # 审计存储与文件回退
-│   │   ├── resources/          # 动态资源归属记录
-│   │   └── postgres/           # 连接、schema、迁移与只读诊断
-│   ├── platform/                # 托管模式、能力和平台配置规则
-│   ├── work/                    # 队列、持久化待办索引和重试分发
-│   ├── keylock/                 # 按资源键串行化
-│   ├── jsonvalue/               # JSON 克隆、转换和记录检查
-│   ├── configvalue/             # 配置回退值与环境时长解析
-│   ├── httpx/                   # HTTP 请求体、响应和控制凭据
-│   ├── ports/                   # Manager 和本地 MCP 的端口选择
+│   │   ├── state/               # 文档契约及可选优化操作
+│   │   ├── document/            # JSON 原子替换与 PG 行级事务
+│   │   ├── config/              # 平台配置存储
+│   │   ├── audit/               # 审计及文件回退
+│   │   ├── resources/           # 动态资源归属记录
+│   │   └── postgres/            # 连接、schema、迁移与只读诊断
+│   ├── accounts/                # 管理账号、Session 与登录限流
+│   ├── platform/                # 托管能力和配置规则
+│   │   └── envoverrides/        # 环境覆盖与密钥解析
+│   ├── servicecatalog/          # 多来源运行服务目录
+│   ├── serviceorigin/           # 服务归属与删除范围
+│   ├── toolpublication/         # 工具发布集、版本与绑定
 │   ├── lifecycle/               # 任务操作规则与取消边界
-│   ├── ctxwait/                 # 只依赖 context 和 timer 的可取消等待
-│   ├── history/                 # 历史分页规则
-│   ├── logreader/               # 字节游标、容量和日志读取
-│   ├── imageref/                # OCI digest 验证和固定镜像引用
-│   ├── dockerconfig/            # Docker 客户端配置目录
-│   ├── envoverrides/            # 环境覆盖与密钥解析
+│   ├── work/                    # 队列、待办索引与重试分发
 │   ├── changes/                 # 状态变更订阅
-│   ├── testfixture/             # 多包测试共用的离线后端
-│   └── architecture/            # 包依赖、部署和契约检查
-└── tools/                       # sqlc 工具模块
+│   ├── foundation/              # 独立基础包的目录分组，无聚合 Go 包
+│   │   ├── configvalue/         # 配置回退和环境时长
+│   │   ├── ctxwait/             # 可取消等待
+│   │   ├── history/             # 历史分页选择
+│   │   ├── httpx/               # HTTP 请求体、响应与控制凭据
+│   │   ├── imageref/            # OCI digest 与固定镜像引用
+│   │   ├── jsonvalue/           # JSON 克隆、转换与记录检查
+│   │   ├── keylock/             # 按资源键串行化
+│   │   ├── logreader/           # 日志字节游标与容量限制
+│   │   └── ports/               # 监听端口选择
+│   ├── testfixture/             # 测试专用；files/、pgwire/ 不依赖业务夹具
+│   └── architecture/            # 依赖、部署与契约检查
+└── tools/                       # 独立 sqlc 工具模块
 ```
+
+目录分组与 Go 包边界分别维护：`mcp/`、`gateway/`、`storage/` 和 `foundation/` 的分组目录不导出统一入口。调用方导入实际叶子包，按需使用 `mcpclient`、`mcpstate`、`configstore` 等上下文别名。基础包不能反向依赖业务、存储或运行驱动；BuildKit 实现只由 app 组装，MCP 注册表、检查与 Playground 不互相依赖私有连接状态。
 
 编译依赖的主要方向为：
 
@@ -106,7 +111,7 @@ flowchart LR
 
 `adminapi` 负责路由、Session、服务范围与请求校验，不能反向成为 `control` 的依赖。管理审计存储由 app 注入 API，后台流水线仍通过 control 写系统审计。管理身份与 Playground 模拟用户保持独立。
 
-`deploy` 只消费 `runtime.Driver`、可选的 `runtime.Observer` 及目录端口，不导入 Docker 或 Kubernetes 实现。app 选择并组装驱动；驱动也不依赖部署状态机。镜像 digest 规则在 `imageref`，持久卷名称在 `runtime.VolumeName`，两个驱动共用相同实现。
+`deploy` 只消费 `runtime.Driver`、可选的 `runtime.Observer` 及目录端口，不导入 Docker 或 Kubernetes 实现。app 选择并组装驱动；驱动也不依赖部署状态机。镜像 digest 规则在 `foundation/imageref`，持久卷名称在 `runtime.VolumeName`，两个驱动共用相同实现。
 
 `work` 同时拥有内存队列、活跃执行计数、持久化待办索引和重试分发。build 与 pipeline 保留各自业务状态机，暂停、恢复、取消和退出语义由现有回归覆盖。`platform` 不再承担队列、网络、锁、JSON 或密钥读取等通用实现；密钥直接使用 `go-contracts/secretref`。
 
@@ -155,16 +160,16 @@ Manager 和 Gateway 的原始 MCP 调用继续保留未知扩展、JSON-RPC ID�
 | 公共 MCP 源码扫描、本地发现与监听 | `source` | `Scan`、`DiscoverLocal`、`Watch` |
 | Git 仓库目录、版本及同步状态 | `source/catalog` | `Service`、`Document`、`Entry` |
 | 多来源合并后的平台服务目录 | `servicecatalog` | `Catalog`、`Document` |
-| Manager 访问 MCP 服务的连接与能力 | `mcpregistry` | `Registry`、`Options`、`New` |
-| MCP 服务的连接快照与脱敏视图 | `mcpstate` | `ServerSnapshot`、`RedactSnapshot` |
-| Gateway 节点发现与健康探测 | `gatewaynodes` | `DiscoverGatewayNodes`、`ProbeGatewayNodes` |
-| Gateway 路由及版本快照发布 | `gatewaycontrol` | `Publisher` |
+| Manager 访问 MCP 服务的连接与能力 | `mcp/registry` | `Registry`、`Options`、`New` |
+| MCP 服务的连接快照与脱敏视图 | `mcp/state` | `ServerSnapshot`、`RedactSnapshot` |
+| Gateway 节点发现与健康探测 | `gateway/nodes` | `Discover`、`Probe` |
+| Gateway 路由及版本快照发布 | `gateway/publish` | `Publisher` |
 | SSH 平台密钥与仓库部署密钥 | `source/sshkeys` | `Store`、`Options`、`New` |
 | 镜像构建、流水线与部署管理 | `build`、`pipeline`、`deploy` | `Manager`、`Options`、`New` |
 | 签名任务 ID 与路由亲和 | Gateway `tasktoken` | `Codec`、`Route`、`New` |
 | 签名下载与代理 | Gateway `download` | `Proxy`、`New` |
 
-build、pipeline、deploy 的持久化根文档统一为 `Document`、`DefaultDocument`、`NormalizeDocument`；`pipeline.DeploymentRequest` 表示流水线交给部署端口的请求。单一主要组件使用 `New(Options)`，有多个构造目标时保留类型限定，例如 `database.NewFileConfigStore`，不机械缩短所有名称。
+build、pipeline、deploy 的持久化根文档统一为 `Document`、`DefaultDocument`、`NormalizeDocument`；`pipeline.DeploymentRequest` 表示流水线交给部署端口的请求。单一主要组件使用 `New(Options)`，多个构造入口按用途区分，例如 `document.NewFile` 和 `document.NewPostgres`。
 
 `build.NewManager(build.ManagerOptions)`、`sshkeys.NewSSHKeyStore` 等内部重复名称已移除；不保留过渡别名。源码包和内部类型名称调整时，同步修改调用方、测试及说明；HTTP 路径、JSON 字段、持久化键、环境变量和共享 SDK 的公开接口继续遵循原兼容契约。
 

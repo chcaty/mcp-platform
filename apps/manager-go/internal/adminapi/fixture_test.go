@@ -15,11 +15,11 @@ import (
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/deploy"
-	"github.com/mcp-platform/manager/internal/localmcp"
-	"github.com/mcp-platform/manager/internal/localsources"
-	"github.com/mcp-platform/manager/internal/mcpchecks"
-	"github.com/mcp-platform/manager/internal/mcpregistry"
-	"github.com/mcp-platform/manager/internal/mcpstate"
+	localhosting "github.com/mcp-platform/manager/internal/hosting/local"
+	localprocess "github.com/mcp-platform/manager/internal/hosting/local/process"
+	mcpchecks "github.com/mcp-platform/manager/internal/mcp/checks"
+	mcpregistry "github.com/mcp-platform/manager/internal/mcp/registry"
+	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
@@ -56,8 +56,8 @@ type localFixtureProvider struct{}
 
 func (localFixtureProvider) ReconcileError(string) error { return nil }
 
-func (localFixtureProvider) Reconcile(_ context.Context, sources []localmcp.Source) ([]localmcp.Source, error) {
-	active := make([]localmcp.Source, 0, len(sources))
+func (localFixtureProvider) Reconcile(_ context.Context, sources []localprocess.Source) ([]localprocess.Source, error) {
+	active := make([]localprocess.Source, 0, len(sources))
 	for _, source := range sources {
 		if source.Enabled {
 			source.URL = "http://127.0.0.1:4711" + source.Spec.MCPPath
@@ -112,9 +112,9 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		Checkouts:    map[string]sourcecatalog.Entry{},
 	})
 	if local {
-		testfixture.WriteDocument(t, filepath.Join(dir, "local-runtime.json"), localmcp.ConfigDocument{
+		testfixture.WriteDocument(t, filepath.Join(dir, "local-runtime.json"), localprocess.ConfigDocument{
 			Version: 1,
-			Services: map[string]localmcp.ConfigEntry{
+			Services: map[string]localprocess.ConfigEntry{
 				"local-1": {
 					EnvOverrides: contracts.DeploymentEnvOverrides{"FOO": {Kind: "literal", Value: "bar"}},
 					UpdatedAt:    "2025-01-01T00:00:00Z",
@@ -175,12 +175,12 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 			sourcecatalog.DefaultDocument, sourcecatalog.NormalizeDocument),
 	})
 
-	var localRuntime *localmcp.ConfigStore
-	var localSources *localsources.Host
+	var localRuntime *localprocess.ConfigStore
+	var localSources *localhosting.Host
 	if local {
-		localRuntime = localmcp.NewConfigStore(docstore.NewFile(
+		localRuntime = localprocess.NewConfigStore(docstore.NewFile(
 			filepath.Join(dir, "local-runtime.json"),
-			localmcp.DefaultConfig, localmcp.NormalizeConfig))
+			localprocess.DefaultConfig, localprocess.NormalizeConfig))
 		if err := localRuntime.Load(context.Background()); err != nil {
 			t.Fatalf("load local runtime config: %v", err)
 		}
@@ -214,7 +214,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		if err := os.WriteFile(filepath.Join(sourcesRoot, "local-1", "mcp.yaml"), []byte(manifest), 0o600); err != nil {
 			t.Fatalf("write the manifest: %v", err)
 		}
-		localSources = localsources.New(localsources.Options{
+		localSources = localhosting.New(localhosting.Options{
 			Directory:  sourcesRoot,
 			Supervisor: localFixtureProvider{},
 			Registry:   registry,

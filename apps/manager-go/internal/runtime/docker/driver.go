@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/configvalue"
-	"github.com/mcp-platform/manager/internal/httpx"
+	"github.com/mcp-platform/manager/internal/foundation/configvalue"
+	"github.com/mcp-platform/manager/internal/foundation/httpx"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 

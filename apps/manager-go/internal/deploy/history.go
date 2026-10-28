@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/history"
+	"github.com/mcp-platform/manager/internal/foundation/history"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 

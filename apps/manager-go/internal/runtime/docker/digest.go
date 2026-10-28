@@ -3,7 +3,7 @@ package docker
 import (
 	"context"
 
-	"github.com/mcp-platform/manager/internal/imageref"
+	"github.com/mcp-platform/manager/internal/foundation/imageref"
 )
 
 // deployedImageDigest resolves the actual container image, never a potentially

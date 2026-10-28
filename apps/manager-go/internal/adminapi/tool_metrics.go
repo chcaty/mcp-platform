@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/gatewaynodes"
+	gatewaynodes "github.com/mcp-platform/manager/internal/gateway/nodes"
 )
 
 type apiToolMetricSeries struct {
@@ -61,7 +61,7 @@ func (api *API) apiSettingsToolMetrics(w http.ResponseWriter, r *http.Request) {
 	var workers sync.WaitGroup
 	for index, input := range inputs {
 		workers.Add(1)
-		go func(index int, input gatewaynodes.GatewayNodeInput) {
+		go func(index int, input gatewaynodes.Input) {
 			defer workers.Done()
 			results[index] = fetchGatewayToolMetrics(r.Context(), input, apiToolMetricsToken())
 		}(index, input)
@@ -70,7 +70,7 @@ func (api *API) apiSettingsToolMetrics(w http.ResponseWriter, r *http.Request) {
 	apiWriteJSON(w, http.StatusOK, apiToolMetricsView{Nodes: results})
 }
 
-func fetchGatewayToolMetrics(ctx context.Context, input gatewaynodes.GatewayNodeInput, token string) apiGatewayToolMetrics {
+func fetchGatewayToolMetrics(ctx context.Context, input gatewaynodes.Input, token string) apiGatewayToolMetrics {
 	id := input.ID
 	if id == "" {
 		id = input.URL
