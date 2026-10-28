@@ -2,7 +2,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ServiceCheckPanel } from "../../../src/features/service-detail/service-connection-view";
+import { ServiceCheckPanel } from "../../../src/features/service-detail/service-check-panel";
 import type { ApiClient, McpServiceCheckReport, ServerSnapshot } from "../../../src/model";
 
 function deferred<T>() {
@@ -36,6 +36,18 @@ afterEach(async () => {
 });
 
 describe("service check request ownership", () => {
+  it("aborts superseded and unmounted check requests", async () => {
+    const signals: AbortSignal[] = [];
+    const api = vi.fn((_path: string, options: RequestInit) => {
+      signals.push(options.signal as AbortSignal);
+      return new Promise<McpServiceCheckReport>(() => {});
+    }) as unknown as ApiClient;
+    await act(async () => root.render(React.createElement(ServiceCheckPanel, { server: server("first"), api })));
+    await act(async () => { host.querySelector("button")?.click(); });
+    expect(signals[0]!.aborted).toBe(true);
+    await act(async () => root.render(React.createElement("div")));
+    expect(signals[1]!.aborted).toBe(true);
+  });
   it("ignores a previous server's result after selection changes", async () => {
     const first = deferred<McpServiceCheckReport>();
     const second = deferred<McpServiceCheckReport>();

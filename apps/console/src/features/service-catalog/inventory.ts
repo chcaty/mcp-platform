@@ -5,11 +5,11 @@ import { retainUnchangedEntries, retainUnchangedValue } from "../../lib/polling-
 import { createSelectionRequests } from "../../lib/selection-requests";
 
 /** Owns the live service list, catalog and selection used across Console pages. */
-export function useServiceInventory(api: ApiClient, viewingServices: boolean) {
+export function useServiceInventory(api: ApiClient, viewingServices: boolean, initialSelectedId?: string) {
   const [platformMode, setPlatformMode] = useState<PlatformMode>();
   const [servers, setServers] = useState<ServerSnapshot[]>([]);
   const [catalogEntries, setCatalogEntries] = useState<ServiceCatalogEntry[]>([]);
-  const [selectedId, setSelectedId] = useState<string>();
+  const [selectedId, setSelectedId] = useState<string | undefined>(initialSelectedId);
   const [connecting, setConnecting] = useState(true);
   const [connectionError, setConnectionError] = useState<string>();
   const requests = useMemo(createSelectionRequests, []);

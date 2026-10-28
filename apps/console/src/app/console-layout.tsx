@@ -1,26 +1,25 @@
-import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/react";
 import { cx } from "../components/common";
 import { clampSidebarWidth, DEFAULT_SIDEBAR_WIDTH, SidebarResizer } from "./navigation/sidebar-resizer";
+import { readPreference, writePreference } from "../lib/preferences";
 
 export function useConsoleLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("mcp-sidebar-collapsed") === "true");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readPreference("mcp-sidebar-collapsed") === "true");
   const [sidebarWidth, setSidebarWidth] = useState(() => {
-    const saved = Number(localStorage.getItem("mcp-sidebar-width"));
+    const saved = Number(readPreference("mcp-sidebar-width"));
     return Number.isFinite(saved) && saved > 0 ? clampSidebarWidth(saved) : DEFAULT_SIDEBAR_WIDTH;
   });
   const layoutRef = useRef<HTMLDivElement>(null);
 
-  const toggleSidebar = () => setSidebarCollapsed((current) => {
-    localStorage.setItem("mcp-sidebar-collapsed", String(!current));
-    return !current;
-  });
-  const resizeSidebar = (width: number) => {
+  useEffect(() => writePreference("mcp-sidebar-collapsed", String(sidebarCollapsed)), [sidebarCollapsed]);
+  useEffect(() => writePreference("mcp-sidebar-width", String(sidebarWidth)), [sidebarWidth]);
+  const toggleSidebar = useCallback(() => setSidebarCollapsed((current) => !current), []);
+  const resizeSidebar = useCallback((width: number) => {
     const next = clampSidebarWidth(width);
     setSidebarWidth(next);
-    localStorage.setItem("mcp-sidebar-width", String(next));
-  };
+  }, []);
 
   return { mobileOpen, setMobileOpen, sidebarCollapsed, sidebarWidth, layoutRef, toggleSidebar, resizeSidebar };
 }

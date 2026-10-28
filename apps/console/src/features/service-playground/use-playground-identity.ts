@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER } from "../../api";
 import { playgroundIdentityLabel, resolvedPlaygroundUser, type PlaygroundIdentity } from "./identity";
+import { readPreference, writePreference } from "../../lib/preferences";
 
-export function usePlaygroundIdentity(connecting: boolean, stopApp: () => Promise<void>) {
-  const [token, setToken] = useState(() => localStorage.getItem("mcp-playground-token") ?? localStorage.getItem("mcp-token") ?? "");
+export function usePlaygroundIdentity(connecting: boolean) {
+  const [token, setToken] = useState(() => readPreference("mcp-playground-token") ?? readPreference("mcp-token") ?? "");
   const [draft, setDraft] = useState(token);
   const [identity, setIdentity] = useState<PlaygroundIdentity>({ status: "loading" });
   const [revision, setRevision] = useState(0);
@@ -27,17 +28,16 @@ export function usePlaygroundIdentity(connecting: boolean, stopApp: () => Promis
   }, [connecting, revision, api]);
 
   const openDialog = () => { setDraft(token); setOpen(true); setRevision((value) => value + 1); };
-  const clear = () => { void stopApp().then(() => {
-    localStorage.removeItem("mcp-token");
-    localStorage.removeItem("mcp-playground-token");
+  const clear = () => {
+    writePreference("mcp-token");
+    writePreference("mcp-playground-token");
     setDraft(""); setToken(""); setRevision((value) => value + 1); setOpen(false);
-  }); };
-  const save = () => { void stopApp().then(() => {
-    localStorage.removeItem("mcp-token");
-    if (draft.trim()) localStorage.setItem("mcp-playground-token", draft.trim());
-    else localStorage.removeItem("mcp-playground-token");
+  };
+  const save = () => {
+    writePreference("mcp-token");
+    writePreference("mcp-playground-token", draft.trim() || undefined);
     setToken(draft.trim()); setRevision((value) => value + 1); setOpen(false);
-  }); };
+  };
 
   const testCurrentUser = async (candidateToken: string): Promise<unknown> => {
     try {

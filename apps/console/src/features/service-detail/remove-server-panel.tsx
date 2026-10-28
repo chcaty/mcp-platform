@@ -2,10 +2,11 @@ import { AlertTriangle, Info, Trash2 } from "lucide-react";
 import type { ServerProvenance } from "../../model";
 import { cx } from "../../components/common";
 
-export function RemoveServerPanel({ provenance, armed, removing, purgeStorage, onPurgeStorageChange, onRequest, onConfirm, onCancel, guidance }: {
+export function RemoveServerPanel({ provenance, armed, removing, checking = false, purgeStorage, onPurgeStorageChange, onRequest, onConfirm, onCancel, guidance }: {
   provenance?: ServerProvenance;
   armed: boolean;
   removing: boolean;
+  checking?: boolean;
   /**
    * Whether the confirm step also destroys the instance's persistent storage.
    * Optional so an unarmed render (and the deletion tests) need not supply it;
@@ -55,7 +56,7 @@ export function RemoveServerPanel({ provenance, armed, removing, purgeStorage, o
     <div className="flex items-center gap-3 max-sm:flex-wrap">
       <span className={cx("grid size-10 flex-none place-items-center rounded-ui", armed ? "bg-danger-soft text-danger" : "bg-surface-muted text-muted")}><AlertTriangle size={17} /></span>
       <div className="min-w-0 flex-1"><span className="text-[11px] font-medium text-danger">危险操作</span><h2 className="text-[14px] font-semibold leading-5">移除此服务</h2>{!armed && <p className="mt-0.5 text-xs leading-[18px] text-copy">删除前会检查服务来源和实际清理范围。</p>}</div>
-      {!armed && <button className="secondary-button danger flex-none max-sm:w-full" onClick={onRequest}><Trash2 size={15} />检查并删除</button>}
+      {!armed && <button className="secondary-button danger flex-none max-sm:w-full" onClick={onRequest} disabled={checking}><Trash2 size={15} />{checking ? "检查来源中…" : "检查并删除"}</button>}
     </div>
     {armed && <div className="mt-4 flex flex-col gap-3 border-t border-danger-border pt-4">
       <p className="flex min-w-0 flex-col gap-1"><strong className="text-[13px] font-medium text-ink">{origin}</strong><span className="text-[13px] leading-5 text-copy">{detail}</span></p>

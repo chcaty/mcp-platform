@@ -467,6 +467,8 @@
   --ring: var(--ui-focus-ring);
 }
 
+/* Element defaults remain below component and utility styles. */
+@layer base {
 * {
   box-sizing: border-box;
 }
@@ -563,4 +565,5 @@ button, input, textarea, select {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
 }

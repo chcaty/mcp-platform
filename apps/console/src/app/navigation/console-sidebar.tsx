@@ -5,7 +5,8 @@ import { PlatformLogo } from "./platform-logo";
 import { RepositoriesSidebarSection } from "./repositories-sidebar-section";
 import { ServicesSidebarSection } from "./services-sidebar-section";
 
-export type ConsoleSection = "servers" | "publications" | "repositories" | "observability" | "settings";
+import type { ConsoleSection } from "./console-location";
+export type { ConsoleSection } from "./console-location";
 
 type ConsoleSidebarProps = {
   section: ConsoleSection;

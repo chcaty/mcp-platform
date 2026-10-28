@@ -24,6 +24,17 @@ afterEach(async () => {
 });
 
 describe("service inventory", () => {
+  it("selects a deep-linked catalog service instead of the first result", async () => {
+    let inventory!: ReturnType<typeof useServiceInventory>;
+    const api = (async <T,>(path: string): Promise<T> => {
+      if (path === "/api/settings/mode") return { capabilities: { repositories: true } } as T;
+      if (path === "/api/service-catalog") return [{ id: "first" }, { id: "linked" }] as T;
+      return [] as T;
+    }) as ApiClient;
+    function Probe() { inventory = useServiceInventory(api, true, "linked"); return null; }
+    await act(async () => root.render(React.createElement(Probe)));
+    expect(inventory.selectedId).toBe("linked");
+  });
   it("shows each new service without reloading mode or replacing the selection", async () => {
     let catalog = [{ id: "first" }] as ServiceCatalogEntry[];
     let inventory: ReturnType<typeof useServiceInventory>;

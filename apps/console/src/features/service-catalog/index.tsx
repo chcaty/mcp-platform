@@ -72,18 +72,18 @@ export function ServiceCatalogDetail({ entry, canManage, onOpenRepository, onOpe
 }) {
   const repository = entry.origins.find((origin): origin is Extract<ServiceCatalogOrigin, { type: "repository" }> => origin.type === "repository");
   const desiredLabel = { cataloged: "已收录，尚未部署", enabled: "已启用", disabled: "已停用" } as const;
-  return <article className="min-h-0 overflow-auto pb-2">
+  return <article className="panel min-h-0 overflow-auto">
     <div className="flex items-start justify-between gap-4 max-sm:flex-col">
-      <div className="min-w-0"><div className="flex items-center gap-2"><span className={cx("size-2 rounded-full", catalogStatusTone(entry))} /><span className="text-xs font-medium text-copy">{entry.conflicts.length ? "来源冲突" : CATALOG_OBSERVED_LABEL[entry.observedState]}</span></div><h2 className="mt-2 truncate text-lg font-semibold">{entry.displayName}</h2><code className="mt-1 block truncate font-mono text-xs text-muted">{entry.id}</code></div>
+      <div className="min-w-0"><div className="flex items-center gap-2"><span className={cx("size-2 rounded-full", catalogStatusTone(entry))} /><span className="text-xs font-medium text-copy">{entry.conflicts.length ? "来源冲突" : CATALOG_OBSERVED_LABEL[entry.observedState]}</span></div><h2 className="mt-2 text-base font-semibold">服务状态</h2><code className="mt-1 block truncate font-mono text-xs text-muted">{entry.id}</code></div>
       <div className="flex flex-none gap-2">{repository ? <button className="primary-button" onClick={() => onOpenRepository(repository.repoId)}><GitBranch size={15} />查看仓库</button> : canManage ? <button className="secondary-button" onClick={onOpenSettings}><Settings size={15} />管理来源</button> : null}</div>
     </div>
 
     {(entry.error || entry.conflicts.length > 0) && <div className={cx("mt-5 rounded-ui border px-4 py-3 text-[13px]", entry.conflicts.length ? "border-warning-border bg-warning-soft text-warning" : "border-danger-border bg-danger-soft text-danger")}>{entry.conflicts.map((message) => <p key={message} className="flex items-start gap-2"><AlertTriangle className="mt-0.5 flex-none" size={15} />{message}</p>)}{entry.error && <p className="flex items-start gap-2"><CircleAlert className="mt-0.5 flex-none" size={15} />{entry.error}</p>}</div>}
 
-    <dl className="mt-5 grid gap-4 border-y border-border py-4 sm:grid-cols-3">
-      <div><dt className="text-xs text-muted">配置状态</dt><dd className="mt-1 text-sm font-medium">{desiredLabel[entry.desiredState]}</dd></div>
-      <div><dt className="text-xs text-muted">运行状态</dt><dd className="mt-1 text-sm font-medium">{CATALOG_OBSERVED_LABEL[entry.observedState]}</dd></div>
-      <div><dt className="text-xs text-muted">最近连接</dt><dd className="mt-1 text-sm font-medium">{entry.lastConnectedAt ? new Date(entry.lastConnectedAt).toLocaleString("zh-CN") : "尚未连接"}</dd></div>
+    <dl className="mt-5 grid gap-3 sm:grid-cols-3">
+      <div className="rounded-ui bg-surface-subtle px-4 py-3"><dt className="text-xs text-muted">配置状态</dt><dd className="mt-1 text-sm font-medium">{desiredLabel[entry.desiredState]}</dd></div>
+      <div className="rounded-ui bg-surface-subtle px-4 py-3"><dt className="text-xs text-muted">运行状态</dt><dd className="mt-1 text-sm font-medium">{CATALOG_OBSERVED_LABEL[entry.observedState]}</dd></div>
+      <div className="rounded-ui bg-surface-subtle px-4 py-3"><dt className="text-xs text-muted">最近连接</dt><dd className="mt-1 text-sm font-medium">{entry.lastConnectedAt ? new Date(entry.lastConnectedAt).toLocaleString("zh-CN") : "尚未连接"}</dd></div>
     </dl>
 
     <div className="mt-6 grid grid-cols-2 items-start gap-6 max-lg:grid-cols-1">

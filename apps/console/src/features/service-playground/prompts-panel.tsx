@@ -1,27 +1,40 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { GetPromptResult } from "@modelcontextprotocol/client";
 import { MessageSquareText, Play } from "lucide-react";
 import type { ApiClient, Prompt } from "../../model";
 import { SelectBox } from "../../components/common";
 import { EmptyState } from "../../components/empty-state";
+import { apiErrorMessage } from "../../api";
+import { createSelectionRequests } from "../../lib/selection-requests";
 
 export function PromptsPanel({ serverId, prompts, api, onError }: { serverId: string; prompts: Prompt[]; api: ApiClient; onError: (message?: string) => void }) {
   const [name, setName] = useState(prompts[0]?.name);
   const [values, setValues] = useState<Record<string, string>>({});
   const [result, setResult] = useState<GetPromptResult>();
   const [busy, setBusy] = useState(false);
+  const requests = useMemo(createSelectionRequests, []);
+  const controller = useRef<AbortController | undefined>(undefined);
   const selected = useMemo(() => prompts.find((prompt) => prompt.name === name) ?? prompts[0], [name, prompts]);
-  useEffect(() => { setName(prompts[0]?.name); setValues({}); setResult(undefined); }, [serverId, prompts]);
-  useEffect(() => { setValues({}); setResult(undefined); }, [selected?.name]);
+  const selection = JSON.stringify([serverId, selected?.name, selected?.arguments]);
+  requests.select(selection);
+  useEffect(() => {
+    setValues({}); setResult(undefined); setBusy(false); onError(undefined);
+    return () => { controller.current?.abort(); requests.invalidate(); };
+  }, [selection, requests]);
   if (!prompts.length) return <EmptyState icon={MessageSquareText} title="没有提示词" text="该服务没有公开 Prompt。" />;
 
   const generate = async () => {
-    if (!selected) return;
+    if (!selected || busy) return;
+    const current = requests.begin();
+    controller.current?.abort();
+    const operation = new AbortController();
+    controller.current = operation;
     setBusy(true); onError(undefined);
     try {
-      setResult(await api<GetPromptResult>(`/api/playground/${encodeURIComponent(serverId)}/prompts/${encodeURIComponent(selected.name)}/get`, { method: "POST", body: JSON.stringify({ arguments: values }) }));
-    } catch (reason) { onError(reason instanceof Error ? reason.message : String(reason)); }
-    finally { setBusy(false); }
+      const value = await api<GetPromptResult>(`/api/playground/${encodeURIComponent(serverId)}/prompts/${encodeURIComponent(selected.name)}/get`, { method: "POST", body: JSON.stringify({ arguments: values }), signal: operation.signal });
+      if (current()) setResult(value);
+    } catch (reason) { if (current() && !operation.signal.aborted) onError(apiErrorMessage(reason)); }
+    finally { if (current()) setBusy(false); }
   };
 
   return <div className="grid min-h-0 grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)] items-start gap-4 max-lg:grid-cols-1">
