@@ -3,6 +3,7 @@ package registry
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/url"
 
@@ -26,31 +27,25 @@ func (r *Registry) Load(ctx context.Context, config *contracts.PlatformConfig) e
 
 // Reload (re)connects one route and refreshes its capabilities.
 func (r *Registry) Reload(ctx context.Context, id string, config contracts.McpServerConfig) (*mcpstate.ServerSnapshot, error) {
-	r.mu.Lock()
-	if r.closed {
-		r.mu.Unlock()
-		return nil, errors.New("Gateway registry is closed")
+	ctx, done, err := r.beginOperation(ctx)
+	if err != nil {
+		return nil, err
 	}
-	r.reloads.Add(1)
-	r.mu.Unlock()
-	defer r.reloads.Done()
+	defer done()
 	unlock, err := r.lockRoute(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
-	r.mu.RLock()
-	closed := r.closed
-	r.mu.RUnlock()
-	if closed {
-		return nil, errors.New("Gateway registry is closed")
-	}
 	return r.reloadRoute(ctx, id, config)
 }
 
 // reloadRoute requires the route gate. It also serves timer callbacks that
 // acquired the gate before reading the stored configuration.
 func (r *Registry) reloadRoute(ctx context.Context, id string, config contracts.McpServerConfig) (*mcpstate.ServerSnapshot, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	config = mcpstate.CloneConfig(config)
 	r.cancelReconnect(id)
 	r.closeEntry(id)
@@ -69,19 +64,28 @@ func (r *Registry) reloadRoute(ctx context.Context, id string, config contracts.
 	}}
 	if !config.Enabled {
 		entry.snapshot.Status = mcpstate.ServerDisabled
-		r.store(entry)
+		if !r.store(entry) {
+			return nil, context.Canceled
+		}
 		return r.finish(entry), nil
 	}
 	if config.Transport != "http" {
 		entry.snapshot.Error = "Gateway accepts HTTP MCP endpoints; local processes must be exposed by Runtime Agent"
-		r.store(entry)
+		if !r.store(entry) {
+			return nil, context.Canceled
+		}
 		return r.finish(entry), nil
 	}
 
 	client, err := r.connect(ctx, gatewayURL, r.options.BearerToken)
 	if err != nil {
+		if err := r.lifetime.Err(); err != nil {
+			return nil, err
+		}
 		entry.snapshot.Error = err.Error()
-		r.store(entry)
+		if !r.store(entry) {
+			return nil, context.Canceled
+		}
 		// The Gateway owns the downstream connection and may still be between
 		// its own reconnect attempts, so re-probe on a backoff rather than
 		// caching `error` until the next unrelated config change.
@@ -90,13 +94,21 @@ func (r *Registry) reloadRoute(ctx context.Context, id string, config contracts.
 	}
 
 	entry.client = client
+	stored := false
+	defer func() {
+		if !stored {
+			_ = client.Close()
+		}
+	}()
 	capabilities := client.Capabilities()
+	var failures []error
 
 	tools := mcpclient.ListResult[mcpclient.Tool]{Items: []mcpclient.Tool{}}
 	if client.SupportsTools() {
 		tools, err = client.ListTools(ctx)
 		if err != nil {
 			slog.Warn("tools/list failed", "server", id, "error", err)
+			failures = append(failures, fmt.Errorf("tools/list: %w", err))
 		}
 	}
 	resources := mcpclient.ListResult[mcpclient.Resource]{Items: []mcpclient.Resource{}}
@@ -104,6 +116,7 @@ func (r *Registry) reloadRoute(ctx context.Context, id string, config contracts.
 		resources, err = client.ListResources(ctx)
 		if err != nil {
 			slog.Warn("resources/list failed", "server", id, "error", err)
+			failures = append(failures, fmt.Errorf("resources/list: %w", err))
 		}
 	}
 	templates := mcpclient.ListResult[mcpclient.ResourceTemplate]{Items: []mcpclient.ResourceTemplate{}}
@@ -111,6 +124,7 @@ func (r *Registry) reloadRoute(ctx context.Context, id string, config contracts.
 		templates, err = client.ListResourceTemplates(ctx)
 		if err != nil {
 			slog.Warn("resources/templates/list failed", "server", id, "error", err)
+			failures = append(failures, fmt.Errorf("resources/templates/list: %w", err))
 		}
 	}
 	prompts := mcpclient.ListResult[mcpclient.Prompt]{Items: []mcpclient.Prompt{}}
@@ -118,7 +132,11 @@ func (r *Registry) reloadRoute(ctx context.Context, id string, config contracts.
 		prompts, err = client.ListPrompts(ctx)
 		if err != nil {
 			slog.Warn("prompts/list failed", "server", id, "error", err)
+			failures = append(failures, fmt.Errorf("prompts/list: %w", err))
 		}
+	}
+	if err := r.lifetime.Err(); err != nil {
+		return nil, err
 	}
 
 	entry.snapshot.Tools = mcpstate.DownstreamCapabilityTools(tools.Items)
@@ -129,21 +147,40 @@ func (r *Registry) reloadRoute(ctx context.Context, id string, config contracts.
 	entry.snapshot.Status = mcpstate.ServerConnected
 	entry.snapshot.Error = ""
 
-	r.mu.Lock()
-	delete(r.attempts, id)
-	r.mu.Unlock()
+	if err := errors.Join(failures...); err != nil {
+		entry.snapshot.Status = mcpstate.ServerError
+		entry.snapshot.Error = err.Error()
+	} else {
+		r.mu.Lock()
+		delete(r.attempts, id)
+		r.mu.Unlock()
+	}
 
-	r.store(entry)
+	if !r.store(entry) {
+		return nil, context.Canceled
+	}
+	stored = true
+	if entry.snapshot.Status == mcpstate.ServerError {
+		r.scheduleReconnect(id)
+	}
 	return r.finish(entry), nil
 }
 
 // Remove forgets one route and closes its client.
 func (r *Registry) Remove(ctx context.Context, id string) error {
+	ctx, done, err := r.beginOperation(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	unlock, err := r.lockRoute(ctx, id)
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	r.cancelReconnect(id)
 	r.closeEntry(id)
 	r.mu.Lock()
@@ -152,34 +189,5 @@ func (r *Registry) Remove(ctx context.Context, id string) error {
 	delete(r.generations, id)
 	r.mu.Unlock()
 	r.notify()
-	return nil
-}
-
-// CloseAll closes every client and cancels every pending re-probe.
-func (r *Registry) CloseAll(ctx context.Context) error {
-	r.mu.Lock()
-	r.closed = true
-	r.mu.Unlock()
-	r.reloads.Wait()
-	r.mu.Lock()
-	ids := make([]string, 0, len(r.entries))
-	for id := range r.entries {
-		ids = append(ids, id)
-	}
-	r.mu.Unlock()
-
-	for _, id := range ids {
-		unlock, err := r.lockRoute(ctx, id)
-		if err != nil {
-			return err
-		}
-		r.cancelReconnect(id)
-		r.closeEntry(id)
-		unlock()
-	}
-	r.mu.Lock()
-	r.attempts = make(map[string]int)
-	r.generations = make(map[string]uint64)
-	r.mu.Unlock()
 	return nil
 }

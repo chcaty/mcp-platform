@@ -3,10 +3,12 @@ package registry
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	mcpclient "github.com/mcp-platform/manager/internal/mcp/client"
@@ -28,6 +30,11 @@ func (r *Registry) WithUserClient(ctx context.Context, id, authorization, reques
 // WithAppsSDKClient uses the official Go SDK for an MCP Apps contract probe.
 // The SDK selects the current core protocol and falls back for older peers.
 func (r *Registry) WithAppsSDKClient(ctx context.Context, id, authorization string, operation func(*mcp.ClientSession) (any, error)) (any, error) {
+	ctx, done, err := r.beginOperation(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	snapshot, ok := r.Get(id)
 	if !ok || snapshot.Status != mcpstate.ServerConnected || snapshot.GatewayURL == "" {
 		return nil, fmt.Errorf("MCP server %s is not connected", id)
@@ -36,7 +43,7 @@ func (r *Registry) WithAppsSDKClient(ctx context.Context, id, authorization stri
 		&mcp.ClientOptions{Capabilities: mcpapps.SDKClientCapabilities()})
 	base := http.DefaultTransport
 	httpClient := &http.Client{
-		Transport: appCheckTransport{base: base, authorization: authorization},
+		Transport: appCheckTransport{base: base, authorization: authorization, lifetime: ctx},
 		// A redirected probe must never forward the Manager's control credential
 		// to a different endpoint, including one reached via a same-host redirect.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -45,23 +52,55 @@ func (r *Registry) WithAppsSDKClient(ctx context.Context, id, authorization stri
 		Endpoint: snapshot.GatewayURL, HTTPClient: httpClient, DisableStandaloneSSE: true,
 	}, nil)
 	if err != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		return nil, err
 	}
-	defer session.Close()
+	defer closeClientOnCancellation(ctx, session.Close)()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return operation(session)
 }
 
 type appCheckTransport struct {
 	base          http.RoundTripper
 	authorization string
+	lifetime      context.Context
 }
 
 func (t appCheckTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	forwarded := request.Clone(request.Context())
+	// SDK session close is graceful, and cancellation notifications deliberately
+	// detach from the RPC context. Bound all HTTP traffic to the probe lifetime
+	// so neither an RPC nor its cleanup can keep shutdown waiting on the peer.
+	ctx, cancel := context.WithCancel(request.Context())
+	stop := context.AfterFunc(t.lifetime, cancel)
+	if t.lifetime.Err() != nil {
+		cancel()
+	}
+	cleanup := func() { stop(); cancel() }
+	forwarded := request.Clone(ctx)
 	if t.authorization != "" {
 		forwarded.Header.Set("Authorization", t.authorization)
 	}
-	return t.base.RoundTrip(forwarded)
+	response, err := t.base.RoundTrip(forwarded)
+	if err != nil {
+		cleanup()
+		return nil, err
+	}
+	response.Body = &appCheckBody{ReadCloser: response.Body, cleanup: cleanup}
+	return response, nil
+}
+
+type appCheckBody struct {
+	io.ReadCloser
+	cleanup func()
+}
+
+func (b *appCheckBody) Close() error {
+	defer b.cleanup()
+	return b.ReadCloser.Close()
 }
 
 // WithAggregateUserClient runs an operation against the aggregate Gateway route.
@@ -70,6 +109,11 @@ func (r *Registry) WithAggregateUserClient(ctx context.Context, authorization, r
 }
 
 func (r *Registry) withClient(ctx context.Context, endpoint, authorization, requestID string, operation func(*mcpclient.Client) (any, error)) (any, error) {
+	ctx, done, err := r.beginOperation(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	headers := make(map[string]string, 2)
 	if authorization != "" {
 		headers["Authorization"] = authorization
@@ -85,8 +129,23 @@ func (r *Registry) withClient(ctx context.Context, endpoint, authorization, requ
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = client.Close() }()
+	defer closeClientOnCancellation(ctx, client.Close)()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return operation(client)
+}
+
+// Operations receive a client rather than our joined context. Closing that
+// client cancels their RPCs even when a callback uses its original context.
+// The returned cleanup waits for the closer so shutdown cannot finish early.
+func closeClientOnCancellation(ctx context.Context, closeClient func() error) func() {
+	closeOnce := sync.OnceValue(closeClient)
+	stop := context.AfterFunc(ctx, func() { _ = closeOnce() })
+	return func() {
+		stop()
+		_ = closeOnce()
+	}
 }
 
 // connect opens a client, retrying until GATEWAY_CONNECT_TIMEOUT_MS elapses.

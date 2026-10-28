@@ -62,7 +62,10 @@ type Registry struct {
 	nextGeneration uint64
 	gates          map[string]*routeGate
 	closed         bool
-	reloads        sync.WaitGroup
+	lifetime       context.Context
+	cancel         context.CancelFunc
+	operations     sync.WaitGroup
+	closeDone      chan struct{}
 }
 
 // New creates an empty registry.
@@ -73,6 +76,7 @@ func New(options Options) *Registry {
 	if options.ApplyTimeout <= 0 {
 		options.ApplyTimeout = 15 * time.Second
 	}
+	lifetime, cancel := context.WithCancel(context.Background())
 	return &Registry{
 		options:     options,
 		entries:     make(map[string]*registryEntry),
@@ -81,6 +85,9 @@ func New(options Options) *Registry {
 		attempts:    make(map[string]int),
 		generations: make(map[string]uint64),
 		gates:       make(map[string]*routeGate),
+		lifetime:    lifetime,
+		cancel:      cancel,
+		closeDone:   make(chan struct{}),
 	}
 }
 
@@ -122,12 +129,16 @@ func (r *Registry) Subscribe(listener func()) func() {
 	}
 }
 
-func (r *Registry) store(entry *registryEntry) {
+func (r *Registry) store(entry *registryEntry) bool {
 	owned := *entry
 	owned.snapshot = mcpstate.CloneSnapshot(entry.snapshot)
 	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.closed {
+		return false
+	}
 	r.entries[owned.snapshot.ID] = &owned
-	r.mu.Unlock()
+	return true
 }
 
 func (r *Registry) closeEntry(id string) {

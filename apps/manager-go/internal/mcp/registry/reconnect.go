@@ -26,10 +26,14 @@ func (r *Registry) scheduleReconnect(id string) {
 		index = len(r.options.ReconnectBackoff) - 1
 	}
 	delay := r.options.ReconnectBackoff[index]
-	r.mu.Unlock()
 
 	timer := time.AfterFunc(delay, func() {
-		unlock, err := r.lockRoute(context.Background(), id)
+		ctx, done, err := r.beginOperation(context.Background())
+		if err != nil {
+			return
+		}
+		defer done()
+		unlock, err := r.lockRoute(ctx, id)
 		if err != nil {
 			return
 		}
@@ -50,16 +54,10 @@ func (r *Registry) scheduleReconnect(id string) {
 		config := entry.snapshot.Config
 		r.mu.Unlock()
 
-		if _, err := r.reloadRoute(context.Background(), id, config); err != nil {
+		if _, err := r.reloadRoute(ctx, id, config); err != nil {
 			slog.Debug("capability re-probe failed", "server", id, "error", err)
 		}
 	})
-	r.mu.Lock()
-	if r.closed {
-		r.mu.Unlock()
-		timer.Stop()
-		return
-	}
 	r.timers[id] = timer
 	r.mu.Unlock()
 }

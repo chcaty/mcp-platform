@@ -13,6 +13,11 @@ import (
 
 // WaitForRevision blocks until the Gateway has applied a published revision.
 func (r *Registry) WaitForRevision(ctx context.Context, revision int64, timeout time.Duration) error {
+	ctx, done, err := r.beginOperation(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	if timeout <= 0 {
 		timeout = r.options.ApplyTimeout
 	}
