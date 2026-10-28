@@ -212,7 +212,7 @@ Gateway 每次 exchange 使用独立 SDK 逻辑连接，共享原有 HTTP/2 连�
 不启用独立 GET SSE、自动重试或扩展 Host 回调，也未替换 Gateway 入站服务端和 MCP OAuth 身份层。
 JSON 握手仍限制为 1 MiB，普通 JSON/单个 SSE 事件限制为 32 MiB；事件验证遵循 SDK，不承诺容忍任意非 MCP 帧。
 
-Registry 生产文件按职责拆为约 130–270 行，测试按生命周期、请求、负载选择和并发拆分，共享夹具集中在 registry_test.go。
+Registry 的测试与当前源码职责对齐：注册操作在 `registry*_test.go`，连接选择在 `connections_test.go`，Session 生命周期在 `sessions_test.go`，传输、请求头与 ID 分别使用对应源码前缀；共享假服务集中在 `registry_fixture_test.go`。Node 的公共夹具同样放在 `node_fixture_test.go`，构造、生命周期、快照、维护和任务处理测试分别归属相应源码。
 
 `auth`/`oauthex` 面向 MCP OAuth Bearer 验证与受保护资源元数据，不负责管理账号登录。
 Gateway 现有身份模式还包含 trusted-gateway、内网身份、GoodCrew 元数据和部门映射，不能直接套用 RequireBearerToken 替换全部鉴权；

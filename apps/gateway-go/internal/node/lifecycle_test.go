@@ -3,15 +3,17 @@ package node
 import (
 	"context"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
-	"os"
-	"testing"
-	"time"
-
+	"errors"
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/contracts/identity"
 	"github.com/mcp-platform/gateway/internal/control"
+	"github.com/mcp-platform/gateway/internal/store"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"sync/atomic"
+	"testing"
+	"time"
 )
 
 func TestStartPreservesLKGClaimMapping(t *testing.T) {
@@ -75,68 +77,95 @@ func TestStartPreservesLKGClaimMapping(t *testing.T) {
 	}
 }
 
-func TestInvalidSnapshotPreservesActiveIdentityAndDocument(t *testing.T) {
+func TestCloseRetainsDependenciesUntilPinnedRequestsExit(t *testing.T) {
 	n := newTestNode(t, nil)
-	n.mu.RLock()
-	previousAuth, previousDocument := n.authenticator, n.document
-	n.mu.RUnlock()
-	invalid := &contracts.RoutesDocument{Version: 2, Servers: map[string]contracts.RouteServerEntry{}}
-	if err := n.applySnapshot(invalid); err == nil {
-		t.Fatal("snapshot without a username mapping was accepted")
+	tracked := &closeTrackingResources{LearnedResourceStore: n.learned}
+	n.learned = tracked
+	_, release := n.pinGeneration()
+	t.Cleanup(release)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if err := n.Close(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("close while a request is pinned = %v, want deadline", err)
 	}
-	n.mu.RLock()
-	defer n.mu.RUnlock()
-	if n.authenticator != previousAuth || n.document != previousDocument {
-		t.Fatal("invalid snapshot replaced the active identity or document")
+	if got := tracked.closes.Load(); got != 0 {
+		t.Fatalf("closed shared resources while a request can still use them: %d", got)
+	}
+	release()
+	ctx, finish := context.WithTimeout(context.Background(), time.Second)
+	defer finish()
+	if err := n.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := tracked.closes.Load(); got != 1 {
+		t.Fatalf("shared resources closed %d times, want once", got)
 	}
 }
 
-func TestCloseWaitsForOrphanSweep(t *testing.T) {
+func TestShutdownDeadlineCancelsActiveHTTPRequests(t *testing.T) {
 	n := newTestNode(t, nil)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	if err := n.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	n.mu.RLock()
-	done := n.orphanDone
-	n.mu.RUnlock()
-	if done == nil {
-		t.Fatal("orphan task sweep was not started")
-	}
-	closeCtx, stop := context.WithTimeout(context.Background(), 2*time.Second)
-	defer stop()
-	if err := n.Close(closeCtx); err != nil {
-		t.Fatal(err)
-	}
-	select {
-	case <-done:
-	default:
-		t.Fatal("Close returned before the orphan task sweep exited")
-	}
-}
-
-func TestOrphanSweepStopsWhenParentIsCanceled(t *testing.T) {
-	n := newTestNode(t, nil)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	if err := n.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		closeCtx, stop := context.WithTimeout(context.Background(), time.Second)
-		defer stop()
-		if err := n.Close(closeCtx); err != nil {
-			t.Error(err)
+	entered, exited := make(chan struct{}), make(chan struct{})
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(entered)
+		<-r.Context().Done()
+		close(exited)
+	}))
+	n.server = server.Config
+	server.Start()
+	t.Cleanup(server.Close)
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		response, err := server.Client().Get(server.URL)
+		if err == nil {
+			_ = response.Body.Close()
 		}
 	}()
-	n.mu.RLock()
-	done := n.orphanDone
-	n.mu.RUnlock()
-	cancel()
 	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("parent cancellation did not stop the orphan task sweep")
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("HTTP request did not start")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if err := n.Close(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("shutdown = %v, want deadline", err)
+	}
+	select {
+	case <-exited:
+	case <-time.After(time.Second):
+		t.Fatal("HTTP shutdown timeout left the active connection alive")
+	}
+	<-finished
+}
+
+type closeTrackingResources struct {
+	store.LearnedResourceStore
+	closes atomic.Int32
+}
+
+func (s *closeTrackingResources) Close() error {
+	s.closes.Add(1)
+	return s.LearnedResourceStore.Close()
+}
+
+func TestStartRejectsRepeatedAndClosedNode(t *testing.T) {
+	n := newTestNode(t, nil)
+	if err := n.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Start(context.Background()); err == nil {
+		t.Fatal("repeated Start succeeded")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := n.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Start(context.Background()); err == nil {
+		t.Fatal("closed Node restarted")
 	}
 }

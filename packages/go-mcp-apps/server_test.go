@@ -34,16 +34,3 @@ func TestToolMetadataNormalization(t *testing.T) {
 		})
 	}
 }
-
-func TestToolMetaEmptyVisibilityIsPreserved(t *testing.T) {
-	encoded, err := json.Marshal(ToolMeta{Visibility: []Visibility{}})
-	if err != nil || string(encoded) != `{"visibility":[]}` {
-		t.Fatalf("empty visibility=%s err=%v", encoded, err)
-	}
-	if err := ValidateWire("McpUiToolMetaSchema", ToolMeta{Visibility: []Visibility{}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := ValidateWire("McpUiToolMetaSchema", map[string]any{"csp": map[string]any{}}); err == nil {
-		t.Fatal("tool CSP accepted by schema")
-	}
-}

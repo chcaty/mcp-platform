@@ -1,234 +1,290 @@
 package registry
 
 import (
-	"encoding/json"
-	"fmt"
-	"io"
+	"context"
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/mcpapps"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"net/http"
 	"net/http/httptest"
-	"sync"
+	"strings"
 	"testing"
 )
 
-// --- fake downstream MCP server -------------------------------------------
-//
-// A protocol-faithful stand-in for a downstream MCP server over httptest:
-// it answers initialize / notifications/initialized / tools/list /
-// resources/list / prompts/list / tools/call and records every JSON-RPC
-// request it receives.
-
-type capturedRequest struct {
-	Method  string
-	Params  map[string]any
-	ID      any
-	Headers http.Header
-}
-
-type fakeMCP struct {
-	t    *testing.T
-	srv  *httptest.Server
-	mu   sync.Mutex
-	reqs []capturedRequest
-
-	// knobs, guarded by mu
-	initStatus   int    // HTTP status for initialize (default 200)
-	initBody     string // raw body for initialize when non-empty
-	rpcOverride  func(method string, id any, params map[string]any) (result any, rpcErr *jsonRPCError, raw string)
-	tools        []map[string]any
-	resources    []map[string]any
-	prompts      []map[string]any
-	sawProtocolV string
-}
-
-func (f *fakeMCP) setLists(tools, resources, prompts []map[string]any) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.tools, f.resources, f.prompts = tools, resources, prompts
-}
-
-func (f *fakeMCP) setRPCOverride(fn func(method string, id any, params map[string]any) (any, *jsonRPCError, string)) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.rpcOverride = fn
-}
-
-func (f *fakeMCP) protocolVersion() string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.sawProtocolV
-}
-
-func newFakeMCP(t *testing.T) *fakeMCP {
-	t.Helper()
-	f := &fakeMCP{
-		t:          t,
-		initStatus: http.StatusOK,
-		tools: []map[string]any{
-			{
-				"name":        "echo",
-				"description": "Echo back",
-				"inputSchema": map[string]any{"type": "object"},
-				"_meta":       map[string]any{"x": "y"},
-			},
-			{"name": "fail", "description": "Always fails", "inputSchema": map[string]any{"type": "object"}},
-		},
-		resources: []map[string]any{
-			{"uri": "res://one", "name": "One", "mimeType": "text/plain"},
-		},
-		prompts: []map[string]any{
-			{"name": "greet", "description": "Say hi"},
-		},
+func TestReloadPrefersCurrentProtocolForModernDownstream(t *testing.T) {
+	uri := "ui://weather/view.html?build=3"
+	server := mcp.NewServer(&mcp.Implementation{Name: "modern-app", Version: "1"}, nil)
+	if err := mcpapps.AddTool(server, &mcp.Tool{Name: "weather", InputSchema: map[string]any{"type": "object"},
+		Meta: mcp.Meta{"ui": map[string]any{"resourceUri": uri}}},
+		func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			return &mcp.CallToolResult{}, nil
+		}); err != nil {
+		t.Fatal(err)
 	}
-	f.srv = httptest.NewServer(http.HandlerFunc(f.handle))
-	t.Cleanup(f.srv.Close)
-	return f
-}
-
-func (f *fakeMCP) handle(w http.ResponseWriter, r *http.Request) {
-	var rpc struct {
-		ID     any            `json:"id"`
-		Method string         `json:"method"`
-		Params map[string]any `json:"params"`
+	if err := mcpapps.AddResource(server, &mcp.Resource{Name: "Weather", URI: uri},
+		func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{
+				URI: uri, MIMEType: mcpapps.ResourceMIMEType, Text: "<!doctype html><html></html>",
+			}}}, nil
+		}); err != nil {
+		t.Fatal(err)
 	}
-	body, _ := io.ReadAll(r.Body)
-	_ = json.Unmarshal(body, &rpc)
-
-	f.mu.Lock()
-	f.reqs = append(f.reqs, capturedRequest{
-		Method:  rpc.Method,
-		Params:  rpc.Params,
-		ID:      rpc.ID,
-		Headers: r.Header.Clone(),
+	server.AddPrompt(&mcp.Prompt{Name: "hint"}, func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+		return &mcp.GetPromptResult{}, nil
 	})
-	if rpc.Method == "initialize" {
-		if pv, ok := rpc.Params["protocolVersion"].(string); ok {
-			f.sawProtocolV = pv
-		}
+	httpServer := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
+		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
+	defer httpServer.Close()
+	registry := New()
+	if err := registry.Reload(t.Context(), "modern", RouteConfig{
+		URL: httpServer.URL, Transport: "http", Enabled: true, Expose: true,
+	}); err != nil {
+		t.Fatal(err)
 	}
-	initStatus, initBody := f.initStatus, f.initBody
-	override := f.rpcOverride
-	tools, resources, prompts := f.tools, f.resources, f.prompts
-	f.mu.Unlock()
-
-	write := func(result any) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": rpc.ID, "result": result})
+	snapshot := registry.Get("modern")
+	if snapshot == nil || snapshot.Protocol == nil || snapshot.Protocol.NegotiatedVersion != modernProtocolVersion {
+		t.Fatalf("modern protocol discovery = %+v", snapshot)
 	}
-
-	if rpc.Method == "initialize" {
-		if initBody != "" {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(initStatus)
-			fmt.Fprint(w, initBody)
-			return
-		}
-		if initStatus != http.StatusOK {
-			w.WriteHeader(initStatus)
-			fmt.Fprintf(w, `{"error":"init failed"}`)
-			return
-		}
-		write(map[string]any{
-			"protocolVersion": "2025-03-26",
-			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "fake-mcp", "version": "1.0"},
-		})
-		return
+	if len(snapshot.Tools) != 1 || len(snapshot.Resources) != 1 || len(snapshot.Prompts) != 1 {
+		t.Fatalf("modern capability lists = %+v", snapshot)
 	}
-
-	if override != nil {
-		if result, rpcErr, raw := override(rpc.Method, rpc.ID, rpc.Params); raw != "" {
-			w.Header().Set("Content-Type", "text/event-stream")
-			fmt.Fprint(w, raw)
-			return
-		} else if rpcErr != nil {
-			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]any{
-				"jsonrpc": "2.0", "id": rpc.ID,
-				"error": map[string]any{"code": rpcErr.Code, "message": rpcErr.Message},
-			})
-			return
-		} else if result != nil {
-			write(result)
-			return
-		}
+	result, err := registry.RawRequest(t.Context(), "modern", "", "resources/read", map[string]any{"uri": uri}, 14)
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	switch rpc.Method {
-	case "notifications/initialized":
-		w.WriteHeader(http.StatusAccepted)
-	case "tools/list":
-		write(map[string]any{"tools": tools})
-	case "resources/list":
-		write(map[string]any{"resources": resources})
-	case "prompts/list":
-		write(map[string]any{"prompts": prompts})
-	case "tools/call":
-		write(map[string]any{
-			"content": []map[string]any{{"type": "text", "text": "pong:" + fmt.Sprint(rpc.Params["name"])}},
-		})
-	default:
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{
-			"jsonrpc": "2.0", "id": rpc.ID,
-			"error": map[string]any{"code": -32601, "message": "method not found"},
-		})
+	contents, _ := result.(map[string]any)["contents"].([]any)
+	if len(contents) != 1 || contents[0].(map[string]any)["uri"] != uri {
+		t.Fatalf("modern UI resource read = %+v", result)
 	}
 }
 
-func (f *fakeMCP) requests() []capturedRequest {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := make([]capturedRequest, len(f.reqs))
-	copy(out, f.reqs)
-	return out
-}
-
-func (f *fakeMCP) requestsFor(method string) []capturedRequest {
-	var out []capturedRequest
-	for _, r := range f.requests() {
-		if r.Method == method {
-			out = append(out, r)
-		}
-	}
-	return out
-}
-
-type jsonRPCError struct {
-	Code    int
-	Message string
-	Data    any
-}
-
-// TestConnectionStatusDistinguishesRoutableFromAlive pins the two questions the
-// connection state answers, which used to be anonymous string comparisons that
-// read as contradictions (`status == "ready" || status == ""` at four sites and
-// `status != "error"` at four others).
-//
-// They are genuinely different: a draining replica is alive (it still holds a
-// negotiated session and is finishing accepted work) but must not receive new
-// calls. Merging them either routes new work to a retiring replica or drops a
-// server whose only replica is draining.
-func TestConnectionStatusDistinguishesRoutableFromAlive(t *testing.T) {
+func TestReloadSingleURLConnectsAndDiscovers(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		status   ConnectionStatus
-		routable bool
-		alive    bool
-	}{
-		{ConnectionReady, true, true},
-		// A connection created without a probe (the default connection and test
-		// fixtures) is routable.
-		{"", true, true},
-		{ConnectionDraining, false, true},
-		{ConnectionTerminating, false, true},
-		{ConnectionError, false, false},
+	fake := newFakeMCP(t)
+	r := New()
+
+	err := r.Reload(context.Background(), "srv", RouteConfig{
+		DisplayName: "Test",
+		URL:         fake.srv.URL,
+		Transport:   "http",
+		Expose:      true,
+		Headers:     map[string]string{"X-Custom": "v1"},
+		Enabled:     true,
+	})
+	if err != nil {
+		t.Fatalf("Reload: %v", err)
 	}
-	for _, testCase := range cases {
-		if got := testCase.status.Routable(); got != testCase.routable {
-			t.Errorf("%q.Routable() = %v, want %v", testCase.status, got, testCase.routable)
-		}
-		if got := testCase.status.Alive(); got != testCase.alive {
-			t.Errorf("%q.Alive() = %v, want %v", testCase.status, got, testCase.alive)
-		}
+
+	snap := r.Get("srv")
+	if snap == nil {
+		t.Fatal("Get returned nil after Reload")
+	}
+	if snap.Status != StatusConnected {
+		t.Fatalf("status = %s, want connected (error=%q)", snap.Status, snap.Error)
+	}
+	if len(snap.Tools) != 2 || snap.Tools[0].Name != "echo" {
+		t.Fatalf("tools not discovered: %+v", snap.Tools)
+	}
+	if snap.Tools[0].Description != "Echo back" {
+		t.Fatalf("tool description lost: %+v", snap.Tools[0])
+	}
+	if snap.Tools[0].InputSchema["type"] != "object" {
+		t.Fatalf("inputSchema lost: %+v", snap.Tools[0].InputSchema)
+	}
+	if snap.Tools[0].Meta["x"] != "y" {
+		t.Fatalf("_meta lost: %+v", snap.Tools[0].Meta)
+	}
+	if len(snap.Resources) != 1 || snap.Resources[0].URI != "res://one" ||
+		snap.Resources[0].MimeType != "text/plain" {
+		t.Fatalf("resources not discovered: %+v", snap.Resources)
+	}
+	if len(snap.Prompts) != 1 || snap.Prompts[0].Name != "greet" {
+		t.Fatalf("prompts not discovered: %+v", snap.Prompts)
+	}
+
+	// The handshake must negotiate the pinned protocol version.
+	inits := fake.requestsFor("initialize")
+	if len(inits) != 1 {
+		t.Fatalf("initialize calls = %d, want 1", len(inits))
+	}
+	if got := inits[0].Params["protocolVersion"]; got != legacyProtocolVersion {
+		t.Fatalf("initialize protocolVersion = %v, want %s", got, legacyProtocolVersion)
+	}
+	if got := fake.protocolVersion(); got != legacyProtocolVersion {
+		t.Fatalf("downstream saw protocolVersion %q", got)
+	}
+	if len(fake.requestsFor("notifications/initialized")) != 1 {
+		t.Fatal("initialized notification not sent")
+	}
+
+	// Configured headers ride on every downstream request.
+	if got := inits[0].Headers.Get("X-Custom"); got != "v1" {
+		t.Fatalf("custom header not forwarded: %q", got)
+	}
+	if got := inits[0].Headers.Get("Content-Type"); got != "application/json" {
+		t.Fatalf("content-type = %q", got)
+	}
+	if got := inits[0].Headers.Get("Accept"); !strings.Contains(got, "text/event-stream") {
+		t.Fatalf("accept = %q, want event-stream support", got)
+	}
+}
+
+func TestReloadDisabled(t *testing.T) {
+	t.Parallel()
+	r := New()
+	if err := r.Reload(context.Background(), "srv", RouteConfig{Enabled: false}); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	snap := r.Get("srv")
+	if snap.Status != StatusDisabled {
+		t.Fatalf("status = %s, want disabled", snap.Status)
+	}
+	if got := r.ClientFor("srv", ""); got != nil {
+		t.Fatal("disabled server must have no client")
+	}
+	if got := r.RoutablePods("srv"); len(got) != 0 {
+		t.Fatalf("disabled server must have no routable pods: %+v", got)
+	}
+	if got := r.SelectPod("srv"); got != "" {
+		t.Fatalf("SelectPod = %q, want empty", got)
+	}
+}
+
+func TestReloadNoAddress(t *testing.T) {
+	t.Parallel()
+	r := New()
+	if err := r.Reload(context.Background(), "srv", RouteConfig{Enabled: true}); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	snap := r.Get("srv")
+	if snap.Status != StatusError || snap.Error != "no address configured" {
+		t.Fatalf("status = %s (%q), want error/no address configured", snap.Status, snap.Error)
+	}
+}
+
+func TestReloadUnreachableSingleURL(t *testing.T) {
+	t.Parallel()
+	r := New()
+	// Port 1 on loopback is never listening; connection is refused instantly.
+	err := r.Reload(context.Background(), "srv", RouteConfig{
+		URL:       "http://127.0.0.1:1",
+		Transport: "http",
+		Enabled:   true,
+	})
+	if err == nil {
+		t.Fatal("Reload must return the connection error for a single-URL server")
+	}
+	snap := r.Get("srv")
+	if snap.Status != StatusError || snap.Error != "all replicas unreachable" {
+		t.Fatalf("status = %s (%q), want error/all replicas unreachable", snap.Status, snap.Error)
+	}
+}
+
+func TestReloadPodsAggregateStatus(t *testing.T) {
+	t.Parallel()
+	fake := newFakeMCP(t)
+	r := New()
+
+	err := r.Reload(context.Background(), "srv", RouteConfig{
+		Transport: "http",
+		Enabled:   true,
+		Pods: []contracts.RoutePodEntry{
+			{PodID: "up", URL: fake.srv.URL},
+			{PodID: "down", URL: "http://127.0.0.1:1"},
+		},
+	})
+	// Pinned: for multi-pod servers the per-pod connection error is only
+	// logged (registry.go:172-176), never returned.
+	if err != nil {
+		t.Fatalf("Reload must not fail on one bad pod, got %v", err)
+	}
+
+	snap := r.Get("srv")
+	if snap.Status != StatusConnected {
+		t.Fatalf("status = %s, want connected while one pod is healthy", snap.Status)
+	}
+	routable := r.RoutablePods("srv")
+	if len(routable) != 1 || routable[0].PodID != "up" {
+		t.Fatalf("RoutablePods = %+v, want only the healthy pod", routable)
+	}
+
+	if got := r.ClientFor("srv", "up"); got == nil {
+		t.Fatal("ClientFor(up) must return a client")
+	}
+	// Pinned: ClientFor returns the client even for a connection whose
+	// initialize failed — status is advisory only (registry.go:433-448).
+	if got := r.ClientFor("srv", "down"); got == nil {
+		t.Fatal("pinned: ClientFor(down) still returns the errored pod's client")
+	}
+
+	// All pods down -> aggregate error.
+	r2 := New()
+	if err := r2.Reload(context.Background(), "srv", RouteConfig{
+		Transport: "http",
+		Enabled:   true,
+		Pods: []contracts.RoutePodEntry{
+			{PodID: "p1", URL: "http://127.0.0.1:1"},
+			{PodID: "p2", URL: "http://127.0.0.1:1"},
+		},
+	}); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	if snap := r2.Get("srv"); snap.Status != StatusError || snap.Error != "all replicas unreachable" {
+		t.Fatalf("status = %s (%q), want all replicas unreachable", snap.Status, snap.Error)
+	}
+}
+
+func TestReloadResetsCapabilities(t *testing.T) {
+	t.Parallel()
+	fake := newFakeMCP(t)
+	r := New()
+	cfg := RouteConfig{URL: fake.srv.URL, Transport: "http", Expose: true, Enabled: true}
+	if err := r.Reload(context.Background(), "srv", cfg); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	if len(r.Get("srv").Tools) == 0 {
+		t.Fatal("tools missing after first reload")
+	}
+
+	// Second reload against a server that lists no tools.
+	fake.setLists(nil, nil, nil)
+	if err := r.Reload(context.Background(), "srv", cfg); err != nil {
+		t.Fatalf("Reload 2: %v", err)
+	}
+	snap := r.Get("srv")
+	if len(snap.Tools) != 0 || len(snap.Resources) != 0 || len(snap.Prompts) != 0 {
+		t.Fatalf("capabilities must be reset on reload: %+v", snap)
+	}
+}
+
+func TestGetListRemoveCloseAll(t *testing.T) {
+	t.Parallel()
+	fake := newFakeMCP(t)
+	r := New()
+	if err := r.Reload(context.Background(), "a", RouteConfig{URL: fake.srv.URL, Transport: "http", Enabled: true}); err != nil {
+		t.Fatalf("Reload a: %v", err)
+	}
+	if err := r.Reload(context.Background(), "b", RouteConfig{URL: fake.srv.URL, Transport: "http", Enabled: true}); err != nil {
+		t.Fatalf("Reload b: %v", err)
+	}
+
+	if got := r.List(); len(got) != 2 {
+		t.Fatalf("List = %d entries, want 2", len(got))
+	}
+	if got := r.Get("missing"); got != nil {
+		t.Fatalf("Get(missing) = %+v, want nil", got)
+	}
+
+	r.Remove("a")
+	if got := r.Get("a"); got != nil {
+		t.Fatalf("Get after Remove = %+v, want nil", got)
+	}
+	if got := r.List(); len(got) != 1 {
+		t.Fatalf("List after Remove = %d, want 1", len(got))
+	}
+
+	r.CloseAll()
+	if got := r.List(); len(got) != 0 {
+		t.Fatalf("List after CloseAll = %d, want 0", len(got))
 	}
 }

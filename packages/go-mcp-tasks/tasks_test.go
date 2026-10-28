@@ -5,6 +5,19 @@ import (
 	"testing"
 )
 
+func TestCapabilityGuardsRejectMalformedSettings(t *testing.T) {
+	for _, settings := range []any{nil, true, "tasks", []any{}, map[string]any{"future": true}} {
+		capabilities := map[string]any{"extensions": map[string]any{ExtensionID: settings}}
+		if HasServerCapability(capabilities) {
+			t.Errorf("malformed settings %#v enabled Tasks", settings)
+		}
+		params := map[string]any{"_meta": map[string]any{ClientCapabilitiesMetaKey: capabilities}}
+		if HasClientCapability(params) || !hasIssue(InspectClientCapability(params), "client-capability") {
+			t.Errorf("malformed client settings %#v: guard=%v issues=%v", settings, HasClientCapability(params), InspectClientCapability(params))
+		}
+	}
+}
+
 func validTask() map[string]any {
 	return map[string]any{
 		"resultType": "task", "taskId": "task-1", "status": "working",

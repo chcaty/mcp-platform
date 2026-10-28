@@ -10,9 +10,24 @@ import (
 	"time"
 )
 
-// MCP_REQUEST_TIMEOUT_MS is one Registry knob rather than the Node Gateway's two
-// per-path settings: every forwarded call goes through exchange, so these tests
-// pin both the resolution rules and that the value actually reaches the wire.
+func TestSelectPodTimeoutsAreBounded(t *testing.T) {
+	t.Parallel()
+	// The shared transport must apply sane timeouts (no unbounded dial).
+	tr := New().transport.(*http.Transport)
+	if tr.TLSHandshakeTimeout <= 0 || tr.IdleConnTimeout <= 0 {
+		t.Fatalf("transport timeouts not configured: %+v", tr)
+	}
+	// ResponseHeaderTimeout is 0 on purpose: a separate header cap would override
+	// MCP_REQUEST_TIMEOUT_MS for every `application/json` downstream. See
+	// TestNoSeparateResponseHeaderCap — that is the assertion which fails against
+	// the old 30s constant.
+	if tr.ResponseHeaderTimeout != 0 {
+		t.Fatalf("ResponseHeaderTimeout = %v, want 0 so MCP_REQUEST_TIMEOUT_MS governs", tr.ResponseHeaderTimeout)
+	}
+	if !tr.ForceAttemptHTTP2 {
+		t.Fatal("HTTP/2 should be attempted for downstream multiplexing")
+	}
+}
 
 func TestRequestTimeoutDefaultsToSixtySeconds(t *testing.T) {
 	t.Parallel()

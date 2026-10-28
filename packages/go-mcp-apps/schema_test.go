@@ -6,6 +6,19 @@ import (
 	"testing"
 )
 
+func TestToolMetaEmptyVisibilityIsPreserved(t *testing.T) {
+	encoded, err := json.Marshal(ToolMeta{Visibility: []Visibility{}})
+	if err != nil || string(encoded) != `{"visibility":[]}` {
+		t.Fatalf("empty visibility=%s err=%v", encoded, err)
+	}
+	if err := ValidateWire("McpUiToolMetaSchema", ToolMeta{Visibility: []Visibility{}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateWire("McpUiToolMetaSchema", map[string]any{"csp": map[string]any{}}); err == nil {
+		t.Fatal("tool CSP accepted by schema")
+	}
+}
+
 func TestOfficialSchemaAcceptance(t *testing.T) {
 	data, err := os.ReadFile("testdata/upstream-schema-cases.json")
 	if err != nil {
