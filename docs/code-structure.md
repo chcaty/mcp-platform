@@ -156,7 +156,7 @@ flowchart LR
 
 前一阶段在 WSL / Go 1.26.8 对 Manager、Gateway 和共享 `go-contracts` 执行构建、vet、全量测试及 race；Manager 收尾阶段再次执行 `go build ./...`、`go vet ./...`、`go test ./... -count=1 -timeout=120s` 和 `go test -race ./... -count=1 -timeout=120s`，并核对 go mod tidy -diff、源码格式与文档相对链接。
 
-Console 使用 WSL Node 完成 `tsc --noEmit` 和实际侧栏组件的独立渲染校验，验证配置错误、恢复及连接保留。新增 Vitest DOM 回归因 worker 启动超时尚未执行成功，不将独立渲染校验记作 Vitest 通过。上线前仍需按[需求验收](requirements.md)执行完整开发环境及两种部署拓扑的真实恢复演练，不将需求中的实测待办改为已验收。
+Console 的构建、DOM 回归和布局验证结果见下方 Console 章节。上线前仍需按[需求验收](requirements.md)执行完整开发环境及两种部署拓扑的真实恢复演练，不将需求中的实测待办改为已验收。
 
 ## Gateway
 
@@ -185,6 +185,28 @@ node 和 registry 的文件数量仍较多：路由代际、在途请求与 Sess
 路由并发改用已有 `x/sync/errgroup`，快照排队改用可取消的 `semaphore`；接口继续放在使用方，不增加通用工具包或按单个方法建子目录。保留官方 MCP SDK、`httputil.ReverseProxy`、pgx 批量 SQL 与现有限流语义。Tasks V1 列表只读取已有归属，隔离用户、发布集和副本；任务结果用标准库 JSON 建立读写边界，资源 TTL 在内存与 PostgreSQL 后端保持一致。
 
 本轮在 WSL / Go 1.26.8 对 Gateway 执行 `go build ./...`、`go vet ./...`、`go test ./... -count=1 -timeout=120s` 和 `go test -race ./... -count=1 -timeout=120s`，全部通过；`go mod tidy -diff`、40 个变更 Go 文件格式及本文档相对链接检查通过。未配置 `GATEWAY_TEST_POSTGRES_DSN`，真实 PostgreSQL 集成测试跳过；内存与 SQL 夹具回归不能替代真实数据库验收。
+
+## Console
+
+Console 使用统一的 `PageShell` 管理页头、内容宽度与滚动边界，各功能负责自己的表单、请求和可恢复状态。
+
+| 路径 | 边界 |
+|---|---|
+| `app/console-app.tsx`、`console-layout.tsx` | 组装功能工作区、管理身份与 Playground 身份入口、桌面侧栏和移动抽屉。 |
+| `app/navigation/` | 侧栏、服务/仓库选择、URL 深链接和浏览器前进后退。URL 只包含页面、实体 ID 与服务标签。 |
+| `features/service-detail/` | 服务工作区、能力标签、连接、来源、检查、凭据和移除流程；工具/资源 Workbench 绑定当前服务和身份。 |
+| `features/service-playground/`、`features/mcp-app/` | 工具参数、资源和 Prompt 展示、模拟身份，以及 MCP App Host/Frame。 |
+| `features/repositories/` | 仓库展示、发布草稿与任务操作分别维护；复用 Go 读模型、历史分页、事件刷新和日志字节游标。 |
+| `features/tool-publications/` | 发布集列表、编辑器和操作状态；后台读取不覆盖未保存草稿，明确处理保存成功后同步失败。 |
+| `features/external-servers/`、`features/settings/` | 外部服务表单与请求头模型、仓库接入配置；账号与权限仍位于设置中。 |
+| `components/`、`lib/` | 页面与表单基础组件、加载/通知反馈，以及浏览器偏好、选择隔离等独立辅助函数。 |
+| `packages/ui-tokens/` | 共享变量与基础样式；元素默认值放在 `base` 层，Console 组件样式放在 `components` 层，页面 utility 可覆盖组件默认值。 |
+
+工具参数、资源预览在能力标签间保留；切换服务、工具或模拟身份时，取消旧请求并丢弃旧响应。凭据和移除流程由服务组件持有，管理请求仍使用独立的账号作用域缓存。URL 导航先等待 App 停止，再按当前角色和托管能力选择目标；返回服务先展示已有目录并在后台刷新。
+
+共享 CSS 清除已迁至 JSX 的旧布局规则。部署资源输入和请求头提供即时校验，最终权限、版本比较、任务状态与部署校验仍由 Go 执行。检查入口为 WSL Node 下的 `npm run check --workspace @mcp-platform/console`；Vitest 使用两个独立进程，保留测试隔离，降低挂载目录上并行 worker 初始化的压力。浏览器布局检查使用只读受控数据，不替代真实构建、部署和发布验收。
+
+2026-10-28 在 WSL Node 24.21.0 完成原工作区 TypeScript 与生产构建。挂载目录直接运行 Vitest 存在 worker 初始化超时，因此将相同源码及现有依赖复制到一次性 WSL 原生目录，核对 170 个源码、测试与配置文件哈希一致后运行标准 `check`：46 个测试文件、265 项全部通过。浏览器验证了 1440px 桌面与 390px 窄屏布局、页面宽度、抽屉导航和标签切换保留草稿；未对真实运行服务执行部署或发布操作。
 
 ## 共享模块的审查结论
 
