@@ -48,3 +48,22 @@ func TestSourceSignatureIgnoresCacheAndUntrackedFileChurn(t *testing.T) {
 		t.Fatalf("ignored output changed the source signature: error=%v", err)
 	}
 }
+
+func TestSourceSignatureDetectsRemovedRoot(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "sources")
+	testfiles.Write(t, root, "main.go", "package main\n")
+	before, err := sourceTreeSignature(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(root, "main.go")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	after, err := sourceTreeSignature(root)
+	if err != nil || before == after {
+		t.Fatalf("removed source root was not detected: error=%v", err)
+	}
+}

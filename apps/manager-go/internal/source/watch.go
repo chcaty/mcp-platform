@@ -2,15 +2,8 @@ package source
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"errors"
-	"fmt"
-	"io/fs"
 	"log/slog"
 	"os"
-	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 )
@@ -21,33 +14,6 @@ const defaultSourceWatchInterval = time.Second
 // sourceWatchDebounce is the quiet period between a detected change and the
 // reconcile callback, mirroring the 400 ms debounce of the Node.js watcher.
 const sourceWatchDebounce = 400 * time.Millisecond
-
-// sourceWatchIgnoredDirectories are excluded from change detection.
-var sourceWatchIgnoredDirectories = map[string]bool{
-	".git": true, ".venv": true, ".pnpm-store": true, "node_modules": true,
-	"__pycache__": true, ".pytest_cache": true, ".mypy_cache": true,
-	".ruff_cache": true, ".next": true, "coverage": true, "data": true,
-	"var": true, "outputs": true, "tests": true, "docs": true,
-	".cache": true, ".venv-app": true,
-}
-
-// sourceWatchIncludeExtensions are the file extensions that trigger a
-// reconcile.
-var sourceWatchIncludeExtensions = map[string]bool{
-	".py": true, ".pyi": true, ".js": true, ".jsx": true, ".mjs": true,
-	".cjs": true, ".ts": true, ".tsx": true, ".json": true, ".toml": true,
-	".yaml": true, ".yml": true, ".html": true, ".css": true, ".sql": true,
-	".graphql": true, ".gql": true,
-	".go": true,
-}
-
-// sourceWatchIncludeFiles are the exact file names that trigger a reconcile.
-var sourceWatchIncludeFiles = map[string]bool{
-	"mcp.yaml": true, ".env": true, "Dockerfile": true, ".dockerignore": true,
-	"go.mod": true, "go.sum": true, "go.work": true, "go.work.sum": true,
-	"requirements.txt": true, "constraints.txt": true,
-	"uv.lock": true, "poetry.lock": true, "yarn.lock": true,
-}
 
 // Watcher watches the local sources root and reports changes.
 type Watcher struct {
@@ -70,6 +36,10 @@ type WatchOptions struct {
 	// OnChangeErr takes precedence over OnChange when set. A failure schedules
 	// another attempt even when the source tree does not change again.
 	OnChangeErr func(sources []LocalService) error
+	// OnDirty takes precedence over both callbacks above and skips discovery.
+	// Use it when the receiver discovers sources inside its own serialized
+	// reconcile operation. The context is cancelled when the watcher closes.
+	OnDirty func(context.Context) error
 }
 
 // Watch watches the local sources root and reports changes.
@@ -82,7 +52,8 @@ func Watch(ctx context.Context, options WatchOptions) (*Watcher, error) {
 	if err := os.MkdirAll(options.Root, 0o755); err != nil {
 		return nil, err
 	}
-	baseline, err := sourceTreeSignature(options.Root)
+	manifests := make(sourceManifestCache)
+	baseline, err := manifests.signature(options.Root)
 	if err != nil {
 		return nil, err
 	}
@@ -96,12 +67,12 @@ func Watch(ctx context.Context, options WatchOptions) (*Watcher, error) {
 	}
 	watchContext, cancel := context.WithCancel(ctx)
 	watcher := &Watcher{cancel: cancel}
-	go watcher.run(watchContext, options, baseline, interval, retryInterval)
+	go watcher.run(watchContext, options, manifests, baseline, interval, retryInterval)
 	return watcher, nil
 }
 
 // run polls the tree signature until the context is cancelled.
-func (w *Watcher) run(ctx context.Context, options WatchOptions, baseline string, interval, retryInterval time.Duration) {
+func (w *Watcher) run(ctx context.Context, options WatchOptions, manifests sourceManifestCache, baseline string, interval, retryInterval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	last := baseline
@@ -111,7 +82,7 @@ func (w *Watcher) run(ctx context.Context, options WatchOptions, baseline string
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			signature, err := sourceTreeSignature(options.Root)
+			signature, err := manifests.signature(options.Root)
 			if err != nil {
 				slog.Warn("source discovery poll failed", "error", err)
 				continue
@@ -125,16 +96,23 @@ func (w *Watcher) run(ctx context.Context, options WatchOptions, baseline string
 				continue
 			}
 			reconcileAt = time.Time{}
-			sources, err := DiscoverLocal(options.Root)
+			if options.OnDirty != nil {
+				if err := options.OnDirty(ctx); err != nil && ctx.Err() == nil {
+					slog.Warn("source reconciliation failed; retrying", "error", err)
+					reconcileAt = time.Now().Add(retryInterval)
+				}
+				continue
+			}
+			sources, err := DiscoverLocalContext(ctx, options.Root)
 			if err != nil {
 				slog.Warn("source discovery failed", "error", err)
-				reconcileAt = now.Add(retryInterval)
+				reconcileAt = time.Now().Add(retryInterval)
 				continue
 			}
 			if options.OnChangeErr != nil {
 				if err := options.OnChangeErr(sources); err != nil {
 					slog.Warn("source reconciliation failed; retrying", "error", err)
-					reconcileAt = now.Add(retryInterval)
+					reconcileAt = time.Now().Add(retryInterval)
 				}
 				continue
 			}
@@ -153,61 +131,4 @@ func (w *Watcher) Close() error {
 		}
 	})
 	return nil
-}
-
-// sourceTreeSignature fingerprints the tracked files below root.
-func sourceTreeSignature(root string) (string, error) {
-	digest := sha256.New()
-	var visit func(directory string) error
-	visit = func(directory string) error {
-		children, err := os.ReadDir(directory)
-		if err != nil {
-			// A directory can disappear between traversal steps; the parent
-			// event schedules another reconcile.
-			if errors.Is(err, fs.ErrNotExist) {
-				return nil
-			}
-			return err
-		}
-		for _, child := range children {
-			name := child.Name()
-			if child.Type()&fs.ModeSymlink != 0 || sourceWatchIgnoredDirectories[name] {
-				continue
-			}
-			path := filepath.Join(directory, name)
-			if child.IsDir() {
-				// Track directory presence, not its mtime: creating an ignored
-				// log/cache file must not trigger reconciliation of the parent.
-				fmt.Fprintf(digest, "%s\x00d\x00", path)
-				if err := visit(path); err != nil {
-					return err
-				}
-				continue
-			}
-			if !tracksSourceFile(name) {
-				continue
-			}
-			info, err := child.Info()
-			if errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			fmt.Fprintf(digest, "%s\x00f\x00%d\x00%d\x00", path, info.Size(), info.ModTime().UnixNano())
-		}
-		return nil
-	}
-	if err := visit(root); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(digest.Sum(nil)), nil
-}
-
-// tracksSourceFile reports whether a file name can change a local MCP.
-func tracksSourceFile(name string) bool {
-	if sourceWatchIncludeFiles[name] || strings.HasPrefix(name, ".env.") {
-		return true
-	}
-	return sourceWatchIncludeExtensions[strings.ToLower(filepath.Ext(name))]
 }

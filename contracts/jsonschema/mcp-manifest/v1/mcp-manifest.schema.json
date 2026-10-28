@@ -33,6 +33,7 @@
       "required": ["startCommand"],
       "properties": {
         "runtime": { "enum": ["auto", "python", "node", "command"] },
+        "autoRestart": { "type": "boolean", "default": true },
         "startCommand": {
           "type": "array",
           "minItems": 1,

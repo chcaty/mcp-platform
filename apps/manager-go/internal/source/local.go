@@ -1,6 +1,7 @@
 package source
 
 import (
+	"context"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -11,9 +12,7 @@ import (
 	"github.com/mcp-platform/manager/internal/foundation/configvalue"
 )
 
-// Local source discovery identifies the local mcp-services checkout. It mirrors
-// the fixed repoId/commit/imageNamespace the Node.js implementation passes to
-// scanCheckout.
+// Local source discovery uses a stable catalog identity for the working tree.
 const (
 	localSourceRepoID         = "local"
 	localSourceCommit         = "working-tree"
@@ -30,6 +29,9 @@ type LocalService struct {
 	Directory    string `json:"directory"`
 	ManifestPath string `json:"manifestPath"`
 	DisplayName  string `json:"displayName"`
+	// SourceRevision fingerprints restart-sensitive files without exposing them
+	// through the local runtime API.
+	SourceRevision string `json:"-"`
 	// Deployment is the local-process spec derived from mcp.yaml.
 	Deployment LocalCommand `json:"deployment"`
 	// HealthPath and MCPPath come from the manifest's `runtime` section and
@@ -45,13 +47,13 @@ type LocalService struct {
 // LocalCommand is the `development` section of a local mcp.yaml,
 // resolved against the source directory.
 //
-// It mirrors LocalProcessDeployment in the removed apps/manager/src/source-discovery.ts,
-// including the resolved envFile path: the manifest may name it relative to the
-// service directory, and the supervisor has to read the file it actually meant.
+// EnvFile is resolved relative to the service directory so the supervisor
+// reads the file selected by the manifest.
 type LocalCommand struct {
 	Directory     string            `json:"directory"`
 	Runtime       string            `json:"runtime,omitempty"`
 	StartCommand  []string          `json:"startCommand"`
+	AutoRestart   bool              `json:"-"`
 	RequestedPort int               `json:"requestedPort,omitempty"`
 	Env           map[string]string `json:"env,omitempty"`
 	EnvFile       string            `json:"envFile,omitempty"`
@@ -64,6 +66,15 @@ type LocalCommand struct {
 // and keeps only the directories that declare a `development` section, because
 // only those can be supervised as local processes.
 func DiscoverLocal(root string) ([]LocalService, error) {
+	return DiscoverLocalContext(context.Background(), root)
+}
+
+// DiscoverLocalContext cancels local content fingerprinting between files and
+// streaming reads. The shared manifest scanner completes its current scan.
+func DiscoverLocalContext(ctx context.Context, root string) ([]LocalService, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return nil, err
 	}
@@ -86,6 +97,9 @@ func DiscoverLocal(root string) ([]LocalService, error) {
 
 	sources := make([]LocalService, 0, len(result.Mcps))
 	for _, mcp := range result.Mcps {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if mcp.Development == nil {
 			continue
 		}
@@ -107,25 +121,38 @@ func DiscoverLocal(root string) ([]LocalService, error) {
 				envFile = filepath.Join(directory, filepath.FromSlash(envFile))
 			}
 		}
+		autoRestart := mcp.Development.AutoRestart == nil || *mcp.Development.AutoRestart
+		revision := ""
+		if autoRestart {
+			revision, err = localSourceRevision(ctx, directory, envFile)
+			if err != nil {
+				return nil, err
+			}
+		}
 		sources = append(sources, LocalService{
-			ID:           mcp.ID,
-			Directory:    directory,
-			ManifestPath: filepath.Join(root, filepath.FromSlash(manifestPath)),
-			DisplayName:  configvalue.FirstNonEmpty(mcp.DisplayName, mcp.ID),
-			HealthPath:   configvalue.FirstNonEmpty(mcp.Runtime.HealthPath, "/health"),
-			MCPPath:      configvalue.FirstNonEmpty(mcp.Runtime.McpPath, "/mcp"),
+			ID:             mcp.ID,
+			Directory:      directory,
+			ManifestPath:   filepath.Join(root, filepath.FromSlash(manifestPath)),
+			DisplayName:    configvalue.FirstNonEmpty(mcp.DisplayName, mcp.ID),
+			SourceRevision: revision,
+			HealthPath:     configvalue.FirstNonEmpty(mcp.Runtime.HealthPath, "/health"),
+			MCPPath:        configvalue.FirstNonEmpty(mcp.Runtime.McpPath, "/mcp"),
 			Deployment: LocalCommand{
 				Directory:     directory,
 				Runtime:       configvalue.FirstNonEmpty(mcp.Development.Runtime, "auto"),
 				StartCommand:  mcp.Development.StartCommand,
+				AutoRestart:   autoRestart,
 				RequestedPort: mcp.Development.Port,
 				// The manifest's runtime env is the base the development env
-				// overrides, exactly like the Node discovery.
+				// overrides.
 				Env:        mergeStringMaps(mcp.Runtime.Env, mcp.Development.Env),
 				EnvFile:    envFile,
 				InheritEnv: mcp.Development.InheritEnv,
 			},
 		})
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	sort.Slice(sources, func(left, right int) bool { return sources[left].ID < sources[right].ID })
 	return sources, nil

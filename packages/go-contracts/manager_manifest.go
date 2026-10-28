@@ -19,6 +19,7 @@ type McpBuildSpec struct {
 type McpDevelopmentSpec struct {
 	Runtime      string            `json:"runtime,omitempty"`
 	StartCommand []string          `json:"startCommand"`
+	AutoRestart  *bool             `json:"autoRestart,omitempty"`
 	Port         int               `json:"port,omitempty"`
 	Env          map[string]string `json:"env,omitempty"`
 	EnvFile      string            `json:"envFile,omitempty"`

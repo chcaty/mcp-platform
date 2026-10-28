@@ -29,6 +29,16 @@ func normalizeDevelopment(record map[string]any, key, issuePath string, issues *
 	if development.StartCommand == nil {
 		development.StartCommand = []string{}
 	}
+	if value, present := object["autoRestart"]; present {
+		if enabled, ok := value.(bool); ok {
+			development.AutoRestart = &enabled
+		} else {
+			*issues = append(*issues, Issue{
+				Path:    issuePath + ".autoRestart",
+				Message: "development.autoRestart must be a boolean",
+			})
+		}
+	}
 	if runtimeValue, present := object["runtime"]; present {
 		switch runtimeName := fmt.Sprint(runtimeValue); runtimeName {
 		case "auto", "python", "node", "command":
