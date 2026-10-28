@@ -19,7 +19,13 @@ func (c *podConn) requestSession(ctx context.Context, method string) (string, er
 	for {
 		c.mu.RLock()
 		wait, session := c.recoveryDone, c.sessionIDValue
+		recoveryErr := c.recoveryErr
 		c.mu.RUnlock()
+		if wait == nil && session == "" && recoveryErr != nil {
+			// A failed reinitialization cleared the old session. Reject locally
+			// rather than send a sessionless request that cannot trigger recovery.
+			return "", &SessionExpiredError{}
+		}
 		if wait == nil || method == "notifications/initialized" {
 			return session, nil
 		}

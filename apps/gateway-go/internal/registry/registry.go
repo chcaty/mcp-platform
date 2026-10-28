@@ -34,8 +34,18 @@ import (
 // block readers briefly. This replaces the Node.js topologyQueue which
 // serialized ALL operations including reads.
 type Registry struct {
-	// topologyMu gates all mutation during shutdown; route locks serialize only
-	// same-route changes without blocking readers or unrelated handshakes.
+	// Every topology view owns its mutation lifetime. Closing a retired view
+	// must not cancel requests using a connection retained by another view.
+	lifecycleMu    sync.Mutex
+	lifetime       context.Context
+	stopMutations  context.CancelFunc
+	mutations      sync.WaitGroup
+	closed         bool
+	closeDone      chan struct{}
+	cleanupContext context.Context
+	cancelCleanup  context.CancelFunc
+	// topologyMu keeps complete Install operations exclusive with route changes;
+	// lifecycle admission closes before cleanup waits for those changes to exit.
 	topologyMu sync.RWMutex
 	routeMu    sync.Mutex
 	routeLocks map[string]*routeMutation
@@ -194,6 +204,11 @@ func New(options ...Option) *Registry {
 // Takes the write lock only during the final map update; connection
 // establishment happens outside the lock.
 func (r *Registry) Reload(ctx context.Context, id string, config RouteConfig) error {
+	ctx, done, err := r.beginMutation(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	config = cloneRouteConfig(config)
 	r.topologyMu.RLock()
 	defer r.topologyMu.RUnlock()
@@ -335,6 +350,11 @@ func (r *Registry) Remove(id string) {
 
 // RemoveContext bounds retirement by the caller lifecycle.
 func (r *Registry) RemoveContext(ctx context.Context, id string) {
+	ctx, done, err := r.beginMutation(ctx)
+	if err != nil {
+		return
+	}
+	defer done()
 	r.topologyMu.RLock()
 	defer r.topologyMu.RUnlock()
 	unlock, err := r.lockRoute(ctx, id)
@@ -380,22 +400,4 @@ func (r *Registry) CloseAll() {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*sessionCleanupTimeout)
 	defer cancel()
 	_ = r.CloseAllContext(ctx)
-}
-
-// CloseAllContext removes routes immediately and bounds draining and cleanup
-// across all servers with the caller's shutdown deadline.
-func (r *Registry) CloseAllContext(ctx context.Context) error {
-	r.topologyMu.Lock()
-	defer r.topologyMu.Unlock()
-	r.mu.Lock()
-	old := r.servers
-	r.servers = make(map[string]*serverEntry)
-	r.mu.Unlock()
-	var group sync.WaitGroup
-	for _, entry := range old {
-		group.Add(1)
-		go func() { defer group.Done(); r.retireConnections(ctx, entry, nil) }()
-	}
-	group.Wait()
-	return ctx.Err()
 }

@@ -10,9 +10,20 @@ import (
 // Session ownership, not topology membership in another generation, determines
 // when a connection can be retired.
 func (r *Registry) Fork() *Registry {
+	r.lifecycleMu.Lock()
+	defer r.lifecycleMu.Unlock()
+	if r.closed {
+		view := r.newView(make(map[string]*serverEntry))
+		_ = view.CloseAllContext(context.Background())
+		return view
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	return &Registry{servers: cloneEntries(r.servers), transport: r.transport, connectTimeout: r.connectTimeout, requestTimeout: r.requestTimeout}
+	return r.newView(cloneEntries(r.servers))
+}
+
+func (r *Registry) newView(servers map[string]*serverEntry) *Registry {
+	return &Registry{servers: servers, transport: r.transport, connectTimeout: r.connectTimeout, requestTimeout: r.requestTimeout}
 }
 func cloneEntries(source map[string]*serverEntry) map[string]*serverEntry {
 	result := make(map[string]*serverEntry, len(source))
@@ -42,17 +53,35 @@ func (c *podConn) retainOwner() {
 
 // Install publishes a complete prepared view. The returned registry owns the
 // displaced view and must be closed outside the caller's publication lock.
+// A closed target or candidate is rejected without transferring ownership; the
+// returned empty view is still safe for the caller to discard.
 func (r *Registry) Install(candidate *Registry) *Registry {
+	ctx, done, err := r.beginMutation(context.Background())
+	if err != nil {
+		return r.newView(make(map[string]*serverEntry))
+	}
+	defer done()
+	candidate.lifecycleMu.Lock()
+	if candidate.closed {
+		candidate.lifecycleMu.Unlock()
+		return r.newView(make(map[string]*serverEntry))
+	}
 	candidate.mu.RLock()
 	next := cloneEntries(candidate.servers)
 	candidate.mu.RUnlock()
+	candidate.lifecycleMu.Unlock()
 	r.topologyMu.Lock()
 	defer r.topologyMu.Unlock()
+	if ctx.Err() != nil {
+		unused := r.newView(next)
+		_ = unused.CloseAllContext(context.Background())
+		return r.newView(make(map[string]*serverEntry))
+	}
 	r.mu.Lock()
 	previous := r.servers
 	r.servers = next
 	r.mu.Unlock()
-	return &Registry{servers: previous, transport: r.transport, connectTimeout: r.connectTimeout, requestTimeout: r.requestTimeout}
+	return r.newView(previous)
 }
 
 // TotalInFlight deduplicates shared connections across overlapping generations.

@@ -42,6 +42,9 @@ func (r *Registry) RawRequest(ctx context.Context, serverID, podID string, metho
 // downstream whether the caller understands tasks, so omitting it means a
 // task-capable server never returns one.
 func (r *Registry) RawRequestWith(ctx context.Context, serverID string, options RawRequestOptions) (any, error) {
+	if r.isClosed() {
+		return nil, errRegistryClosed
+	}
 	podID := options.PodID
 
 	r.mu.RLock()
