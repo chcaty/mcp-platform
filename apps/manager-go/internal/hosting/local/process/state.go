@@ -34,6 +34,17 @@ func (process *localProcess) currentState() contracts.DeploymentState {
 	return process.state
 }
 
+// source describes the running child, including its identity across restarts.
+func (process *localProcess) source() Source {
+	return Source{
+		ServiceID:  process.spec.ServiceID,
+		Spec:       process.spec,
+		Enabled:    true,
+		URL:        process.deployment().InternalURL,
+		Generation: fmt.Sprintf("%d:%d", process.pid, process.startedAt.UnixNano()),
+	}
+}
+
 // deployment renders the supervised process as a Deployment record.
 func (process *localProcess) deployment() contracts.Deployment {
 	state := process.currentState()

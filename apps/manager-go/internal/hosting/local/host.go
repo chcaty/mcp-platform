@@ -2,7 +2,6 @@ package local
 
 import (
 	"context"
-	"log/slog"
 	"strings"
 	"sync"
 
@@ -11,6 +10,7 @@ import (
 	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 	mcpsource "github.com/mcp-platform/manager/internal/source"
 	configstore "github.com/mcp-platform/manager/internal/storage/config"
+	"golang.org/x/sync/semaphore"
 )
 
 // Supervisor reconciles locally hosted MCP processes for a source host.
@@ -82,31 +82,49 @@ type Host struct {
 	configs map[string]contracts.McpServerConfig
 	// registered tracks successful local registry writes, so failed removals
 	// remain eligible for retry after the desired configs have changed.
-	registered map[string]contracts.McpServerConfig
+	registered map[string]registration
+	// generations identify actual running children, including restarts that keep
+	// the same URL. They share mu with configs so route snapshots stay consistent.
+	generations map[string]string
 
-	// reconcileMu serializes reconciles: a watcher tick and an API call must not
+	// reconcileGate serializes reconciles: a watcher tick and an API call must not
 	// interleave and leave the registry describing a set that no longer runs.
-	reconcileMu sync.Mutex
+	reconcileGate *semaphore.Weighted
+	lifetime      context.Context
+	cancel        context.CancelFunc
+	stopOnce      sync.Once
+	stopDone      chan struct{}
 	// localErrors records failures this host detected before the supervisor was
 	// reached (an unresolvable environment secret, for instance).
 	localErrors map[string]error
 }
 
+type registration struct {
+	config     contracts.McpServerConfig
+	generation string
+}
+
 // New creates a source host.
 func New(options Options) *Host {
+	lifetime, cancel := context.WithCancel(context.Background())
 	return &Host{
-		directory:   strings.TrimSpace(options.Directory),
-		supervisor:  options.Supervisor,
-		registry:    options.Registry,
-		config:      options.Config,
-		overrides:   options.Overrides,
-		publish:     options.Publish,
-		refresh:     options.RefreshCatalog,
-		onSynced:    options.OnSynced,
-		sources:     map[string]mcpsource.LocalService{},
-		configs:     map[string]contracts.McpServerConfig{},
-		registered:  map[string]contracts.McpServerConfig{},
-		localErrors: map[string]error{},
+		directory:     strings.TrimSpace(options.Directory),
+		supervisor:    options.Supervisor,
+		registry:      options.Registry,
+		config:        options.Config,
+		overrides:     options.Overrides,
+		publish:       options.Publish,
+		refresh:       options.RefreshCatalog,
+		onSynced:      options.OnSynced,
+		sources:       map[string]mcpsource.LocalService{},
+		configs:       map[string]contracts.McpServerConfig{},
+		registered:    map[string]registration{},
+		generations:   map[string]string{},
+		reconcileGate: semaphore.NewWeighted(1),
+		lifetime:      lifetime,
+		cancel:        cancel,
+		stopDone:      make(chan struct{}),
+		localErrors:   map[string]error{},
 	}
 }
 
@@ -127,15 +145,6 @@ func (h *Host) SetCatalogRefresh(refresh func() error) {
 
 // Directory returns the configured sources root.
 func (h *Host) Directory() string { return h.directory }
-
-// Stop shuts every supervised service down.
-func (h *Host) Stop(ctx context.Context) {
-	if stopper, ok := h.supervisor.(interface{ StopAll(context.Context) error }); ok {
-		if err := stopper.StopAll(ctx); err != nil {
-			slog.Warn("[source-discovery] stopping local services failed", "error", err)
-		}
-	}
-}
 
 // publisher and catalogRefresh read the installed hooks under the lock.
 func (h *Host) publisher() func(context.Context) error {

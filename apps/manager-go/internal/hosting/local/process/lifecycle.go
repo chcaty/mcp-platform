@@ -42,6 +42,15 @@ func (p *Supervisor) Start(ctx context.Context, spec Spec) (contracts.Deployment
 // startLocked starts (or reuses) one service. The caller must hold the service
 // lock.
 func (p *Supervisor) startLocked(ctx context.Context, spec Spec) (contracts.Deployment, error) {
+	if err := ctx.Err(); err != nil {
+		return contracts.Deployment{}, err
+	}
+	p.mu.Lock()
+	closing := p.closing
+	p.mu.Unlock()
+	if closing {
+		return contracts.Deployment{}, errors.New("local process supervisor is closed")
+	}
 	serviceID := strings.TrimSpace(spec.ServiceID)
 	directory := strings.TrimSpace(spec.Directory)
 	if directory == "" {
@@ -80,11 +89,15 @@ func (p *Supervisor) startLocked(ctx context.Context, spec Spec) (contracts.Depl
 
 	// An identical live child is already doing the work: reuse it.
 	if existing != nil && existing.alive() &&
+		existing.spec.SourceRevision == spec.SourceRevision &&
 		existing.command == command && existing.port == port && existing.directory == absoluteDirectory &&
 		equalStrings(existing.args, args) && equalStrings(existing.environment, environment) &&
 		existing.healthPath == healthPath && existing.mcpPath == spec.MCPPath {
 		slog.Info("[local-process] reusing healthy process", "service", serviceID, "port", port)
 		return existing.deployment(), nil
+	}
+	if err := ctx.Err(); err != nil {
+		return contracts.Deployment{}, err
 	}
 	// Any other live child of this id is replaced.
 	if err := p.stopLocked(ctx, serviceID); err != nil {
@@ -136,21 +149,14 @@ func (p *Supervisor) startLocked(ctx context.Context, spec Spec) (contracts.Depl
 	healthURL := fmt.Sprintf("http://127.0.0.1:%d%s", port, healthPath)
 	if err := p.waitUntilHealthy(ctx, process, healthURL); err != nil {
 		// A failed gate must not leak a process: tear the whole group down and
-		// forget the candidate.
-		if killErr := terminateProcessGroup(process.pid, localStopGrace); killErr != nil {
-			slog.Warn("[local-process] failed to stop process after unsuccessful start", "service", serviceID, "error", killErr)
-		}
-		p.removeProcess(serviceID)
-		return contracts.Deployment{}, err
+		// reap the candidate before returning, even when the caller canceled.
+		return contracts.Deployment{}, errors.Join(err, p.stopLocked(context.Background(), serviceID))
 	}
 	if p.abandonStart(serviceID) {
 		// A shutdown or a newer reconcile overtook this start. Publish nothing:
 		// the child must not outlive the decision that replaced it.
-		if killErr := terminateProcessGroup(process.pid, localStopGrace); killErr != nil {
-			slog.Warn("[local-process] failed to stop a superseded start", "service", serviceID, "error", killErr)
-		}
-		p.removeProcess(serviceID)
-		return contracts.Deployment{}, fmt.Errorf("local process %s start was cancelled by supervisor shutdown", serviceID)
+		err := fmt.Errorf("local process %s start was cancelled by supervisor shutdown", serviceID)
+		return contracts.Deployment{}, errors.Join(err, p.stopLocked(context.Background(), serviceID))
 	}
 	process.setState(contracts.DeploymentHealthy)
 	deployment := process.deployment()

@@ -22,10 +22,19 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 	if h.supervisor == nil {
 		return nil, fmt.Errorf("local source hosting has no supervisor configured")
 	}
-	h.reconcileMu.Lock()
-	defer h.reconcileMu.Unlock()
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(h.lifetime, cancel)
+	defer stop()
+	defer cancel()
+	if err := h.lifetime.Err(); err != nil {
+		return nil, err
+	}
+	if err := h.reconcileGate.Acquire(ctx, 1); err != nil {
+		return nil, err
+	}
+	defer h.reconcileGate.Release(1)
 
-	discovered, err := mcpsource.DiscoverLocal(h.directory)
+	discovered, err := mcpsource.DiscoverLocalContext(ctx, h.directory)
 	if err != nil {
 		return nil, fmt.Errorf("discovering local sources: %w", err)
 	}
@@ -37,23 +46,23 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 	nextErrors := map[string]error{}
 	for _, source := range discovered {
 		spec := localprocess.Spec{
-			ServiceID:  source.ID,
-			Command:    source.Deployment.StartCommand,
-			Directory:  source.Deployment.Directory,
-			Env:        source.Deployment.Env,
-			EnvFile:    source.Deployment.EnvFile,
-			InheritEnv: source.Deployment.InheritEnv,
-			Port:       source.Deployment.RequestedPort,
-			HealthPath: source.HealthPath,
-			MCPPath:    source.MCPPath,
+			ServiceID:      source.ID,
+			Command:        source.Deployment.StartCommand,
+			Directory:      source.Deployment.Directory,
+			Env:            source.Deployment.Env,
+			EnvFile:        source.Deployment.EnvFile,
+			InheritEnv:     source.Deployment.InheritEnv,
+			Port:           source.Deployment.RequestedPort,
+			HealthPath:     source.HealthPath,
+			MCPPath:        source.MCPPath,
+			SourceRevision: source.SourceRevision,
 		}
 		if h.overrides != nil {
 			if overrides := h.overrides.Get(source.ID); overrides != nil && len(*overrides) > 0 {
 				source.EnvOverrides = *overrides
 				// Secret references are resolved here, at the last moment before
-				// the child is spawned, exactly like the Node supervisor. A
-				// failure leaves the manifest environment in place (so a running
-				// service keeps running) and is reported against the service.
+				// the child is spawned. A failed preparation prevents replacement
+				// of the existing child, and is reported against that service.
 				resolved, err := envoverrides.Apply(spec.Env, *overrides)
 				if err != nil {
 					nextErrors[source.ID] = err
@@ -65,7 +74,10 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 			}
 		}
 		sources[source.ID] = source
-		desired = append(desired, localprocess.Source{ServiceID: source.ID, Spec: spec, Enabled: true})
+		desired = append(desired, localprocess.Source{
+			ServiceID: source.ID, Spec: spec, Enabled: true,
+			PreparationError: nextErrors[source.ID],
+		})
 	}
 	// Preparing a source can install dependencies for minutes. Publish discovery
 	// before that work so the catalog can show the service as starting.
@@ -98,8 +110,12 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 		ReconcileWithProgress(context.Context, []localprocess.Source, func(localprocess.Source)) ([]localprocess.Source, error)
 	}); ok {
 		active, err = progressive.ReconcileWithProgress(ctx, desired, func(source localprocess.Source) {
+			if ctx.Err() != nil {
+				return
+			}
 			config := localSourceServerConfig(source, sources[source.ServiceID])
 			h.mu.Lock()
+			h.generations[source.ServiceID] = source.Generation
 			ready := make(map[string]contracts.McpServerConfig, len(h.configs)+1)
 			for id, current := range h.configs {
 				if _, exists := sources[id]; exists {
@@ -120,13 +136,19 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 	if err != nil {
 		return nil, fmt.Errorf("reconciling local sources: %w", err)
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 
 	configs := make(map[string]contracts.McpServerConfig, len(active))
+	generations := make(map[string]string, len(active))
 	for _, source := range active {
 		configs[source.ServiceID] = localSourceServerConfig(source, sources[source.ServiceID])
+		generations[source.ServiceID] = source.Generation
 	}
 
 	h.mu.Lock()
+	h.generations = generations
 	h.configs = configs
 	h.mu.Unlock()
 

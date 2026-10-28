@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/foundation/configvalue"
 	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 	mcpsource "github.com/mcp-platform/manager/internal/source"
 )
@@ -21,6 +22,29 @@ func (h *Host) Configs() map[string]contracts.McpServerConfig {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return cloneConfigMap(h.configs)
+}
+
+// Routes returns each ready service with the identity of its running child.
+// The Gateway must rediscover capabilities after a restart even if the endpoint
+// did not change. Read configuration and generation in one atomic snapshot.
+func (h *Host) Routes() map[string]contracts.RouteServerEntry {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	routes := make(map[string]contracts.RouteServerEntry, len(h.configs))
+	for id, config := range h.configs {
+		if !config.Enabled {
+			continue
+		}
+		routes[id] = contracts.RouteServerEntry{
+			DisplayName:        configvalue.FirstNonEmpty(config.DisplayName, id),
+			URL:                config.URL,
+			Transport:          config.Transport,
+			Expose:             config.Expose,
+			Headers:            maps.Clone(config.Headers),
+			CapabilityRevision: h.generations[id],
+		}
+	}
+	return routes
 }
 
 func cloneSourceMap(sources map[string]mcpsource.LocalService) map[string]mcpsource.LocalService {

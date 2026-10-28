@@ -12,7 +12,6 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-// Stop terminates the whole process group.
 // Reconcile brings the running set of local services in line with the desired
 // set in one operation.
 //
@@ -37,6 +36,9 @@ func (p *Supervisor) ReconcileWithProgress(ctx context.Context, sources []Source
 }
 
 func (p *Supervisor) reconcile(ctx context.Context, sources []Source, onReady func(Source)) ([]Source, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	desired := make(map[string]Source, len(sources))
 	for _, source := range sources {
 		if strings.TrimSpace(source.ServiceID) == "" {
@@ -45,7 +47,10 @@ func (p *Supervisor) reconcile(ctx context.Context, sources []Source, onReady fu
 		desired[source.ServiceID] = source
 	}
 	p.mu.Lock()
-	p.closing = false
+	if p.closing {
+		p.mu.Unlock()
+		return nil, errors.New("local process supervisor is closed")
+	}
 	p.desired = make(map[string]bool, len(desired))
 	for id, source := range desired {
 		if source.Enabled {
@@ -71,10 +76,17 @@ func (p *Supervisor) reconcile(ctx context.Context, sources []Source, onReady fu
 
 	active := make([]Source, 0, len(sources))
 	for _, source := range sources {
+		if err := ctx.Err(); err != nil {
+			return active, err
+		}
 		if !source.Enabled {
 			continue
 		}
-		deployment, err := p.Start(ctx, source.Spec)
+		var deployment contracts.Deployment
+		err := source.PreparationError
+		if err == nil {
+			deployment, err = p.Start(ctx, source.Spec)
+		}
 		if err != nil {
 			p.setReconcileError(source.ServiceID, err)
 			slog.Error("[local-process] reconcile failed; other MCP services are unaffected",
@@ -82,35 +94,22 @@ func (p *Supervisor) reconcile(ctx context.Context, sources []Source, onReady fu
 			// Keep the configuration a running process published: the endpoint
 			// still works, and dropping it would take a healthy service out of
 			// the registry because of an unrelated restart failure.
-			if current := p.process(source.ServiceID); current != nil {
-				source.Spec = current.spec
-				source.Spec.ServiceID = source.ServiceID
-				source.URL = current.deployment().InternalURL
-				active = append(active, source)
+			if current := p.process(source.ServiceID); current != nil && current.alive() {
+				active = append(active, current.source())
 			}
 			continue
 		}
 		p.clearReconcileError(source.ServiceID)
 		source.URL = deployment.InternalURL
-		source.Spec = p.processSpec(source.ServiceID, source.Spec)
+		if current := p.process(source.ServiceID); current != nil {
+			source = current.source()
+		}
 		active = append(active, source)
 		if onReady != nil {
 			onReady(source)
 		}
 	}
-	return active, nil
-}
-
-// processSpec is the spec of a running service, falling back to the caller's own
-// desired spec when the process is unknown (which can only happen if it exited
-// between Start and here).
-func (p *Supervisor) processSpec(serviceID string, desired Spec) Spec {
-	if current := p.process(serviceID); current != nil {
-		spec := current.spec
-		spec.ServiceID = serviceID
-		return spec
-	}
-	return desired
+	return active, ctx.Err()
 }
 
 // ReconcileError returns the error the last reconcile recorded for a service, or

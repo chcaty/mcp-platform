@@ -42,6 +42,9 @@ type Spec struct {
 	ServiceID string
 	Command   []string
 	Directory string
+	// SourceRevision changes when watched source contents change. An empty
+	// revision delegates code reloading to the service's own start command.
+	SourceRevision string `json:"-"`
 	// Env is the manifest environment (`runtime.env` overlaid with
 	// `development.env`), applied after EnvFile.
 	Env map[string]string
@@ -65,6 +68,12 @@ type Source struct {
 	ServiceID string
 	Spec      Spec
 	Enabled   bool
+	// Generation identifies the actual child, so a restart at the same endpoint
+	// still triggers capability discovery. It is stable when a child is reused.
+	Generation string `json:"-"`
+	// PreparationError blocks this desired start while preserving an existing
+	// child. Resolving credentials must never fall back to an incomplete spec.
+	PreparationError error `json:"-"`
 	// URL is the loopback endpoint the service published, set by Reconcile.
 	URL string
 }

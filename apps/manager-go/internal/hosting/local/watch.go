@@ -2,6 +2,8 @@ package local
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -14,9 +16,23 @@ import (
 // listener on a source-tree scan, because on a large tree the Console would see
 // connection refusals for a long time.
 func (h *Host) StartReconcileLoop(ctx context.Context) *mcpsource.Watcher {
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(h.lifetime, cancel)
+	context.AfterFunc(ctx, func() { stop(); cancel() })
+	// Establish the baseline before discovery. A write between an initial scan
+	// and a later baseline could otherwise disappear into the baseline forever.
+	watcher, err := mcpsource.Watch(ctx, mcpsource.WatchOptions{
+		Root: h.directory,
+		// Discover under the host's gate, once, so an API reconcile cannot
+		// overtake a scan and then be overwritten by its stale desired set.
+		OnDirty: h.reconcileWatchedSources,
+	})
+	if err != nil {
+		slog.Error("[source-discovery] source watcher failed to start; changes need a restart", "error", err)
+	}
 	go func() {
 		for {
-			if _, err := h.Reconcile(ctx); err == nil {
+			if err := h.reconcileWatchedSources(ctx); err == nil || ctx.Err() != nil {
 				return
 			} else {
 				slog.Error("[source-discovery] reconciliation failed; retrying", "error", err)
@@ -31,16 +47,21 @@ func (h *Host) StartReconcileLoop(ctx context.Context) *mcpsource.Watcher {
 		}
 	}()
 
-	watcher, err := mcpsource.Watch(ctx, mcpsource.WatchOptions{
-		Root: h.directory,
-		OnChangeErr: func([]mcpsource.LocalService) error {
-			_, err := h.Reconcile(ctx)
-			return err
-		},
-	})
-	if err != nil {
-		slog.Error("[source-discovery] source watcher failed to start; changes need a restart", "error", err)
-		return nil
-	}
 	return watcher
+}
+
+// Startup and change notifications retry failed services as well as publication.
+// Reconcile itself retains its API contract: individual startup errors are
+// visible through ServiceError while successfully started siblings are returned.
+func (h *Host) reconcileWatchedSources(ctx context.Context) error {
+	if _, err := h.Reconcile(ctx); err != nil {
+		return err
+	}
+	var failures []error
+	for id := range h.Sources() {
+		if err := h.ServiceError(id); err != nil {
+			failures = append(failures, fmt.Errorf("local service %s: %w", id, err))
+		}
+	}
+	return errors.Join(failures...)
 }

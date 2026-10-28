@@ -109,18 +109,7 @@ func (p *Plane) publishRoutes(ctx context.Context, wait bool) error {
 	// the Console's own edit look ineffective.
 	servers := map[string]contracts.RouteServerEntry{}
 	if p.options.LocalSources != nil {
-		for id, server := range p.options.LocalSources.Configs() {
-			if !server.Enabled {
-				continue
-			}
-			servers[id] = contracts.RouteServerEntry{
-				DisplayName: configvalue.FirstNonEmpty(server.DisplayName, id),
-				URL:         server.URL,
-				Transport:   server.Transport,
-				Expose:      server.Expose,
-				Headers:     server.Headers,
-			}
-		}
+		servers = p.options.LocalSources.Routes()
 	}
 	for id, entry := range ConfigRoutes(config) {
 		servers[id] = entry

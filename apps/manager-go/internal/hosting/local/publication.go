@@ -43,7 +43,9 @@ func (h *Host) synchronizeRegistry(ctx context.Context, next map[string]contract
 	var syncErrors []error
 	if publish := h.publisher(); publish != nil {
 		if err := publish(ctx); err != nil {
-			syncErrors = append(syncErrors, fmt.Errorf("publishing local routes: %w", err))
+			// Discovery through an unapplied route can return the previous
+			// child's cached capabilities. Keep registration pending for retry.
+			return fmt.Errorf("publishing local routes: %w", err)
 		}
 	}
 	if h.registry == nil {
@@ -83,13 +85,14 @@ func (h *Host) synchronizeRegistry(ctx context.Context, next map[string]contract
 			// endpoint too would race the operator's own definition.
 			continue
 		}
-		if previous, registered := h.registered[id]; registered && reflect.DeepEqual(previous, next[id]) {
+		if previous, registered := h.registered[id]; registered &&
+			previous.generation == h.generations[id] && reflect.DeepEqual(previous.config, next[id]) {
 			continue
 		}
 		if _, err := h.registry.Reload(ctx, id, next[id]); err != nil {
 			syncErrors = append(syncErrors, fmt.Errorf("registering local service %s: %w", id, err))
 		} else {
-			h.registered[id] = next[id]
+			h.registered[id] = registration{config: next[id], generation: h.generations[id]}
 		}
 	}
 	return errors.Join(syncErrors...)
