@@ -23,6 +23,21 @@ generation replaces the pinned one. Clients use `tasks/get` after reconnecting
 to recover changes missed while disconnected. Mixed filters acknowledge only
 task IDs; other notification types need a separate listen stream.
 
+Tasks V1 `tasks/list` reads a downstream Session shared by platform identities.
+Only a previously registered, unexpired task belonging to the same user,
+source, replica and publication scope can be returned. Listing never establishes
+ownership or extends expiry, and an empty filtered page retains its continuation
+cursor. Publication records use a private scope namespace: existing signed tokens
+remain valid, but legacy publication rows without scope proof cannot be reissued
+through listing. This enforces the protocol's
+[task isolation requirement](https://modelcontextprotocol.io/specification/2025-11-25/basic/utilities/tasks#task-isolation-and-access-control).
+
+Successfully created downstream tasks retain an independent five-second ownership
+write budget, so a disconnected caller can recover its task later. A failed write
+is logged without failing the completed downstream operation. Other resource
+ownership lookups and resource-link writes follow the HTTP request cancellation,
+with their existing two- and five-second upper bounds.
+
 Admission task counts refresh independently of route revisions every two seconds
 with 20% jitter. Local task writes request a coalesced refresh with a 100 ms
 minimum debounce. Count failures preserve the previous values. Per-refresh work
@@ -54,6 +69,13 @@ once per minute with positive jitter, and accelerates while a backlog remains.
 Both maintenance workers stop before their stores close. An expiry backlog is
 logged when first detected; failures are logged without extending read validity.
 
+Memory and PostgreSQL resource ownership refreshes both extend existing expiry;
+a shorter refresh cannot shorten it. TTL validation happens before duration
+conversion, and batch deduplication compares effective TTLs after defaults and
+limits are applied. Task results cross the same JSON boundary in both stores:
+invalid JSON values return errors, and accepted writes and reads own detached
+results. Memory result encoding and copying run outside the store lock.
+
 ## Routing and control diagnostics
 
 `GATEWAY_RECONNECT_INTERVAL_MS` drives independent reconciliation (default
@@ -63,6 +85,12 @@ routes reconcile concurrently, each with the connection timeout plus 30 seconds
 for capability discovery. The registry serializes only same-route mutations;
 shutdown still gates all route mutation.
 
+Route fan-out uses [errgroup](https://pkg.go.dev/golang.org/x/sync/errgroup) with
+an explicit concurrency limit. Snapshot application waits on a cancellable
+[semaphore](https://pkg.go.dev/golang.org/x/sync/semaphore); independent reconnect
+skips a busy application instead of competing for its publication order. The
+module's existing `golang.org/x/sync` version remains unchanged.
+
 The authenticated `/internal/control-status` endpoint retains `revision` for
 compatibility and adds `desiredRevision`, `appliedRevision`, `applying`,
 `lastSuccessfulContact`, per-route status/error, task-load age/error, and task
@@ -71,10 +99,12 @@ The metrics endpoint adds `mcp_gateway_task_load_stale` and, after a successful
 refresh, `mcp_gateway_task_load_age_seconds`.
 
 The first readiness success requires a completed snapshot reconciliation. Applied
-means its route changes were attempted and its policy document was installed; it
-does not assert that every downstream is connected or every Gateway replica has
-applied the revision. SSE waits at most 10 seconds for headers and 45 seconds
-between received lines; a stale stream is canceled and uses existing polling
+means every desired route has the requested configuration and the policy document
+was installed. A timeout that retains an old configuration cannot be acknowledged;
+an applied but unavailable route can. This does not assert that every downstream
+is connected or every Gateway replica has applied the revision. SSE waits at most
+10 seconds for headers and 45 seconds between received lines; a stale stream is
+canceled and uses existing polling
 fallback/retry. Time spent applying a snapshot does not consume the idle budget.
 
 ### Coherent request generations
@@ -103,6 +133,14 @@ unchanged sessions survive while any generation still owns them. Cleanup has a
 10-second generation budget (session DELETE at most five seconds), and shutdown
 cancels cleanup at its deadline. Remote session deletion is best-effort when a
 peer is unavailable; local ownership and HTTP exchanges are still retired.
+
+Each registry view closes mutation admission before canceling its route probes.
+The caller's deadline bounds waiting; local ownership release continues once and
+can be joined by another close call. Closing an old view does not cancel a shared
+connection still owned by another generation. A failed Session reinitialization
+can be retried by the next call instead of sending permanently sessionless
+requests. Ordinary 503 responses and broken connections never replay a tool call;
+task lifecycle operations are not replayed into a new Session.
 
 ### Optional authorization age bound
 
@@ -148,6 +186,13 @@ caller cancellation aborts startup. Required task storage still fails startup.
 Signals are registered before initialization, and a failed listener or LKG
 startup releases already opened resources. A Node permits one startup attempt.
 
+The HTTP listener serves liveness while synchronous LKG route preparation is
+still connecting to downstream services. Readiness requires a completed policy;
+maintenance and orphan cleanup begin after LKG preparation. A close request can
+cancel pending startup rather than wait for its remote connection timeout. The
+control client's completion includes synchronous LKG application as well as its
+subscription loop, so dependencies remain owned until both have stopped.
+
 Background workers stop on cancellation while HTTP requests retain their grace
 period. [http.Server.Shutdown](https://pkg.go.dev/net/http#Server.Shutdown) does
 not itself cancel active connections on timeout, so the deadline also closes the
@@ -155,6 +200,12 @@ server and cancels request contexts. Control subscription shutdown respects the
 same deadline. Retired route generations wait for their final request reference;
 shared stores and audit sinks remain owned until this drain completes. A timed-out
 `Close` may be retried with a fresh context; completed cleanup is idempotent.
+
+Final dependency cleanup uses `sync.Once` and a completion channel. The registry
+releases its ownership before the resource store, task store and audit writer
+close, each exactly once. Dependency close methods without context continue in
+the owned cleanup goroutine if the caller stops waiting. A later `Close` joins
+that same cleanup and returns its retained errors.
 
 The audit writer owns a successfully transferred PostgreSQL pool. Closing it
 waits for accepted writes, releases both sinks, and rejects subsequent events.

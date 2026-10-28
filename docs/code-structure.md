@@ -180,6 +180,12 @@ Console 使用 WSL Node 完成 `tsc --noEmit` 和实际侧栏组件的独立渲�
 
 node 和 registry 的文件数量仍较多：路由代际、在途请求与 Session 退役共享生命周期，拆开它们需要明确所有权交接，不能只移动文件。具体的引用计数、宽限退出、超时、重定向和基准约束见 [Gateway 维护说明](../apps/gateway-go/MAINTENANCE.md)。
 
+本轮 Gateway 按 Go 的职责与所有权继续收敛：`node/startup.go` 管启动，`lifecycle.go` 管关闭协调，`cleanup.go` 管共享依赖的一次性收尾；`registry/shutdown.go` 管本视图的准入、取消与回收，Session 恢复留在 `session_recovery.go`。测试按启动、取消、关闭、任务归属和结果隔离等行为组织，不强求每个源码文件对应一个测试文件。
+
+路由并发改用已有 `x/sync/errgroup`，快照排队改用可取消的 `semaphore`；接口继续放在使用方，不增加通用工具包或按单个方法建子目录。保留官方 MCP SDK、`httputil.ReverseProxy`、pgx 批量 SQL 与现有限流语义。Tasks V1 列表只读取已有归属，隔离用户、发布集和副本；任务结果用标准库 JSON 建立读写边界，资源 TTL 在内存与 PostgreSQL 后端保持一致。
+
+本轮在 WSL / Go 1.26.8 对 Gateway 执行 `go build ./...`、`go vet ./...`、`go test ./... -count=1 -timeout=120s` 和 `go test -race ./... -count=1 -timeout=120s`，全部通过；`go mod tidy -diff`、40 个变更 Go 文件格式及本文档相对链接检查通过。未配置 `GATEWAY_TEST_POSTGRES_DSN`，真实 PostgreSQL 集成测试跳过；内存与 SQL 夹具回归不能替代真实数据库验收。
+
 ## 共享模块的审查结论
 
 七个模块保留独立版本和构建边界，不将两个服务合并为一个模块，也不添加全仓库通用 `utils` 包。Manager 的 sqlc 工具模块独立于这七个运行时模块。
