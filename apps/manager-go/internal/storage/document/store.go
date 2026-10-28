@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mcp-platform/manager/internal/foundation/jsonvalue"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
+	"golang.org/x/sync/semaphore"
 )
 
 // Table maps one state-document collection to one PostgreSQL table.
@@ -30,12 +31,12 @@ type Store[T any] struct {
 	// the value, never across file or database I/O: Get() serves most control-plane
 	// reads, and holding it across a transaction blocked all of them.
 	mu sync.RWMutex
-	// writeMu serialises writers (Load and Mutate) so two mutations cannot
-	// interleave their clone → mutate → persist sequence.
-	writeMu sync.Mutex
-	value   T
-	loaded  bool
-	// observers are internal commit hooks, serialized by writeMu.
+	// writeGate serialises writers without keeping canceled requests waiting
+	// behind another operation's clone → mutate → persist sequence.
+	writeGate *semaphore.Weighted
+	value     T
+	loaded    bool
+	// observers are internal commit hooks, serialized by writeGate.
 	observers    map[uint64]func(statestore.Change[T])
 	nextObserver uint64
 	normalize    func(T) T
@@ -54,7 +55,7 @@ func NewFile[T any](path string, createDefault func() T, normalize func(T) T) *S
 	if normalize == nil {
 		normalize = func(v T) T { return v }
 	}
-	return &Store[T]{backend: &fileDocumentBackend[T]{path: path, create: createDefault}, normalize: normalize}
+	return &Store[T]{backend: &fileDocumentBackend[T]{path: path, create: createDefault}, normalize: normalize, writeGate: semaphore.NewWeighted(1)}
 }
 
 // NewPostgres creates a PostgreSQL-backed document store. One row is written
@@ -64,11 +65,15 @@ func NewPostgres[T any](pool *pgxpool.Pool, tables []Table, seedFile string, cre
 	if normalize == nil {
 		normalize = func(v T) T { return v }
 	}
-	return &Store[T]{backend: &pgDocumentBackend[T]{pool: pool, tables: tables, seedFile: seedFile, create: createDefault, normalize: normalize}, normalize: normalize}
+	return &Store[T]{backend: &pgDocumentBackend[T]{pool: pool, tables: tables, seedFile: seedFile, create: createDefault, normalize: normalize}, normalize: normalize, writeGate: semaphore.NewWeighted(1)}
 }
 
 // Load reads the document once.
 func (s *Store[T]) Load(ctx context.Context) (T, error) {
+	var zero T
+	if err := ctx.Err(); err != nil {
+		return zero, err
+	}
 	s.mu.RLock()
 	if s.loaded {
 		value := s.value
@@ -79,8 +84,10 @@ func (s *Store[T]) Load(ctx context.Context) (T, error) {
 
 	// Loading reads a file or queries PostgreSQL: only the writer lock is held, so
 	// a reader never waits behind the I/O.
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	if err := s.writeGate.Acquire(ctx, 1); err != nil {
+		return zero, err
+	}
+	defer s.writeGate.Release(1)
 	s.mu.RLock()
 	if s.loaded {
 		value := s.value
@@ -91,7 +98,9 @@ func (s *Store[T]) Load(ctx context.Context) (T, error) {
 
 	document, err := s.backend.load(ctx)
 	if err != nil {
-		var zero T
+		return zero, err
+	}
+	if err := ctx.Err(); err != nil {
 		return zero, err
 	}
 
@@ -100,6 +109,9 @@ func (s *Store[T]) Load(ctx context.Context) (T, error) {
 	published, err := deepClone(normalized)
 	if err != nil {
 		return document, fmt.Errorf("copy loaded document: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return zero, err
 	}
 	s.mu.Lock()
 	s.value = published
@@ -145,15 +157,17 @@ func (s *Store[T]) Loaded() bool {
 
 // Mutate applies mutator to a deep copy of the document and persists the result.
 //
-// Writers are serialised by writeMu, so two concurrent callers cannot interleave
+// Writers are serialised by writeGate, so two concurrent callers cannot interleave
 // their clone → mutate → persist sequence. The value lock (mu) is held only while
 // reading the current value and while publishing the new one: a database
 // transaction or a file write must not block every reader of the control plane,
 // and Get() is on the hot path of most API handlers.
 func (s *Store[T]) Mutate(ctx context.Context, mutator func(*T) error) (T, error) {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
 	var zero T
+	if err := s.writeGate.Acquire(ctx, 1); err != nil {
+		return zero, err
+	}
+	defer s.writeGate.Release(1)
 	if err := ctx.Err(); err != nil {
 		return zero, err
 	}

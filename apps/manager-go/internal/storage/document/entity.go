@@ -7,13 +7,13 @@ import (
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
-// EnsureLoaded initializes a store when necessary without asking it to clone a
-// snapshot that the caller will discard. Load remains the detached-snapshot API.
 // MutateEntity implements state.EntityWriter. Use state.MutateEntity to prepare
 // detached inputs and outputs before this method persists and publishes them.
 func (s *Store[T]) MutateEntity(ctx context.Context, collection, id string, prepare func(T) (T, statestore.EntityChange, error)) (statestore.EntityChange, error) {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	if err := s.writeGate.Acquire(ctx, 1); err != nil {
+		return statestore.EntityChange{}, err
+	}
+	defer s.writeGate.Release(1)
 	if err := ctx.Err(); err != nil {
 		return statestore.EntityChange{}, err
 	}

@@ -21,15 +21,21 @@ func (m *Manager) ListPage(ctx context.Context, repoID, mcpID string, limit, off
 	if err := history.Validate(limit, offset); err != nil {
 		return nil, err
 	}
-	return statestore.ReadProjection(ctx, m.store, func(document Document) []contracts.Deployment {
-		selected := history.Page(document.Deployments, limit, offset, func(deployment contracts.Deployment) bool {
+	var pageErr error
+	page, err := statestore.ReadProjection(ctx, m.store, func(document Document) []contracts.Deployment {
+		selected, err := history.PageContext(ctx, document.Deployments, limit, offset, func(deployment contracts.Deployment) bool {
 			return (repoID == "" || deployment.RepoID == repoID) && (mcpID == "" || deployment.McpID == mcpID) && (allow == nil || allow(deployment.McpID))
 		}, newerDeployment)
+		pageErr = err
 		for index := range selected {
 			selected[index] = sanitizeDeploymentRevision(selected[index])
 		}
 		return selected
 	})
+	if err != nil {
+		return nil, err
+	}
+	return page, pageErr
 }
 
 // CurrentForService returns at most one complete deployment for configuration
@@ -40,6 +46,9 @@ func (m *Manager) CurrentForService(ctx context.Context, repoID, mcpID string, a
 		var latest, active contracts.Deployment
 		found, foundActive := false, false
 		for _, deployment := range document.Deployments {
+			if ctx.Err() != nil {
+				return nil
+			}
 			if deployment.RepoID != repoID || deployment.McpID != mcpID || (allow != nil && !allow(deployment.McpID)) {
 				continue
 			}

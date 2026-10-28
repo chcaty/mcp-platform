@@ -8,8 +8,8 @@ import (
 
 // ReadProjection copies only a selected result rather than the whole document.
 // project is trusted internal code: it must never mutate or retain references to
-// its argument, call back into the store, or perform I/O. document.Store runs it under
-// a read lock and deep-copies the result before exposing it to the caller.
+// its argument, call back into the store, or perform I/O. document.Store provides
+// a stable immutable snapshot and deep-copies the result before exposing it.
 // Other Store implementations retain the safe Get-based fallback.
 func ReadProjection[T, R any](ctx context.Context, store Store[T], project func(T) R) (R, error) {
 	var zero R
@@ -33,6 +33,6 @@ func ReadProjection[T, R any](ctx context.Context, store Store[T], project func(
 	return jsonvalue.Clone(selected)
 }
 
-// SnapshotReader allows a trusted projection to select data under a read lock.
+// SnapshotReader allows a trusted projection to select data from a stable snapshot.
 // The callback must not mutate or retain its argument, perform I/O or re-enter.
 type SnapshotReader[T any] interface{ ReadSnapshot(func(T)) }

@@ -20,9 +20,16 @@ func (m *Manager) ListPage(ctx context.Context, repoID, mcpID string, limit, off
 	if err := history.Validate(limit, offset); err != nil {
 		return nil, err
 	}
-	return statestore.ReadProjection(ctx, m.store, func(document Document) []contracts.BuildJob {
-		return history.Page(document.Jobs, limit, offset, func(job contracts.BuildJob) bool {
+	var pageErr error
+	page, err := statestore.ReadProjection(ctx, m.store, func(document Document) []contracts.BuildJob {
+		selected, err := history.PageContext(ctx, document.Jobs, limit, offset, func(job contracts.BuildJob) bool {
 			return (repoID == "" || job.RepoID == repoID) && (mcpID == "" || job.McpID == mcpID) && (allow == nil || allow(job.McpID))
 		}, newerJob)
+		pageErr = err
+		return selected
 	})
+	if err != nil {
+		return nil, err
+	}
+	return page, pageErr
 }

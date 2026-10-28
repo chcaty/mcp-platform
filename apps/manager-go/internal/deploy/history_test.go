@@ -2,6 +2,7 @@ package deploy
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/mcp-platform/contracts"
@@ -45,6 +46,35 @@ func TestDeploymentHistoryFiltersAndCopiesNestedState(t *testing.T) {
 	second, err := m.ListPage(ctx, "repo", "", 1, 1, func(id string) bool { return id == "allowed" })
 	if err != nil || len(second) != 1 || second[0].ID != "b" {
 		t.Fatalf("second=%+v %v", second, err)
+	}
+}
+
+func TestDeploymentHistoryStopsAuthorizationAfterCancellation(t *testing.T) {
+	for _, current := range []bool{false, true} {
+		t.Run(map[bool]string{false: "page", true: "current"}[current], func(t *testing.T) {
+			store := docstore.NewFile("", func() Document {
+				return Document{Deployments: map[string]contracts.Deployment{
+					"one":   {ID: "one", RepoID: "repo", McpID: "weather"},
+					"two":   {ID: "two", RepoID: "repo", McpID: "weather"},
+					"three": {ID: "three", RepoID: "repo", McpID: "weather"},
+				}}
+			}, nil)
+			m := &Manager{store: store}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			visited := 0
+			allow := func(string) bool { visited++; cancel(); return true }
+			var page []contracts.Deployment
+			var err error
+			if current {
+				page, err = m.CurrentForService(ctx, "repo", "weather", allow)
+			} else {
+				page, err = m.ListPage(ctx, "repo", "weather", 1, 0, allow)
+			}
+			if !errors.Is(err, context.Canceled) || page != nil || visited != 1 {
+				t.Fatalf("canceled query=%+v err=%v visited=%d", page, err, visited)
+			}
+		})
 	}
 }
 

@@ -2,6 +2,7 @@ package build
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"sort"
@@ -57,6 +58,28 @@ func TestHistoryPageFiltersBeforePaginationAndDeterministicTies(t *testing.T) {
 		if _, err := m.ListPage(context.Background(), "", "", params[0], params[1], nil); err == nil {
 			t.Fatalf("accepted %v", params)
 		}
+	}
+}
+
+func TestHistoryPageStopsAuthorizationAfterCancellation(t *testing.T) {
+	store := docstore.NewFile("", func() Document {
+		return Document{Jobs: map[string]contracts.BuildJob{
+			"one":   {ID: "one", McpID: "allowed"},
+			"two":   {ID: "two", McpID: "allowed"},
+			"three": {ID: "three", McpID: "allowed"},
+		}}
+	}, nil)
+	m := New(Options{Store: store})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	visited := 0
+	page, err := m.ListPage(ctx, "", "", 1, 0, func(string) bool {
+		visited++
+		cancel()
+		return true
+	})
+	if !errors.Is(err, context.Canceled) || page != nil || visited != 1 {
+		t.Fatalf("canceled page=%+v err=%v visited=%d", page, err, visited)
 	}
 }
 func BenchmarkHistoryRead(b *testing.B) {
