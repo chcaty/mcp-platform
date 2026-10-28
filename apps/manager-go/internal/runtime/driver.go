@@ -11,16 +11,16 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-// RuntimeStatus is the observed state of one instance. "missing" means the
+// Status is the observed state of one instance. "missing" means the
 // instance is not present at all (removed out of band).
-type RuntimeStatus string
+type Status string
 
 const (
-	StatusStarting  RuntimeStatus = "starting"
-	StatusHealthy   RuntimeStatus = "healthy"
-	StatusUnhealthy RuntimeStatus = "unhealthy"
-	StatusError     RuntimeStatus = "error"
-	StatusMissing   RuntimeStatus = "missing"
+	StatusStarting  Status = "starting"
+	StatusHealthy   Status = "healthy"
+	StatusUnhealthy Status = "unhealthy"
+	StatusError     Status = "error"
+	StatusMissing   Status = "missing"
 )
 
 // DeployInput describes one deploy request. Mirrors RuntimeDeployInput.
@@ -45,19 +45,19 @@ type DeployResult struct {
 	Digest string
 }
 
-// RuntimeObservation is a coherent read of an instance. A non-nil error means
+// Observation is a coherent read of an instance. A non-nil error means
 // unknown, never missing. Empty Pods on a successful read means no replicas.
-type RuntimeObservation struct {
-	Status      RuntimeStatus
+type Observation struct {
+	Status      Status
 	ContainerID string
 	InternalURL string
 	Pods        []contracts.DeploymentPod
 }
 
-// RuntimeObserver is an optional extension for drivers that can restore runtime
+// Observer is an optional extension for drivers that can restore runtime
 // identity as well as status. Driver remains compatible with existing providers.
-type RuntimeObserver interface {
-	Observe(context.Context, string, contracts.McpRuntimeSpec) (RuntimeObservation, error)
+type Observer interface {
+	Observe(context.Context, string, contracts.McpRuntimeSpec) (Observation, error)
 }
 
 // LogsOptions selects which logs to read.
@@ -94,7 +94,7 @@ type Driver interface {
 	Kind() string
 	Deploy(ctx context.Context, input DeployInput) (DeployResult, error)
 	Remove(ctx context.Context, id string, options RemoveOptions) error
-	Status(ctx context.Context, id string) (RuntimeStatus, error)
+	Status(ctx context.Context, id string) (Status, error)
 	Logs(ctx context.Context, id string, options LogsOptions) (LogsResult, error)
 	// ListPods enumerates the directly addressable replicas of an instance so
 	// the Manager can publish a name → URL mapping. A driver that cannot

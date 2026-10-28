@@ -13,8 +13,8 @@ import (
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/pipeline"
-	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
@@ -177,9 +177,9 @@ func TestCrossServiceRevisionIsPrivateAcrossHTTPViews(t *testing.T) {
 	record.PreviousImage = "private-project-a:old"
 	record.PreviousRevision = &contracts.DeploymentRevision{RepoID: "private-project-a", McpID: "other-service", Image: record.PreviousImage, EnvOverrides: contracts.DeploymentEnvOverrides{"TOKEN": {Kind: "secret", SecretRef: "env:OTHER_PROJECT"}}}
 	path := filepath.Join(t.TempDir(), "deployments.json")
-	testfixture.WriteDocument(t, path, runtime.DeploymentsDocument{Version: 1, Deployments: map[string]contracts.Deployment{record.ID: record}})
+	testfixture.WriteDocument(t, path, deploy.Document{Version: 1, Deployments: map[string]contracts.Deployment{record.ID: record}})
 	f.configure(func(options *control.Options) {
-		options.Deployments = runtime.NewDeploymentManager(runtime.DeploymentManagerOptions{Store: database.NewFileDocStore(path, runtime.CreateDefaultDeployments, runtime.NormalizeDeploymentsDocument), Driver: fakeDriver{}, Catalog: testfixture.Catalog{}, LogDirectory: t.TempDir()})
+		options.Deployments = deploy.New(deploy.Options{Store: database.NewFileDocStore(path, deploy.DefaultDocument, deploy.NormalizeDocument), Driver: fakeDriver{}, Catalog: testfixture.Catalog{}, LogDirectory: t.TempDir()})
 	})
 	for _, path := range []string{"/api/deployments/dep-1", "/api/deployments", "/api/deployments?repoId=repo-1&limit=1", "/api/deployments?repoId=repo-1&mcpId=svc-1&current=true"} {
 		w := scopedSecretRequest(f.api, accounts.RoleProject, "GET", path, "")
@@ -200,9 +200,9 @@ func TestProjectRollbackCannotReviveRemovedSecretBinding(t *testing.T) {
 	record := testfixture.Deployment()
 	record.PreviousRevision = &contracts.DeploymentRevision{RepoID: record.RepoID, McpID: record.McpID, Image: record.PreviousImage, EnvOverrides: contracts.DeploymentEnvOverrides{"TOKEN": {Kind: "secret", SecretRef: "env:REVOKED"}}}
 	path := filepath.Join(t.TempDir(), "deployments.json")
-	testfixture.WriteDocument(t, path, runtime.DeploymentsDocument{Version: 1, Deployments: map[string]contracts.Deployment{record.ID: record}})
+	testfixture.WriteDocument(t, path, deploy.Document{Version: 1, Deployments: map[string]contracts.Deployment{record.ID: record}})
 	f.configure(func(options *control.Options) {
-		options.Deployments = runtime.NewDeploymentManager(runtime.DeploymentManagerOptions{Store: database.NewFileDocStore(path, runtime.CreateDefaultDeployments, runtime.NormalizeDeploymentsDocument), Driver: fakeDriver{}, Catalog: testfixture.Catalog{}, LogDirectory: t.TempDir()})
+		options.Deployments = deploy.New(deploy.Options{Store: database.NewFileDocStore(path, deploy.DefaultDocument, deploy.NormalizeDocument), Driver: fakeDriver{}, Catalog: testfixture.Catalog{}, LogDirectory: t.TempDir()})
 	})
 	w := scopedSecretRequest(f.api, accounts.RoleProject, "POST", "/api/deployments/dep-1/rollback", "")
 	if w.Code != 403 {

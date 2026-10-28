@@ -10,22 +10,22 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/gatewayregistry"
 	"github.com/mcp-platform/manager/internal/gatewaystate"
-	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
 // seededDeployments builds a deployment manager holding the given records, which
 // is what startup recovery leaves behind before the route registry is loaded.
-func seededDeployments(t *testing.T, ctx context.Context, records map[string]contracts.Deployment) *runtime.DeploymentManager {
+func seededDeployments(t *testing.T, ctx context.Context, records map[string]contracts.Deployment) *deploy.Manager {
 	t.Helper()
 	store := database.NewFileDocStore(
 		filepath.Join(t.TempDir(), "deployments.json"),
-		runtime.CreateDefaultDeployments,
-		runtime.NormalizeDeploymentsDocument,
+		deploy.DefaultDocument,
+		deploy.NormalizeDocument,
 	)
-	manager := runtime.NewDeploymentManager(runtime.DeploymentManagerOptions{
+	manager := deploy.New(deploy.Options{
 		Store:        store,
 		Driver:       &publishingDriver{},
 		Catalog:      publishingCatalog{},
@@ -34,7 +34,7 @@ func seededDeployments(t *testing.T, ctx context.Context, records map[string]con
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if _, err := store.Mutate(ctx, func(document *runtime.DeploymentsDocument) error {
+	if _, err := store.Mutate(ctx, func(document *deploy.Document) error {
 		for id, record := range records {
 			document.Deployments[id] = record
 		}

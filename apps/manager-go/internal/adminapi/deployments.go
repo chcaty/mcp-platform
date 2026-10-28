@@ -5,9 +5,9 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/envoverrides"
 	mcpmanifest "github.com/mcp-platform/manager/internal/manifest"
-	"github.com/mcp-platform/manager/internal/runtime"
 )
 
 // --- Deployments ----------------------------------------------------------
@@ -95,7 +95,7 @@ func (api *API) apiDeployments(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	deployment, err := manager.Deploy(ctx, runtime.DeployOptions{
+	deployment, err := manager.Deploy(ctx, deploy.Request{
 		RepoID:       repoID,
 		McpID:        mcpID,
 		Tag:          tag,

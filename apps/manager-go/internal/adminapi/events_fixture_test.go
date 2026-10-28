@@ -16,8 +16,8 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/pipeline"
-	"github.com/mcp-platform/manager/internal/runtime"
 )
 
 type eventFixture struct {
@@ -27,7 +27,7 @@ type eventFixture struct {
 	project                    *accounts.Account
 	adminCookie, projectCookie *http.Cookie
 	builds                     *database.DocStore[build.BuildsDocument]
-	deployments                *database.DocStore[runtime.DeploymentsDocument]
+	deployments                *database.DocStore[deploy.Document]
 	pipelines                  *database.DocStore[pipeline.PipelinesDocument]
 	catalog                    *database.DocStore[catalog.CatalogDocument]
 }
@@ -39,8 +39,8 @@ func newEventFixture(t *testing.T) *eventFixture {
 	x.builds = database.NewFileDocStore("", func() build.BuildsDocument {
 		return build.BuildsDocument{Jobs: map[string]contracts.BuildJob{"b": {ID: "b", RepoID: "repo", McpID: "visible", Phase: contracts.BuildDone}}}
 	}, nil)
-	x.deployments = database.NewFileDocStore("", func() runtime.DeploymentsDocument {
-		return runtime.DeploymentsDocument{Deployments: map[string]contracts.Deployment{"d": {ID: "d", RepoID: "repo", McpID: "visible", State: contracts.DeploymentHealthy}}}
+	x.deployments = database.NewFileDocStore("", func() deploy.Document {
+		return deploy.Document{Deployments: map[string]contracts.Deployment{"d": {ID: "d", RepoID: "repo", McpID: "visible", State: contracts.DeploymentHealthy}}}
 	}, nil)
 	x.pipelines = database.NewFileDocStore("", func() pipeline.PipelinesDocument {
 		return pipeline.PipelinesDocument{Pipelines: map[string]contracts.Pipeline{"p": {ID: "p", RepoID: "repo", McpID: "visible", Phase: contracts.PipelineDone}}}
@@ -57,7 +57,7 @@ func newEventFixture(t *testing.T) *eventFixture {
 		options.Builds = build.NewManager(build.ManagerOptions{Store: x.builds})
 	})
 	f.configure(func(options *control.Options) {
-		options.Deployments = runtime.NewDeploymentManager(runtime.DeploymentManagerOptions{Store: x.deployments})
+		options.Deployments = deploy.New(deploy.Options{Store: x.deployments})
 	})
 	f.configure(func(options *control.Options) {
 		options.Pipelines = pipeline.NewManager(pipeline.Options{Store: x.pipelines})

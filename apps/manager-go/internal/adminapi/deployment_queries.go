@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/deploy"
 )
 
 // apiContainerLogView is the `{lines, missing}` container-log body.
@@ -15,7 +15,7 @@ type apiContainerLogView struct {
 
 // authorizedDeployment keeps missing records, storage failures, and MCP access
 // checks consistent across details, logs, removal, rollback, and retry.
-func (api *API) authorizedDeployment(w http.ResponseWriter, r *http.Request, manager *runtime.DeploymentManager, id string) (*contracts.Deployment, bool) {
+func (api *API) authorizedDeployment(w http.ResponseWriter, r *http.Request, manager *deploy.Manager, id string) (*contracts.Deployment, bool) {
 	deployment, err := manager.Get(r.Context(), id)
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())
@@ -31,7 +31,7 @@ func (api *API) authorizedDeployment(w http.ResponseWriter, r *http.Request, man
 	return deployment, true
 }
 
-func (api *API) apiListDeployments(w http.ResponseWriter, r *http.Request, manager *runtime.DeploymentManager) {
+func (api *API) apiListDeployments(w http.ResponseWriter, r *http.Request, manager *deploy.Manager) {
 	ctx := r.Context()
 	query, err := parseHistoryQuery(r.URL.Query())
 	if err != nil {

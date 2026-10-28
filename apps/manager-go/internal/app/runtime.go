@@ -12,19 +12,21 @@ import (
 	"github.com/mcp-platform/manager/internal/gatewayregistry"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/runtime"
+	dockerruntime "github.com/mcp-platform/manager/internal/runtime/docker"
+	kuberuntime "github.com/mcp-platform/manager/internal/runtime/kubernetes"
 )
 
 // newRuntimeDriver builds the runtime provider the configuration selected:
 // Kubernetes when RUNTIME_PROVIDER is kubernetes, Docker otherwise.
 func newRuntimeDriver(config *bootstrap.Config) (runtime.Driver, error) {
 	if config.RuntimeProvider == "kubernetes" {
-		return runtime.NewKubernetesDriver(runtime.KubernetesDriverOptions{
+		return kuberuntime.New(kuberuntime.Options{
 			Namespace:       config.KubeNamespace,
 			ImagePullSecret: config.KubeImagePullSecret,
 			StorageClass:    config.KubeStorageClass,
 		})
 	}
-	return runtime.NewDockerDriver(runtime.DockerDriverOptions{
+	return dockerruntime.New(dockerruntime.Options{
 		Network: config.McpInternalNetwork,
 	})
 }

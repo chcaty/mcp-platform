@@ -8,7 +8,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/catalog"
-	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/deploy"
 )
 
 func TestRepositoryEventsScopeAndResourceInvalidation(t *testing.T) {
@@ -34,7 +34,7 @@ func TestRepositoryEventsScopeAndResourceInvalidation(t *testing.T) {
 	if changed.Revision == first.Revision || !reflect.DeepEqual(changed.Resources, []string{"builds", "runtime"}) {
 		t.Fatalf("%+v", changed)
 	}
-	if _, err := f.deployments.Mutate(t.Context(), func(d *runtime.DeploymentsDocument) error {
+	if _, err := f.deployments.Mutate(t.Context(), func(d *deploy.Document) error {
 		instance := d.Deployments["d"]
 		instance.State = contracts.DeploymentUnhealthy
 		d.Deployments["d"] = instance

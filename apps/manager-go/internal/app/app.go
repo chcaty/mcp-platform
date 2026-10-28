@@ -18,6 +18,7 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/gatewayregistry"
 	"github.com/mcp-platform/manager/internal/localmcp"
@@ -26,7 +27,7 @@ import (
 	"github.com/mcp-platform/manager/internal/ownership"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
-	"github.com/mcp-platform/manager/internal/runtime"
+	kuberuntime "github.com/mcp-platform/manager/internal/runtime/kubernetes"
 	"github.com/mcp-platform/manager/internal/runtimecontrol"
 	"github.com/mcp-platform/manager/internal/server"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
@@ -46,7 +47,7 @@ const shutdownTimeout = 30 * time.Second
 // the deployment manager are structural ports (declared in their consumer's
 // package), so a signature drift would otherwise only show up at run time.
 var (
-	_ runtime.CatalogLookup        = (*catalog.Service)(nil)
+	_ deploy.CatalogLookup         = (*catalog.Service)(nil)
 	_ build.CatalogLookup          = (*catalog.Service)(nil)
 	_ pipeline.PipelineBuilds      = (*build.Manager)(nil)
 	_ gatewaycontrol.SnapshotStore = (*bootstrap.FileSnapshotStore)(nil)
@@ -183,7 +184,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		// route publisher that tells the Gateway what target to size its
 		// admission ceiling against. Neither reads the environment itself, so
 		// the two cannot disagree.
-		AutoscalingDefaults: runtime.PlatformAutoscalingDefaults(),
+		AutoscalingDefaults: kuberuntime.PlatformAutoscalingDefaults(),
 	}
 
 	// The Runtime Agent's control endpoint always exists, so a Runtime Agent
@@ -240,10 +241,10 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		if err != nil {
 			return err
 		}
-		deployments := runtime.NewDeploymentManager(runtime.DeploymentManagerOptions{
+		deployments := deploy.New(deploy.Options{
 			Store: bootstrap.Store(backend, "deployments.json",
 				[]database.PgStateTable{{Table: "mcp_platform.deployments", MapKey: "Deployments"}},
-				runtime.CreateDefaultDeployments, runtime.NormalizeDeploymentsDocument),
+				deploy.DefaultDocument, deploy.NormalizeDocument),
 			Driver:          driver,
 			Catalog:         catalogService,
 			Network:         config.McpInternalNetwork,

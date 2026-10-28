@@ -15,7 +15,7 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
-	"github.com/mcp-platform/manager/internal/runtime"
+	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
@@ -45,8 +45,8 @@ func repositoryRuntimeFixture(t *testing.T) *apiFixture {
 		options.Builds = build.NewManager(build.ManagerOptions{Store: database.NewFileDocStore("", func() build.BuildsDocument { return build.BuildsDocument{Jobs: jobs} }, nil)})
 	})
 	f.configure(func(options *control.Options) {
-		options.Deployments = runtime.NewDeploymentManager(runtime.DeploymentManagerOptions{Store: database.NewFileDocStore("", func() runtime.DeploymentsDocument {
-			return runtime.DeploymentsDocument{Deployments: map[string]contracts.Deployment{
+		options.Deployments = deploy.New(deploy.Options{Store: database.NewFileDocStore("", func() deploy.Document {
+			return deploy.Document{Deployments: map[string]contracts.Deployment{
 				"quiet":  {ID: "quiet", RepoID: "repo-1", McpID: "svc-1", State: contracts.DeploymentHealthy, Image: "registry.test/svc-1:old", Digest: digest, ManifestCommit: "old-head"},
 				"hidden": {ID: "hidden", RepoID: "repo-1", McpID: "svc-2", State: contracts.DeploymentStarting},
 			}}
@@ -79,8 +79,8 @@ func TestRepositoryRuntimeUsesCompleteHistoryAndImmutableSource(t *testing.T) {
 	}
 	instance.Digest = ""
 	f.configure(func(options *control.Options) {
-		options.Deployments = runtime.NewDeploymentManager(runtime.DeploymentManagerOptions{Store: database.NewFileDocStore("", func() runtime.DeploymentsDocument {
-			return runtime.DeploymentsDocument{Deployments: map[string]contracts.Deployment{"quiet": *instance}}
+		options.Deployments = deploy.New(deploy.Options{Store: database.NewFileDocStore("", func() deploy.Document {
+			return deploy.Document{Deployments: map[string]contracts.Deployment{"quiet": *instance}}
 		}, nil)})
 	})
 	w = do(t, f.api, http.MethodGet, "/api/repositories/repo-1/runtime", "")

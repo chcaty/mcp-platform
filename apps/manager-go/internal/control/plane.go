@@ -7,6 +7,7 @@ import (
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/gatewayregistry"
 	"github.com/mcp-platform/manager/internal/localmcp"
@@ -14,7 +15,6 @@ import (
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
-	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
 	"github.com/mcp-platform/manager/internal/toolpublication"
@@ -26,7 +26,7 @@ import (
 type Options struct {
 	Config      *database.ConfigStore
 	Registry    *gatewayregistry.Registry
-	Deployments *runtime.DeploymentManager
+	Deployments *deploy.Manager
 	Builds      *build.Manager
 	Pipelines   *pipeline.Manager
 	Catalog     *catalog.Service
@@ -79,7 +79,7 @@ func (p *Plane) Registry() *gatewayregistry.Registry { return p.options.Registry
 
 // Deployments returns the deployment manager, or nil when the hosting mode has
 // no managed runtime.
-func (p *Plane) Deployments() *runtime.DeploymentManager { return p.options.Deployments }
+func (p *Plane) Deployments() *deploy.Manager { return p.options.Deployments }
 
 // Builds returns the build manager, or nil when image builds are disabled.
 func (p *Plane) Builds() *build.Manager { return p.options.Builds }

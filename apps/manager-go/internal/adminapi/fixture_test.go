@@ -16,6 +16,7 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/gatewayregistry"
 	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/localmcp"
@@ -23,7 +24,6 @@ import (
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
-	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
 	"github.com/mcp-platform/manager/internal/testfixture"
@@ -92,7 +92,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	t.Setenv("MCP_GIT_SSH_SECRET", "")
 	t.Setenv("MAX_JSON_BODY_BYTES", "")
 
-	testfixture.WriteDocument(t, filepath.Join(dir, "deployments.json"), runtime.DeploymentsDocument{
+	testfixture.WriteDocument(t, filepath.Join(dir, "deployments.json"), deploy.Document{
 		Version: 1, Deployments: map[string]contracts.Deployment{"dep-1": testfixture.Deployment()},
 	})
 	testfixture.WriteDocument(t, filepath.Join(dir, "builds.json"), build.BuildsDocument{
@@ -150,10 +150,10 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		LogDirectory: filepath.Join(dir, "build-logs"),
 		Executor:     testfixture.BuildExecutor{},
 	})
-	deployments := runtime.NewDeploymentManager(runtime.DeploymentManagerOptions{
+	deployments := deploy.New(deploy.Options{
 		Store: database.NewFileDocStore(
 			filepath.Join(dir, "deployments.json"),
-			runtime.CreateDefaultDeployments, runtime.NormalizeDeploymentsDocument),
+			deploy.DefaultDocument, deploy.NormalizeDocument),
 		Driver:       fakeDriver{},
 		Catalog:      testfixture.Catalog{},
 		LogDirectory: filepath.Join(dir, "deploy-logs"),

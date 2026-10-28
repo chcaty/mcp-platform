@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
@@ -19,7 +20,7 @@ func (fakeDriver) Deploy(context.Context, runtime.DeployInput) (runtime.DeployRe
 
 func (fakeDriver) Remove(context.Context, string, runtime.RemoveOptions) error { return nil }
 
-func (fakeDriver) Status(context.Context, string) (runtime.RuntimeStatus, error) {
+func (fakeDriver) Status(context.Context, string) (runtime.Status, error) {
 	return runtime.StatusHealthy, nil
 }
 
@@ -33,10 +34,10 @@ func (fakeDriver) ListPods(context.Context, string, contracts.McpRuntimeSpec) ([
 
 // pipelineDeployments adapts *runtime.DeploymentManager to the Manager's
 // PipelineDeployments port, exactly like the composition root does.
-type pipelineDeployments struct{ manager *runtime.DeploymentManager }
+type pipelineDeployments struct{ manager *deploy.Manager }
 
 func (a pipelineDeployments) Deploy(ctx context.Context, options pipeline.PipelineDeployOptions) (*contracts.Deployment, error) {
-	return a.manager.Deploy(ctx, runtime.DeployOptions{
+	return a.manager.Deploy(ctx, deploy.Request{
 		RepoID:       options.RepoID,
 		McpID:        options.McpID,
 		Tag:          options.Tag,

@@ -17,6 +17,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -257,22 +258,27 @@ func TestHelmRoleGrantsDeleteCollectionForEveryCallSite(t *testing.T) {
 	}
 }
 
-// deleteCollectionCallSites parses the non-test Go sources in dir and returns
+// deleteCollectionCallSites parses the non-test Go sources below dir and returns
 // the accessor name of every `<Accessor>(namespace).DeleteCollection(...)` call.
 func deleteCollectionCallSites(t *testing.T, dir string) map[string]bool {
 	t.Helper()
-	entries, err := os.ReadDir(dir)
+	var entries []string
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".go") && !strings.HasSuffix(entry.Name(), "_test.go") {
+			entries = append(entries, path)
+		}
+		return nil
+	})
 	if err != nil {
 		t.Fatalf("reading %s: %v", dir, err)
 	}
 	fileSet := token.NewFileSet()
 	sites := map[string]bool{}
-	for _, entry := range entries {
-		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(fileSet, filepath.Join(dir, name), nil, 0)
+	for _, name := range entries {
+		file, err := parser.ParseFile(fileSet, name, nil, 0)
 		if err != nil {
 			t.Fatalf("parsing %s: %v", name, err)
 		}

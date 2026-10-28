@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/gatewaystate"
-	"github.com/mcp-platform/manager/internal/runtime"
 )
 
 // DeploymentServerConfig is one gateway registration a deployment expands into.
@@ -44,7 +44,7 @@ func DeploymentServerConfigs(deployment *contracts.Deployment) []DeploymentServe
 				Config: contracts.McpServerConfig{
 					DisplayName: displayName,
 					Transport:   "http",
-					URL:         runtime.JoinMCPURL(deployment.InternalURL, endpoint.Path),
+					URL:         deploy.JoinMCPURL(deployment.InternalURL, endpoint.Path),
 					Enabled:     true,
 					Expose:      true,
 				},

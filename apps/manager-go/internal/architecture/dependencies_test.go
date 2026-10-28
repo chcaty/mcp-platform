@@ -16,8 +16,12 @@ func TestManagerPackageBoundaries(t *testing.T) {
 	root := repoRoot(t)
 	const manager = "github.com/mcp-platform/manager/internal/"
 	boundaries := map[string][]string{
-		"control":  {"net/http", manager + "adminapi", manager + "server", manager + "app"},
-		"adminapi": {manager + "server", manager + "app"},
+		"control":            {"net/http", manager + "adminapi", manager + "server", manager + "app"},
+		"adminapi":           {manager + "server", manager + "app"},
+		"deploy":             {manager + "runtime/docker", manager + "runtime/kubernetes", "github.com/moby", "k8s.io"},
+		"runtime":            {manager + "deploy", manager + "runtime/docker", manager + "runtime/kubernetes", manager + "database", "github.com/moby", "k8s.io"},
+		"runtime/docker":     {manager + "deploy", manager + "runtime/kubernetes", "k8s.io"},
+		"runtime/kubernetes": {manager + "deploy", manager + "runtime/docker", "github.com/moby"},
 	}
 	for directory, forbidden := range boundaries {
 		files, err := filepath.Glob(filepath.Join(root, "apps/manager-go/internal", directory, "*.go"))

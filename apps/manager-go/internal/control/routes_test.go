@@ -13,6 +13,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/gatewayregistry"
 	"github.com/mcp-platform/manager/internal/localsources"
@@ -47,7 +48,7 @@ func (d *publishingDriver) Deploy(context.Context, runtime.DeployInput) (runtime
 	return runtime.DeployResult{}, nil
 }
 func (d *publishingDriver) Remove(context.Context, string, runtime.RemoveOptions) error { return nil }
-func (d *publishingDriver) Status(context.Context, string) (runtime.RuntimeStatus, error) {
+func (d *publishingDriver) Status(context.Context, string) (runtime.Status, error) {
 	return runtime.StatusHealthy, nil
 }
 func (d *publishingDriver) Logs(context.Context, string, runtime.LogsOptions) (runtime.LogsResult, error) {
@@ -84,8 +85,8 @@ func TestPublishRoutesRefreshesReplicasBeforeReading(t *testing.T) {
 		{PodID: "pod-a", URL: "http://10.0.0.2:8000", Status: contracts.PodStatusReady},
 	}}
 	store := database.NewFileDocStore(filepath.Join(t.TempDir(), "deployments.json"),
-		runtime.CreateDefaultDeployments, runtime.NormalizeDeploymentsDocument)
-	deployments := runtime.NewDeploymentManager(runtime.DeploymentManagerOptions{
+		deploy.DefaultDocument, deploy.NormalizeDocument)
+	deployments := deploy.New(deploy.Options{
 		Store:        store,
 		Driver:       driver,
 		Catalog:      publishingCatalog{},
@@ -96,7 +97,7 @@ func TestPublishRoutesRefreshesReplicasBeforeReading(t *testing.T) {
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if _, err := store.Mutate(ctx, func(document *runtime.DeploymentsDocument) error {
+	if _, err := store.Mutate(ctx, func(document *deploy.Document) error {
 		document.Deployments["weather"] = contracts.Deployment{
 			ID: "weather", RepoID: "repo", McpID: "weather", State: contracts.DeploymentHealthy,
 			Image: "registry.local/weather:v1", InternalURL: "http://10.0.0.2:8000/mcp",

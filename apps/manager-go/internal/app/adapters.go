@@ -10,8 +10,8 @@ import (
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/buildkitexec"
 	"github.com/mcp-platform/manager/internal/catalog"
+	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/pipeline"
-	"github.com/mcp-platform/manager/internal/runtime"
 )
 
 // --- Build executor adapters ---------------------------------------------
@@ -148,12 +148,12 @@ func (a runtimeControlBuildExecutor) Build(ctx context.Context, request map[stri
 // own deploy-options type. The pipeline declares its port with a reduced option
 // struct so it does not import internal/runtime.
 type pipelineDeploymentsAdapter struct {
-	manager *runtime.DeploymentManager
+	manager *deploy.Manager
 }
 
 // Deploy builds and starts (or resumes) one MCP instance.
 func (a pipelineDeploymentsAdapter) Deploy(ctx context.Context, options pipeline.PipelineDeployOptions) (*contracts.Deployment, error) {
-	return a.manager.Deploy(ctx, runtime.DeployOptions{
+	return a.manager.Deploy(ctx, deploy.Request{
 		RepoID:       options.RepoID,
 		McpID:        options.McpID,
 		Tag:          options.Tag,
