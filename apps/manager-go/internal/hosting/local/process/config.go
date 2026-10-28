@@ -50,6 +50,15 @@ func (s *ConfigStore) Load(ctx context.Context) error {
 	return statestore.EnsureLoaded(ctx, s.store)
 }
 
+// Subscribe observes committed configuration updates. Observers must only
+// enqueue work: document storage invokes them on its serialized commit path.
+func (s *ConfigStore) Subscribe(observer func()) (func(), bool) {
+	if observer == nil {
+		return func() {}, false
+	}
+	return statestore.ObserveChanges(s.store, func(statestore.Change[ConfigDocument]) { observer() })
+}
+
 // Get returns the env overrides of one service, or nil when none are stored.
 func (s *ConfigStore) Get(serviceID string) *contracts.DeploymentEnvOverrides {
 	document := s.store.Get()

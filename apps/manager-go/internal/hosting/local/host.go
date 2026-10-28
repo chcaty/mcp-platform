@@ -94,6 +94,8 @@ type Host struct {
 	cancel        context.CancelFunc
 	stopOnce      sync.Once
 	stopDone      chan struct{}
+	// loopDone is installed under mu before the background reconciler starts.
+	loopDone <-chan struct{}
 	// localErrors records failures this host detected before the supervisor was
 	// reached (an unresolvable environment secret, for instance).
 	localErrors map[string]error

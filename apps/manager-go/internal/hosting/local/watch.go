@@ -8,44 +8,68 @@ import (
 	"time"
 
 	mcpsource "github.com/mcp-platform/manager/internal/source"
+	"k8s.io/client-go/util/workqueue"
 )
 
-// StartReconcileLoop reconciles on startup and source changes, retrying failures.
-//
-// It returns immediately: the Node Manager deliberately does not block its HTTP
-// listener on a source-tree scan, because on a large tree the Console would see
-// connection refusals for a long time.
+// StartReconcileLoop coalesces startup, source and configuration changes into a
+// single retrying worker. Repeated calls do not create additional workers.
 func (h *Host) StartReconcileLoop(ctx context.Context) *mcpsource.Watcher {
+	h.mu.Lock()
+	if h.loopDone != nil || h.lifetime.Err() != nil {
+		h.mu.Unlock()
+		return nil
+	}
+	done := make(chan struct{})
+	h.loopDone = done
+	h.mu.Unlock()
 	ctx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(h.lifetime, cancel)
-	context.AfterFunc(ctx, func() { stop(); cancel() })
+	queue := workqueue.NewTypedRateLimitingQueue(
+		workqueue.NewTypedItemExponentialFailureRateLimiter[string](time.Second, 30*time.Second))
+	stopQueue := context.AfterFunc(ctx, queue.ShutDown)
+	const sourceKey = "local-sources"
+	unsubscribe := func() {}
+	if h.overrides != nil {
+		unsubscribe, _ = h.overrides.Subscribe(func() { queue.Add(sourceKey) })
+	}
 	// Establish the baseline before discovery. A write between an initial scan
 	// and a later baseline could otherwise disappear into the baseline forever.
 	watcher, err := mcpsource.Watch(ctx, mcpsource.WatchOptions{
 		Root: h.directory,
 		// Discover under the host's gate, once, so an API reconcile cannot
 		// overtake a scan and then be overwritten by its stale desired set.
-		OnDirty: h.reconcileWatchedSources,
+		OnDirty: func(context.Context) error { queue.Add(sourceKey); return nil },
 	})
 	if err != nil {
 		slog.Error("[source-discovery] source watcher failed to start; changes need a restart", "error", err)
 	}
 	go func() {
+		defer close(done)
+		defer cancel()
+		defer stop()
+		defer stopQueue()
+		defer queue.ShutDown()
+		defer unsubscribe()
+		if watcher != nil {
+			defer watcher.Close()
+		}
 		for {
-			if err := h.reconcileWatchedSources(ctx); err == nil || ctx.Err() != nil {
+			key, shutdown := queue.Get()
+			if shutdown {
 				return
-			} else {
-				slog.Error("[source-discovery] reconciliation failed; retrying", "error", err)
 			}
-			timer := time.NewTimer(10 * time.Second)
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				return
-			case <-timer.C:
+			if ctx.Err() == nil {
+				if err := h.reconcileWatchedSources(ctx); err != nil && ctx.Err() == nil {
+					slog.Error("[source-discovery] reconciliation failed; retrying", "error", err)
+					queue.AddRateLimited(key)
+				} else {
+					queue.Forget(key)
+				}
 			}
+			queue.Done(key)
 		}
 	}()
+	queue.Add(sourceKey)
 
 	return watcher
 }

@@ -22,6 +22,12 @@ func (h *Host) Stop(ctx context.Context) {
 			}
 			_ = h.reconcileGate.Acquire(context.Background(), 1)
 			h.reconcileGate.Release(1)
+			h.mu.RLock()
+			done := h.loopDone
+			h.mu.RUnlock()
+			if done != nil {
+				<-done
+			}
 		}()
 	})
 	select {
