@@ -5,10 +5,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"hash"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
 
 	"github.com/mcp-platform/contracts"
 )
@@ -58,7 +58,7 @@ func hashBuildContext(digest hash.Hash, directory, prefix string) error {
 	if err != nil {
 		return err
 	}
-	sort.Slice(entries, func(left, right int) bool { return entries[left].Name() < entries[right].Name() })
+	// os.ReadDir already returns entries in filename order.
 	for _, entry := range entries {
 		name := entry.Name()
 		relative := name
@@ -83,11 +83,19 @@ func hashBuildContext(digest hash.Hash, directory, prefix string) error {
 			digest.Write([]byte("l\x00" + relative + "\x00" + target + "\x00"))
 		case entry.Type().IsRegular():
 			digest.Write([]byte("f\x00" + relative + "\x00"))
-			content, err := os.ReadFile(absolute)
+			file, err := os.Open(absolute)
 			if err != nil {
 				return err
 			}
-			digest.Write(content)
+			// Stream large build assets instead of allocating one buffer per file.
+			_, copyErr := io.Copy(digest, file)
+			closeErr := file.Close()
+			if copyErr != nil {
+				return copyErr
+			}
+			if closeErr != nil {
+				return closeErr
+			}
 			digest.Write([]byte("\x00"))
 		}
 	}

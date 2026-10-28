@@ -2,13 +2,14 @@ package source
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +28,7 @@ var sourceWatchIgnoredDirectories = map[string]bool{
 	"__pycache__": true, ".pytest_cache": true, ".mypy_cache": true,
 	".ruff_cache": true, ".next": true, "coverage": true, "data": true,
 	"var": true, "outputs": true, "tests": true, "docs": true,
+	".cache": true, ".venv-app": true,
 }
 
 // sourceWatchIncludeExtensions are the file extensions that trigger a
@@ -36,10 +38,16 @@ var sourceWatchIncludeExtensions = map[string]bool{
 	".cjs": true, ".ts": true, ".tsx": true, ".json": true, ".toml": true,
 	".yaml": true, ".yml": true, ".html": true, ".css": true, ".sql": true,
 	".graphql": true, ".gql": true,
+	".go": true,
 }
 
 // sourceWatchIncludeFiles are the exact file names that trigger a reconcile.
-var sourceWatchIncludeFiles = map[string]bool{"mcp.yaml": true, ".env": true}
+var sourceWatchIncludeFiles = map[string]bool{
+	"mcp.yaml": true, ".env": true, "Dockerfile": true, ".dockerignore": true,
+	"go.mod": true, "go.sum": true, "go.work": true, "go.work.sum": true,
+	"requirements.txt": true, "constraints.txt": true,
+	"uv.lock": true, "poetry.lock": true, "yarn.lock": true,
+}
 
 // Watcher watches the local sources root and reports changes.
 type Watcher struct {
@@ -149,7 +157,7 @@ func (w *Watcher) Close() error {
 
 // sourceTreeSignature fingerprints the tracked files below root.
 func sourceTreeSignature(root string) (string, error) {
-	entries := []string{}
+	digest := sha256.New()
 	var visit func(directory string) error
 	visit = func(directory string) error {
 		children, err := os.ReadDir(directory)
@@ -167,33 +175,38 @@ func sourceTreeSignature(root string) (string, error) {
 				continue
 			}
 			path := filepath.Join(directory, name)
-			info, err := child.Info()
-			if err != nil {
-				continue
-			}
 			if child.IsDir() {
-				entries = append(entries, fmt.Sprintf("%s\x00d\x00%d", path, info.ModTime().UnixNano()))
+				// Track directory presence, not its mtime: creating an ignored
+				// log/cache file must not trigger reconciliation of the parent.
+				fmt.Fprintf(digest, "%s\x00d\x00", path)
 				if err := visit(path); err != nil {
 					return err
 				}
 				continue
 			}
-			if tracksSourceFile(name) {
-				entries = append(entries, fmt.Sprintf("%s\x00f\x00%d\x00%d", path, info.Size(), info.ModTime().UnixNano()))
+			if !tracksSourceFile(name) {
+				continue
 			}
+			info, err := child.Info()
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(digest, "%s\x00f\x00%d\x00%d\x00", path, info.Size(), info.ModTime().UnixNano())
 		}
 		return nil
 	}
 	if err := visit(root); err != nil {
 		return "", err
 	}
-	sort.Strings(entries)
-	return strings.Join(entries, "\n"), nil
+	return hex.EncodeToString(digest.Sum(nil)), nil
 }
 
 // tracksSourceFile reports whether a file name can change a local MCP.
 func tracksSourceFile(name string) bool {
-	if sourceWatchIncludeFiles[name] {
+	if sourceWatchIncludeFiles[name] || strings.HasPrefix(name, ".env.") {
 		return true
 	}
 	return sourceWatchIncludeExtensions[strings.ToLower(filepath.Ext(name))]
