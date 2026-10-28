@@ -81,7 +81,8 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	if err != nil {
 		return err
 	}
-	defer func() { runErr = errors.Join(runErr, state.Close()) }()
+	closeState := state.Close
+	defer func() { runErr = errors.Join(runErr, closeState()) }()
 	stopOwnershipWatch := context.AfterFunc(state.Context(), func() {
 		cancelRun(context.Cause(state.Context()))
 	})
@@ -297,44 +298,23 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	}
 
 	plane := control.New(planeOptions)
-	planeClosed := false
-	defer func() {
-		if planeClosed {
-			return
-		}
+	cleanup := newControlCleanup(plane.Close, state.Close)
+	if localSources != nil {
+		cleanup.closeLocal = func() { localSources.Stop(context.Background()) }
+	}
+	closeState = func() error {
+		cancelRun(nil)
 		closeCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
-		if err := plane.Close(closeCtx); err != nil {
+		if err := cleanup.Close(closeCtx); err != nil {
 			logger.Error("control plane cleanup failed", "error", err)
+			return err
 		}
-	}()
-	if err := plane.Init(ctx); err != nil {
+		return nil
+	}
+	if err := plane.Prepare(ctx); err != nil {
 		return fmt.Errorf("initialize the control plane: %w", err)
 	}
-	stopRepositoryRefresh := sync.OnceFunc(startRepositoryRefresh(ctx, plane, logger))
-	defer stopRepositoryRefresh()
-
-	// The source host publishes through the plane, which only exists now, and it
-	// refreshes the derived catalog the same way the API does after a change.
-	stopLocalSources := func() {}
-	if localSources != nil {
-		stopLocalSources = sync.OnceFunc(startLocalSources(ctx, plane, localSources, logger))
-	}
-	defer stopLocalSources()
-
-	// On Kubernetes the replica set changes without any Manager action (an HPA
-	// scales, a node drains, a Pod is replaced), so a publish-triggered refresh
-	// alone would leave the Gateway routing to Pods that are already gone. The
-	// tick exists precisely to observe a change nothing triggered.
-	stopTopologyRefresh := sync.OnceFunc(startTopologyRefresh(ctx, plane, config, logger))
-	defer stopTopologyRefresh()
-
-	// The catalog is derived from the Gateway registry, so it has to be rebuilt
-	// when a Gateway joins, reloads or leaves — not only when a publish happens
-	// to trigger one.
-	stopCatalogSync := sync.OnceFunc(startCatalogSync(ctx, plane.Reconcile, registry, logger))
-	defer stopCatalogSync()
-
 	api := adminapi.New(adminapi.Options{Plane: plane, Accounts: accountService, Audit: state.AuditStore, Logger: logger, Version: version})
 
 	runtimeControl := runtimeagent.New(runtimeControlOptions)
@@ -355,6 +335,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		Learned:        learned,
 		Logger:         logger,
 	})
+	cleanup.closeHTTP = httpServer.Close
 	if err := httpServer.Start(ctx); err != nil {
 		return err
 	}
@@ -364,6 +345,31 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	// `healthcheck` subcommand is a separate process that cannot ask this one, so
 	// the port is published for it (best-effort: see bootstrap.PublishBoundPort).
 	bootstrap.PublishBoundPort(config.DataDir, config.Port, logger)
+	stopRepositoryRefresh := sync.OnceFunc(startRepositoryRefresh(ctx, plane, logger))
+	defer stopRepositoryRefresh()
+
+	// The source host publishes through the plane, which only exists now, and it
+	// refreshes the derived catalog the same way the API does after a change.
+	stopLocalSources := func() {}
+	if localSources != nil {
+		stopLocalSources = sync.OnceFunc(startLocalSources(ctx, plane, localSources, logger))
+	}
+	defer stopLocalSources()
+
+	// On Kubernetes the replica set changes without any Manager action (an HPA
+	// scales, a node drains, a Pod is replaced), so a publish-triggered refresh
+	// alone would leave the Gateway routing to Pods that are already gone. The
+	// tick exists precisely to observe a change nothing triggered.
+	stopTopologyRefresh := sync.OnceFunc(startTopologyRefresh(ctx, plane, config, logger, runtimeControlOptions.Driver))
+	defer stopTopologyRefresh()
+
+	// The catalog is derived from the Gateway registry, so it has to be rebuilt
+	// when a Gateway joins, reloads or leaves — not only when a publish happens
+	// to trigger one.
+	stopCatalogSync := sync.OnceFunc(startCatalogSync(ctx, plane.Reconcile, registry, logger))
+	defer stopCatalogSync()
+
+	cleanup.recovery = startRuntimeRecovery(ctx, plane.Restore)
 
 	select {
 	case <-ctx.Done():
@@ -375,6 +381,8 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		}
 	case err := <-httpServer.ServeErrors():
 		runErr = fmt.Errorf("manager HTTP server stopped: %w", err)
+	case err := <-cleanup.recovery.failures:
+		runErr = fmt.Errorf("restore the control plane: %w", err)
 	}
 	cancelRun(nil)
 	plane.StopWork()
@@ -390,11 +398,9 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		logger.Error("HTTP server shutdown failed", "error", err)
 		runErr = errors.Join(runErr, err)
 	}
-	if err := plane.Close(shutdownCtx); err != nil {
+	if err := cleanup.Close(shutdownCtx); err != nil {
 		logger.Error("control plane shutdown failed", "error", err)
 		runErr = errors.Join(runErr, err)
-	} else {
-		planeClosed = true
 	}
 	logger.Info("manager stopped")
 	return runErr

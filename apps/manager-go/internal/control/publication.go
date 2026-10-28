@@ -77,6 +77,12 @@ func ConfigRoutes(config *contracts.PlatformConfig) map[string]contracts.RouteSe
 }
 
 func (p *Plane) publishRoutes(ctx context.Context, wait bool) error {
+	return p.publishRoutesFromState(ctx, wait, true)
+}
+
+// Startup publishes loaded policy and addresses before any remote probe. Normal
+// publication refreshes replicas; the initial document must not wait on them.
+func (p *Plane) publishRoutesFromState(ctx context.Context, wait, refreshPods bool) error {
 	if p.options.Gateway == nil {
 		return nil
 	}
@@ -92,8 +98,10 @@ func (p *Plane) publishRoutes(ctx context.Context, wait bool) error {
 		// (replica topology does not change between two publishes a moment apart),
 		// and a runtime hiccup must not fail the publish: the last observed set
 		// still serves, and the next publish retries.
-		if err := p.options.Deployments.RefreshPods(ctx); err != nil {
-			slog.Warn("[gateway-control] replica refresh failed, publishing the last observed set", "error", err)
+		if refreshPods {
+			if err := p.options.Deployments.RefreshPods(ctx); err != nil {
+				slog.Warn("[gateway-control] replica refresh failed, publishing the last observed set", "error", err)
+			}
 		}
 		loaded, err := p.options.Deployments.List(ctx)
 		if err != nil {

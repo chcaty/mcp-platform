@@ -13,6 +13,18 @@ import (
 // state load must abort startup: publishing routes from empty state could revoke
 // access or hide healthy services while the Manager still appears ready.
 func (p *Plane) Init(ctx context.Context) error {
+	if err := p.Prepare(ctx); err != nil {
+		return err
+	}
+	return p.Restore(ctx)
+}
+
+// Prepare validates and loads persistent state before the HTTP listener starts.
+// Runtime connections and desired deployment recovery belong to Restore.
+func (p *Plane) Prepare(ctx context.Context) error {
+	p.mu.Lock()
+	p.restoring = true
+	p.mu.Unlock()
 	if p.options.Builds != nil {
 		p.options.Builds.PauseWork()
 	}
@@ -77,13 +89,6 @@ func (p *Plane) Init(ctx context.Context) error {
 		if err := p.options.Deployments.PrepareRecovery(ctx); err != nil {
 			return fmt.Errorf("prepare deployment recovery: %w", err)
 		}
-		// PrepareRecovery only marks interrupted records; the desired state is
-		// restored by retrying each of them. Without this pass a restart leaves
-		// every deployment marked "starting" and the instances are never
-		// recreated (mirrors the startup retry loop in the removed apps/manager/src/main.ts).
-		if err := p.options.Deployments.RestoreDesiredState(ctx); err != nil {
-			slog.Warn("deployment restore did not complete", "error", err)
-		}
 	}
 	if p.options.Pipelines != nil {
 		if err := p.options.Pipelines.PrepareRecovery(ctx); err != nil {
@@ -97,6 +102,26 @@ func (p *Plane) Init(ctx context.Context) error {
 			return fmt.Errorf("prepare build recovery: %w", err)
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return p.publishRoutesFromState(ctx, false, false)
+}
+
+// Restore reconnects remote runtimes and routes after the listener is available.
+// Persistent queues stay paused until the initial route publication succeeds.
+func (p *Plane) Restore(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if p.options.Deployments != nil {
+		if err := p.options.Deployments.RestoreDesiredState(ctx); err != nil {
+			slog.Warn("deployment restore did not complete", "error", err)
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if p.options.Registry != nil {
 		config := p.currentConfig()
 		if config != nil {
@@ -105,8 +130,14 @@ func (p *Plane) Init(ctx context.Context) error {
 			}
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	p.registerDeploymentRoutes(ctx)
 	if err := p.publishRoutesWithoutWaiting(ctx); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if p.options.Builds != nil {
@@ -120,7 +151,21 @@ func (p *Plane) Init(ctx context.Context) error {
 			return fmt.Errorf("start pipeline dispatch: %w", err)
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		p.StopWork()
+		return err
+	}
+	p.mu.Lock()
+	p.restoring = false
+	p.mu.Unlock()
 	return nil
+}
+
+// Restoring reports whether runtime-dependent management writes must wait.
+func (p *Plane) Restoring() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.restoring
 }
 
 // registerDeploymentRoutes re-registers every healthy deployment's gateway
@@ -147,10 +192,16 @@ func (p *Plane) registerDeploymentRoutes(ctx context.Context) {
 		return
 	}
 	for _, deployment := range deployments {
+		if ctx.Err() != nil {
+			return
+		}
 		if deployment.State != contracts.DeploymentHealthy || deployment.InternalURL == "" {
 			continue
 		}
 		for _, item := range DeploymentServerConfigs(&deployment) {
+			if ctx.Err() != nil {
+				return
+			}
 			// A deployment that cannot be reached still has to be registered:
 			// the registry records it as unreachable, and the Console reports
 			// which instance is down instead of the server vanishing.

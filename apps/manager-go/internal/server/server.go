@@ -164,12 +164,19 @@ func (s *Server) ServeErrors() <-chan error { return s.serveErr }
 func (s *Server) Close(ctx context.Context) error {
 	s.mu.Lock()
 	httpServer := s.server
-	s.server = nil
 	s.mu.Unlock()
 	if httpServer == nil {
 		return nil
 	}
-	return httpServer.Shutdown(ctx)
+	if err := httpServer.Shutdown(ctx); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	if s.server == httpServer {
+		s.server = nil
+	}
+	s.mu.Unlock()
+	return nil
 }
 
 // address is the host:port the Manager binds to.

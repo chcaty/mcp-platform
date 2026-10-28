@@ -61,6 +61,9 @@ type Plane struct {
 
 	mu       sync.Mutex
 	revision int64
+	// restoring gates management writes between persistent loading and runtime
+	// recovery. A newly composed standalone Plane remains usable by default.
+	restoring bool
 
 	// reconcileMu serialises Reconcile. It has more than one caller (the local
 	// source loop and the Gateway-registry change sync), and Reconcile mutates

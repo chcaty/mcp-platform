@@ -79,7 +79,9 @@ func New(options Options) *API {
 // the `/internal/*` endpoints keep their own handlers. Non-streaming responses are JSON,
 // including the 404 for an unknown `/api/...` path and the 405 for a known path
 // used with the wrong method.
-func (api *API) Handler() http.Handler { return api.apiRecover(api.apiAuthenticate(api.route)) }
+func (api *API) Handler() http.Handler {
+	return api.apiRecover(api.apiAuthenticate(api.apiRecoveryGuard(api.route)))
+}
 
 // Plane exposes the composed application core.
 func (api *API) Plane() *control.Plane { return api.plane }

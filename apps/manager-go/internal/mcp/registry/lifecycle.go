@@ -14,15 +14,21 @@ import (
 
 // Load registers (or reloads) every server in the platform config.
 func (r *Registry) Load(ctx context.Context, config *contracts.PlatformConfig) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if config == nil {
 		return nil
 	}
 	for id, server := range config.MCPServers {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if _, err := r.Reload(ctx, id, server); err != nil {
 			slog.Warn("gateway route registration failed", "server", id, "error", err)
 		}
 	}
-	return nil
+	return ctx.Err()
 }
 
 // Reload (re)connects one route and refreshes its capabilities.
