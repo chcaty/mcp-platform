@@ -1,9 +1,12 @@
-package store
+package contracttest
 
 import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/mcp-platform/gateway/internal/resourcestore"
+	"github.com/mcp-platform/gateway/internal/taskstore"
 )
 
 func TestInvalidDatabaseConfigurationDoesNotDiscloseCredentials(t *testing.T) {
@@ -12,11 +15,11 @@ func TestInvalidDatabaseConfigurationDoesNotDiscloseCredentials(t *testing.T) {
 	const invalid = "postgres://user:private-password"
 	for name, open := range map[string]func() error{
 		"tasks": func() error {
-			_, err := NewPostgresTaskStore(context.Background(), invalid, "mcp_platform.task_record", false)
+			_, err := taskstore.NewPostgres(context.Background(), invalid, "mcp_platform.task_record", false)
 			return err
 		},
 		"resources": func() error {
-			_, err := NewPostgresLearnedResourceStore(context.Background(), PostgresLearnedResourceStoreOptions{ConnectionString: invalid})
+			_, err := resourcestore.NewPostgres(context.Background(), resourcestore.PostgresOptions{ConnectionString: invalid})
 			return err
 		},
 	} {

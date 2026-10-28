@@ -1,4 +1,4 @@
-package store
+package taskstore
 
 import (
 	"context"
@@ -41,7 +41,7 @@ func newRecord(t *testing.T, taskID, serverID, status string) *contracts.TaskRec
 func TestMemoryTaskStoreSetGetRoundTrip(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	rec := newRecord(t, "task-1", "srv-a", contracts.TaskStatusWorking)
 	rec.Result = map[string]any{"progress": 42}
@@ -72,7 +72,7 @@ func TestMemoryTaskStoreSetGetRoundTrip(t *testing.T) {
 
 func TestMemoryTaskStoreGetMissingReturnsNil(t *testing.T) {
 	t.Parallel()
-	got, err := NewMemoryTaskStore().Get(context.Background(), "nope", "srv")
+	got, err := NewMemory().Get(context.Background(), "nope", "srv")
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestMemoryTaskStoreGetMissingReturnsNil(t *testing.T) {
 func TestMemoryTaskStoreGetReturnsCopy(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	rec := newRecord(t, "task-1", "srv-a", contracts.TaskStatusWorking)
 	if err := s.Set(ctx, rec); err != nil {
@@ -122,10 +122,10 @@ func TestMemoryTaskStoreGetReturnsCopy(t *testing.T) {
 // TestPinnedShallowCopyOfResult pins a surprising asymmetry against the
 // TypeScript reference:
 //
-//   - TS MemoryTaskStore.set() does `structuredClone(record)` (deep copy), so a
+//   - TS Memory.set() does `structuredClone(record)` (deep copy), so a
 //     caller mutating a nested map after set() cannot affect the store
 //     (the removed apps/gateway/src/task-store.ts:86).
-//   - Go MemoryTaskStore.Set()/Get() copy the struct shallowly
+//   - Go Memory.Set()/Get() copy the struct shallowly
 //     (task_store.go:60, task_store.go:76): scalar fields are isolated, but a
 //     nested map/slice in Result is shared between caller and store in BOTH
 //     directions.
@@ -135,7 +135,7 @@ func TestMemoryTaskStoreGetReturnsCopy(t *testing.T) {
 func TestPinnedShallowCopyOfResult(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	inner := map[string]any{"n": 1}
 	rec := newRecord(t, "task-1", "srv-a", contracts.TaskStatusWorking)
@@ -166,7 +166,7 @@ func TestPinnedShallowCopyOfResult(t *testing.T) {
 func TestMemoryTaskStoreTerminalStatusIsAuthoritative(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	rec := newRecord(t, "task-1", "srv-a", contracts.TaskStatusWorking)
 	if err := s.Set(ctx, rec); err != nil {
@@ -209,7 +209,7 @@ func TestMemoryTaskStoreTerminalStatusIsAuthoritative(t *testing.T) {
 func TestUpdateStatusPreservesTerminalAuthority(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	rec := newRecord(t, "task-1", "srv-a", contracts.TaskStatusCompleted)
 	rec.Result = map[string]any{"ok": true}
@@ -217,7 +217,7 @@ func TestUpdateStatusPreservesTerminalAuthority(t *testing.T) {
 		t.Fatalf("Set: %v", err)
 	}
 
-	if err := s.UpdateStatus(ctx, "task-1", "srv-a", TaskStoreUpdate{
+	if err := s.UpdateStatus(ctx, "task-1", "srv-a", Update{
 		Status: contracts.TaskStatusWorking,
 		Error:  "revived through UpdateStatus",
 	}); err != nil {
@@ -236,7 +236,7 @@ func TestUpdateStatusPreservesTerminalAuthority(t *testing.T) {
 func TestMemoryTaskStoreUpdateStatus(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	rec := newRecord(t, "task-1", "srv-a", contracts.TaskStatusWorking)
 	if err := s.Set(ctx, rec); err != nil {
@@ -244,7 +244,7 @@ func TestMemoryTaskStoreUpdateStatus(t *testing.T) {
 	}
 
 	before, _ := s.Get(ctx, "task-1", "srv-a")
-	if err := s.UpdateStatus(ctx, "task-1", "srv-a", TaskStoreUpdate{
+	if err := s.UpdateStatus(ctx, "task-1", "srv-a", Update{
 		Status:    contracts.TaskStatusCompleted,
 		PodID:     "pod-2",
 		Result:    map[string]any{"done": true},
@@ -263,7 +263,7 @@ func TestMemoryTaskStoreUpdateStatus(t *testing.T) {
 	}
 
 	// Empty optional fields leave the stored values untouched.
-	if err := s.UpdateStatus(ctx, "task-1", "srv-a", TaskStoreUpdate{
+	if err := s.UpdateStatus(ctx, "task-1", "srv-a", Update{
 		Status: contracts.TaskStatusCompleted,
 	}); err != nil {
 		t.Fatalf("UpdateStatus empty: %v", err)
@@ -274,7 +274,7 @@ func TestMemoryTaskStoreUpdateStatus(t *testing.T) {
 	}
 
 	// Unknown task: a silent no-op (matches the SQL UPDATE with no row).
-	if err := s.UpdateStatus(ctx, "missing", "srv-a", TaskStoreUpdate{Status: "x"}); err != nil {
+	if err := s.UpdateStatus(ctx, "missing", "srv-a", Update{Status: "x"}); err != nil {
 		t.Fatalf("UpdateStatus unknown: %v", err)
 	}
 }
@@ -287,13 +287,13 @@ func TestMemoryTaskStoreUpdateStatus(t *testing.T) {
 func TestPinnedUpdateStatusSetsStatusUnconditionally(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	rec := newRecord(t, "task-1", "srv-a", contracts.TaskStatusWorking)
 	if err := s.Set(ctx, rec); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
-	if err := s.UpdateStatus(ctx, "task-1", "srv-a", TaskStoreUpdate{PodID: "pod-9"}); err != nil {
+	if err := s.UpdateStatus(ctx, "task-1", "srv-a", Update{PodID: "pod-9"}); err != nil {
 		t.Fatalf("UpdateStatus: %v", err)
 	}
 	got, _ := s.Get(ctx, "task-1", "srv-a")
@@ -310,7 +310,7 @@ func TestPinnedUpdateStatusSetsStatusUnconditionally(t *testing.T) {
 func TestMemoryTaskStoreExpiryHandling(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	live := newRecord(t, "live", "srv-a", contracts.TaskStatusWorking)
 	live.ExpiresAt = futureTS(t, time.Hour)
@@ -377,7 +377,7 @@ func TestMemoryTaskStoreExpiryHandling(t *testing.T) {
 func TestPinnedExpiryAsymmetries(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	// Asymmetry 1: UpdateStatus revives an expired record via ExpiresAt.
 	expired := newRecord(t, "expired", "srv-a", contracts.TaskStatusWorking)
@@ -388,7 +388,7 @@ func TestPinnedExpiryAsymmetries(t *testing.T) {
 	if got, _ := s.Get(ctx, "expired", "srv-a"); got != nil {
 		t.Fatalf("record should start out hidden, got %+v", got)
 	}
-	if err := s.UpdateStatus(ctx, "expired", "srv-a", TaskStoreUpdate{
+	if err := s.UpdateStatus(ctx, "expired", "srv-a", Update{
 		Status:    contracts.TaskStatusWorking,
 		ExpiresAt: futureTS(t, time.Hour),
 	}); err != nil {
@@ -439,14 +439,14 @@ func TestPinnedExpiryAsymmetries(t *testing.T) {
 func TestMemoryTaskStoreUpdateStatusExpiresAtOnlyWhenSet(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	rec := newRecord(t, "task-1", "srv-a", contracts.TaskStatusWorking)
 	orig := rec.ExpiresAt
 	if err := s.Set(ctx, rec); err != nil {
 		t.Fatalf("Set: %v", err)
 	}
-	if err := s.UpdateStatus(ctx, "task-1", "srv-a", TaskStoreUpdate{
+	if err := s.UpdateStatus(ctx, "task-1", "srv-a", Update{
 		Status: contracts.TaskStatusWorking,
 	}); err != nil {
 		t.Fatalf("UpdateStatus: %v", err)
@@ -462,7 +462,7 @@ func TestMemoryTaskStoreUpdateStatusExpiresAtOnlyWhenSet(t *testing.T) {
 func TestMemoryTaskStoreCounts(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	mk := func(id, server, pod, status string) *contracts.TaskRecord {
 		r := newRecord(t, id, server, status)
@@ -515,7 +515,7 @@ func TestMemoryTaskStoreCounts(t *testing.T) {
 func TestMemoryTaskStoreFailTasksOnPods(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	mk := func(id, pod, status string) *contracts.TaskRecord {
 		r := newRecord(t, id, "srv-a", status)
@@ -566,7 +566,7 @@ func TestMemoryTaskStoreFailTasksOnPods(t *testing.T) {
 func TestMemoryTaskStoreFailTasksForServer(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	for _, r := range []*contracts.TaskRecord{
 		newRecord(t, "a1", "srv-a", contracts.TaskStatusWorking),
@@ -599,7 +599,7 @@ func TestMemoryTaskStoreFailTasksForServer(t *testing.T) {
 func TestMemoryTaskStoreCleanup(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	keep := newRecord(t, "keep", "srv-a", contracts.TaskStatusCompleted)
 	keep.ExpiresAt = futureTS(t, 24*time.Hour)
@@ -632,7 +632,7 @@ func TestMemoryTaskStoreCleanup(t *testing.T) {
 
 func TestMemoryTaskStoreClose(t *testing.T) {
 	t.Parallel()
-	if err := NewMemoryTaskStore().Close(); err != nil {
+	if err := NewMemory().Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
 }
@@ -642,7 +642,7 @@ func TestMemoryTaskStoreClose(t *testing.T) {
 func TestMemoryTaskStoreConcurrentAccess(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryTaskStore()
+	s := NewMemory()
 
 	const goroutines = 16
 	const iterations = 100
@@ -661,7 +661,7 @@ func TestMemoryTaskStoreConcurrentAccess(t *testing.T) {
 				case 1:
 					_, _ = s.Get(ctx, id, server)
 				case 2:
-					_ = s.UpdateStatus(ctx, id, server, TaskStoreUpdate{
+					_ = s.UpdateStatus(ctx, id, server, Update{
 						Status: contracts.TaskStatusWorking,
 						PodID:  fmt.Sprintf("pod-%d", g),
 						Result: map[string]any{"g": g, "i": i},
@@ -713,5 +713,5 @@ func TestMemoryTaskStoreConcurrentAccess(t *testing.T) {
 // interface used by the node package.
 func TestTaskStoreInterfaceCompliance(t *testing.T) {
 	t.Parallel()
-	var _ TaskStore = NewMemoryTaskStore()
+	var _ Store = NewMemory()
 }

@@ -1,4 +1,4 @@
-package store
+package resourcestore
 
 import (
 	"context"
@@ -9,20 +9,20 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-// LearnedResourceStore tracks ownership of dynamic resource URIs.
-type LearnedResourceStore interface {
+// Store tracks ownership of dynamic resource URIs.
+type Store interface {
 	Remember(ctx context.Context, entries []contracts.LearnedResourceEntry) error
 	Owners(ctx context.Context, key string) ([]string, error)
 	Close() error
 }
 
-// MemoryLearnedResourceStore is the node-local learned-resource cache.
+// Memory is the node-local learned-resource cache.
 //
 // It is always authoritative for what this replica observed: the local write is
 // applied before any network call, so a `resources/read` that follows a
 // `tools/call` on the same replica resolves even while the shared store is
 // unreachable.
-type MemoryLearnedResourceStore struct {
+type Memory struct {
 	mu         sync.Mutex
 	routes     map[string]*memRoute
 	maxEntries int
@@ -34,25 +34,25 @@ type memRoute struct {
 	touchedAt time.Time
 }
 
-// MemoryLearnedResourceStoreOptions configures the local cache.
-type MemoryLearnedResourceStoreOptions struct {
+// MemoryOptions configures the local cache.
+type MemoryOptions struct {
 	// MaxEntries bounds retention; zero uses contracts.LearnedResourceMaxEntries.
 	MaxEntries int
 	// Now overrides the clock (tests).
 	Now func() time.Time
 }
 
-// NewMemoryLearnedResourceStore creates an in-memory store with the default
-// settings. Use NewMemoryLearnedResourceStoreWith when a caller needs to override
+// NewMemory creates an in-memory store with the default
+// settings. Use NewMemoryWith when a caller needs to override
 // the entry cap or the clock: a variadic "optional" argument silently ignored
 // every extra value, which is not a shape Go callers can rely on.
-func NewMemoryLearnedResourceStore() *MemoryLearnedResourceStore {
-	return NewMemoryLearnedResourceStoreWith(MemoryLearnedResourceStoreOptions{})
+func NewMemory() *Memory {
+	return NewMemoryWith(MemoryOptions{})
 }
 
-// NewMemoryLearnedResourceStoreWith creates an in-memory store with explicit
+// NewMemoryWith creates an in-memory store with explicit
 // settings.
-func NewMemoryLearnedResourceStoreWith(settings MemoryLearnedResourceStoreOptions) *MemoryLearnedResourceStore {
+func NewMemoryWith(settings MemoryOptions) *Memory {
 	maxEntries := settings.MaxEntries
 	if maxEntries <= 0 {
 		maxEntries = contracts.LearnedResourceMaxEntries
@@ -61,7 +61,7 @@ func NewMemoryLearnedResourceStoreWith(settings MemoryLearnedResourceStoreOption
 	if clock == nil {
 		clock = time.Now
 	}
-	return &MemoryLearnedResourceStore{
+	return &Memory{
 		routes:     make(map[string]*memRoute),
 		maxEntries: maxEntries,
 		clock:      clock,
@@ -71,7 +71,7 @@ func NewMemoryLearnedResourceStoreWith(settings MemoryLearnedResourceStoreOption
 // Remember records ownership for each entry, capped and pruned like the
 // TypeScript cache: only the first LearnedResourceMaxPush entries are applied,
 // an existing owner's expiry is extended, and retention is bounded.
-func (s *MemoryLearnedResourceStore) Remember(_ context.Context, entries []contracts.LearnedResourceEntry) error {
+func (s *Memory) Remember(_ context.Context, entries []contracts.LearnedResourceEntry) error {
 	if len(entries) > contracts.LearnedResourceMaxPush {
 		entries = entries[:contracts.LearnedResourceMaxPush]
 	}
@@ -95,7 +95,7 @@ func (s *MemoryLearnedResourceStore) Remember(_ context.Context, entries []contr
 }
 
 // Owners returns the unexpired owners of one key, newest-first by server id.
-func (s *MemoryLearnedResourceStore) Owners(_ context.Context, key string) ([]string, error) {
+func (s *Memory) Owners(_ context.Context, key string) ([]string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	route := s.routes[key]
@@ -118,7 +118,7 @@ func (s *MemoryLearnedResourceStore) Owners(_ context.Context, key string) ([]st
 }
 
 // Close releases the cache.
-func (s *MemoryLearnedResourceStore) Close() error {
+func (s *Memory) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.routes = make(map[string]*memRoute)
@@ -127,7 +127,7 @@ func (s *MemoryLearnedResourceStore) Close() error {
 
 // pruneLocked drops expired owners, empty routes, and then the least recently
 // touched keys beyond the retention bound.
-func (s *MemoryLearnedResourceStore) pruneLocked(now time.Time) {
+func (s *Memory) pruneLocked(now time.Time) {
 	for key, route := range s.routes {
 		for serverID, expiresAt := range route.owners {
 			if !expiresAt.After(now) {

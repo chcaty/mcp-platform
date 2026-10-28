@@ -13,8 +13,9 @@ import (
 	"github.com/mcp-platform/gateway/internal/admission"
 	"github.com/mcp-platform/gateway/internal/audit"
 	"github.com/mcp-platform/gateway/internal/registry"
+	"github.com/mcp-platform/gateway/internal/resourcestore"
 	"github.com/mcp-platform/gateway/internal/routing"
-	"github.com/mcp-platform/gateway/internal/store"
+	"github.com/mcp-platform/gateway/internal/taskstore"
 	"github.com/mcp-platform/mcpapps"
 	"github.com/mcp-platform/mcptasks"
 )
@@ -29,7 +30,7 @@ type Handler struct {
 	audit     *audit.Writer
 	grants    func() []contracts.AccessGrant
 	tasks     TaskOptions
-	learned   store.LearnedResourceStore
+	learned   resourcestore.Store
 	downloads *routing.DownloadProxy
 	// publicBaseURL is the Gateway's externally reachable origin, used to build
 	// signed download links. Empty falls back to the request's own host.
@@ -49,7 +50,7 @@ type TaskOptions struct {
 	// Tokens issues the caller-facing, owner-bound task id.
 	Tokens *routing.TokenCodec
 	// Store persists the task so another replica can resolve a follow-up poll.
-	Store store.TaskStore
+	Store taskstore.Store
 	// TTL bounds a record when the downstream declares no task lifetime.
 	TTL time.Duration
 	// SelectPod picks a replica for one call and reserves a slot on it. The
@@ -111,7 +112,7 @@ func WithAdmission(port AdmissionPort) Option {
 
 // WithLearnedResources wires the dynamic-resource ownership store. Without it a
 // `resources/read` can only resolve URIs that appear in `resources/list`.
-func WithLearnedResources(learned store.LearnedResourceStore) Option {
+func WithLearnedResources(learned resourcestore.Store) Option {
 	return func(h *Handler) { h.learned = learned }
 }
 
@@ -142,7 +143,7 @@ func New(reg *registry.Registry, auditWriter *audit.Writer, grantsFn func() []co
 		apply(handler)
 	}
 	if handler.learned == nil {
-		handler.learned = store.NewMemoryLearnedResourceStore()
+		handler.learned = resourcestore.NewMemory()
 	}
 	return handler
 }

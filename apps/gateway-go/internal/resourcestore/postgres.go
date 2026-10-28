@@ -1,4 +1,4 @@
-package store
+package resourcestore
 
 import (
 	"context"
@@ -15,14 +15,14 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-// PostgresLearnedResourceStore is the durable cross-replica ownership table.
+// Postgres is the durable cross-replica ownership table.
 //
 // It is the authoritative shared state for a multi-replica Gateway: every
 // replica reads and writes the same rows, so a `resources/read` landing on a
 // replica that never saw the originating `tools/call` still resolves. Only that
 // one table is touched, so a restricted Gateway role needs no DDL rights — the
 // Manager, as the single migration owner, creates it.
-type PostgresLearnedResourceStore struct {
+type Postgres struct {
 	pool            learnedResourceDB
 	table           string
 	ensureSchema    bool
@@ -48,8 +48,8 @@ type learnedResourceDB interface {
 	Close()
 }
 
-// PostgresLearnedResourceStoreOptions configures the shared table store.
-type PostgresLearnedResourceStoreOptions struct {
+// PostgresOptions configures the shared table store.
+type PostgresOptions struct {
 	ConnectionString string
 	Table            string
 	EnsureSchema     bool
@@ -57,8 +57,8 @@ type PostgresLearnedResourceStoreOptions struct {
 	PruneInterval    time.Duration
 }
 
-// NewPostgresLearnedResourceStore opens the shared routing table.
-func NewPostgresLearnedResourceStore(ctx context.Context, options PostgresLearnedResourceStoreOptions) (*PostgresLearnedResourceStore, error) {
+// NewPostgres opens the shared routing table.
+func NewPostgres(ctx context.Context, options PostgresOptions) (*Postgres, error) {
 	table := strings.TrimSpace(options.Table)
 	if table == "" {
 		table = contracts.LearnedResourceDefaultTable
@@ -86,7 +86,7 @@ func NewPostgresLearnedResourceStore(ctx context.Context, options PostgresLearne
 		pruneInterval = time.Minute
 	}
 
-	store := &PostgresLearnedResourceStore{
+	store := &Postgres{
 		pool:            pool,
 		table:           table,
 		ensureSchema:    options.EnsureSchema,
@@ -103,7 +103,7 @@ func NewPostgresLearnedResourceStore(ctx context.Context, options PostgresLearne
 // PostgreSQL rejects an ON CONFLICT DO UPDATE that would touch the same row twice
 // in a single statement, so a batch mentioning one pair twice has to collapse
 // first; the longest TTL wins.
-func (s *PostgresLearnedResourceStore) Remember(ctx context.Context, entries []contracts.LearnedResourceEntry) error {
+func (s *Postgres) Remember(ctx context.Context, entries []contracts.LearnedResourceEntry) error {
 	if len(entries) == 0 {
 		return nil
 	}
@@ -163,7 +163,7 @@ func (s *PostgresLearnedResourceStore) Remember(ctx context.Context, entries []c
 
 // Owners returns the live server ids that own a key. The table already filters
 // by expiry, so the caller's clock is unused.
-func (s *PostgresLearnedResourceStore) Owners(ctx context.Context, key string) ([]string, error) {
+func (s *Postgres) Owners(ctx context.Context, key string) ([]string, error) {
 	if err := s.ensureReady(ctx); err != nil {
 		return nil, err
 	}
@@ -191,7 +191,7 @@ func (s *PostgresLearnedResourceStore) Owners(ctx context.Context, key string) (
 }
 
 // Close releases the pool.
-func (s *PostgresLearnedResourceStore) Close() error {
+func (s *Postgres) Close() error {
 	if s.pruneCancel != nil {
 		s.pruneCancel()
 		<-s.pruneDone
@@ -208,7 +208,7 @@ func (s *PostgresLearnedResourceStore) Close() error {
 // `to_regclass` is a catalog lookup and needs no DDL privilege, so a Gateway
 // running with a restricted role finds the Manager-created table and never
 // issues DDL at all.
-func (s *PostgresLearnedResourceStore) ensureReady(ctx context.Context) error {
+func (s *Postgres) ensureReady(ctx context.Context) error {
 	if !s.ensureSchema {
 		return nil
 	}
@@ -253,7 +253,7 @@ func (s *PostgresLearnedResourceStore) ensureReady(ctx context.Context) error {
 
 // pruneIfDue removes expired rows. They are already invisible to reads; this
 // only stops unbounded growth.
-func (s *PostgresLearnedResourceStore) pruneIfDue(ctx context.Context, now time.Time) {
+func (s *Postgres) pruneIfDue(ctx context.Context, now time.Time) {
 	s.pruneMu.Lock()
 	defer s.pruneMu.Unlock()
 	interval := s.pruneInterval

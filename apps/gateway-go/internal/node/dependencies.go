@@ -10,7 +10,7 @@ import (
 	"github.com/mcp-platform/gateway/internal/audit"
 	"github.com/mcp-platform/gateway/internal/config"
 	"github.com/mcp-platform/gateway/internal/gateway"
-	"github.com/mcp-platform/gateway/internal/store"
+	"github.com/mcp-platform/gateway/internal/resourcestore"
 )
 
 // newAuditWriter builds the audit sinks.
@@ -63,13 +63,13 @@ func newAuditWriter(ctx context.Context, cfg *config.Config) (*audit.Writer, err
 // authoritative choice: every replica reads the same rows), otherwise the
 // Manager's mirror endpoint. A failure to open the shared layer degrades to the
 // node-local cache rather than disabling dynamic URI routing.
-func newLearnedResourceStore(ctx context.Context, cfg *config.Config) store.LearnedResourceStore {
-	local := store.NewMemoryLearnedResourceStore()
+func newLearnedResourceStore(ctx context.Context, cfg *config.Config) resourcestore.Store {
+	local := resourcestore.NewMemory()
 	if !cfg.LearnedEnabled {
 		return local
 	}
 	if cfg.DatabaseURL != "" {
-		shared, err := store.NewPostgresLearnedResourceStore(ctx, store.PostgresLearnedResourceStoreOptions{
+		shared, err := resourcestore.NewPostgres(ctx, resourcestore.PostgresOptions{
 			ConnectionString: cfg.DatabaseURL,
 			Table:            cfg.LearnedTable,
 			EnsureSchema:     cfg.LearnedEnsureSchema,
@@ -79,11 +79,11 @@ func newLearnedResourceStore(ctx context.Context, cfg *config.Config) store.Lear
 			return local
 		}
 		slog.Info("dynamic resource ownership is shared through PostgreSQL", "table", cfg.LearnedTable)
-		return store.NewLayeredLearnedResourceStore(local, shared)
+		return resourcestore.NewLayered(local, shared)
 	}
 	if cfg.ControlAddress != "" {
-		shared := store.NewRemoteLearnedResourceStore(cfg.ControlAddress, cfg.ManagerToken, cfg.LearnedTimeout)
-		return store.NewLayeredLearnedResourceStore(local, shared)
+		shared := resourcestore.NewRemote(cfg.ControlAddress, cfg.ManagerToken, cfg.LearnedTimeout)
+		return resourcestore.NewLayered(local, shared)
 	}
 	return local
 }

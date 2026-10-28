@@ -1,5 +1,4 @@
-// Package store implements shared state stores for tasks and learned resources.
-package store
+package taskstore
 
 import (
 	"context"
@@ -9,43 +8,15 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-// TaskStoreUpdate carries fields to update on a task record.
-type TaskStoreUpdate struct {
-	Status    string
-	PodID     string
-	Result    any
-	Error     string
-	ExpiresAt string
-}
-
-// TaskStore is the interface for platform-hosted task state.
-type TaskStore interface {
-	Set(ctx context.Context, record *contracts.TaskRecord) error
-	Get(ctx context.Context, taskID, sourceServerID string) (*contracts.TaskRecord, error)
-	UpdateStatus(ctx context.Context, taskID, sourceServerID string, update TaskStoreUpdate) error
-	CountActiveByServer(ctx context.Context) (map[string]int, error)
-	CountActiveByPod(ctx context.Context) (map[string]int, error)
-	FailTasksOnPods(ctx context.Context, podIDs []string, errMsg string) (int, error)
-	FailTasksForServer(ctx context.Context, sourceServerID, errMsg string) (int, error)
-	Cleanup(ctx context.Context) (int, error)
-	Close() error
-	// Shared reports whether records written by one Gateway replica are visible
-	// to every other replica.
-	//
-	// Cluster-wide task counts and old tokens need shared rows. New tokens carry
-	// their replica and storage key, so routing does not depend on row visibility.
-	Shared() bool
-}
-
-// MemoryTaskStore is an in-memory task store for single-node development.
-type MemoryTaskStore struct {
+// Memory is an in-memory task store for single-node development.
+type Memory struct {
 	mu      sync.RWMutex
 	records map[string]*contracts.TaskRecord
 }
 
-// NewMemoryTaskStore creates an in-memory task store.
-func NewMemoryTaskStore() *MemoryTaskStore {
-	return &MemoryTaskStore{
+// NewMemory creates an in-memory task store.
+func NewMemory() *Memory {
+	return &Memory{
 		records: make(map[string]*contracts.TaskRecord),
 	}
 }
@@ -54,7 +25,7 @@ func taskKey(taskID, sourceServerID string) string {
 	return sourceServerID + "\x00" + taskID
 }
 
-func (s *MemoryTaskStore) Set(_ context.Context, record *contracts.TaskRecord) error {
+func (s *Memory) Set(_ context.Context, record *contracts.TaskRecord) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	key := taskKey(record.TaskID, record.SourceServerID)
@@ -67,7 +38,7 @@ func (s *MemoryTaskStore) Set(_ context.Context, record *contracts.TaskRecord) e
 	return nil
 }
 
-func (s *MemoryTaskStore) Get(_ context.Context, taskID, sourceServerID string) (*contracts.TaskRecord, error) {
+func (s *Memory) Get(_ context.Context, taskID, sourceServerID string) (*contracts.TaskRecord, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	record, ok := s.records[taskKey(taskID, sourceServerID)]
@@ -82,7 +53,7 @@ func (s *MemoryTaskStore) Get(_ context.Context, taskID, sourceServerID string) 
 	return &cp, nil
 }
 
-func (s *MemoryTaskStore) UpdateStatus(_ context.Context, taskID, sourceServerID string, update TaskStoreUpdate) error {
+func (s *Memory) UpdateStatus(_ context.Context, taskID, sourceServerID string, update Update) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	record, ok := s.records[taskKey(taskID, sourceServerID)]
@@ -109,7 +80,7 @@ func (s *MemoryTaskStore) UpdateStatus(_ context.Context, taskID, sourceServerID
 	return nil
 }
 
-func (s *MemoryTaskStore) CountActiveByServer(_ context.Context) (map[string]int, error) {
+func (s *Memory) CountActiveByServer(_ context.Context) (map[string]int, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	now := time.Now()
@@ -127,7 +98,7 @@ func (s *MemoryTaskStore) CountActiveByServer(_ context.Context) (map[string]int
 	return counts, nil
 }
 
-func (s *MemoryTaskStore) CountActiveByPod(_ context.Context) (map[string]int, error) {
+func (s *Memory) CountActiveByPod(_ context.Context) (map[string]int, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	now := time.Now()
@@ -145,7 +116,7 @@ func (s *MemoryTaskStore) CountActiveByPod(_ context.Context) (map[string]int, e
 	return counts, nil
 }
 
-func (s *MemoryTaskStore) FailTasksOnPods(_ context.Context, podIDs []string, errMsg string) (int, error) {
+func (s *Memory) FailTasksOnPods(_ context.Context, podIDs []string, errMsg string) (int, error) {
 	if len(podIDs) == 0 {
 		return 0, nil
 	}
@@ -168,7 +139,7 @@ func (s *MemoryTaskStore) FailTasksOnPods(_ context.Context, podIDs []string, er
 	return failed, nil
 }
 
-func (s *MemoryTaskStore) FailTasksForServer(_ context.Context, sourceServerID, errMsg string) (int, error) {
+func (s *Memory) FailTasksForServer(_ context.Context, sourceServerID, errMsg string) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	failed := 0
@@ -184,7 +155,7 @@ func (s *MemoryTaskStore) FailTasksForServer(_ context.Context, sourceServerID, 
 	return failed, nil
 }
 
-func (s *MemoryTaskStore) Cleanup(ctx context.Context) (int, error) {
+func (s *Memory) Cleanup(ctx context.Context) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()
@@ -205,8 +176,8 @@ func (s *MemoryTaskStore) Cleanup(ctx context.Context) (int, error) {
 	return removed, nil
 }
 
-func (s *MemoryTaskStore) Close() error { return nil }
+func (s *Memory) Close() error { return nil }
 
 // Shared always reports false: the records live in this process only, so a poll
 // served by another Gateway replica finds no record at all.
-func (s *MemoryTaskStore) Shared() bool { return false }
+func (s *Memory) Shared() bool { return false }

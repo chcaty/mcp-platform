@@ -1,4 +1,4 @@
-package store
+package taskstore
 
 import (
 	"testing"
@@ -11,7 +11,7 @@ func TestInputRequiredRemainsActiveAndIsSwept(t *testing.T) {
 	for _, sweep := range []string{"pod", "server"} {
 		t.Run(sweep, func(t *testing.T) {
 			ctx := t.Context()
-			store := NewMemoryTaskStore()
+			store := NewMemory()
 			record := newRecord(t, "task", "server", contracts.TaskStatusInputRequired)
 			record.PodID = "pod"
 			if err := store.Set(ctx, record); err != nil {
@@ -34,7 +34,7 @@ func TestInputRequiredRemainsActiveAndIsSwept(t *testing.T) {
 			if err != nil || failed != 1 {
 				t.Fatalf("input task was not swept: %d, %v", failed, err)
 			}
-			if err := store.UpdateStatus(ctx, "task", "server", TaskStoreUpdate{Status: contracts.TaskStatusWorking}); err != nil {
+			if err := store.UpdateStatus(ctx, "task", "server", Update{Status: contracts.TaskStatusWorking}); err != nil {
 				t.Fatal(err)
 			}
 			record, err = store.Get(ctx, "task", "server")

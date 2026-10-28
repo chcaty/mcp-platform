@@ -14,7 +14,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/contracts/identity"
 	"github.com/mcp-platform/gateway/internal/control"
-	"github.com/mcp-platform/gateway/internal/store"
+	"github.com/mcp-platform/gateway/internal/resourcestore"
 )
 
 func TestStartPreservesLKGClaimMapping(t *testing.T) {
@@ -80,7 +80,7 @@ func TestStartPreservesLKGClaimMapping(t *testing.T) {
 
 func TestCloseRetainsDependenciesUntilPinnedRequestsExit(t *testing.T) {
 	n := newTestNode(t, nil)
-	tracked := &closeTrackingResources{LearnedResourceStore: n.learned}
+	tracked := &closeTrackingResources{Store: n.learned}
 	n.learned = tracked
 	_, release := n.pinGeneration()
 	t.Cleanup(release)
@@ -144,13 +144,13 @@ func TestShutdownDeadlineCancelsActiveHTTPRequests(t *testing.T) {
 }
 
 type closeTrackingResources struct {
-	store.LearnedResourceStore
+	resourcestore.Store
 	closes atomic.Int32
 }
 
 func (s *closeTrackingResources) Close() error {
 	s.closes.Add(1)
-	return s.LearnedResourceStore.Close()
+	return s.Store.Close()
 }
 
 func TestStartRejectsRepeatedAndClosedNode(t *testing.T) {

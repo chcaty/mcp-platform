@@ -1,4 +1,4 @@
-package store
+package taskstore
 
 import (
 	"context"
@@ -143,7 +143,7 @@ func TestNullStr(t *testing.T) {
 
 func TestNewPostgresTaskStoreRejectsBadConnString(t *testing.T) {
 	t.Parallel()
-	_, err := NewPostgresTaskStore(context.Background(), "://not-a-url", "", false)
+	_, err := NewPostgres(context.Background(), "://not-a-url", "", false)
 	if err == nil || !strings.Contains(err.Error(), "parse connection string") {
 		t.Fatalf("expected parse error, got %v", err)
 	}
@@ -154,7 +154,7 @@ func TestNewPostgresTaskStoreRejectsUnreachableDatabase(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	store, err := NewPostgresTaskStore(ctx,
+	store, err := NewPostgres(ctx,
 		"postgres://user:pass@127.0.0.1:1/unreachable?connect_timeout=1", "", false)
 	if store != nil || err == nil || !strings.Contains(err.Error(), "connect to task store") {
 		t.Fatalf("constructor = (%v, %v), want connection error", store, err)

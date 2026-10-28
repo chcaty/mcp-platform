@@ -1,4 +1,4 @@
-package store
+package taskstore
 
 import (
 	"context"
@@ -14,14 +14,14 @@ import (
 
 const taskRecordDefaultTable = "mcp_platform.task_record"
 
-// PostgresTaskStore is a durable, cross-replica task store backed by PostgreSQL.
-type PostgresTaskStore struct {
+// Postgres is a durable, cross-replica task store backed by PostgreSQL.
+type Postgres struct {
 	pool  *pgxpool.Pool
 	table string
 }
 
-// NewPostgresTaskStore creates a PG-backed task store.
-func NewPostgresTaskStore(ctx context.Context, connString, table string, ensureSchema bool) (*PostgresTaskStore, error) {
+// NewPostgres creates a PG-backed task store.
+func NewPostgres(ctx context.Context, connString, table string, ensureSchema bool) (*Postgres, error) {
 	if table == "" {
 		table = taskRecordDefaultTable
 	}
@@ -41,7 +41,7 @@ func NewPostgresTaskStore(ctx context.Context, connString, table string, ensureS
 		return nil, fmt.Errorf("create pool: %w", err)
 	}
 
-	s := &PostgresTaskStore{pool: pool, table: table}
+	s := &Postgres{pool: pool, table: table}
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("connect to task store: %w", err)
@@ -69,7 +69,7 @@ func NewPostgresTaskStore(ctx context.Context, connString, table string, ensureS
 	return s, nil
 }
 
-func (s *PostgresTaskStore) ensureTable(ctx context.Context) error {
+func (s *Postgres) ensureTable(ctx context.Context) error {
 	var present *string
 	err := s.pool.QueryRow(ctx, "SELECT to_regclass($1)::text", s.table).Scan(&present)
 	if err != nil {
@@ -96,7 +96,7 @@ func (s *PostgresTaskStore) ensureTable(ctx context.Context) error {
 	return nil
 }
 
-func (s *PostgresTaskStore) Set(ctx context.Context, record *contracts.TaskRecord) error {
+func (s *Postgres) Set(ctx context.Context, record *contracts.TaskRecord) error {
 	ownerHash, err := hex.DecodeString(record.OwnerHash)
 	if err != nil || len(ownerHash) != 32 {
 		return fmt.Errorf("invalid owner hash")
@@ -123,7 +123,7 @@ func (s *PostgresTaskStore) Set(ctx context.Context, record *contracts.TaskRecor
 	return err
 }
 
-func (s *PostgresTaskStore) Get(ctx context.Context, taskID, sourceServerID string) (*contracts.TaskRecord, error) {
+func (s *Postgres) Get(ctx context.Context, taskID, sourceServerID string) (*contracts.TaskRecord, error) {
 	row := s.pool.QueryRow(ctx, fmt.Sprintf(`
 		SELECT task_id, source_server_id, pod_id, encode(owner_hash, 'hex'),
 		       status, result, error, created_at, updated_at, expires_at
@@ -132,7 +132,7 @@ func (s *PostgresTaskStore) Get(ctx context.Context, taskID, sourceServerID stri
 	return scanTaskRecord(row)
 }
 
-func (s *PostgresTaskStore) UpdateStatus(ctx context.Context, taskID, sourceServerID string, update TaskStoreUpdate) error {
+func (s *Postgres) UpdateStatus(ctx context.Context, taskID, sourceServerID string, update Update) error {
 	var resultJSON []byte
 	if update.Result != nil {
 		resultJSON, _ = json.Marshal(update.Result)
@@ -148,7 +148,7 @@ func (s *PostgresTaskStore) UpdateStatus(ctx context.Context, taskID, sourceServ
 	return err
 }
 
-func (s *PostgresTaskStore) CountActiveByServer(ctx context.Context) (map[string]int, error) {
+func (s *Postgres) CountActiveByServer(ctx context.Context) (map[string]int, error) {
 	rows, err := s.pool.Query(ctx, fmt.Sprintf(`
 		SELECT source_server_id, COUNT(*) FROM %s
 		WHERE status IN ('working', 'input_required') AND expires_at > now() GROUP BY source_server_id`, s.table))
@@ -168,7 +168,7 @@ func (s *PostgresTaskStore) CountActiveByServer(ctx context.Context) (map[string
 	return counts, rows.Err()
 }
 
-func (s *PostgresTaskStore) CountActiveByPod(ctx context.Context) (map[string]int, error) {
+func (s *Postgres) CountActiveByPod(ctx context.Context) (map[string]int, error) {
 	rows, err := s.pool.Query(ctx, fmt.Sprintf(`
 		SELECT pod_id, COUNT(*) FROM %s
 		WHERE status IN ('working', 'input_required') AND pod_id IS NOT NULL AND expires_at > now() GROUP BY pod_id`, s.table))
@@ -188,7 +188,7 @@ func (s *PostgresTaskStore) CountActiveByPod(ctx context.Context) (map[string]in
 	return counts, rows.Err()
 }
 
-func (s *PostgresTaskStore) FailTasksOnPods(ctx context.Context, podIDs []string, errMsg string) (int, error) {
+func (s *Postgres) FailTasksOnPods(ctx context.Context, podIDs []string, errMsg string) (int, error) {
 	if len(podIDs) == 0 {
 		return 0, nil
 	}
@@ -201,7 +201,7 @@ func (s *PostgresTaskStore) FailTasksOnPods(ctx context.Context, podIDs []string
 	return int(tag.RowsAffected()), nil
 }
 
-func (s *PostgresTaskStore) FailTasksForServer(ctx context.Context, sourceServerID, errMsg string) (int, error) {
+func (s *Postgres) FailTasksForServer(ctx context.Context, sourceServerID, errMsg string) (int, error) {
 	tag, err := s.pool.Exec(ctx, fmt.Sprintf(`
 		UPDATE %s SET status='failed', error=$2, updated_at=now()
 		WHERE status IN ('working', 'input_required') AND source_server_id=$1`, s.table), sourceServerID, errMsg)
@@ -211,7 +211,7 @@ func (s *PostgresTaskStore) FailTasksForServer(ctx context.Context, sourceServer
 	return int(tag.RowsAffected()), nil
 }
 
-func (s *PostgresTaskStore) Cleanup(ctx context.Context) (int, error) {
+func (s *Postgres) Cleanup(ctx context.Context) (int, error) {
 	tag, err := s.pool.Exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE ctid IN (SELECT ctid FROM %s WHERE expires_at < now() ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED)`, s.table, s.table))
 	if err != nil {
 		return 0, err
@@ -219,14 +219,14 @@ func (s *PostgresTaskStore) Cleanup(ctx context.Context) (int, error) {
 	return int(tag.RowsAffected()), nil
 }
 
-func (s *PostgresTaskStore) Close() error {
+func (s *Postgres) Close() error {
 	s.pool.Close()
 	return nil
 }
 
 // Shared reports true: every replica reads and writes the same table, which is
 // what makes a task poll routable from whichever replica receives it.
-func (s *PostgresTaskStore) Shared() bool { return true }
+func (s *Postgres) Shared() bool { return true }
 
 // --- helpers ---
 

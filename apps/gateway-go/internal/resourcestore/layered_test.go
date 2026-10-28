@@ -1,4 +1,4 @@
-package store
+package resourcestore
 
 import (
 	"context"
@@ -74,7 +74,7 @@ func TestLayeredLearnedResourceUnion(t *testing.T) {
 		{Key: "res://a", ServerID: "srv-2"},
 	})
 
-	layered := NewLayeredLearnedResourceStore(local, remote)
+	layered := NewLayered(local, remote)
 	owners, err := layered.Owners(ctx, "res://a")
 	if err != nil {
 		t.Fatalf("Owners: %v", err)
@@ -93,7 +93,7 @@ func TestLayeredLearnedResourceRemoteFailureDegrades(t *testing.T) {
 
 	_ = local.Remember(ctx, []contracts.LearnedResourceEntry{{Key: "res://a", ServerID: "srv-local"}})
 
-	layered := NewLayeredLearnedResourceStore(local, remote)
+	layered := NewLayered(local, remote)
 	owners, err := layered.Owners(ctx, "res://a")
 	if err != nil {
 		t.Fatalf("Owners must degrade gracefully, got error: %v", err)
@@ -110,7 +110,7 @@ func TestLayeredLearnedResourceLocalFailureIsFatal(t *testing.T) {
 	remote := newStubLearned()
 	local.ownersErr = errors.New("local down")
 
-	layered := NewLayeredLearnedResourceStore(local, remote)
+	layered := NewLayered(local, remote)
 	if _, err := layered.Owners(ctx, "res://a"); err == nil {
 		t.Fatal("local Owners failure must surface to the caller")
 	}
@@ -123,7 +123,7 @@ func TestLayeredLearnedResourceRememberBestEffortRemote(t *testing.T) {
 	remote := newStubLearned()
 	remote.rememberErr = errors.New("remote down")
 
-	layered := NewLayeredLearnedResourceStore(local, remote)
+	layered := NewLayered(local, remote)
 	err := layered.Remember(ctx, []contracts.LearnedResourceEntry{{Key: "res://a", ServerID: "srv-1"}})
 	if err != nil {
 		t.Fatalf("remote Remember failure must not fail the request, got %v", err)
@@ -145,7 +145,7 @@ func TestLayeredLearnedResourceNilRemote(t *testing.T) {
 	local := newStubLearned()
 	_ = local.Remember(ctx, []contracts.LearnedResourceEntry{{Key: "res://a", ServerID: "srv-1"}})
 
-	layered := NewLayeredLearnedResourceStore(local, nil)
+	layered := NewLayered(local, nil)
 	owners, err := layered.Owners(ctx, "res://a")
 	if err != nil {
 		t.Fatalf("Owners: %v", err)
@@ -168,7 +168,7 @@ func TestLayeredLearnedResourceCloseClosesBoth(t *testing.T) {
 	t.Parallel()
 	local := newStubLearned()
 	remote := newStubLearned()
-	layered := NewLayeredLearnedResourceStore(local, remote)
+	layered := NewLayered(local, remote)
 	if err := layered.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}

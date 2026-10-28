@@ -10,7 +10,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/routing"
-	"github.com/mcp-platform/gateway/internal/store"
+	"github.com/mcp-platform/gateway/internal/taskstore"
 )
 
 // recordingTaskStore is a shared-capable store that records the transitions the
@@ -19,7 +19,7 @@ import (
 type recordingTaskStore struct {
 	mu        sync.Mutex
 	record    *contracts.TaskRecord
-	updates   []store.TaskStoreUpdate
+	updates   []taskstore.Update
 	loadReads int
 }
 
@@ -35,7 +35,7 @@ func (s *recordingTaskStore) Get(context.Context, string, string) (*contracts.Ta
 	return &copied, nil
 }
 
-func (s *recordingTaskStore) UpdateStatus(_ context.Context, _, _ string, update store.TaskStoreUpdate) error {
+func (s *recordingTaskStore) UpdateStatus(_ context.Context, _, _ string, update taskstore.Update) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.updates = append(s.updates, update)
@@ -77,10 +77,10 @@ func (s *recordingTaskStore) Cleanup(context.Context) (int, error) { return 0, n
 func (s *recordingTaskStore) Close() error                         { return nil }
 func (s *recordingTaskStore) Shared() bool                         { return true }
 
-func (s *recordingTaskStore) recordedUpdates() []store.TaskStoreUpdate {
+func (s *recordingTaskStore) recordedUpdates() []taskstore.Update {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]store.TaskStoreUpdate(nil), s.updates...)
+	return append([]taskstore.Update(nil), s.updates...)
 }
 
 func (s *recordingTaskStore) loadReadCount() int {

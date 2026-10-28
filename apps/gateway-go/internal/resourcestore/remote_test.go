@@ -1,4 +1,4 @@
-package store
+package resourcestore
 
 import (
 	"context"
@@ -23,7 +23,7 @@ func TestLearnedResourceRequestsRejectForeignRedirects(t *testing.T) {
 	defer foreign.Close()
 	manager := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, foreign.URL, 307) }))
 	defer manager.Close()
-	remote := NewRemoteLearnedResourceStore(manager.URL, "private-manager-token", time.Second)
+	remote := NewRemote(manager.URL, "private-manager-token", time.Second)
 	if err := remote.Remember(context.Background(), []contracts.LearnedResourceEntry{{Key: "key", ServerID: "server"}}); err == nil {
 		t.Error("push accepted a foreign redirect")
 	}
@@ -45,7 +45,7 @@ func TestLearnedResourceLookupEscapesTheKey(t *testing.T) {
 		_, _ = w.Write([]byte(`{"serverIds":[]}`))
 	}))
 	defer manager.Close()
-	if _, err := NewRemoteLearnedResourceStore(manager.URL, "", time.Second).Owners(context.Background(), key); err != nil {
+	if _, err := NewRemote(manager.URL, "", time.Second).Owners(context.Background(), key); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -78,7 +78,7 @@ func TestRemoteLearnedResourceStoreTalksToTheManager(t *testing.T) {
 	t.Cleanup(manager.Close)
 
 	// A bare host:port address is normalized, exactly as the TypeScript store does.
-	store := NewRemoteLearnedResourceStore(strings.TrimPrefix(manager.URL, "http://"), "control-token", 0)
+	store := NewRemote(strings.TrimPrefix(manager.URL, "http://"), "control-token", 0)
 	entries := []contracts.LearnedResourceEntry{{Key: strings.Repeat("ab", 32), ServerID: "srv-1", TTLMS: 60000}}
 	if err := store.Remember(ctx, entries); err != nil {
 		t.Fatalf("Remember: %v", err)
@@ -106,10 +106,10 @@ func TestRemoteLearnedResourceStoreTalksToTheManager(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	t.Cleanup(broken.Close)
-	if err := NewRemoteLearnedResourceStore(broken.URL, "", 0).Remember(ctx, entries); err == nil {
+	if err := NewRemote(broken.URL, "", 0).Remember(ctx, entries); err == nil {
 		t.Fatal("a failing push must be reported so the caller can log and continue")
 	}
-	if _, err := NewRemoteLearnedResourceStore(broken.URL, "", 0).Owners(ctx, "key"); err == nil {
+	if _, err := NewRemote(broken.URL, "", 0).Owners(ctx, "key"); err == nil {
 		t.Fatal("a failing lookup must be reported")
 	}
 }

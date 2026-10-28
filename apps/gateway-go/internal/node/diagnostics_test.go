@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/mcp-platform/gateway/internal/config"
-	"github.com/mcp-platform/gateway/internal/store"
+	"github.com/mcp-platform/gateway/internal/taskstore"
 )
 
 type cancelAwareTaskStore struct {
-	store.TaskStore
+	taskstore.Store
 	stopped chan struct{}
 }
 
@@ -29,7 +29,7 @@ func (s *cancelAwareTaskStore) CountActiveByServer(ctx context.Context) (map[str
 
 func TestMetricsTaskQueryUsesRequestContext(t *testing.T) {
 	n := newTestNode(t, nil)
-	taskStore := &cancelAwareTaskStore{TaskStore: store.NewMemoryTaskStore(), stopped: make(chan struct{})}
+	taskStore := &cancelAwareTaskStore{Store: taskstore.NewMemory(), stopped: make(chan struct{})}
 	n.tasks = taskStore
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

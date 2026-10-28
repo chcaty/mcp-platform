@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -22,8 +21,9 @@ import (
 	"github.com/mcp-platform/gateway/internal/metrics"
 	"github.com/mcp-platform/gateway/internal/ratelimit"
 	"github.com/mcp-platform/gateway/internal/registry"
+	"github.com/mcp-platform/gateway/internal/resourcestore"
 	"github.com/mcp-platform/gateway/internal/routing"
-	"github.com/mcp-platform/gateway/internal/store"
+	"github.com/mcp-platform/gateway/internal/taskstore"
 )
 
 // Node is the top-level Gateway data-plane process.
@@ -54,9 +54,9 @@ type Node struct {
 	// worker refreshes it independently of snapshots, never per request.
 	serverLoads   map[string]int
 	downloadProxy *routing.DownloadProxy
-	tasks         store.TaskStore
+	tasks         taskstore.Store
 	taskTokens    *routing.TokenCodec
-	learned       store.LearnedResourceStore
+	learned       resourcestore.Store
 
 	snapshotMu           sync.Mutex
 	loadMu               sync.Mutex
@@ -160,7 +160,7 @@ func NewWithContext(ctx context.Context, cfg *config.Config) (*Node, error) {
 	// Initialize task store.
 	if cfg.TaskStoreEnabled && cfg.DatabaseURL != "" {
 		initCtx, cancel := context.WithTimeout(ctx, databaseConnectTimeout(cfg))
-		ts, err := store.NewPostgresTaskStore(initCtx, cfg.DatabaseURL, cfg.TaskTable, cfg.TaskEnsureSchema)
+		ts, err := taskstore.NewPostgres(initCtx, cfg.DatabaseURL, cfg.TaskTable, cfg.TaskEnsureSchema)
 		cancel()
 		if err != nil {
 			return nil, fmt.Errorf("init task store: %w", err)
@@ -168,7 +168,7 @@ func NewWithContext(ctx context.Context, cfg *config.Config) (*Node, error) {
 		n.tasks = ts
 		slog.Info("task state shared through PostgreSQL", "ttl", cfg.TaskTTL)
 	} else if cfg.TaskStoreEnabled {
-		n.tasks = store.NewMemoryTaskStore()
+		n.tasks = taskstore.NewMemory()
 		slog.Warn("task store is in-memory: legacy task tokens need the original Gateway's record and task counts are not shared across Gateways")
 	}
 

@@ -8,7 +8,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/registry"
 	"github.com/mcp-platform/gateway/internal/routing"
-	"github.com/mcp-platform/gateway/internal/store"
+	"github.com/mcp-platform/gateway/internal/taskstore"
 )
 
 func (n *Node) applySnapshot(doc *contracts.RoutesDocument) error {
@@ -85,7 +85,7 @@ func (n *Node) getGrants() []contracts.AccessGrant {
 	return n.document.Grants
 }
 
-func (n *Node) taskStore() store.TaskStore {
+func (n *Node) taskStore() taskstore.Store {
 	return n.tasks
 }
 

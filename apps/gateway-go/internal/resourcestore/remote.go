@@ -1,4 +1,4 @@
-package store
+package resourcestore
 
 import (
 	"bytes"
@@ -15,18 +15,18 @@ import (
 	"github.com/mcp-platform/gateway/internal/httpclient"
 )
 
-// RemoteLearnedResourceStore mirrors the mapping through the Manager, which
+// Remote mirrors the mapping through the Manager, which
 // needs no extra infrastructure: a deployment without a shared database still
 // resolves dynamic URIs across replicas while the Manager is reachable.
-type RemoteLearnedResourceStore struct {
+type Remote struct {
 	baseURL string
 	token   string
 	timeout time.Duration
 	client  *http.Client
 }
 
-// NewRemoteLearnedResourceStore creates the Manager-backed mirror.
-func NewRemoteLearnedResourceStore(address, token string, timeout time.Duration) *RemoteLearnedResourceStore {
+// NewRemote creates the Manager-backed mirror.
+func NewRemote(address, token string, timeout time.Duration) *Remote {
 	raw := strings.TrimRight(strings.TrimSpace(address), "/")
 	if raw != "" && !strings.HasPrefix(raw, "http://") && !strings.HasPrefix(raw, "https://") {
 		raw = "http://" + raw
@@ -36,7 +36,7 @@ func NewRemoteLearnedResourceStore(address, token string, timeout time.Duration)
 	}
 	client := httpclient.NewSameOrigin()
 	client.Timeout = timeout
-	return &RemoteLearnedResourceStore{
+	return &Remote{
 		baseURL: raw,
 		token:   strings.TrimSpace(token),
 		timeout: timeout,
@@ -45,7 +45,7 @@ func NewRemoteLearnedResourceStore(address, token string, timeout time.Duration)
 }
 
 // Remember pushes one batch to the Manager.
-func (s *RemoteLearnedResourceStore) Remember(ctx context.Context, entries []contracts.LearnedResourceEntry) error {
+func (s *Remote) Remember(ctx context.Context, entries []contracts.LearnedResourceEntry) error {
 	if len(entries) == 0 {
 		return nil
 	}
@@ -74,7 +74,7 @@ func (s *RemoteLearnedResourceStore) Remember(ctx context.Context, entries []con
 }
 
 // Owners asks the Manager who owns a key.
-func (s *RemoteLearnedResourceStore) Owners(ctx context.Context, key string) ([]string, error) {
+func (s *Remote) Owners(ctx context.Context, key string) ([]string, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		s.baseURL+"/internal/learned-resources?key="+url.QueryEscape(key), nil)
 	if err != nil {
@@ -105,4 +105,4 @@ func (s *RemoteLearnedResourceStore) Owners(ctx context.Context, key string) ([]
 }
 
 // Close is a no-op: the HTTP client holds no pooled resources to release.
-func (s *RemoteLearnedResourceStore) Close() error { return nil }
+func (s *Remote) Close() error { return nil }

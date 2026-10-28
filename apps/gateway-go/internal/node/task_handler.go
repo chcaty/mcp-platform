@@ -12,7 +12,7 @@ import (
 	"github.com/mcp-platform/gateway/internal/mcpmeta"
 	"github.com/mcp-platform/gateway/internal/registry"
 	"github.com/mcp-platform/gateway/internal/routing"
-	"github.com/mcp-platform/gateway/internal/store"
+	"github.com/mcp-platform/gateway/internal/taskstore"
 	"github.com/mcp-platform/mcptasks"
 )
 
@@ -159,7 +159,7 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 
 	if podID != "" && n.reg.ClientFor(route.SourceServerID, podID) == nil {
 		if ts != nil {
-			ts.UpdateStatus(ctx, route.RecordKey(), route.SourceServerID, store.TaskStoreUpdate{
+			ts.UpdateStatus(ctx, route.RecordKey(), route.SourceServerID, taskstore.Update{
 				Status: contracts.TaskStatusFailed,
 				Error:  fmt.Sprintf("MCP replica %s is no longer available", podID),
 			})

@@ -53,6 +53,29 @@ func TestManagerPackageBoundaries(t *testing.T) {
 	}
 }
 
+func TestGatewayStorageBoundaries(t *testing.T) {
+	root := repoRoot(t)
+	const gateway = "github.com/mcp-platform/gateway/internal/"
+	for _, directory := range []string{"taskstore", "resourcestore"} {
+		files, err := filepath.Glob(filepath.Join(root, "apps/gateway-go/internal", directory, "*.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(files) == 0 {
+			t.Errorf("missing package %s", directory)
+		}
+		other := "taskstore"
+		if directory == other {
+			other = "resourcestore"
+		}
+		for _, file := range files {
+			if !strings.HasSuffix(file, "_test.go") {
+				checkImports(t, root, file, []string{gateway + other, gateway + "node", gateway + "gateway", gateway + "registry"})
+			}
+		}
+	}
+}
+
 func checkImports(t *testing.T, root, file string, forbidden []string) {
 	t.Helper()
 	tree, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly)

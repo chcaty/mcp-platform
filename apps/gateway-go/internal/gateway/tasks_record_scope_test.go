@@ -6,13 +6,13 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/registry"
 	"github.com/mcp-platform/gateway/internal/routing"
-	"github.com/mcp-platform/gateway/internal/store"
+	"github.com/mcp-platform/gateway/internal/taskstore"
 )
 
 func TestTaskBookkeepingScopesRepeatedIDs(t *testing.T) {
 	t.Parallel()
 	codec := routing.NewTokenCodec([]string{"key"})
-	state := store.NewMemoryTaskStore()
+	state := taskstore.NewMemory()
 	h := &Handler{tasks: TaskOptions{Tokens: codec, Store: state}}
 	task := contracts.ParseCreateTaskResult(map[string]any{"resultType": "task", "taskId": "local-id", "status": "working", "createdAt": "2026-10-10T00:00:00Z", "lastUpdatedAt": "2026-10-10T00:00:00Z", "ttlMs": nil})
 	if task == nil {
@@ -46,7 +46,7 @@ func TestTaskBookkeepingScopesRepeatedIDs(t *testing.T) {
 	if routes[0].RecordKey() != routes[3].RecordKey() {
 		t.Fatal("relisting the same task duplicated its record")
 	}
-	if err := state.UpdateStatus(t.Context(), routes[0].RecordKey(), "srv", store.TaskStoreUpdate{Status: contracts.TaskStatusCancelled}); err != nil {
+	if err := state.UpdateStatus(t.Context(), routes[0].RecordKey(), "srv", taskstore.Update{Status: contracts.TaskStatusCancelled}); err != nil {
 		t.Fatal(err)
 	}
 	for _, route := range routes[1:3] {

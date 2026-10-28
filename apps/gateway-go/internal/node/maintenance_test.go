@@ -3,15 +3,16 @@ package node
 import (
 	"context"
 	"errors"
-	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/gateway/internal/store"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/taskstore"
 )
 
 type maintenanceTaskStore struct {
-	store.TaskStore
+	taskstore.Store
 	fail     atomic.Bool
 	cleanups atomic.Int32
 }
@@ -20,11 +21,11 @@ func (s *maintenanceTaskStore) CountActiveByServer(ctx context.Context) (map[str
 	if s.fail.Load() {
 		return nil, errors.New("database offline")
 	}
-	return s.TaskStore.CountActiveByServer(ctx)
+	return s.Store.CountActiveByServer(ctx)
 }
 func (s *maintenanceTaskStore) Cleanup(ctx context.Context) (int, error) {
 	s.cleanups.Add(1)
-	return s.TaskStore.Cleanup(ctx)
+	return s.Store.Cleanup(ctx)
 }
 
 func awaitMaintenance(t *testing.T, condition func() bool) {
@@ -41,7 +42,7 @@ func awaitMaintenance(t *testing.T, condition func() bool) {
 
 func TestTaskMaintenanceRefreshesWithoutSnapshotAndRetainsLKG(t *testing.T) {
 	n := newTestNode(t, nil)
-	s := &maintenanceTaskStore{TaskStore: store.NewMemoryTaskStore()}
+	s := &maintenanceTaskStore{Store: taskstore.NewMemory()}
 	n.tasks = s
 	n.startMaintenanceWith(context.Background(), 10*time.Millisecond, 15*time.Millisecond, time.Hour)
 	defer n.stopMaintenance(context.Background())
@@ -51,7 +52,7 @@ func TestTaskMaintenanceRefreshesWithoutSnapshotAndRetainsLKG(t *testing.T) {
 	}
 	awaitMaintenance(t, func() bool { return n.taskLoadFor("s") == 1 })
 	s.fail.Store(true)
-	if err := s.UpdateStatus(t.Context(), "t", "s", store.TaskStoreUpdate{Status: "completed"}); err != nil {
+	if err := s.UpdateStatus(t.Context(), "t", "s", taskstore.Update{Status: "completed"}); err != nil {
 		t.Fatal(err)
 	}
 	n.signalTaskChange()

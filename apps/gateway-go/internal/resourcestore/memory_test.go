@@ -1,4 +1,4 @@
-package store
+package resourcestore
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 func TestLearnedResourceRememberAndOwners(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryLearnedResourceStore()
+	s := NewMemory()
 
 	err := s.Remember(ctx, []contracts.LearnedResourceEntry{
 		{Key: "res://a", ServerID: "srv-1", TTLMS: 60_000},
@@ -48,7 +48,7 @@ func TestLearnedResourceRememberAndOwners(t *testing.T) {
 func TestLearnedResourceDedup(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryLearnedResourceStore()
+	s := NewMemory()
 
 	// The same server remembered repeatedly (push retries, multiple entries in
 	// one push) must show up as a single owner.
@@ -73,7 +73,7 @@ func TestLearnedResourceTTLDefault(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	now := time.Now()
-	s := NewMemoryLearnedResourceStoreWith(MemoryLearnedResourceStoreOptions{Now: func() time.Time { return now }})
+	s := NewMemoryWith(MemoryOptions{Now: func() time.Time { return now }})
 
 	// TTLMS <= 0 (including negative) falls back to the contract default.
 	if err := s.Remember(ctx, []contracts.LearnedResourceEntry{
@@ -124,7 +124,7 @@ func TestLearnedResourceTTLDefault(t *testing.T) {
 func TestLearnedResourceExpiry(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryLearnedResourceStore()
+	s := NewMemory()
 
 	if err := s.Remember(ctx, []contracts.LearnedResourceEntry{
 		{Key: "res://a", ServerID: "short", TTLMS: 30},
@@ -153,7 +153,7 @@ func TestLearnedResourceExpiry(t *testing.T) {
 func TestLearnedResourcePrunesExpiredEntries(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryLearnedResourceStore()
+	s := NewMemory()
 
 	if err := s.Remember(ctx, []contracts.LearnedResourceEntry{
 		{Key: "res://a", ServerID: "srv-1", TTLMS: 20},
@@ -198,7 +198,7 @@ func TestLearnedResourcePrunesExpiredEntries(t *testing.T) {
 func TestLearnedResourceEvictsBeyondTheBound(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryLearnedResourceStoreWith(MemoryLearnedResourceStoreOptions{MaxEntries: 3})
+	s := NewMemoryWith(MemoryOptions{MaxEntries: 3})
 
 	for index := 0; index < 6; index++ {
 		key := "res://" + string(rune('a'+index))
@@ -227,7 +227,7 @@ func TestLearnedResourceEvictsBeyondTheBound(t *testing.T) {
 func TestLearnedResourceConcurrentAccess(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	s := NewMemoryLearnedResourceStore()
+	s := NewMemory()
 
 	var wg sync.WaitGroup
 	for g := 0; g < 8; g++ {

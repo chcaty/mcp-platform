@@ -1,4 +1,4 @@
-package store
+package resourcestore
 
 import (
 	"context"
@@ -7,15 +7,15 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-// LayeredLearnedResourceStore tries local first, then the shared store.
-type LayeredLearnedResourceStore struct {
-	local  LearnedResourceStore
-	remote LearnedResourceStore
+// Layered tries local first, then the shared store.
+type Layered struct {
+	local  Store
+	remote Store
 }
 
-// NewLayeredLearnedResourceStore creates a layered store.
-func NewLayeredLearnedResourceStore(local, remote LearnedResourceStore) *LayeredLearnedResourceStore {
-	return &LayeredLearnedResourceStore{local: local, remote: remote}
+// NewLayered creates a layered store.
+func NewLayered(local, remote Store) *Layered {
+	return &Layered{local: local, remote: remote}
 }
 
 // Remember applies the local write first and then pushes to the shared store.
@@ -24,7 +24,7 @@ func NewLayeredLearnedResourceStore(local, remote LearnedResourceStore) *Layered
 // is immediately visible to a read on the same replica; the shared push is
 // best-effort, because a shared-store failure must never delay or fail a tool
 // call that already succeeded.
-func (s *LayeredLearnedResourceStore) Remember(ctx context.Context, entries []contracts.LearnedResourceEntry) error {
+func (s *Layered) Remember(ctx context.Context, entries []contracts.LearnedResourceEntry) error {
 	if err := s.local.Remember(ctx, entries); err != nil {
 		return err
 	}
@@ -39,7 +39,7 @@ func (s *LayeredLearnedResourceStore) Remember(ctx context.Context, entries []co
 // Owners unions both stores so a replica that never saw the tool call still
 // resolves the URI while the shared store is reachable, and keeps working with
 // local data when it is not.
-func (s *LayeredLearnedResourceStore) Owners(ctx context.Context, key string) ([]string, error) {
+func (s *Layered) Owners(ctx context.Context, key string) ([]string, error) {
 	local, err := s.local.Owners(ctx, key)
 	if err != nil {
 		return nil, err
@@ -64,7 +64,7 @@ func (s *LayeredLearnedResourceStore) Owners(ctx context.Context, key string) ([
 }
 
 // Close releases both layers.
-func (s *LayeredLearnedResourceStore) Close() error {
+func (s *Layered) Close() error {
 	var firstErr error
 	if s.remote != nil {
 		if err := s.remote.Close(); err != nil {

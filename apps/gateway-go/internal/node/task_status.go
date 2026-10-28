@@ -8,7 +8,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/routing"
-	"github.com/mcp-platform/gateway/internal/store"
+	"github.com/mcp-platform/gateway/internal/taskstore"
 )
 
 // recordTaskStatus writes the observed status of a forwarded task reply into
@@ -22,7 +22,7 @@ import (
 // to notice would keep steering work away from a replica that is already idle.
 // Without a shared store the refresh is skipped (a per-process store only knows
 // this replica's tasks, which inFlight already counts).
-func (n *Node) recordTaskStatus(ctx context.Context, ts store.TaskStore, route routing.TaskRoute, status string, result map[string]any) {
+func (n *Node) recordTaskStatus(ctx context.Context, ts taskstore.Store, route routing.TaskRoute, status string, result map[string]any) {
 	if ts == nil {
 		return
 	}
@@ -30,7 +30,7 @@ func (n *Node) recordTaskStatus(ctx context.Context, ts store.TaskStore, route r
 	if result != nil {
 		storedResult = result
 	}
-	if err := ts.UpdateStatus(ctx, route.RecordKey(), route.SourceServerID, store.TaskStoreUpdate{
+	if err := ts.UpdateStatus(ctx, route.RecordKey(), route.SourceServerID, taskstore.Update{
 		Status: status,
 		Result: storedResult,
 	}); err != nil {
