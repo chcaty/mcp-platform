@@ -31,7 +31,7 @@ func NewPostgresTaskStore(ctx context.Context, connString, table string, ensureS
 
 	cfg, err := pgxpool.ParseConfig(connString)
 	if err != nil {
-		return nil, fmt.Errorf("parse connection string: %w", err)
+		return nil, fmt.Errorf("parse connection string: invalid PostgreSQL settings")
 	}
 	cfg.MaxConns = 2
 	cfg.ConnConfig.RuntimeParams["application_name"] = "mcp-platform-gateway"

@@ -11,6 +11,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -18,10 +19,12 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/httpclient"
 )
 
 // Client subscribes to route snapshot updates from the Manager.
 type Client struct {
+	httpClient       *http.Client
 	baseURL          string
 	token            string
 	lkgPath          string
@@ -59,6 +62,7 @@ func NewClient(address, lkgPath, instanceID, token string, pollInterval time.Dur
 		pollInterval = 5 * time.Second
 	}
 	return &Client{
+		httpClient:       httpclient.NewSameOrigin(),
 		baseURL:          normalizeBaseURL(address),
 		token:            token,
 		lkgPath:          lkgPath,

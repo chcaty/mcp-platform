@@ -161,6 +161,35 @@ waits for accepted writes, releases both sinks, and rejects subsequent events.
 An initialization failure leaves pool ownership with the composition root,
 which closes it before returning the error.
 
+## Internal HTTP and downloads
+
+Snapshot streaming, snapshot polling, learned-resource synchronization and signed
+downloads share one same-origin redirect policy. Redirects may change a path,
+but cannot change the scheme, host or port, inject URL user information, or
+exceed ten requests. Credentials for an internal service are not replayed to
+another origin. Invalid database configuration errors omit the original DSN.
+
+Signed download targets preserve escaped paths and queries. Gateway URL user
+information, query parameters and fragments are not included in the generated
+capability URL. The fetch uses the standard library's
+[httputil.ReverseProxy](https://pkg.go.dev/net/http/httputil#ReverseProxy) for
+response forwarding, hop-by-hop header removal, trailers and streaming errors.
+Only configured downstream credentials and explicit download/conditional
+request headers are forwarded; the caller's Authorization and Cookie are not.
+Waiting for upstream headers, including redirects, has a 30-second bound;
+streaming remains tied to the caller's context rather than a total file timeout.
+
+Download-link rewriting copies only changed JSON branches. With 1,000 ordinary
+records and no download links, `BenchmarkExternalizeLinksUnchanged` measured
+689,143 B / 4,007 allocations before and 0 B / 0 allocations after on local WSL
+linux/amd64 (Go 1.26). The measured walk was about 635 microseconds before and
+146 microseconds after; these are function microbenchmarks, not full Gateway
+throughput measurements. Reproduce with:
+
+```sh
+go test ./internal/routing -run '^$' -bench BenchmarkExternalizeLinksUnchanged -benchmem -benchtime=200ms
+```
+
 ## Verification
 
 Run `go test ./...`, `go test -race ./...`, `go vet ./...` and

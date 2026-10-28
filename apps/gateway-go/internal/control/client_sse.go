@@ -35,7 +35,7 @@ func (c *Client) streamSSE(ctx context.Context, onSnapshot func(*contracts.Route
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := c.httpClient.Do(req)
 	watchdog.Stop()
 	if err != nil {
 		return fmt.Errorf("SSE connect: %w", err)

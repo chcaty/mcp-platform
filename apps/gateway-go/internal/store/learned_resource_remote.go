@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/httpclient"
 )
 
 // RemoteLearnedResourceStore mirrors the mapping through the Manager, which
@@ -32,11 +34,13 @@ func NewRemoteLearnedResourceStore(address, token string, timeout time.Duration)
 	if timeout <= 0 {
 		timeout = 3 * time.Second
 	}
+	client := httpclient.NewSameOrigin()
+	client.Timeout = timeout
 	return &RemoteLearnedResourceStore{
 		baseURL: raw,
 		token:   strings.TrimSpace(token),
 		timeout: timeout,
-		client:  &http.Client{Timeout: timeout},
+		client:  client,
 	}
 }
 
@@ -72,7 +76,7 @@ func (s *RemoteLearnedResourceStore) Remember(ctx context.Context, entries []con
 // Owners asks the Manager who owns a key.
 func (s *RemoteLearnedResourceStore) Owners(ctx context.Context, key string) ([]string, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		s.baseURL+"/internal/learned-resources?key="+key, nil)
+		s.baseURL+"/internal/learned-resources?key="+url.QueryEscape(key), nil)
 	if err != nil {
 		return nil, err
 	}

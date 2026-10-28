@@ -121,6 +121,8 @@ HTTP API 暂时仍在 control 包中，这一步只按功能整理文件，不�
 - `route_reconciler.go`：独立的拓扑协调组件，仅通过消费方接口更新路由和清理离线副本任务；不依赖 Node、HTTP 或进程生命周期。
 - `admission.go`：并发准入、副本选择、任务负载缓存。
 - `diagnostics.go`：健康检查、控制状态和指标端点。
+- `internal/httpclient`：控制订阅、远端资源存储和下载共用的 HTTP 重定向边界；仅允许保持 scheme、host 和 port 的跳转，复用标准连接池。
+- `internal/routing/download.go`：签名下载校验和标准库反向代理；`download_links.go` 管理链接签名与 JSON 按需复制，保留原始路径编码。普通工具结果不再为检查下载链接而复制整棵数据树。
 - `task_handler.go` 处理任务请求；`task_status.go` 管理状态记录、旧版取消结果与孤立任务收尾，`task_rpc.go` 负责审计与 JSON-RPC 响应，`orphan_sweep.go` 运行后台清理。
 - `internal/registry/registry.go`：注册表状态和拓扑更新；`types.go` 放公开描述类型，`connections.go` 处理副本连接选择与负载。
 - Registry 的 `capabilities.go` 负责握手诊断和能力发现；`request.go` 负责原始请求入口，`request_framing.go`、`request_headers.go`、`request_ids.go` 分别处理协议帧与头、下游凭据及 JSON-RPC ID，`sdk_transport.go` 对接官方 SDK 传输。

@@ -68,7 +68,7 @@ func NewPostgresLearnedResourceStore(ctx context.Context, options PostgresLearne
 	}
 	poolConfig, err := pgxpool.ParseConfig(options.ConnectionString)
 	if err != nil {
-		return nil, fmt.Errorf("parse learned-resource connection string: %w", err)
+		return nil, fmt.Errorf("parse learned-resource connection string: invalid PostgreSQL settings")
 	}
 	poolConfig.MaxConns = 2
 	poolConfig.ConnConfig.RuntimeParams["application_name"] = "mcp-platform-gateway"

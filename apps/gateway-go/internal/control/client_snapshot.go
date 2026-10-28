@@ -87,7 +87,7 @@ func (c *Client) pollOnce(ctx context.Context, onSnapshot func(*contracts.Routes
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("fetch snapshot: %w", err)
 	}
