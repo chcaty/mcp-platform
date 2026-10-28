@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/manager/internal/bootstrap"
-	"github.com/mcp-platform/manager/internal/database"
+	"github.com/mcp-platform/manager/internal/storage/postgres"
 )
 
 // CheckDatabase compares the live database against the expected platform schema.
@@ -20,7 +20,7 @@ func CheckDatabase(ctx context.Context, logger *slog.Logger) error {
 		return fmt.Errorf("DATABASE_URL is not configured; there is no database to check")
 	}
 
-	db, err := database.Open(ctx, config.DatabaseURL, database.OpenOptions{
+	db, err := postgres.Open(ctx, config.DatabaseURL, postgres.OpenOptions{
 		ReadOnly: true,
 	})
 	if err != nil {

@@ -8,12 +8,12 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func setDeploymentTestBuilds(fixture *apiFixture, jobs map[string]contracts.BuildJob) {
 	fixture.configure(func(options *control.Options) {
-		options.Builds = build.New(build.Options{Store: database.NewFileDocStore("", func() build.Document {
+		options.Builds = build.New(build.Options{Store: docstore.NewFile("", func() build.Document {
 			return build.Document{Version: 1, Jobs: jobs}
 		}, build.NormalizeDocument)})
 	})

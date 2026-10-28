@@ -1,19 +1,19 @@
 package toolpublication
 
-// This file ports the removed apps/manager/src/tool-publications.ts (plus the request
-// shapes of http/tool-publication-routes.ts) to Go. The store is Manager-owned:
-// it never talks to a downstream MCP server, it only projects the capability
-// descriptors observed through the Gateway.
-
 import (
 	"context"
 	"log/slog"
 	"sort"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/mcpclient"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
+
+// This file ports the removed apps/manager/src/tool-publications.ts (plus the request
+// shapes of http/tool-publication-routes.ts) to Go. The store is Manager-owned:
+// it never talks to a downstream MCP server, it only projects the capability
+// descriptors observed through the Gateway.
 
 // Document is the persisted publication state.
 type Document struct {
@@ -70,11 +70,11 @@ type ServerLookup func(serverID string) (*SourceSnapshot, bool)
 
 // Store is the Manager-owned publication store.
 type Store struct {
-	store database.StateStore[Document]
+	store statestore.Store[Document]
 }
 
 // New wraps a state store with the publication semantics.
-func New(store database.StateStore[Document]) *Store {
+func New(store statestore.Store[Document]) *Store {
 	return &Store{store: store}
 }
 

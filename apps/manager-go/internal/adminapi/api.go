@@ -10,8 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/mcpstate"
+	auditstore "github.com/mcp-platform/manager/internal/storage/audit"
 )
 
 // Options configures the HTTP API surface.
@@ -19,7 +19,7 @@ type Options struct {
 	// Plane is the application core every handler talks to.
 	Plane    *control.Plane
 	Accounts *accounts.Service
-	Audit    *database.AuditStore
+	Audit    *auditstore.Store
 	// Logger receives request-scoped diagnostics. Defaults to slog.Default.
 	Logger *slog.Logger
 	// Version is reported by the health endpoint.
@@ -38,7 +38,7 @@ type Options struct {
 type API struct {
 	plane          *control.Plane
 	accounts       *accounts.Service
-	audit          *database.AuditStore
+	audit          *auditstore.Store
 	logger         *slog.Logger
 	version        string
 	eventEpoch     string

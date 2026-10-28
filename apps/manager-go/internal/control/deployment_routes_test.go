@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/mcpregistry"
 	"github.com/mcp-platform/manager/internal/mcpstate"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
@@ -20,7 +20,7 @@ import (
 // is what startup recovery leaves behind before the route registry is loaded.
 func seededDeployments(t *testing.T, ctx context.Context, records map[string]contracts.Deployment) *deploy.Manager {
 	t.Helper()
-	store := database.NewFileDocStore(
+	store := docstore.NewFile(
 		filepath.Join(t.TempDir(), "deployments.json"),
 		deploy.DefaultDocument,
 		deploy.NormalizeDocument,

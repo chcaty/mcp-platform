@@ -8,9 +8,12 @@ import (
 	"net/url"
 	"sync"
 
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/ownership"
 	"github.com/mcp-platform/manager/internal/platform"
+	auditstore "github.com/mcp-platform/manager/internal/storage/audit"
+	configstore "github.com/mcp-platform/manager/internal/storage/config"
+	"github.com/mcp-platform/manager/internal/storage/postgres"
+	resourcestore "github.com/mcp-platform/manager/internal/storage/resources"
 )
 
 // State bundles the initialised platform state handed to the HTTP server.
@@ -20,13 +23,13 @@ type State struct {
 	// Hosting is the resolved hosting mode and its capabilities.
 	Hosting platform.HostingModeInfo
 	// Database is the connection pool; nil when no database is configured.
-	Database *database.DB
+	Database *postgres.DB
 	// ConfigStore reads and writes the platform configuration.
-	ConfigStore *database.ConfigStore
+	ConfigStore *configstore.Store
 	// AuditStore appends and queries audit events.
-	AuditStore *database.AuditStore
+	AuditStore *auditstore.Store
 	// LearnedResources is the Gateway's shared dynamic-resource routing table.
-	LearnedResources *database.LearnedResourceStore
+	LearnedResources *resourcestore.Store
 
 	owner     *ownership.Guard
 	closeOnce sync.Once
@@ -79,7 +82,7 @@ func Initialize(ctx context.Context, options StateOptions) (*State, error) {
 
 // initializeDatabase opens the pool, prepares the schema and builds the stores.
 //
-// The schema is created by database.Open, so a successful Open means the tables
+// The schema is created by postgres.Open, so a successful Open means the tables
 // the stores need already exist.
 func initializeDatabase(ctx context.Context, state *State, options StateOptions) error {
 	config := state.Config
@@ -93,12 +96,12 @@ func initializeDatabase(ctx context.Context, state *State, options StateOptions)
 	// the Console without a single error.
 	if config.DataBackend != DataBackendPostgres {
 		slog.Info("[db] json state backend (files under MCP_DATA_DIR)", "dataDir", config.DataDir)
-		configStore := database.NewFileConfigStore(config.PlatformConfigPath)
+		configStore := configstore.NewFile(config.PlatformConfigPath)
 		if _, err := configStore.Load(ctx); err != nil {
 			slog.Warn("platform configuration could not be loaded; serving defaults", "error", err)
 		}
 		state.ConfigStore = configStore
-		state.AuditStore = database.NewFileAuditStore(config.AuditLogPath)
+		state.AuditStore = auditstore.NewFile(config.AuditLogPath)
 		return nil
 	}
 
@@ -110,7 +113,7 @@ func initializeDatabase(ctx context.Context, state *State, options StateOptions)
 		return nil
 	}
 
-	db, err := database.Open(ctx, config.DatabaseURL, database.OpenOptions{
+	db, err := postgres.Open(ctx, config.DatabaseURL, postgres.OpenOptions{
 		AuditRetentionDays: &config.AuditRetentionDays,
 		Strict:             config.SchemaStrict,
 		WriterContext:      state.Context(),
@@ -133,7 +136,7 @@ func initializeDatabase(ctx context.Context, state *State, options StateOptions)
 			"hint", "set MCP_SCHEMA_STRICT=1 to refuse to start instead")
 	}
 
-	configStore := database.NewConfigStore(db)
+	configStore := configstore.NewPostgres(db.Pool)
 	if _, err := configStore.Load(ctx); err != nil {
 		// The store still answers with defaults, so a broken document must not
 		// stop the Manager from serving the health endpoints.
@@ -143,8 +146,8 @@ func initializeDatabase(ctx context.Context, state *State, options StateOptions)
 	// The JSONL file stays attached as a fallback sink: losing an audit row is
 	// worse than a duplicate file copy, and a single failed insert must not drop
 	// the event (mirrors the try/catch in the removed apps/manager/src/audit-log.ts).
-	state.AuditStore = database.NewAuditStore(db).WithFallbackPath(config.AuditLogPath)
-	state.LearnedResources = database.NewLearnedResourceStore(db)
+	state.AuditStore = auditstore.NewPostgres(db.Pool).WithFallbackPath(config.AuditLogPath)
+	state.LearnedResources = resourcestore.New(db.Pool)
 
 	slog.Info("[db] postgres state backend ready", "host", databaseHost(config.DatabaseURL),
 		"auditRetentionDays", config.AuditRetentionDays)

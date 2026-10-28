@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/runtime"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 // dmFakeCatalog is an in-memory CatalogLookup for the deployment manager tests.
@@ -163,7 +163,7 @@ func (d *dmFakeDriver) ListPods(_ context.Context, _ string, _ contracts.McpRunt
 func newDMTestManager(t *testing.T, catalog CatalogLookup, driver runtime.Driver, configure ...func(*Options)) *Manager {
 	t.Helper()
 	options := Options{
-		Store: database.NewFileDocStore[Document](
+		Store: docstore.NewFile[Document](
 			filepath.Join(t.TempDir(), "deployments.json"),
 			DefaultDocument,
 			NormalizeDocument,

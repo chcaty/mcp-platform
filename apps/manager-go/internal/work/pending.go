@@ -8,7 +8,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // Pending retains only runnable ids and their ordering keys. Records and secret
@@ -28,7 +28,7 @@ type Pending struct {
 // Track subscribes before initialization so no commit can be lost between the
 // initial snapshot and incremental indexing. rank returns an ordering key and
 // whether this record is runnable. Its callback must obey store observer rules.
-func Track[T, E any](store database.StateStore[T], collection string, records func(T) map[string]E, rank func(E) (string, bool)) *Pending {
+func Track[T, E any](store statestore.Store[T], collection string, records func(T) map[string]E, rank func(E) (string, bool)) *Pending {
 	p := &Pending{changed: make(chan struct{}, 1)}
 	selectItems := func(document T) map[string]string {
 		items := make(map[string]string)
@@ -40,9 +40,9 @@ func Track[T, E any](store database.StateStore[T], collection string, records fu
 		return items
 	}
 	p.load = func(ctx context.Context) (map[string]string, error) {
-		return database.ReadProjection(ctx, store, selectItems)
+		return statestore.ReadProjection(ctx, store, selectItems)
 	}
-	p.unsubscribe, p.observable = database.ObserveChanges(store, func(change database.Change[T]) {
+	p.unsubscribe, p.observable = statestore.ObserveChanges(store, func(change statestore.Change[T]) {
 		if change.Collection != "" && change.Collection != collection {
 			return
 		}

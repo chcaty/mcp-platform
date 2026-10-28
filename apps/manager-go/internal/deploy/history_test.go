@@ -5,11 +5,11 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func TestDeploymentHistoryFiltersAndCopiesNestedState(t *testing.T) {
-	store := database.NewFileDocStore("", func() Document {
+	store := docstore.NewFile("", func() Document {
 		return Document{Deployments: map[string]contracts.Deployment{
 			"a": {ID: "a", RepoID: "repo", McpID: "allowed", UpdatedAt: "2026", Pods: []contracts.DeploymentPod{{URL: "10.0.0.1"}}},
 			"b": {ID: "b", RepoID: "repo", McpID: "allowed", UpdatedAt: "2026"},
@@ -49,7 +49,7 @@ func TestDeploymentHistoryFiltersAndCopiesNestedState(t *testing.T) {
 }
 
 func TestDeploymentHistoryTargetsOlderCustomIDBeforePagination(t *testing.T) {
-	store := database.NewFileDocStore("", func() Document {
+	store := docstore.NewFile("", func() Document {
 		return Document{Deployments: map[string]contracts.Deployment{
 			"custom-service":      {ID: "custom-service", RepoID: "repo", McpID: "weather", UpdatedAt: "2020", Image: "original-image", Pods: []contracts.DeploymentPod{{URL: "original-url"}}},
 			"newer-other-service": {ID: "newer-other-service", RepoID: "repo", McpID: "other", UpdatedAt: "2030"},
@@ -68,7 +68,7 @@ func TestDeploymentHistoryTargetsOlderCustomIDBeforePagination(t *testing.T) {
 
 func TestCurrentForServicePrefersNonStoppedThenNewestAny(t *testing.T) {
 	ctx := context.Background()
-	store := database.NewFileDocStore("", func() Document {
+	store := docstore.NewFile("", func() Document {
 		return Document{Deployments: map[string]contracts.Deployment{
 			"custom-active": {ID: "custom-active", RepoID: "repo", McpID: "weather", UpdatedAt: "2020", State: contracts.DeploymentHealthy, Image: "active-image", Pods: []contracts.DeploymentPod{{URL: "active-url"}}},
 			"older-active":  {ID: "older-active", RepoID: "repo", McpID: "weather", UpdatedAt: "2019", State: contracts.DeploymentError},

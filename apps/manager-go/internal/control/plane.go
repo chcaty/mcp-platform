@@ -6,7 +6,6 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/localmcp"
@@ -18,6 +17,9 @@ import (
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sourcecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
+	auditstore "github.com/mcp-platform/manager/internal/storage/audit"
+	configstore "github.com/mcp-platform/manager/internal/storage/config"
+	resourcestore "github.com/mcp-platform/manager/internal/storage/resources"
 	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
@@ -25,7 +27,7 @@ import (
 // Registry are required; every other field enables one capability and may be
 // left nil in a reduced deployment.
 type Options struct {
-	Config      *database.ConfigStore
+	Config      *configstore.Store
 	Registry    *mcpregistry.Registry
 	Deployments *deploy.Manager
 	Builds      *build.Manager
@@ -40,8 +42,8 @@ type Options struct {
 	Conformance    *mcpchecks.ConformanceRunner
 	LocalRuntime   *localmcp.ConfigStore
 	Gateway        *gatewaycontrol.Publisher
-	Audit          *database.AuditStore
-	Learned        *database.LearnedResourceStore
+	Audit          *auditstore.Store
+	Learned        *resourcestore.Store
 	Hosting        platform.HostingModeInfo
 	PlatformRoot   string
 	// AutoscalingDefaults are the platform-wide MCP_AUTOSCALING_* values. They
@@ -73,7 +75,7 @@ func New(options Options) *Plane {
 }
 
 // Config returns the platform configuration store.
-func (p *Plane) Config() *database.ConfigStore { return p.options.Config }
+func (p *Plane) Config() *configstore.Store { return p.options.Config }
 
 // Registry returns the Manager-side MCP connection and capability registry.
 func (p *Plane) Registry() *mcpregistry.Registry { return p.options.Registry }

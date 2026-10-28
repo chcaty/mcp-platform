@@ -26,7 +26,7 @@ import (
 //  3. only then is a pair generated, and the INSERT adopts the winner when a
 //     concurrent instance won the row, so every mirror stays on one key pair.
 func (s *Store) ensureKeyFile(path string, rowID string) (string, bool, error) {
-	if s.db != nil {
+	if s.pool != nil {
 		stored, err := s.readDatabaseKey(context.Background(), rowID)
 		if err != nil {
 			return "", false, err
@@ -97,7 +97,7 @@ func (s *Store) ensureKeyFile(path string, rowID string) (string, bool, error) {
 // readDatabaseKey reads the authoritative private key of one row.
 func (s *Store) readDatabaseKey(ctx context.Context, rowID string) (string, error) {
 	var raw []byte
-	err := s.db.Pool.QueryRow(ctx,
+	err := s.pool.QueryRow(ctx,
 		fmt.Sprintf("SELECT payload FROM %s WHERE id = $1 LIMIT 1", s.table), rowID).Scan(&raw)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -127,7 +127,7 @@ func (s *Store) storeDatabaseKey(ctx context.Context, rowID, privateKeyPEM strin
 		return "", err
 	}
 	var returned []byte
-	err = s.db.Pool.QueryRow(ctx,
+	err = s.pool.QueryRow(ctx,
 		fmt.Sprintf(`INSERT INTO %s (id, payload) VALUES ($1, $2::jsonb)
 			ON CONFLICT (id) DO NOTHING
 			RETURNING payload`, s.table), rowID, payload).Scan(&returned)
@@ -156,7 +156,7 @@ func (s *Store) overwriteDatabaseKey(ctx context.Context, rowID, privateKeyPEM s
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Pool.Exec(ctx,
+	_, err = s.pool.Exec(ctx,
 		fmt.Sprintf(`INSERT INTO %s (id, payload) VALUES ($1, $2::jsonb)
 			ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()`, s.table),
 		rowID, payload)

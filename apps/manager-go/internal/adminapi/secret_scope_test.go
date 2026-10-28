@@ -12,9 +12,10 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/pipeline"
+	configstore "github.com/mcp-platform/manager/internal/storage/config"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
@@ -30,7 +31,7 @@ func scopedSecretRequest(api *API, role accounts.Role, method, path, body string
 func TestProjectSecretReferencesRejectedBeforeSideEffects(t *testing.T) {
 	f := newAPIFixture(t, true)
 	f.api.accounts = &accounts.Service{}
-	store := database.NewFileConfigStore(filepath.Join(t.TempDir(), "config.json"))
+	store := configstore.NewFile(filepath.Join(t.TempDir(), "config.json"))
 	if _, err := store.Load(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,7 @@ func TestProjectCannotRetargetApprovedAuthentication(t *testing.T) {
 		t.Run(map[bool]string{false: "inline", true: "overlay"}[overlay], func(t *testing.T) {
 			f := newAPIFixture(t, false)
 			f.api.accounts = &accounts.Service{}
-			store := database.NewFileConfigStore(filepath.Join(t.TempDir(), "config.json"))
+			store := configstore.NewFile(filepath.Join(t.TempDir(), "config.json"))
 			if _, err := store.Load(context.Background()); err != nil {
 				t.Fatal(err)
 			}
@@ -179,7 +180,7 @@ func TestCrossServiceRevisionIsPrivateAcrossHTTPViews(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "deployments.json")
 	testfixture.WriteDocument(t, path, deploy.Document{Version: 1, Deployments: map[string]contracts.Deployment{record.ID: record}})
 	f.configure(func(options *control.Options) {
-		options.Deployments = deploy.New(deploy.Options{Store: database.NewFileDocStore(path, deploy.DefaultDocument, deploy.NormalizeDocument), Driver: fakeDriver{}, Catalog: testfixture.Catalog{}, LogDirectory: t.TempDir()})
+		options.Deployments = deploy.New(deploy.Options{Store: docstore.NewFile(path, deploy.DefaultDocument, deploy.NormalizeDocument), Driver: fakeDriver{}, Catalog: testfixture.Catalog{}, LogDirectory: t.TempDir()})
 	})
 	for _, path := range []string{"/api/deployments/dep-1", "/api/deployments", "/api/deployments?repoId=repo-1&limit=1", "/api/deployments?repoId=repo-1&mcpId=svc-1&current=true"} {
 		w := scopedSecretRequest(f.api, accounts.RoleProject, "GET", path, "")
@@ -202,7 +203,7 @@ func TestProjectRollbackCannotReviveRemovedSecretBinding(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "deployments.json")
 	testfixture.WriteDocument(t, path, deploy.Document{Version: 1, Deployments: map[string]contracts.Deployment{record.ID: record}})
 	f.configure(func(options *control.Options) {
-		options.Deployments = deploy.New(deploy.Options{Store: database.NewFileDocStore(path, deploy.DefaultDocument, deploy.NormalizeDocument), Driver: fakeDriver{}, Catalog: testfixture.Catalog{}, LogDirectory: t.TempDir()})
+		options.Deployments = deploy.New(deploy.Options{Store: docstore.NewFile(path, deploy.DefaultDocument, deploy.NormalizeDocument), Driver: fakeDriver{}, Catalog: testfixture.Catalog{}, LogDirectory: t.TempDir()})
 	})
 	w := scopedSecretRequest(f.api, accounts.RoleProject, "POST", "/api/deployments/dep-1/rollback", "")
 	if w.Code != 403 {

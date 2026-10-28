@@ -8,15 +8,15 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/mcpclient"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 // --- fixtures ---
 
 func newTestPublications(t *testing.T) *Store {
 	t.Helper()
-	store := database.NewFileDocStore(
+	store := docstore.NewFile(
 		filepath.Join(t.TempDir(), "tool-publications.json"),
 		CreateDefault,
 		NormalizeDocument,
@@ -111,7 +111,7 @@ func TestStoreCreateRoundTrip(t *testing.T) {
 	}
 
 	// The store is durable: a second store over the same file sees the value.
-	reopened := New(database.NewFileDocStore(
+	reopened := New(docstore.NewFile(
 		filepath.Join(t.TempDir(), "unused.json"), CreateDefault, NormalizeDocument))
 	if err := reopened.Load(ctx); err != nil {
 		t.Fatalf("Load() error = %v", err)

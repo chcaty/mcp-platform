@@ -6,11 +6,11 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 type entityPipelineStore struct {
-	*database.DocStore[Document]
+	*docstore.Store[Document]
 }
 
 func (*entityPipelineStore) Get() Document { panic("hot pipeline read copied all history") }
@@ -20,7 +20,7 @@ func (*entityPipelineStore) Mutate(context.Context, func(*Document) error) (Docu
 
 func TestPipelineHotPathsUseEntityReadsAndWrites(t *testing.T) {
 	ctx := context.Background()
-	store := &entityPipelineStore{database.NewFileDocStore("", DefaultDocument, NormalizeDocument)}
+	store := &entityPipelineStore{docstore.NewFile("", DefaultDocument, NormalizeDocument)}
 	builds := newFakePipelineBuilds()
 	builds.autoCompleteTag = "built"
 	manager := New(Options{Store: store, Builds: builds, Deployments: &fakePipelineDeployments{result: contracts.Deployment{ID: "d", State: contracts.DeploymentHealthy}}})

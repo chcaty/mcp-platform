@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // Candidate is one source's proposal for a service id.
@@ -35,13 +35,13 @@ type Candidate struct {
 
 // Catalog is the durable control-plane view of every gateway route.
 type Catalog struct {
-	store database.StateStore[Document]
+	store statestore.Store[Document]
 }
 
 var errServiceCatalogUnchanged = errors.New("service catalog unchanged")
 
 // New wraps a state store with the catalog semantics.
-func New(store database.StateStore[Document]) *Catalog {
+func New(store statestore.Store[Document]) *Catalog {
 	return &Catalog{store: store}
 }
 
@@ -90,7 +90,7 @@ func (c *Catalog) Get(id string) *contracts.McpServiceCatalogEntry {
 // Gateway route with no configured source must be passed as a candidate too
 // (with an "unknown" origin) or it will not appear in the catalog.
 func (c *Catalog) Reconcile(ctx context.Context, candidates []Candidate) error {
-	if err := database.EnsureLoaded(ctx, c.store); err != nil {
+	if err := statestore.EnsureLoaded(ctx, c.store); err != nil {
 		return err
 	}
 	now := serviceCatalogTimestamp()
@@ -135,7 +135,7 @@ func (c *Catalog) Remove(ctx context.Context, id string) error {
 	if serviceID == "" {
 		return errors.New("id is required")
 	}
-	if err := database.EnsureLoaded(ctx, c.store); err != nil {
+	if err := statestore.EnsureLoaded(ctx, c.store); err != nil {
 		return err
 	}
 	_, err := c.store.Mutate(ctx, func(document *Document) error {

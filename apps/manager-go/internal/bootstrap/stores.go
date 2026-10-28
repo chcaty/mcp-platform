@@ -10,7 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // StoreBackend selects the persistence backend of the control-plane state
@@ -58,18 +59,18 @@ func (s *State) Pool() *pgxpool.Pool {
 func Store[T any](
 	backend StoreBackend,
 	fileName string,
-	tables []database.PgStateTable,
+	tables []docstore.Table,
 	create func() T,
 	normalize func(T) T,
-) database.StateStore[T] {
+) statestore.Store[T] {
 	if backend.Pool == nil {
-		return database.NewFileDocStore[T](filepath.Join(backend.DataDir, fileName), create, normalize)
+		return docstore.NewFile[T](filepath.Join(backend.DataDir, fileName), create, normalize)
 	}
 	seed := ""
 	if backend.SeedFromJSON {
 		seed = filepath.Join(backend.DataDir, fileName)
 	}
-	return database.NewPgDocStore[T](backend.Pool, tables, seed, create, normalize)
+	return docstore.NewPostgres[T](backend.Pool, tables, seed, create, normalize)
 }
 
 // DocumentPath returns the JSON file one document type is stored in, so the

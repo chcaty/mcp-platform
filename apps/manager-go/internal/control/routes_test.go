@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/localsources"
@@ -19,6 +18,8 @@ import (
 	"github.com/mcp-platform/manager/internal/runtime"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	configstore "github.com/mcp-platform/manager/internal/storage/config"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func TestPublishRoutesReportsMissingGatewayAcknowledgement(t *testing.T) {
@@ -84,7 +85,7 @@ func TestPublishRoutesRefreshesReplicasBeforeReading(t *testing.T) {
 	driver := &publishingDriver{pods: []contracts.DeploymentPod{
 		{PodID: "pod-a", URL: "http://10.0.0.2:8000", Status: contracts.PodStatusReady},
 	}}
-	store := database.NewFileDocStore(filepath.Join(t.TempDir(), "deployments.json"),
+	store := docstore.NewFile(filepath.Join(t.TempDir(), "deployments.json"),
 		deploy.DefaultDocument, deploy.NormalizeDocument)
 	deployments := deploy.New(deploy.Options{
 		Store:        store,
@@ -140,7 +141,7 @@ func TestReconcileCatalogBuildsEveryDesiredSource(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	config := database.NewFileConfigStore(filepath.Join(t.TempDir(), "config.json"))
+	config := configstore.NewFile(filepath.Join(t.TempDir(), "config.json"))
 	if _, err := config.Load(ctx); err != nil {
 		t.Fatalf("load config: %v", err)
 	}
@@ -155,14 +156,14 @@ func TestReconcileCatalogBuildsEveryDesiredSource(t *testing.T) {
 
 	catalogService := sourcecatalog.New(sourcecatalog.Options{
 		Root: t.TempDir(),
-		Store: database.NewFileDocStore(filepath.Join(t.TempDir(), "catalog.json"),
+		Store: docstore.NewFile(filepath.Join(t.TempDir(), "catalog.json"),
 			sourcecatalog.DefaultDocument, sourcecatalog.NormalizeDocument),
 	})
 	if err := catalogService.Load(ctx); err != nil {
 		t.Fatalf("load catalog: %v", err)
 	}
 
-	serviceCatalog := servicecatalog.New(database.NewFileDocStore(
+	serviceCatalog := servicecatalog.New(docstore.NewFile(
 		filepath.Join(t.TempDir(), "services.json"),
 		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
 	if err := serviceCatalog.Load(ctx); err != nil {
@@ -213,7 +214,7 @@ func TestReconcileCatalogIncludesRepositoryServices(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	store := database.NewFileDocStore(filepath.Join(t.TempDir(), "catalog.json"),
+	store := docstore.NewFile(filepath.Join(t.TempDir(), "catalog.json"),
 		sourcecatalog.DefaultDocument, sourcecatalog.NormalizeDocument)
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatalf("load catalog store: %v", err)
@@ -249,7 +250,7 @@ func TestReconcileCatalogIncludesRepositoryServices(t *testing.T) {
 	if err := catalogService.Load(ctx); err != nil {
 		t.Fatalf("load catalog: %v", err)
 	}
-	serviceCatalog := servicecatalog.New(database.NewFileDocStore(
+	serviceCatalog := servicecatalog.New(docstore.NewFile(
 		filepath.Join(t.TempDir(), "services.json"),
 		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
 	if err := serviceCatalog.Load(ctx); err != nil {
@@ -322,7 +323,7 @@ func TestReconcileCatalogIncludesLocalSources(t *testing.T) {
 		t.Fatalf("Reconcile: %v", err)
 	}
 
-	serviceCatalog := servicecatalog.New(database.NewFileDocStore(
+	serviceCatalog := servicecatalog.New(docstore.NewFile(
 		filepath.Join(t.TempDir(), "services.json"),
 		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
 	if err := serviceCatalog.Load(ctx); err != nil {

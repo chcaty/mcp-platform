@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
@@ -17,7 +17,7 @@ func TestInitDoesNotPublishWhenPublicationsCannotLoad(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{invalid"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	publications := toolpublication.New(database.NewFileDocStore(path,
+	publications := toolpublication.New(docstore.NewFile(path,
 		toolpublication.CreateDefault, toolpublication.NormalizeDocument))
 	gateway := gatewaycontrol.NewPublisher(nil)
 	plane := New(Options{Publications: publications, Gateway: gateway})

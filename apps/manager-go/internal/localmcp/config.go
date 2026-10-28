@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // ConfigDocument is the persisted local runtime configuration.
@@ -37,17 +37,17 @@ func NormalizeConfig(value ConfigDocument) ConfigDocument {
 
 // ConfigStore persists per-service local runtime configuration.
 type ConfigStore struct {
-	store database.StateStore[ConfigDocument]
+	store statestore.Store[ConfigDocument]
 }
 
 // NewConfigStore creates a store over the given state document.
-func NewConfigStore(store database.StateStore[ConfigDocument]) *ConfigStore {
+func NewConfigStore(store statestore.Store[ConfigDocument]) *ConfigStore {
 	return &ConfigStore{store: store}
 }
 
 // Load reads the persisted document once. It must run before Get or Set.
 func (s *ConfigStore) Load(ctx context.Context) error {
-	return database.EnsureLoaded(ctx, s.store)
+	return statestore.EnsureLoaded(ctx, s.store)
 }
 
 // Get returns the env overrides of one service, or nil when none are stored.

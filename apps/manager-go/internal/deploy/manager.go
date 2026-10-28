@@ -13,9 +13,9 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/changes"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/keylock"
 	"github.com/mcp-platform/manager/internal/runtime"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // CatalogLookup is the slice of the repository catalog the deployment manager
@@ -77,7 +77,7 @@ type Request struct {
 // Options configures a Manager.
 type Options struct {
 	// Store persists the deployment document.
-	Store database.StateStore[Document]
+	Store statestore.Store[Document]
 	// Driver is the runtime provider that executes the deployment.
 	Driver runtime.Driver
 	// Catalog resolves MCP manifests and image repositories.
@@ -96,7 +96,7 @@ type Options struct {
 // Manager deploys/rolls back/removes containerized MCP instances and
 // tracks their state. Mirrors the TypeScript Manager.
 type Manager struct {
-	store           database.StateStore[Document]
+	store           statestore.Store[Document]
 	changes         *changes.Index
 	driver          runtime.Driver
 	catalog         CatalogLookup
@@ -206,7 +206,7 @@ func deploymentServerURL(internalURL string, candidate deploymentServerCandidate
 
 // List returns every deployment, most recently updated first.
 func (m *Manager) List(ctx context.Context) ([]contracts.Deployment, error) {
-	deployments, err := database.ReadProjection(ctx, m.store, func(document Document) []contracts.Deployment {
+	deployments, err := statestore.ReadProjection(ctx, m.store, func(document Document) []contracts.Deployment {
 		deployments := make([]contracts.Deployment, 0, len(document.Deployments))
 		for _, deployment := range document.Deployments {
 			deployments = append(deployments, sanitizeDeploymentRevision(deployment))
@@ -222,7 +222,7 @@ func (m *Manager) List(ctx context.Context) ([]contracts.Deployment, error) {
 
 // Get returns one deployment, or nil when it is unknown.
 func (m *Manager) Get(ctx context.Context, id string) (*contracts.Deployment, error) {
-	return database.ReadProjection(ctx, m.store, func(document Document) *contracts.Deployment {
+	return statestore.ReadProjection(ctx, m.store, func(document Document) *contracts.Deployment {
 		deployment, ok := document.Deployments[id]
 		if !ok {
 			return nil
@@ -236,7 +236,7 @@ func (m *Manager) Get(ctx context.Context, id string) (*contracts.Deployment, er
 // multi-endpoint deployments into account (an endpoint id is not the
 // deployment id). Returns nil when no deployment owns the id.
 func (m *Manager) FindByServerID(ctx context.Context, serverID string) (*contracts.Deployment, error) {
-	if err := database.EnsureLoaded(ctx, m.store); err != nil {
+	if err := statestore.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	document := m.store.Get()

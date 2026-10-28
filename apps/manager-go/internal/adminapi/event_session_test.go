@@ -10,8 +10,8 @@ import (
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 func TestRepositoryEventsRevalidateIdleSessions(t *testing.T) {
@@ -66,7 +66,7 @@ func TestRepositoryEventsRejectBeforeOpeningStream(t *testing.T) {
 	}
 	f.fixture.configure(func(options *control.Options) {
 		options.Builds = build.New(build.Options{Store: struct {
-			database.StateStore[build.Document]
+			statestore.Store[build.Document]
 		}{f.builds}})
 	})
 	request := httptest.NewRequest(http.MethodGet, "/api/events/repositories?repoId=repo", nil)

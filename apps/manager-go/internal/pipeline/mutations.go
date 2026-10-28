@@ -4,11 +4,11 @@ import (
 	"context"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 func (m *Manager) mutate(ctx context.Context, id string, change func(*contracts.Pipeline) (*contracts.Pipeline, error)) (*contracts.Pipeline, error) {
-	return database.MutateEntity(ctx, m.store, "Pipelines", id, change)
+	return statestore.MutateEntity(ctx, m.store, "Pipelines", id, change)
 }
 
 func (m *Manager) advance(ctx context.Context, id string, apply func(*contracts.Pipeline)) error {

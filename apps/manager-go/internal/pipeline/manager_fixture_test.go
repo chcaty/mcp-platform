@@ -10,7 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // fakePipelineBuilds is an in-memory Builds.
@@ -196,9 +197,9 @@ type pipelineSettledCall struct {
 }
 
 // newPipelineTestStore creates a file-backed pipeline document store.
-func newPipelineTestStore(t *testing.T) database.StateStore[Document] {
+func newPipelineTestStore(t *testing.T) statestore.Store[Document] {
 	t.Helper()
-	return database.NewFileDocStore(filepath.Join(t.TempDir(), "pipelines.json"), DefaultDocument, NormalizeDocument)
+	return docstore.NewFile(filepath.Join(t.TempDir(), "pipelines.json"), DefaultDocument, NormalizeDocument)
 }
 
 // waitForPipelineCondition polls until condition holds or the deadline passes.

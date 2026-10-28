@@ -4,12 +4,12 @@ import (
 	"context"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // HasActive includes the queued interval before a build/deployment exists.
 func (m *Manager) HasActive(ctx context.Context, repoID string, allow func(string) bool) (bool, error) {
-	return database.ReadProjection(ctx, m.store, func(document Document) bool {
+	return statestore.ReadProjection(ctx, m.store, func(document Document) bool {
 		for _, pipeline := range document.Pipelines {
 			if pipeline.RepoID != repoID || allow != nil && !allow(pipeline.McpID) {
 				continue

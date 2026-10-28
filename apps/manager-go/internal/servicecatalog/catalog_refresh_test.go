@@ -8,13 +8,13 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func TestServiceCatalogReconcileOnlyWritesOnChange(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "service-catalog.json")
-	store := database.NewFileDocStore(path, CreateDefault, NormalizeDocument)
+	store := docstore.NewFile(path, CreateDefault, NormalizeDocument)
 	catalog := New(store)
 	if err := catalog.Load(ctx); err != nil {
 		t.Fatal(err)

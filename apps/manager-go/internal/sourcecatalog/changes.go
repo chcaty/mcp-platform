@@ -3,7 +3,7 @@ package sourcecatalog
 import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/changes"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 type repositoryRecord struct {
@@ -11,7 +11,7 @@ type repositoryRecord struct {
 	Entry Entry
 }
 
-func trackCatalogChanges(store database.StateStore[Document]) *changes.Index {
+func trackCatalogChanges(store statestore.Store[Document]) *changes.Index {
 	return changes.Track(store, "", func(d Document) map[string]repositoryRecord {
 		records := make(map[string]repositoryRecord, len(d.Repositories))
 		for id, spec := range d.Repositories {

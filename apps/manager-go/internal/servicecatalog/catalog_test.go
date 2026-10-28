@@ -8,12 +8,12 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func newTestServiceCatalog(t *testing.T) *Catalog {
 	t.Helper()
-	store := database.NewFileDocStore(
+	store := docstore.NewFile(
 		filepath.Join(t.TempDir(), "service-catalog.json"),
 		CreateDefault,
 		NormalizeDocument,

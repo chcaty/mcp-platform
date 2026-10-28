@@ -7,10 +7,10 @@ import (
 	"sync"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/mcpstate"
 	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	configstore "github.com/mcp-platform/manager/internal/storage/config"
 )
 
 // Supervisor reconciles locally hosted MCP processes for a source host.
@@ -44,7 +44,7 @@ type Options struct {
 	// Config is the platform configuration. A service the operator configured by
 	// hand wins over the discovered one, and a discovered service is never
 	// registered when the same id is configured explicitly.
-	Config *database.ConfigStore
+	Config *configstore.Store
 	// Overrides are the Console-managed environment overrides per service id.
 	Overrides *localmcp.ConfigStore
 	// Publish republishes the route snapshot.
@@ -67,7 +67,7 @@ type Host struct {
 	directory  string
 	supervisor Supervisor
 	registry   Registry
-	config     *database.ConfigStore
+	config     *configstore.Store
 	overrides  *localmcp.ConfigStore
 	publishMu  sync.RWMutex
 	publish    func(ctx context.Context) error

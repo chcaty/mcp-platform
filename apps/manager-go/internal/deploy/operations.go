@@ -6,9 +6,9 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/configvalue"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/imageref"
 	"github.com/mcp-platform/manager/internal/runtime"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // Deploy deploys an MCP from a synced repository at the given image tag,
@@ -34,7 +34,7 @@ func (m *Manager) Deploy(ctx context.Context, options Request) (*contracts.Deplo
 }
 
 func (m *Manager) deploy(ctx context.Context, options Request) (*contracts.Deployment, error) {
-	if err := database.EnsureLoaded(ctx, m.store); err != nil {
+	if err := statestore.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	entry := options.Manifest

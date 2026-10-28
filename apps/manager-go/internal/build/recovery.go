@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // Document is the persisted build state.
@@ -56,7 +56,7 @@ var terminalBuildPhases = map[contracts.BuildPhase]bool{
 // closed out as interrupted, because the gateway session that owned them died
 // with the previous Manager (see BuildInterruptedMessage).
 func (m *Manager) PrepareRecovery(ctx context.Context) error {
-	if err := database.EnsureLoaded(ctx, m.store); err != nil {
+	if err := statestore.EnsureLoaded(ctx, m.store); err != nil {
 		return err
 	}
 	var interrupted []string

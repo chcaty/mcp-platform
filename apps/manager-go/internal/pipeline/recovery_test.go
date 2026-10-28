@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func TestPipelinePrepareRecovery(t *testing.T) {
@@ -33,7 +33,7 @@ func TestPipelinePrepareRecovery(t *testing.T) {
 	builds.autoCompleteTag = "tag-2"
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-9", State: contracts.DeploymentHealthy}}
 	manager := New(Options{
-		Store:        database.NewFileDocStore(path, DefaultDocument, NormalizeDocument),
+		Store:        docstore.NewFile(path, DefaultDocument, NormalizeDocument),
 		Builds:       builds,
 		Deployments:  deployments,
 		PollInterval: 2 * time.Millisecond,

@@ -16,14 +16,14 @@ import (
 	"time"
 
 	"github.com/mcp-platform/manager/internal/changes"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 	"github.com/mcp-platform/manager/internal/work"
 )
 
 // Options configures the build manager.
 type Options struct {
 	// Store persists the build jobs.
-	Store database.StateStore[Document]
+	Store statestore.Store[Document]
 	// Catalog resolves repository and MCP metadata.
 	Catalog CatalogLookup
 	// LogDirectory holds one `<jobID>.log` file per job.
@@ -53,7 +53,7 @@ type Options struct {
 
 // Manager runs image builds and tracks their jobs.
 type Manager struct {
-	store            database.StateStore[Document]
+	store            statestore.Store[Document]
 	changes          *changes.Index
 	catalog          CatalogLookup
 	logDirectory     string

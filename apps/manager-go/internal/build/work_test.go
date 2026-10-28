@@ -10,7 +10,7 @@ import (
 
 func TestBuildDispatchRecoversQueuedRecordAfterTransientClaimFailure(t *testing.T) {
 	ctx := context.Background()
-	store := &cancelFailStore{StateStore: newBuildStore(t), attempted: make(chan struct{}, 1)}
+	store := &cancelFailStore{Store: newBuildStore(t), attempted: make(chan struct{}, 1)}
 	executor := &fakeExecutor{}
 	manager := New(Options{Store: store, Catalog: cancellationCatalog(), Executor: executor, LogDirectory: t.TempDir(), DispatchRetryInterval: time.Millisecond})
 	manager.PauseWork()

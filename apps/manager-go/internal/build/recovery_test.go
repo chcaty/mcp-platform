@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func TestPrepareRecovery(t *testing.T) {
@@ -31,7 +31,7 @@ func TestPrepareRecovery(t *testing.T) {
 	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "abc123", ImageRepository: "registry.example.test/mcp"}
 	catalog.repositories["repo"] = &contracts.CatalogEntryView{Spec: contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git", Ref: "main"}}
 	manager := New(Options{
-		Store:        database.NewFileDocStore(path, DefaultDocument, NormalizeDocument),
+		Store:        docstore.NewFile(path, DefaultDocument, NormalizeDocument),
 		Catalog:      catalog,
 		LogDirectory: filepath.Join(t.TempDir(), "logs"),
 		Executor:     &fakeExecutor{},

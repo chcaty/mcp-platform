@@ -6,7 +6,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/configvalue"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // Rollback restores the previous image and unresolved runtime revision. It is a
@@ -91,7 +91,7 @@ func (m *Manager) deployImage(
 	envOverrides contracts.DeploymentEnvOverrides,
 	revision *contracts.DeploymentRevision,
 ) (*contracts.Deployment, error) {
-	if err := database.EnsureLoaded(ctx, m.store); err != nil {
+	if err := statestore.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	previous, err := m.Get(ctx, id)

@@ -5,7 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 type workItem struct{ Phase, Created string }
@@ -14,13 +15,13 @@ type workDocument struct {
 	Other map[string]workItem
 }
 
-func testPendingStore() *database.DocStore[workDocument] {
-	return database.NewFileDocStore("", func() workDocument {
+func testPendingStore() *docstore.Store[workDocument] {
+	return docstore.NewFile("", func() workDocument {
 		return workDocument{Jobs: map[string]workItem{"later": {"queued", "2"}, "earlier": {"queued", "1"}, "done": {"done", "0"}}, Other: map[string]workItem{}}
 	}, nil)
 }
 
-func trackTestWork(store database.StateStore[workDocument]) *Pending {
+func trackTestWork(store statestore.Store[workDocument]) *Pending {
 	return Track(store, "Jobs", func(d workDocument) map[string]workItem { return d.Jobs }, func(item workItem) (string, bool) { return item.Created, item.Phase == "queued" })
 }
 
@@ -42,7 +43,7 @@ func TestPendingTracksCommittedMembershipAndOrder(t *testing.T) {
 		t.Fatal("reading pending jobs emitted a change")
 	default:
 	}
-	_, err := database.MutateEntity(ctx, store, "Jobs", "earlier", func(item *workItem) (*workItem, error) { item.Phase = "done"; return item, nil })
+	_, err := statestore.MutateEntity(ctx, store, "Jobs", "earlier", func(item *workItem) (*workItem, error) { item.Phase = "done"; return item, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +53,7 @@ func TestPendingTracksCommittedMembershipAndOrder(t *testing.T) {
 		t.Fatal("commit did not wake dispatch")
 	}
 	assertIDs([]string{"later"})
-	if _, err := database.MutateEntity(ctx, store, "Other", "foreign", func(*workItem) (*workItem, error) { return &workItem{"queued", "0"}, nil }); err != nil {
+	if _, err := statestore.MutateEntity(ctx, store, "Other", "foreign", func(*workItem) (*workItem, error) { return &workItem{"queued", "0"}, nil }); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -72,7 +73,7 @@ func TestPendingTracksCommittedMembershipAndOrder(t *testing.T) {
 }
 
 type unobservedStore struct {
-	database.StateStore[workDocument]
+	statestore.Store[workDocument]
 }
 
 func TestPendingFallbackReadsUnobservedStore(t *testing.T) {

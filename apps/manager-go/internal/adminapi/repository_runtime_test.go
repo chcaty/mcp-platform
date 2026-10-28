@@ -13,9 +13,9 @@ import (
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
@@ -28,7 +28,7 @@ func repositoryRuntimeFixture(t *testing.T) *apiFixture {
 	f.configure(func(options *control.Options) {
 		options.Catalog = sourcecatalog.New(sourcecatalog.Options{
 			Root: filepath.Join(t.TempDir(), "repositories"),
-			Store: database.NewFileDocStore("", func() sourcecatalog.Document {
+			Store: docstore.NewFile("", func() sourcecatalog.Document {
 				return sourcecatalog.Document{Repositories: map[string]contracts.RepositorySpec{"repo-1": spec}, Checkouts: map[string]sourcecatalog.Entry{
 					"repo-1": {Spec: spec, Checkout: &contracts.RepositoryCheckout{Commit: "head"}, Mcps: map[string]contracts.CatalogMcp{"svc-1": mcp, "svc-2": {ID: "svc-2", RepoID: "repo-1"}}},
 				}}
@@ -42,10 +42,10 @@ func repositoryRuntimeFixture(t *testing.T) *apiFixture {
 		jobs[id] = contracts.BuildJob{ID: id, RepoID: "repo-1", McpID: "svc-2", Phase: contracts.BuildFailed, CreatedAt: "2026"}
 	}
 	f.configure(func(options *control.Options) {
-		options.Builds = build.New(build.Options{Store: database.NewFileDocStore("", func() build.Document { return build.Document{Jobs: jobs} }, nil)})
+		options.Builds = build.New(build.Options{Store: docstore.NewFile("", func() build.Document { return build.Document{Jobs: jobs} }, nil)})
 	})
 	f.configure(func(options *control.Options) {
-		options.Deployments = deploy.New(deploy.Options{Store: database.NewFileDocStore("", func() deploy.Document {
+		options.Deployments = deploy.New(deploy.Options{Store: docstore.NewFile("", func() deploy.Document {
 			return deploy.Document{Deployments: map[string]contracts.Deployment{
 				"quiet":  {ID: "quiet", RepoID: "repo-1", McpID: "svc-1", State: contracts.DeploymentHealthy, Image: "registry.test/svc-1:old", Digest: digest, ManifestCommit: "old-head"},
 				"hidden": {ID: "hidden", RepoID: "repo-1", McpID: "svc-2", State: contracts.DeploymentStarting},
@@ -79,7 +79,7 @@ func TestRepositoryRuntimeUsesCompleteHistoryAndImmutableSource(t *testing.T) {
 	}
 	instance.Digest = ""
 	f.configure(func(options *control.Options) {
-		options.Deployments = deploy.New(deploy.Options{Store: database.NewFileDocStore("", func() deploy.Document {
+		options.Deployments = deploy.New(deploy.Options{Store: docstore.NewFile("", func() deploy.Document {
 			return deploy.Document{Deployments: map[string]contracts.Deployment{"quiet": *instance}}
 		}, nil)})
 	})

@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func TestRemoveRejectsUnsafeRepositoryIDs(t *testing.T) {
@@ -24,7 +24,7 @@ func TestRemoveRejectsUnsafeRepositoryIDs(t *testing.T) {
 			if err := os.WriteFile(sentinel, []byte("keep"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			service := New(Options{Root: root, Store: database.NewFileDocStore[Document]("", DefaultDocument, NormalizeDocument)})
+			service := New(Options{Root: root, Store: docstore.NewFile[Document]("", DefaultDocument, NormalizeDocument)})
 			// Never let the pre-fix implementation target a filesystem root.
 			if id == "/absolute" {
 				service.idPattern = regexp.MustCompile(`.*`)

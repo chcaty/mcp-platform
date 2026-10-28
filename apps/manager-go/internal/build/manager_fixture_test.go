@@ -10,7 +10,8 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // timestampTagPattern matches the docker-safe timestamp tag shape.
@@ -108,9 +109,9 @@ func (f *fakeExecutor) inputs() []ExecutionInput {
 }
 
 // newBuildStore creates a file-backed build document store in a temp dir.
-func newBuildStore(t *testing.T) database.StateStore[Document] {
+func newBuildStore(t *testing.T) statestore.Store[Document] {
 	t.Helper()
-	return database.NewFileDocStore(filepath.Join(t.TempDir(), "builds.json"), DefaultDocument, NormalizeDocument)
+	return docstore.NewFile(filepath.Join(t.TempDir(), "builds.json"), DefaultDocument, NormalizeDocument)
 }
 
 // waitForBuildCondition polls until condition holds or the deadline passes.

@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 type RepositoryDeployments struct {
@@ -17,7 +17,7 @@ type RepositoryDeployments struct {
 // RepositorySummary selects service state independently of history pagination.
 // A running instance takes precedence over a later failed/stopped replacement.
 func (m *Manager) RepositorySummary(ctx context.Context, repoID string, allow func(string) bool) (RepositoryDeployments, error) {
-	return database.ReadProjection(ctx, m.store, func(document Document) RepositoryDeployments {
+	return statestore.ReadProjection(ctx, m.store, func(document Document) RepositoryDeployments {
 		summary := RepositoryDeployments{Latest: map[string]contracts.Deployment{}, Running: map[string]contracts.Deployment{}}
 		for _, deployment := range document.Deployments {
 			if deployment.RepoID != repoID || allow != nil && !allow(deployment.McpID) {

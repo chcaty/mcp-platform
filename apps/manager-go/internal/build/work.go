@@ -4,11 +4,11 @@ import (
 	"context"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 	"github.com/mcp-platform/manager/internal/work"
 )
 
-func pendingBuilds(store database.StateStore[Document]) *work.Pending {
+func pendingBuilds(store statestore.Store[Document]) *work.Pending {
 	return work.Track(store, "Jobs", func(d Document) map[string]contracts.BuildJob { return d.Jobs }, func(job contracts.BuildJob) (string, bool) {
 		switch job.Phase {
 		case contracts.BuildCanceling:

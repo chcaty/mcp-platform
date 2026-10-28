@@ -9,14 +9,14 @@ import (
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/pipeline"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func TestTaskCancellationRoutesRespectScopeAndPhase(t *testing.T) {
 	f := newAPIFixture(t, false)
 	f.api.accounts = &accounts.Service{}
-	buildStore := database.NewFileDocStore("", func() build.Document {
+	buildStore := docstore.NewFile("", func() build.Document {
 		return build.Document{Jobs: map[string]contracts.BuildJob{
 			"queued":  {ID: "queued", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.BuildQueued},
 			"foreign": {ID: "foreign", RepoID: "repo-2", McpID: "foreign", Phase: contracts.BuildQueued},
@@ -26,7 +26,7 @@ func TestTaskCancellationRoutesRespectScopeAndPhase(t *testing.T) {
 	f.configure(func(options *control.Options) {
 		options.Builds = build.New(build.Options{Store: buildStore, LogDirectory: t.TempDir()})
 	})
-	pipelineStore := database.NewFileDocStore("", func() pipeline.Document {
+	pipelineStore := docstore.NewFile("", func() pipeline.Document {
 		return pipeline.Document{Pipelines: map[string]contracts.Pipeline{
 			"queued":    {ID: "queued", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.PipelineQueued},
 			"foreign":   {ID: "foreign", RepoID: "repo-2", McpID: "foreign", Phase: contracts.PipelineQueued},

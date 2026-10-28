@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/manager/internal/changes"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/keylock"
 	"github.com/mcp-platform/manager/internal/sourcecatalog/gitrepo"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // imageNamespaceEnv names the registry namespace prefixed to derived images.
@@ -28,7 +28,7 @@ type Options struct {
 	// Root is the directory that holds checkouts (e.g. <data>/repositories).
 	Root string
 	// Store persists the catalog document.
-	Store database.StateStore[Document]
+	Store statestore.Store[Document]
 	// RepositoryIDPattern validates repository ids.
 	RepositoryIDPattern *regexp.Regexp
 	// SSHKeys resolves the private key files git should pull with. Declared as an
@@ -58,7 +58,7 @@ type SSHKeyProvider interface {
 // Service is the durable multi-source catalog.
 type Service struct {
 	root           string
-	store          database.StateStore[Document]
+	store          statestore.Store[Document]
 	changes        *changes.Index
 	idPattern      *regexp.Regexp
 	imageNamespace string

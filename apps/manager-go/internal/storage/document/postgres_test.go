@@ -1,0 +1,361 @@
+package document
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mcp-platform/manager/internal/testfixture/pgwire"
+)
+
+func TestPgStateTableFieldMapping(t *testing.T) {
+	table := Table{Table: "mcp_platform.deployments", MapKey: "Items"}
+	if table.Table != "mcp_platform.deployments" || table.MapKey != "Items" {
+		t.Fatalf("PgStateTable does not carry its fields: %+v", table)
+	}
+
+	document := testDoc{Version: 1, Items: map[string]testItem{"a": {Name: "A"}}}
+
+	entities, err := collectionEntities(&document, table.MapKey)
+	if err != nil {
+		t.Fatalf("collectionEntities(%q) failed: %v", table.MapKey, err)
+	}
+	if len(entities) != 1 || string(entities["a"]) != `{"name":"A"}` {
+		t.Fatalf("unexpected entities: %v", entities)
+	}
+
+	// The JSON property name is not a valid MapKey for the Go implementation.
+	if _, err := collectionEntities(&document, "items"); err == nil {
+		t.Error("collectionEntities accepted the JSON property name; MapKey semantics changed")
+	}
+
+	// A MapKey that does not exist must fail loudly rather than persist nothing.
+	broken := Table{Table: "mcp_platform.deployments", MapKey: "Missing"}
+	if _, err := collectionEntities(&document, broken.MapKey); err == nil {
+		t.Error("an unknown MapKey must be an error")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// PostgreSQL-backed Store
+// ---------------------------------------------------------------------------
+
+func newFakePgDocStore(t *testing.T, fake *pgwire.Server, seedFile string, normalize func(testDoc) testDoc) *Store[testDoc] {
+	t.Helper()
+	return NewPostgres[testDoc](fake.Pool(t),
+		[]Table{{Table: "mcp_platform.deployments", MapKey: "Items"}},
+		seedFile, newTestDoc, normalize)
+}
+
+func TestPgDocStoreLoadMapsRowsToEntities(t *testing.T) {
+	fake := pgwire.New()
+	fake.Seed("mcp_platform.deployments", "weather", []byte(`{"name":"Weather"}`))
+	fake.Seed("mcp_platform.deployments", "github", []byte(`{"name":"GitHub"}`))
+	store := newFakePgDocStore(t, fake, "", nil)
+
+	document, err := store.Load(context.Background())
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !store.Loaded() {
+		t.Error("Load did not mark the store as loaded")
+	}
+	if len(document.Items) != 2 {
+		t.Fatalf("expected 2 entities, got %+v", document.Items)
+	}
+	if document.Items["weather"].Name != "Weather" || document.Items["github"].Name != "GitHub" {
+		t.Errorf("entities were not mapped by id: %+v", document.Items)
+	}
+
+	// A second Load is served from memory: no additional query.
+	queriesBefore := len(fake.Queries())
+	if _, err := store.Load(context.Background()); err != nil {
+		t.Fatalf("second Load: %v", err)
+	}
+	if got := len(fake.Queries()); got != queriesBefore {
+		t.Errorf("a second Load re-queried the database (%d -> %d statements)", queriesBefore, got)
+	}
+
+	// Get() reflects what Load produced.
+	if store.Get().Items["weather"].Name != "Weather" {
+		t.Errorf("Get() does not match Load: %+v", store.Get())
+	}
+}
+
+// TestPgDocStoreLoadNormalizesAndUsesEveryTable covers the normalize hook and
+// the one-SELECT-per-configured-table contract.
+func TestPgDocStoreLoadNormalizesAndUsesEveryTable(t *testing.T) {
+	fake := pgwire.New()
+	fake.Seed("mcp_platform.deployments", "weather", []byte(`{"name":"Weather"}`))
+	normalize := func(document testDoc) testDoc {
+		if document.Version == 0 {
+			document.Version = 1
+		}
+		if document.Items == nil {
+			document.Items = map[string]testItem{}
+		}
+		return document
+	}
+	store := NewPostgres[testDoc](fake.Pool(t), []Table{
+		{Table: "mcp_platform.deployments", MapKey: "Items"},
+		{Table: "mcp_platform.builds", MapKey: "Items"},
+	}, "", newTestDoc, normalize)
+
+	document, err := store.Load(context.Background())
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if document.Version != 1 || document.Items == nil {
+		t.Errorf("normalize was not applied: %+v", document)
+	}
+
+	selects := 0
+	for _, query := range fake.Queries() {
+		lower := strings.ToLower(strings.Join(strings.Fields(query), " "))
+		if strings.HasPrefix(lower, "select id, payload from mcp_platform.deployments") {
+			selects++
+		}
+		if strings.HasPrefix(lower, "select id, payload from mcp_platform.builds") {
+			selects++
+		}
+	}
+	if selects != 2 {
+		t.Errorf("expected one SELECT per configured table, got %d: %v", selects, fake.Queries())
+	}
+
+	// A table whose MapKey does not exist on the document is a load error, not a
+	// silent empty document.
+	broken := NewPostgres[testDoc](fake.Pool(t),
+		[]Table{{Table: "mcp_platform.deployments", MapKey: "Nope"}}, "", newTestDoc, nil)
+	if _, err := broken.Load(context.Background()); err == nil {
+		t.Error("expected an unknown MapKey to fail the load")
+	}
+}
+
+// TestPgDocStoreSeedsFromFileOnlyWhenEmpty covers the legacy import path
+// (state_store.go:163-177, pg-state-store.ts:67-80).
+func TestPgDocStoreSeedsFromFileOnlyWhenEmpty(t *testing.T) {
+	directory := t.TempDir()
+	seedFile := filepath.Join(directory, "deployments.json")
+	if err := os.WriteFile(seedFile, []byte(`{"version":1,"items":{"weather":{"name":"Weather"}}}`), 0o600); err != nil {
+		t.Fatalf("write seed file: %v", err)
+	}
+
+	fake := pgwire.New()
+	store := newFakePgDocStore(t, fake, seedFile, nil)
+	document, err := store.Load(context.Background())
+	if err != nil {
+		t.Fatalf("Load with a seed file: %v", err)
+	}
+	if document.Items["weather"].Name != "Weather" {
+		t.Fatalf("seed file was not imported: %+v", document)
+	}
+
+	// The import persisted every entity.
+	persisted := len(fake.Rows("mcp_platform.deployments"))
+	if persisted != 1 {
+		t.Errorf("expected the seed import to persist 1 entity, got %d", persisted)
+	}
+	inserts := 0
+	for _, query := range fake.Queries() {
+		if strings.Contains(strings.ToLower(query), "insert into mcp_platform.deployments") {
+			inserts++
+		}
+	}
+	if inserts != 1 {
+		t.Errorf("expected 1 insert during the seed import, got %d", inserts)
+	}
+
+	// Once the table has a row the seed file is ignored: change it and reload.
+	if err := os.WriteFile(seedFile, []byte(`{"version":1,"items":{"stale":{"name":"Stale"}}}`), 0o600); err != nil {
+		t.Fatalf("rewrite seed file: %v", err)
+	}
+	reloaded := newFakePgDocStore(t, fake, seedFile, nil)
+	document, err = reloaded.Load(context.Background())
+	if err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if _, present := document.Items["stale"]; present {
+		t.Error("the seed file was re-imported even though the table was not empty")
+	}
+	if document.Items["weather"].Name != "Weather" {
+		t.Errorf("the database row was not used: %+v", document.Items)
+	}
+
+	// A missing seed file is not an error.
+	empty := pgwire.New()
+	missing := newFakePgDocStore(t, empty, filepath.Join(directory, "absent.json"), nil)
+	if _, err := missing.Load(context.Background()); err != nil {
+		t.Fatalf("a missing seed file must not fail the load: %v", err)
+	}
+}
+
+func TestPgDocStoreDoesNotIgnoreUnreadableSeed(t *testing.T) {
+	seedPath := t.TempDir() // Reading a directory as a JSON file must fail.
+	store := newFakePgDocStore(t, pgwire.New(), seedPath, nil)
+	if _, err := store.Load(context.Background()); err == nil || !strings.Contains(err.Error(), "seed") {
+		t.Fatalf("Load() error = %v, want seed read error", err)
+	}
+	if store.Loaded() {
+		t.Fatal("failed seed load marked the store as loaded")
+	}
+}
+
+// TestPgDocStoreMutatePersistsOnlyChangedEntities covers the entity-level delta
+// contract: only added/changed entities are upserted, only removed entities are
+// deleted, and an untouched entity is not rewritten at all.
+func TestPgDocStoreMutatePersistsOnlyChangedEntities(t *testing.T) {
+	fake := pgwire.New()
+	fake.Seed("mcp_platform.deployments", "changed", []byte(`{"name":"Before"}`))
+	fake.Seed("mcp_platform.deployments", "removed", []byte(`{"name":"Removed"}`))
+	fake.Seed("mcp_platform.deployments", "untouched", []byte(`{"name":"Untouched"}`))
+	store := newFakePgDocStore(t, fake, "", nil)
+	if _, err := store.Load(context.Background()); err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	marker := len(fake.Queries())
+
+	updated, err := store.Mutate(context.Background(), func(document *testDoc) error {
+		document.Items["changed"] = testItem{Name: "After"}
+		document.Items["added"] = testItem{Name: "Added"}
+		delete(document.Items, "removed")
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("Mutate: %v", err)
+	}
+	if updated.Items["changed"].Name != "After" || updated.Items["added"].Name != "Added" {
+		t.Fatalf("unexpected mutated document: %+v", updated)
+	}
+	if _, present := updated.Items["removed"]; present {
+		t.Error("the deleted entity is still in the document")
+	}
+
+	var inserts, deletes []string
+	for _, query := range fake.Queries()[marker:] {
+		normalized := strings.Join(strings.Fields(query), " ")
+		lower := strings.ToLower(normalized)
+		switch {
+		case strings.HasPrefix(lower, "insert into mcp_platform.deployments"):
+			inserts = append(inserts, normalized)
+		case strings.HasPrefix(lower, "delete from mcp_platform.deployments"):
+			deletes = append(deletes, normalized)
+		}
+	}
+
+	if len(inserts) != 2 {
+		t.Errorf("expected 2 upserts (changed + added), got %d: %v", len(inserts), inserts)
+	}
+	for _, query := range inserts {
+		if strings.Contains(query, "'untouched'") {
+			t.Errorf("an unchanged entity was rewritten: %q", query)
+		}
+	}
+	if len(deletes) != 1 || !strings.Contains(deletes[0], "'removed'") {
+		t.Errorf("expected exactly one delete for 'removed', got %v", deletes)
+	}
+
+	// The delta landed in the database and not just in memory.
+	rows := fake.Rows("mcp_platform.deployments")
+	if len(rows) != 3 {
+		t.Fatalf("expected 3 rows, got %d", len(rows))
+	}
+	if string(rows["changed"]) != `{"name":"After"}` {
+		t.Errorf("changed row was not updated: %s", rows["changed"])
+	}
+	if _, present := rows["removed"]; present {
+		t.Error("removed row is still in the table")
+	}
+
+	// Persisting the same document again must be a no-op (nothing changed).
+	marker = len(fake.Queries())
+	if _, err := store.Mutate(context.Background(), func(*testDoc) error { return nil }); err != nil {
+		t.Fatalf("no-op Mutate: %v", err)
+	}
+	for _, query := range fake.Queries()[marker:] {
+		normalized := strings.Join(strings.Fields(query), " ")
+		lower := strings.ToLower(normalized)
+		if strings.HasPrefix(lower, "insert into mcp_platform.deployments") ||
+			strings.HasPrefix(lower, "delete from mcp_platform.deployments") {
+			t.Errorf("a no-op mutation rewrote rows: %q", normalized)
+		}
+	}
+}
+
+// TestPgDocStoreMutateRunsInATransaction and rolls back on a failed mutator.
+func TestPgDocStoreMutateRunsInATransaction(t *testing.T) {
+	fake := pgwire.New()
+	fake.Seed("mcp_platform.deployments", "weather", []byte(`{"name":"Weather"}`))
+	store := newFakePgDocStore(t, fake, "", nil)
+	if _, err := store.Load(context.Background()); err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	marker := len(fake.Queries())
+
+	if _, err := store.Mutate(context.Background(), func(document *testDoc) error {
+		document.Items["added"] = testItem{Name: "Added"}
+		return nil
+	}); err != nil {
+		t.Fatalf("Mutate: %v", err)
+	}
+
+	statements := fake.Queries()[marker:]
+	if len(statements) == 0 || strings.ToLower(strings.TrimSpace(statements[0])) != "begin" {
+		t.Errorf("the mutation did not open a transaction: %v", statements)
+	}
+	last := strings.ToLower(strings.TrimSpace(statements[len(statements)-1]))
+	if last != "commit" {
+		t.Errorf("the mutation did not commit: %v", statements)
+	}
+
+	// A failing mutator must not write anything and must not change the value.
+	marker = len(fake.Queries())
+	sentinel := errors.New("mutator failed")
+	if _, err := store.Mutate(context.Background(), func(document *testDoc) error {
+		document.Items["ghost"] = testItem{Name: "Ghost"}
+		return sentinel
+	}); !errors.Is(err, sentinel) {
+		t.Fatalf("expected the mutator error to propagate, got %v", err)
+	}
+	for _, query := range fake.Queries()[marker:] {
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(query)), "insert") {
+			t.Errorf("a failed mutation wrote to the database: %q", query)
+		}
+	}
+	if _, present := store.Get().Items["ghost"]; present {
+		t.Error("a failed mutation changed the in-memory document")
+	}
+}
+
+// TestPgDocStoreMutateRequiresLoad mirrors the TS contract
+// (pg-state-store.ts:100): Mutate before Load is an error, and it must not touch
+// the database.
+func TestPgDocStoreMutateRequiresLoad(t *testing.T) {
+	fake := pgwire.New()
+	store := newFakePgDocStore(t, fake, "", nil)
+
+	if _, err := store.Mutate(context.Background(), func(*testDoc) error { return nil }); err == nil {
+		t.Fatal("expected Mutate before Load to fail")
+	}
+	if queries := fake.Queries(); len(queries) != 0 {
+		t.Errorf("Mutate before Load touched the database: %v", queries)
+	}
+}
+
+// TestPgDocStoreLoadPropagatesDatabaseErrors ensures a failing backend is
+// reported rather than silently producing an empty document.
+func TestPgDocStoreLoadPropagatesDatabaseErrors(t *testing.T) {
+	fake := pgwire.New()
+	fake.SetError(errors.New("injected database failure"))
+	store := newFakePgDocStore(t, fake, "", nil)
+
+	if _, err := store.Load(context.Background()); err == nil {
+		t.Fatal("expected Load to fail when the database fails")
+	}
+	if store.Loaded() {
+		t.Error("a failed Load must not mark the store as loaded")
+	}
+}

@@ -6,15 +6,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 type record struct{ Repo, MCP, Value string }
 type document struct{ Records map[string]record }
 
-func tracked(t *testing.T) (*database.DocStore[document], *Index) {
+func tracked(t *testing.T) (*docstore.Store[document], *Index) {
 	t.Helper()
-	store := database.NewFileDocStore("", func() document { return document{Records: map[string]record{}} }, nil)
+	store := docstore.NewFile("", func() document { return document{Records: map[string]record{}} }, nil)
 	index := Track(store, "Records", func(d document) map[string]record { return d.Records }, func(_ string, r record) Scope { return Scope{r.Repo, r.MCP} })
 	if _, err := store.Load(context.Background()); err != nil {
 		t.Fatal(err)
@@ -22,9 +23,9 @@ func tracked(t *testing.T) (*database.DocStore[document], *Index) {
 	return store, index
 }
 
-func put(t *testing.T, store database.StateStore[document], id string, value *record) {
+func put(t *testing.T, store statestore.Store[document], id string, value *record) {
 	t.Helper()
-	if _, err := database.MutateEntity(context.Background(), store, "Records", id, func(*record) (*record, error) { return value, nil }); err != nil {
+	if _, err := statestore.MutateEntity(context.Background(), store, "Records", id, func(*record) (*record, error) { return value, nil }); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -76,7 +77,7 @@ func TestScopedRevisionsDoNotExposeOtherServices(t *testing.T) {
 
 func TestUnsupportedStoresKeepPollingAvailable(t *testing.T) {
 	store, _ := tracked(t)
-	wrapped := struct{ database.StateStore[document] }{store}
+	wrapped := struct{ statestore.Store[document] }{store}
 	index := Track(wrapped, "Records", func(d document) map[string]record { return d.Records }, func(_ string, r record) Scope { return Scope{r.Repo, r.MCP} })
 	if index.Watch("repo", nil).Available || index.WatchAll().Available {
 		t.Fatal("unsupported store advertised reliable notifications")
@@ -118,7 +119,7 @@ func TestConcurrentWritersAndReaders(t *testing.T) {
 	for i := 0; i < 4; i++ {
 		group.Go(func() {
 			for n := 0; n < 30; n++ {
-				_, err := database.MutateEntity(context.Background(), store, "Records", "one", func(previous *record) (*record, error) {
+				_, err := statestore.MutateEntity(context.Background(), store, "Records", "one", func(previous *record) (*record, error) {
 					if previous == nil {
 						previous = &record{Repo: "repo", MCP: "mcp"}
 					}

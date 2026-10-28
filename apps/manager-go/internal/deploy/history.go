@@ -4,8 +4,8 @@ import (
 	"context"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/history"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 func newerDeployment(left, right contracts.Deployment) bool {
@@ -21,7 +21,7 @@ func (m *Manager) ListPage(ctx context.Context, repoID, mcpID string, limit, off
 	if err := history.Validate(limit, offset); err != nil {
 		return nil, err
 	}
-	return database.ReadProjection(ctx, m.store, func(document Document) []contracts.Deployment {
+	return statestore.ReadProjection(ctx, m.store, func(document Document) []contracts.Deployment {
 		selected := history.Page(document.Deployments, limit, offset, func(deployment contracts.Deployment) bool {
 			return (repoID == "" || deployment.RepoID == repoID) && (mcpID == "" || deployment.McpID == mcpID) && (allow == nil || allow(deployment.McpID))
 		}, newerDeployment)
@@ -36,7 +36,7 @@ func (m *Manager) ListPage(ctx context.Context, repoID, mcpID string, limit, off
 // prefill. An active (non-stopped) instance takes precedence over a more recently
 // stopped record, matching the Console's original unpaged selection semantics.
 func (m *Manager) CurrentForService(ctx context.Context, repoID, mcpID string, allow func(string) bool) ([]contracts.Deployment, error) {
-	return database.ReadProjection(ctx, m.store, func(document Document) []contracts.Deployment {
+	return statestore.ReadProjection(ctx, m.store, func(document Document) []contracts.Deployment {
 		var latest, active contracts.Deployment
 		found, foundActive := false, false
 		for _, deployment := range document.Deployments {

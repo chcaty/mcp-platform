@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/database"
+	configstore "github.com/mcp-platform/manager/internal/storage/config"
 )
 
 func do(t *testing.T, api *API, method, target, body string) *httptest.ResponseRecorder {
@@ -77,7 +77,7 @@ func requireError(t *testing.T, recorder *httptest.ResponseRecorder, status int,
 
 func useFileConfig(t *testing.T, fixture *apiFixture, path string) {
 	t.Helper()
-	config := database.NewFileConfigStore(path)
+	config := configstore.NewFile(path)
 	if _, err := config.Load(t.Context()); err != nil {
 		t.Fatal(err)
 	}

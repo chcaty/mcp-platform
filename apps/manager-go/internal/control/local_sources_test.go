@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func TestLocalSourceHostPublishesEachReadyService(t *testing.T) {
@@ -62,7 +62,7 @@ func TestLocalSourceHostExposesDiscoveredSourceWhileStarting(t *testing.T) {
 	host := localsources.New(localsources.Options{Directory: root, Supervisor: provider})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	serviceCatalog := servicecatalog.New(database.NewFileDocStore(
+	serviceCatalog := servicecatalog.New(docstore.NewFile(
 		filepath.Join(t.TempDir(), "services.json"),
 		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
 	if err := serviceCatalog.Load(ctx); err != nil {

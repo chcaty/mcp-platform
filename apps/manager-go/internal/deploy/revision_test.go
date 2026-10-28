@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/runtime"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
@@ -25,7 +25,7 @@ func TestRollbackRestoresPersistedFullUnresolvedRevision(t *testing.T) {
 	entry.Endpoints = []contracts.McpEndpoint{{ID: "weather", Path: "/old"}}
 	driver := &dmFakeDriver{deployResult: runtime.DeployResult{InternalURL: "http://live/old", Digest: testfixture.Digest("a")}}
 	options := func(options *Options) {
-		options.Store = database.NewFileDocStore(path, DefaultDocument, NormalizeDocument)
+		options.Store = docstore.NewFile(path, DefaultDocument, NormalizeDocument)
 	}
 	m := newDMTestManager(t, catalog, driver, options)
 	overrides := contracts.DeploymentEnvOverrides{"TOKEN": {Kind: "secret", SecretRef: "env:REVISION_TEST_TOKEN"}, "LITERAL": {Kind: "literal", Value: "old"}}

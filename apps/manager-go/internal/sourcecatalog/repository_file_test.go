@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func TestReadRepositoryFileRejectsUnknownFieldsAndVersions(t *testing.T) {
@@ -31,7 +31,7 @@ func TestReadRepositoryFileRejectsUnknownFieldsAndVersions(t *testing.T) {
 
 func TestApplyDeclaredIsAtomicAndLocksRepositoryEdits(t *testing.T) {
 	ctx := context.Background()
-	store := database.NewFileDocStore[Document]("", DefaultDocument, NormalizeDocument)
+	store := docstore.NewFile[Document]("", DefaultDocument, NormalizeDocument)
 	service := New(Options{Root: filepath.Join(t.TempDir(), "checkouts"), Store: store, Declared: true})
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatal(err)

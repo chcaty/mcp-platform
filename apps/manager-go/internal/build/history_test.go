@@ -8,11 +8,11 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func TestHistoryPageFiltersBeforePaginationAndDeterministicTies(t *testing.T) {
-	store := database.NewFileDocStore("", func() Document {
+	store := docstore.NewFile("", func() Document {
 		return Document{Jobs: map[string]contracts.BuildJob{
 			"5": {ID: "5", RepoID: "other", McpID: "allowed", CreatedAt: "2026"},
 			"4": {ID: "4", RepoID: "repo", McpID: "denied", CreatedAt: "2026"},
@@ -67,7 +67,7 @@ func BenchmarkHistoryRead(b *testing.B) {
 				id := fmt.Sprintf("job-%09d", i)
 				jobs[id] = contracts.BuildJob{ID: id, RepoID: fmt.Sprintf("repo-%d", i%10), McpID: "mcp", CreatedAt: fmt.Sprintf("%09d", i), ImageRepository: "registry.example.test/mcp", Tag: "latest", Phase: contracts.BuildDone}
 			}
-			store := database.NewFileDocStore("", func() Document { return Document{Jobs: jobs} }, nil)
+			store := docstore.NewFile("", func() Document { return Document{Jobs: jobs} }, nil)
 			m := New(Options{Store: store})
 			ctx := context.Background()
 			if _, err := store.Load(ctx); err != nil {

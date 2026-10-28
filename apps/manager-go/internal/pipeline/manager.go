@@ -10,7 +10,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/changes"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 	"github.com/mcp-platform/manager/internal/work"
 )
 
@@ -63,7 +63,7 @@ const defaultBuildTimeout = 20 * time.Minute
 // Options configures the pipeline manager.
 type Options struct {
 	// Store persists the pipelines.
-	Store database.StateStore[Document]
+	Store statestore.Store[Document]
 	// Builds triggers and observes build jobs.
 	Builds Builds
 	// Deployments deploys the image the build produced.
@@ -90,7 +90,7 @@ type Options struct {
 // image tag and records the deployment. It executes in the background and
 // persists its state.
 type Manager struct {
-	store        database.StateStore[Document]
+	store        statestore.Store[Document]
 	changes      *changes.Index
 	builds       Builds
 	deployments  Deployments

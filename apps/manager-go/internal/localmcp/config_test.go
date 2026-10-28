@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func TestConfigStore(t *testing.T) {
 	ctx := context.Background()
-	store := database.NewFileDocStore[ConfigDocument](
+	store := docstore.NewFile[ConfigDocument](
 		filepath.Join(t.TempDir(), "local-runtime.json"),
 		DefaultConfig,
 		NormalizeConfig,

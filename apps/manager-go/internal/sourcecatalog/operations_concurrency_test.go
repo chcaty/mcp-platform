@@ -10,26 +10,27 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/sourcecatalog/gitrepo"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // publicationBarrier pauses before persistence, without holding the store lock.
 // This exposes a late sync publication racing with repository deletion.
 type publicationBarrier struct {
-	database.StateStore[Document]
+	statestore.Store[Document]
 	blocked          atomic.Bool
 	started, release chan struct{}
 }
 
 type snapshotBarrier struct {
-	database.StateStore[Document]
+	statestore.Store[Document]
 	blocked          atomic.Bool
 	started, release chan struct{}
 }
 
 func (s *snapshotBarrier) Load(ctx context.Context) (Document, error) {
-	document, err := s.StateStore.Load(ctx)
+	document, err := s.Store.Load(ctx)
 	if s.blocked.CompareAndSwap(false, true) {
 		close(s.started)
 		<-s.release
@@ -40,7 +41,7 @@ func (s *snapshotBarrier) Load(ctx context.Context) (Document, error) {
 func TestSyncRechecksConfigurationAfterSnapshot(t *testing.T) {
 	git := failingGit()
 	service, store := seededSyncService(t, git)
-	barrier := &snapshotBarrier{StateStore: store, started: make(chan struct{}), release: make(chan struct{})}
+	barrier := &snapshotBarrier{Store: store, started: make(chan struct{}), release: make(chan struct{})}
 	service.store = barrier
 	var releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(barrier.release) }) }
@@ -99,19 +100,19 @@ func (s *publicationBarrier) Mutate(ctx context.Context, mutate func(*Document) 
 		close(s.started)
 		<-s.release
 	}
-	return s.StateStore.Mutate(ctx, mutate)
+	return s.Store.Mutate(ctx, mutate)
 }
 
 // seededSyncService builds a catalog service with one enabled repository and a
 // replaced Git implementation. A nil implementation becomes one that fails on
 // every operation, so a test that reaches Git by accident is reported instead of
 // quietly hitting the network.
-func seededSyncService(t *testing.T, git gitrepo.Opener) (*Service, database.StateStore[Document]) {
+func seededSyncService(t *testing.T, git gitrepo.Opener) (*Service, statestore.Store[Document]) {
 	t.Helper()
 	if git == nil {
 		git = failingGit()
 	}
-	store := database.NewFileDocStore[Document]("", DefaultDocument, NormalizeDocument)
+	store := docstore.NewFile[Document]("", DefaultDocument, NormalizeDocument)
 	ctx := context.Background()
 	if _, err := store.Load(ctx); err != nil {
 		t.Fatal(err)
@@ -176,7 +177,7 @@ func TestRemoveWaitsForSyncPublication(t *testing.T) {
 	git := newFakeGit()
 	git.fetchErr = errors.New("offline")
 	service, store := seededSyncService(t, git)
-	barrier := &publicationBarrier{StateStore: store, started: make(chan struct{}), release: make(chan struct{})}
+	barrier := &publicationBarrier{Store: store, started: make(chan struct{}), release: make(chan struct{})}
 	service.store = barrier
 	var releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(barrier.release) }) }

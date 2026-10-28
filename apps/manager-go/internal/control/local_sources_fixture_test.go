@@ -10,10 +10,11 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/localsources"
 	"github.com/mcp-platform/manager/internal/mcpstate"
+	configstore "github.com/mcp-platform/manager/internal/storage/config"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 // localProviderStub records the desired sets it was handed and answers with the
@@ -172,7 +173,7 @@ type localSourceHarness struct {
 	host      *localsources.Host
 	provider  *localProviderStub
 	registry  *fakeSourceRegistry
-	config    *database.ConfigStore
+	config    *configstore.Store
 	overrides *localmcp.ConfigStore
 	publishes int
 	catalogs  int
@@ -185,12 +186,12 @@ func newLocalSourceHarness(t *testing.T, root string) *localSourceHarness {
 		provider: &localProviderStub{errors: map[string]error{}},
 		registry: &fakeSourceRegistry{reloads: map[string]contracts.McpServerConfig{}},
 	}
-	configStore := database.NewFileConfigStore(filepath.Join(t.TempDir(), "config.json"))
+	configStore := configstore.NewFile(filepath.Join(t.TempDir(), "config.json"))
 	if _, err := configStore.Load(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	harness.config = configStore
-	overrides := localmcp.NewConfigStore(database.NewFileDocStore(
+	overrides := localmcp.NewConfigStore(docstore.NewFile(
 		filepath.Join(t.TempDir(), "overrides.json"),
 		localmcp.DefaultConfig, localmcp.NormalizeConfig))
 	if err := overrides.Load(context.Background()); err != nil {

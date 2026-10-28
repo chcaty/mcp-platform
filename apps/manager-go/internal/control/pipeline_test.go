@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/mcpregistry"
 	"github.com/mcp-platform/manager/internal/mcpstate"
+	auditstore "github.com/mcp-platform/manager/internal/storage/audit"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
@@ -45,7 +45,7 @@ func readAuditFile(t *testing.T, path string) []contracts.AuditEvent {
 func TestManagementAuditCarriesTheAuthenticationRecord(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "audit.jsonl")
-	plane := New(Options{Audit: database.NewFileAuditStore(path)})
+	plane := New(Options{Audit: auditstore.NewFile(path)})
 
 	// A settled pipeline writes `pipeline.finish` without an HTTP request.
 	err := plane.HandlePipelineSettled(context.Background(), contracts.Pipeline{
@@ -91,7 +91,7 @@ func TestManagementAuditCarriesTheAuthenticationRecord(t *testing.T) {
 func TestPipelineSettlementAuditsFailedPhase(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "audit.jsonl")
-	plane := New(Options{Audit: database.NewFileAuditStore(path)})
+	plane := New(Options{Audit: auditstore.NewFile(path)})
 
 	// A failed pipeline is recorded as not allowed and carries its error text.
 	if err := plane.HandlePipelineSettled(context.Background(), contracts.Pipeline{
@@ -107,7 +107,7 @@ func TestPipelineSettlementAuditsFailedPhase(t *testing.T) {
 }
 
 func TestPipelineSettlementReturnsAuditFailure(t *testing.T) {
-	plane := New(Options{Audit: database.NewFileAuditStore("")})
+	plane := New(Options{Audit: auditstore.NewFile("")})
 	err := plane.HandlePipelineSettled(context.Background(), testfixture.Pipeline(), nil)
 	if err == nil || !strings.Contains(err.Error(), "audit pipeline.finish") {
 		t.Fatalf("HandlePipelineSettled error = %v, want audit failure", err)

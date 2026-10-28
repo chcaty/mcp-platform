@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/mcp-platform/manager/internal/database"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Platform-managed SSH deploy keys, generated and persisted inside the control
@@ -65,12 +65,12 @@ type RepositorySSHKey struct {
 type Options struct {
 	// Root is the directory that holds generated keys.
 	Root string
-	// DB, when set, makes PostgreSQL the authoritative store: the private keys
+	// Pool, when set, makes PostgreSQL the authoritative store: the private keys
 	// live in `mcp_platform.ssh_deploy_key` and the files are only a mirror for
 	// ssh/git. That keeps a repository's deploy key alive across a lost or
 	// ephemeral data volume, which is exactly when a Git host's pasted key would
 	// otherwise stop authenticating.
-	DB *database.DB
+	Pool *pgxpool.Pool
 	// Table is the schema-qualified key table. Empty uses the platform default.
 	Table string
 }
@@ -79,7 +79,7 @@ type Options struct {
 // deploy keys. It is safe for concurrent use.
 type Store struct {
 	root  string
-	db    *database.DB
+	pool  *pgxpool.Pool
 	table string
 
 	// mu serialises key generation so concurrent callers observe a single key
@@ -98,7 +98,7 @@ func New(options Options) *Store {
 	if table == "" {
 		table = sshKeyDeployTable
 	}
-	return &Store{root: options.Root, db: options.DB, table: table}
+	return &Store{root: options.Root, pool: options.Pool, table: table}
 }
 
 // PlatformSecretRef returns the value of MCP_GIT_SSH_SECRET when set: an

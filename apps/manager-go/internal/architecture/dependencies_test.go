@@ -19,17 +19,25 @@ func TestManagerPackageBoundaries(t *testing.T) {
 		"control":            {"net/http", manager + "adminapi", manager + "server", manager + "app"},
 		"adminapi":           {manager + "server", manager + "app"},
 		"deploy":             {manager + "runtime/docker", manager + "runtime/kubernetes", "github.com/moby", "k8s.io"},
-		"runtime":            {manager + "deploy", manager + "runtime/docker", manager + "runtime/kubernetes", manager + "database", "github.com/moby", "k8s.io"},
+		"runtime":            {manager + "deploy", manager + "runtime/docker", manager + "runtime/kubernetes", manager + "storage", "github.com/moby", "k8s.io"},
 		"runtime/docker":     {manager + "deploy", manager + "runtime/kubernetes", manager + "lifecycle", "k8s.io"},
 		"runtime/kubernetes": {manager + "deploy", manager + "runtime/docker", manager + "lifecycle", "github.com/moby"},
 		"ctxwait":            {"github.com/mcp-platform/manager", "github.com/mcp-platform/contracts"},
 		"platform":           {"net/http", "sync", manager + "work", manager + "keylock", manager + "ports"},
 		"work":               {manager + "platform", manager + "control", manager + "adminapi", manager + "app"},
 		"keylock":            {manager + "platform", manager + "deploy", manager + "sourcecatalog"},
-		"jsonvalue":          {manager + "platform", manager + "database", manager + "mcpclient"},
+		"jsonvalue":          {manager + "platform", manager + "storage", manager + "mcpclient"},
 		"sourcecatalog":      {manager + "control", manager + "adminapi"},
 		"mcpregistry":        {manager + "gatewaynodes", manager + "control", manager + "adminapi"},
 		"mcpstate":           {manager + "mcpregistry", manager + "control", manager + "adminapi"},
+		"storage/state":      {"github.com/jackc", manager + "storage", manager + "control", manager + "adminapi", manager + "app"},
+		"storage/document":   {manager + "storage/postgres", manager + "storage/config", manager + "storage/audit", manager + "storage/resources", manager + "control", manager + "adminapi", manager + "app"},
+		"storage/config":     {manager + "storage/postgres", manager + "control", manager + "adminapi", manager + "app"},
+		"storage/audit":      {manager + "storage/postgres", manager + "control", manager + "adminapi", manager + "app"},
+		"storage/resources":  {manager + "storage/postgres", manager + "control", manager + "adminapi", manager + "app"},
+	}
+	for _, domain := range []string{"build", "pipeline", "deploy", "sourcecatalog", "servicecatalog", "localmcp", "toolpublication", "work", "changes"} {
+		boundaries[domain] = append(boundaries[domain], manager+"storage/document", manager+"storage/postgres")
 	}
 	for directory, forbidden := range boundaries {
 		files, err := filepath.Glob(filepath.Join(root, "apps/manager-go/internal", directory, "*.go"))

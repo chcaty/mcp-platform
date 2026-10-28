@@ -3,15 +3,15 @@ package changes
 import (
 	"reflect"
 
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // Track owns a lightweight commit index for a manager's store lifetime. An
 // entity write examines one record; bulk recovery/catalog writes compare their
 // selected maps. Only scopes are retained, never records or credentials.
-func Track[T, E any](store database.StateStore[T], collection string, records func(T) map[string]E, scope func(string, E) Scope) *Index {
+func Track[T, E any](store statestore.Store[T], collection string, records func(T) map[string]E, scope func(string, E) Scope) *Index {
 	index := &Index{}
-	_, index.available = database.ObserveChanges(store, func(change database.Change[T]) {
+	_, index.available = statestore.ObserveChanges(store, func(change statestore.Change[T]) {
 		if change.Collection != "" && collection != "" && change.Collection != collection {
 			return
 		}

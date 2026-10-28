@@ -5,11 +5,11 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 func TestRepositorySummaryPrefersRunningAndFiltersCounts(t *testing.T) {
-	store := database.NewFileDocStore("", func() Document {
+	store := docstore.NewFile("", func() Document {
 		return Document{Deployments: map[string]contracts.Deployment{
 			"running": {ID: "running", RepoID: "repo", McpID: "mcp", State: contracts.DeploymentHealthy, UpdatedAt: "2020", Pods: []contracts.DeploymentPod{{URL: "original"}}},
 			"failed":  {ID: "failed", RepoID: "repo", McpID: "mcp", State: contracts.DeploymentError, UpdatedAt: "2021"},

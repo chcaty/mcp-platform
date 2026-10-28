@@ -8,14 +8,14 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	auditstore "github.com/mcp-platform/manager/internal/storage/audit"
 )
 
 func TestManagementActionsUseTheInjectedAuditStore(t *testing.T) {
 	f := newAPIFixture(t, false)
 	useFileConfig(t, f, filepath.Join(t.TempDir(), "config.json"))
 	path := filepath.Join(t.TempDir(), "audit.jsonl")
-	f.api = New(Options{Plane: f.plane, Audit: database.NewFileAuditStore(path)})
+	f.api = New(Options{Plane: f.plane, Audit: auditstore.NewFile(path)})
 	response := do(t, f.api, http.MethodPut, "/api/servers/demo", `{"displayName":"Demo","transport":"http","url":"http://demo.internal/mcp","enabled":true,"expose":true}`)
 	if response.Code != http.StatusOK {
 		t.Fatalf("update failed: %d %s", response.Code, response.Body.String())

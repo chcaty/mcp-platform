@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // Document is the persisted pipeline state.
@@ -52,7 +52,7 @@ var pipelineTerminalPhases = map[contracts.PipelinePhase]bool{
 // were mid-flight are closed out as failed, which
 // the retry path then resumes from the recorded tag where possible.
 func (m *Manager) PrepareRecovery(ctx context.Context) error {
-	if err := database.EnsureLoaded(ctx, m.store); err != nil {
+	if err := statestore.EnsureLoaded(ctx, m.store); err != nil {
 		return err
 	}
 	artifacts, err := m.recoverChildren(ctx)

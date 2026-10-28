@@ -7,12 +7,12 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/runtime"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 type deploymentEntityOnlyStore struct {
-	*database.DocStore[Document]
+	*docstore.Store[Document]
 }
 
 func (s *deploymentEntityOnlyStore) Mutate(context.Context, func(*Document) error) (Document, error) {
@@ -21,7 +21,7 @@ func (s *deploymentEntityOnlyStore) Mutate(context.Context, func(*Document) erro
 func TestDeploymentLifecycleUsesEntityMutations(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "deployments.json")
-	store := &deploymentEntityOnlyStore{database.NewFileDocStore(path, DefaultDocument, NormalizeDocument)}
+	store := &deploymentEntityOnlyStore{docstore.NewFile(path, DefaultDocument, NormalizeDocument)}
 	driver := &dmFakeDriver{deployResult: runtime.DeployResult{ContainerID: "container", InternalURL: "http://service/mcp"}}
 	manager := newDMTestManager(t, dmSingleEndpointCatalog(), driver, func(options *Options) { options.Store = store })
 	for _, tag := range []string{"v1", "v2"} {
@@ -51,7 +51,7 @@ func TestDeploymentLifecycleUsesEntityMutations(t *testing.T) {
 	if deployment, err := manager.Get(ctx, "weather"); err != nil || deployment != nil {
 		t.Fatalf("forgotten=%+v %v", deployment, err)
 	}
-	fresh := database.NewFileDocStore(path, DefaultDocument, NormalizeDocument)
+	fresh := docstore.NewFile(path, DefaultDocument, NormalizeDocument)
 	loaded, err := fresh.Load(ctx)
 	if err != nil || len(loaded.Deployments) != 0 {
 		t.Fatalf("durable forget=%+v %v", loaded, err)

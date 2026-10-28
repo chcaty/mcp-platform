@@ -4,8 +4,8 @@ import (
 	"context"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/history"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 func newerJob(left, right contracts.BuildJob) bool {
@@ -20,7 +20,7 @@ func (m *Manager) ListPage(ctx context.Context, repoID, mcpID string, limit, off
 	if err := history.Validate(limit, offset); err != nil {
 		return nil, err
 	}
-	return database.ReadProjection(ctx, m.store, func(document Document) []contracts.BuildJob {
+	return statestore.ReadProjection(ctx, m.store, func(document Document) []contracts.BuildJob {
 		return history.Page(document.Jobs, limit, offset, func(job contracts.BuildJob) bool {
 			return (repoID == "" || job.RepoID == repoID) && (mcpID == "" || job.McpID == mcpID) && (allow == nil || allow(job.McpID))
 		}, newerJob)

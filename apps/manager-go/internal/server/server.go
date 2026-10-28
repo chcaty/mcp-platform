@@ -42,7 +42,7 @@ type SnapshotSource interface {
 }
 
 // LearnedResourceStore is the dynamic-resource routing table surface
-// /internal/learned-resources needs. *database.LearnedResourceStore satisfies it.
+// /internal/learned-resources needs. *resources.Store satisfies it.
 type LearnedResourceStore interface {
 	// Remember records ownership of each pushed resource key.
 	Remember(ctx context.Context, entries []contracts.LearnedResourceEntry) error

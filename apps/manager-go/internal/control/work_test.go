@@ -10,9 +10,10 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/pipeline"
+	auditstore "github.com/mcp-platform/manager/internal/storage/audit"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
@@ -27,14 +28,14 @@ func (startupDeployments) Get(context.Context, string) (*contracts.Deployment, e
 
 func TestStartupPipelinePublishesAndAuditsAfterRecovery(t *testing.T) {
 	ctx := context.Background()
-	builds := build.New(build.Options{Store: database.NewFileDocStore("", func() build.Document {
+	builds := build.New(build.Options{Store: docstore.NewFile("", func() build.Document {
 		return build.Document{Jobs: map[string]contracts.BuildJob{"b": {ID: "b", RepoID: "r", McpID: "m", Phase: contracts.BuildDone, Tag: "built", Manifest: &contracts.CatalogMcp{ID: "m", RepoID: "r"}}}}
 	}, nil)})
-	pipelines := pipeline.New(pipeline.Options{Store: database.NewFileDocStore("", func() pipeline.Document {
+	pipelines := pipeline.New(pipeline.Options{Store: docstore.NewFile("", func() pipeline.Document {
 		return pipeline.Document{Pipelines: map[string]contracts.Pipeline{"p": {ID: "p", RepoID: "r", McpID: "m", BuildID: "b", Tag: "built", Phase: contracts.PipelineQueued}}}
 	}, nil), Builds: builds, Deployments: startupDeployments{}})
 	path := filepath.Join(t.TempDir(), "audit.jsonl")
-	plane := New(Options{Builds: builds, Pipelines: pipelines, Audit: database.NewFileAuditStore(path)})
+	plane := New(Options{Builds: builds, Pipelines: pipelines, Audit: auditstore.NewFile(path)})
 	t.Cleanup(func() {
 		if err := plane.Close(ctx); err != nil {
 			t.Error(err)
@@ -99,7 +100,7 @@ func TestStartupDoesNotDispatchBeforeInitialPublicationSucceeds(t *testing.T) {
 	ctx := context.Background()
 	store := &blockedStartupSnapshot{entered: make(chan struct{}), release: make(chan struct{})}
 	started := make(chan struct{})
-	builds := build.New(build.Options{Store: database.NewFileDocStore("", func() build.Document {
+	builds := build.New(build.Options{Store: docstore.NewFile("", func() build.Document {
 		return build.Document{Jobs: map[string]contracts.BuildJob{"b": {ID: "b", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.BuildQueued}}}
 	}, nil), Executor: startupBuildExecutor{started: started}, Catalog: startupBuildCatalog{}, LogDirectory: t.TempDir()})
 	plane := New(Options{Builds: builds, Gateway: gatewaycontrol.NewPublisher(store)})

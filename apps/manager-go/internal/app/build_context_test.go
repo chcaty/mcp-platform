@@ -13,8 +13,8 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/buildkitexec"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 type committedSourceExecutor struct {
@@ -62,7 +62,7 @@ func buildSourceFixture(t *testing.T) (*sourcecatalog.Service, string, string) {
 		document.Repositories[id] = spec
 		document.Checkouts[id] = sourcecatalog.Entry{Spec: spec, Checkout: &contracts.RepositoryCheckout{Commit: commit}}
 	}
-	store := database.NewFileDocStore(filepath.Join(t.TempDir(), "catalog.json"),
+	store := docstore.NewFile(filepath.Join(t.TempDir(), "catalog.json"),
 		func() sourcecatalog.Document { return document }, sourcecatalog.NormalizeDocument)
 	service := sourcecatalog.New(sourcecatalog.Options{Root: root, Store: store})
 	return service, root, document.Checkouts["b-release"].Checkout.Commit

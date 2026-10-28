@@ -43,7 +43,7 @@ func (s *Store) RepositoryKey(ctx context.Context, repoID string) (*RepositorySS
 	defer s.mu.Unlock()
 
 	privateKey := ""
-	if s.db != nil {
+	if s.pool != nil {
 		stored, err := s.readDatabaseKey(context.Background(), sshKeyRepositoryRowPrefix+id)
 		if err != nil {
 			return nil, err
@@ -129,7 +129,7 @@ func (s *Store) RegenerateRepositoryKey(ctx context.Context, repoID string) (*Re
 		return nil, err
 	}
 	// Rotation is the one operation allowed to replace an existing key.
-	if s.db != nil {
+	if s.pool != nil {
 		if err := s.overwriteDatabaseKey(context.Background(), sshKeyRepositoryRowPrefix+id, privateKey); err != nil {
 			return nil, err
 		}

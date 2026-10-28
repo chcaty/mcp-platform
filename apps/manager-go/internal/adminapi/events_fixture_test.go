@@ -14,10 +14,10 @@ import (
 	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/sourcecatalog"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 type eventFixture struct {
@@ -26,26 +26,26 @@ type eventFixture struct {
 	accounts                   *accounts.Service
 	project                    *accounts.Account
 	adminCookie, projectCookie *http.Cookie
-	builds                     *database.DocStore[build.Document]
-	deployments                *database.DocStore[deploy.Document]
-	pipelines                  *database.DocStore[pipeline.Document]
-	catalog                    *database.DocStore[sourcecatalog.Document]
+	builds                     *docstore.Store[build.Document]
+	deployments                *docstore.Store[deploy.Document]
+	pipelines                  *docstore.Store[pipeline.Document]
+	catalog                    *docstore.Store[sourcecatalog.Document]
 }
 
 func newEventFixture(t *testing.T) *eventFixture {
 	t.Helper()
 	f := newAPIFixture(t, false)
 	x := &eventFixture{fixture: f}
-	x.builds = database.NewFileDocStore("", func() build.Document {
+	x.builds = docstore.NewFile("", func() build.Document {
 		return build.Document{Jobs: map[string]contracts.BuildJob{"b": {ID: "b", RepoID: "repo", McpID: "visible", Phase: contracts.BuildDone}}}
 	}, nil)
-	x.deployments = database.NewFileDocStore("", func() deploy.Document {
+	x.deployments = docstore.NewFile("", func() deploy.Document {
 		return deploy.Document{Deployments: map[string]contracts.Deployment{"d": {ID: "d", RepoID: "repo", McpID: "visible", State: contracts.DeploymentHealthy}}}
 	}, nil)
-	x.pipelines = database.NewFileDocStore("", func() pipeline.Document {
+	x.pipelines = docstore.NewFile("", func() pipeline.Document {
 		return pipeline.Document{Pipelines: map[string]contracts.Pipeline{"p": {ID: "p", RepoID: "repo", McpID: "visible", Phase: contracts.PipelineDone}}}
 	}, nil)
-	x.catalog = database.NewFileDocStore("", func() sourcecatalog.Document {
+	x.catalog = docstore.NewFile("", func() sourcecatalog.Document {
 		repo := contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git", Ref: "main", Enabled: true}
 		hidden := contracts.RepositorySpec{ID: "hidden", URL: "https://example.test/hidden.git", Ref: "main", Enabled: true}
 		return sourcecatalog.Document{Repositories: map[string]contracts.RepositorySpec{"repo": repo, "hidden": hidden}, Checkouts: map[string]sourcecatalog.Entry{

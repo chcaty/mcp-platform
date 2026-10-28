@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/lifecycle"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // Deliberately returns success after cancellation to exercise the late-result
@@ -98,7 +98,7 @@ func TestBuildCancelPersistsRequestAndRejectsLateSuccess(t *testing.T) {
 }
 
 type cancelFailStore struct {
-	database.StateStore[Document]
+	statestore.Store[Document]
 	fail      atomic.Bool
 	attempted chan struct{}
 }
@@ -111,12 +111,12 @@ func (s *cancelFailStore) Mutate(ctx context.Context, change func(*Document) err
 		}
 		return Document{}, errors.New("disk unavailable")
 	}
-	return s.StateStore.Mutate(ctx, change)
+	return s.Store.Mutate(ctx, change)
 }
 
 func TestBuildCancelFailureDoesNotStopExecutor(t *testing.T) {
 	ctx := context.Background()
-	store := &cancelFailStore{StateStore: newBuildStore(t)}
+	store := &cancelFailStore{Store: newBuildStore(t)}
 	executor := &fakeExecutor{gate: make(chan struct{}), started: make(chan struct{}, 1)}
 	manager := New(Options{Store: store, Catalog: cancellationCatalog(), Executor: executor, LogDirectory: t.TempDir()})
 	var release sync.Once

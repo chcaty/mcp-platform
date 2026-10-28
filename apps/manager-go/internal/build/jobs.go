@@ -8,13 +8,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/lifecycle"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // List returns every build job, newest first.
 func (m *Manager) List(ctx context.Context) ([]contracts.BuildJob, error) {
-	jobs, err := database.ReadProjection(ctx, m.store, func(document Document) []contracts.BuildJob {
+	jobs, err := statestore.ReadProjection(ctx, m.store, func(document Document) []contracts.BuildJob {
 		jobs := make([]contracts.BuildJob, 0, len(document.Jobs))
 		for _, job := range document.Jobs {
 			jobs = append(jobs, job)
@@ -30,7 +30,7 @@ func (m *Manager) List(ctx context.Context) ([]contracts.BuildJob, error) {
 
 // Job returns one build job, or nil when it is unknown.
 func (m *Manager) Job(ctx context.Context, id string) (*contracts.BuildJob, error) {
-	return database.ReadProjection(ctx, m.store, func(document Document) *contracts.BuildJob {
+	return statestore.ReadProjection(ctx, m.store, func(document Document) *contracts.BuildJob {
 		job, ok := document.Jobs[id]
 		if !ok {
 			return nil
@@ -63,7 +63,7 @@ func (m *Manager) TriggerWithID(ctx context.Context, id, repoID, mcpID, ref, pre
 			return nil, fmt.Errorf("unknown PyPI source %q", preset)
 		}
 	}
-	if err := database.EnsureLoaded(ctx, m.store); err != nil {
+	if err := statestore.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	// `ref` is recorded verbatim, empty by default. The TypeScript trigger

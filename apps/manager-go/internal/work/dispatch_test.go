@@ -6,12 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 func TestDispatcherRetriesPersistedQueuedWorkAndObservesNewCommits(t *testing.T) {
 	ctx := context.Background()
-	store := database.NewFileDocStore("", func() workDocument { return workDocument{Jobs: map[string]workItem{"retry": {"queued", "0"}}} }, nil)
+	store := docstore.NewFile("", func() workDocument { return workDocument{Jobs: map[string]workItem{"retry": {"queued", "0"}}} }, nil)
 	pending := trackTestWork(store)
 	completed := make(chan string, 4)
 	var attempts atomic.Int32
@@ -19,7 +20,7 @@ func TestDispatcherRetriesPersistedQueuedWorkAndObservesNewCommits(t *testing.T)
 		if id == "retry" && attempts.Add(1) == 1 {
 			return
 		} // transient pre-execution write failure
-		if _, err := database.MutateEntity(ctx, store, "Jobs", id, func(item *workItem) (*workItem, error) { item.Phase = "done"; return item, nil }); err != nil {
+		if _, err := statestore.MutateEntity(ctx, store, "Jobs", id, func(item *workItem) (*workItem, error) { item.Phase = "done"; return item, nil }); err != nil {
 			t.Error(err)
 			return
 		}
@@ -48,7 +49,7 @@ func TestDispatcherRetriesPersistedQueuedWorkAndObservesNewCommits(t *testing.T)
 		}
 	}
 	receive("retry")
-	if _, err := database.MutateEntity(ctx, store, "Jobs", "new", func(*workItem) (*workItem, error) { return &workItem{"queued", "1"}, nil }); err != nil {
+	if _, err := statestore.MutateEntity(ctx, store, "Jobs", "new", func(*workItem) (*workItem, error) { return &workItem{"queued", "1"}, nil }); err != nil {
 		t.Fatal(err)
 	}
 	receive("new")

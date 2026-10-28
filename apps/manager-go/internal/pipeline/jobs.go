@@ -6,13 +6,13 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/lifecycle"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // List returns every pipeline, newest first.
 func (m *Manager) List(ctx context.Context) ([]contracts.Pipeline, error) {
-	if err := database.EnsureLoaded(ctx, m.store); err != nil {
+	if err := statestore.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	document := m.store.Get()
@@ -33,7 +33,7 @@ func (m *Manager) List(ctx context.Context) ([]contracts.Pipeline, error) {
 
 // Get returns one pipeline, or nil when it is unknown.
 func (m *Manager) Get(ctx context.Context, id string) (*contracts.Pipeline, error) {
-	return database.ReadProjection(ctx, m.store, func(document Document) *contracts.Pipeline {
+	return statestore.ReadProjection(ctx, m.store, func(document Document) *contracts.Pipeline {
 		pipeline, ok := document.Pipelines[id]
 		if !ok {
 			return nil
@@ -44,7 +44,7 @@ func (m *Manager) Get(ctx context.Context, id string) (*contracts.Pipeline, erro
 
 // Trigger starts a build→deploy pipeline and returns the queued record.
 func (m *Manager) Trigger(ctx context.Context, options TriggerOptions) (*contracts.Pipeline, error) {
-	if err := database.EnsureLoaded(ctx, m.store); err != nil {
+	if err := statestore.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
 	pipeline := contracts.Pipeline{

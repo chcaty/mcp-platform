@@ -14,7 +14,6 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/localmcp"
 	"github.com/mcp-platform/manager/internal/localsources"
@@ -26,6 +25,9 @@ import (
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sourcecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
+	configstore "github.com/mcp-platform/manager/internal/storage/config"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 	"github.com/mcp-platform/manager/internal/testfixture"
 	"github.com/mcp-platform/manager/internal/toolpublication"
 )
@@ -40,7 +42,7 @@ type apiFixture struct {
 	gateway       *testfixture.Gateway
 	registry      *mcpregistry.Registry
 	publications  *toolpublication.Store
-	pipelineStore database.StateStore[pipeline.Document]
+	pipelineStore statestore.Store[pipeline.Document]
 	dir           string
 }
 
@@ -130,20 +132,20 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		ControlToken:   "test-control-token",
 	})
 
-	publications := toolpublication.New(database.NewFileDocStore(
+	publications := toolpublication.New(docstore.NewFile(
 		filepath.Join(dir, "tool-publications.json"),
 		toolpublication.CreateDefault, toolpublication.NormalizeDocument))
 	if err := publications.Load(context.Background()); err != nil {
 		t.Fatalf("load publications: %v", err)
 	}
-	serviceCatalog := servicecatalog.New(database.NewFileDocStore(
+	serviceCatalog := servicecatalog.New(docstore.NewFile(
 		filepath.Join(dir, "service-catalog.json"),
 		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
 	if err := serviceCatalog.Load(context.Background()); err != nil {
 		t.Fatalf("load service catalog: %v", err)
 	}
 	builds := build.New(build.Options{
-		Store: database.NewFileDocStore(
+		Store: docstore.NewFile(
 			filepath.Join(dir, "builds.json"),
 			build.DefaultDocument, build.NormalizeDocument),
 		Catalog:      testfixture.Catalog{},
@@ -151,14 +153,14 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		Executor:     testfixture.BuildExecutor{},
 	})
 	deployments := deploy.New(deploy.Options{
-		Store: database.NewFileDocStore(
+		Store: docstore.NewFile(
 			filepath.Join(dir, "deployments.json"),
 			deploy.DefaultDocument, deploy.NormalizeDocument),
 		Driver:       fakeDriver{},
 		Catalog:      testfixture.Catalog{},
 		LogDirectory: filepath.Join(dir, "deploy-logs"),
 	})
-	pipelineStore := database.NewFileDocStore(
+	pipelineStore := docstore.NewFile(
 		filepath.Join(dir, "pipelines.json"),
 		pipeline.DefaultDocument, pipeline.NormalizeDocument)
 	pipelines := pipeline.New(pipeline.Options{
@@ -168,7 +170,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	})
 	catalogService := sourcecatalog.New(sourcecatalog.Options{
 		Root: filepath.Join(dir, "repositories"),
-		Store: database.NewFileDocStore(
+		Store: docstore.NewFile(
 			filepath.Join(dir, "catalog.json"),
 			sourcecatalog.DefaultDocument, sourcecatalog.NormalizeDocument),
 	})
@@ -176,7 +178,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	var localRuntime *localmcp.ConfigStore
 	var localSources *localsources.Host
 	if local {
-		localRuntime = localmcp.NewConfigStore(database.NewFileDocStore(
+		localRuntime = localmcp.NewConfigStore(docstore.NewFile(
 			filepath.Join(dir, "local-runtime.json"),
 			localmcp.DefaultConfig, localmcp.NormalizeConfig))
 		if err := localRuntime.Load(context.Background()); err != nil {
@@ -227,7 +229,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		// NewConfigStore(nil) is deliberately read-only in these tests: every
 		// mutation persists through a *pgxpool.Pool, so the write paths that
 		// need it are exercised only up to their validation boundary here.
-		Config:         database.NewConfigStore(nil),
+		Config:         configstore.NewPostgres(nil),
 		Registry:       registry,
 		Deployments:    deployments,
 		Builds:         builds,

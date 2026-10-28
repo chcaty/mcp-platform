@@ -58,7 +58,13 @@ apps/manager-go/
 │   ├── playground/              # 独立模拟用户调用
 │   ├── runtimecontrol/          # Runtime Agent HTTP 协议
 │   ├── accounts/                # 管理账号、Session 和登录限流
-│   ├── database/                # 配置、文档、审计与资源存储
+│   ├── storage/
+│   │   ├── state/              # 文档契约与可选优化操作，不依赖后端
+│   │   ├── document/           # 文档实现、JSON 文件和 PostgreSQL 行级更新
+│   │   ├── config/             # 平台配置存储
+│   │   ├── audit/              # 审计存储与文件回退
+│   │   ├── resources/          # 动态资源归属记录
+│   │   └── postgres/           # 连接、schema、迁移与只读诊断
 │   ├── sshkeys/                 # SSH 密钥及文件镜像
 │   ├── platform/                # 托管模式、能力和平台配置规则
 │   ├── work/                    # 队列、持久化待办索引和重试分发
@@ -103,6 +109,8 @@ flowchart LR
 `work` 同时拥有内存队列、活跃执行计数、持久化待办索引和重试分发。build 与 pipeline 保留各自业务状态机，暂停、恢复、取消和退出语义由现有回归覆盖。`platform` 不再承担队列、网络、锁、JSON 或密钥读取等通用实现；密钥直接使用 `go-contracts/secretref`。
 
 所有权、恢复与关闭顺序仍由 bootstrap 和 app 负责：先获得共享状态所有权，再迁移、加载、恢复和发布，最后放行后台工作；停止工作并等待资源退出后才关闭存储。`db-check` 使用只读连接，不初始化 schema。
+
+业务状态机只依赖 `storage/state.Store` 及其读投影、单实体修改和变更订阅契约。`storage/document` 实现这些可选操作，保留复制隔离、持久化成功后发布与通知、JSON 原子替换及 PostgreSQL 行级事务。配置、审计和动态资源存储直接接收连接池，连接与 schema 生命周期由 bootstrap 持有。共享离线 PostgreSQL 协议夹具位于 `testfixture/pgwire`，存储测试不复制协议模拟器。
 
 ## Gateway
 

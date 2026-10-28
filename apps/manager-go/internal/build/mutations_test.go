@@ -7,13 +7,13 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 // The optional entity path is promoted from DocStore. A hot call accidentally
 // falling back to bulk Mutate fails this test instead of silently regressing.
 type buildEntityOnlyStore struct {
-	*database.DocStore[Document]
+	*docstore.Store[Document]
 }
 
 func (s *buildEntityOnlyStore) Mutate(context.Context, func(*Document) error) (Document, error) {
@@ -22,7 +22,7 @@ func (s *buildEntityOnlyStore) Mutate(context.Context, func(*Document) error) (D
 func TestBuildTriggerAndPhaseWritesUseEntityMutation(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "jobs.json")
-	store := &buildEntityOnlyStore{database.NewFileDocStore(path, DefaultDocument, NormalizeDocument)}
+	store := &buildEntityOnlyStore{docstore.NewFile(path, DefaultDocument, NormalizeDocument)}
 	catalog := newFakeCatalog()
 	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "abc123", ImageRepository: "registry.example.test/mcp"}
 	catalog.repositories["repo"] = &contracts.CatalogEntryView{Spec: contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git"}}
@@ -35,7 +35,7 @@ func TestBuildTriggerAndPhaseWritesUseEntityMutation(t *testing.T) {
 		current, err := manager.Job(ctx, job.ID)
 		return err == nil && current != nil && current.Phase == contracts.BuildDone
 	})
-	loaded, err := database.NewFileDocStore(path, DefaultDocument, NormalizeDocument).Load(ctx)
+	loaded, err := docstore.NewFile(path, DefaultDocument, NormalizeDocument).Load(ctx)
 	if err != nil || loaded.Jobs[job.ID].Phase != contracts.BuildDone {
 		t.Fatalf("durable phases=%+v %v", loaded, err)
 	}

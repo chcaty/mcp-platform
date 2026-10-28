@@ -17,7 +17,6 @@ import (
 	"github.com/mcp-platform/manager/internal/buildkitexec"
 	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/localmcp"
@@ -32,6 +31,8 @@ import (
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	"github.com/mcp-platform/manager/internal/sourcecatalog"
 	"github.com/mcp-platform/manager/internal/sshkeys"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
+	resourcestore "github.com/mcp-platform/manager/internal/storage/resources"
 	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
@@ -53,7 +54,7 @@ var (
 	_ gatewaycontrol.SnapshotStore = (*bootstrap.FileSnapshotStore)(nil)
 	_ server.SnapshotSource        = (*gatewaycontrol.Publisher)(nil)
 	_ server.APIHandler            = (*adminapi.API)(nil)
-	_ server.LearnedResourceStore  = (*database.LearnedResourceStore)(nil)
+	_ server.LearnedResourceStore  = (*resourcestore.Store)(nil)
 	_ build.Executor               = buildExecutorAdapter{}
 	_ runtimecontrol.BuildExecutor = runtimeControlBuildExecutor{}
 	_ pipeline.Deployments         = pipelineDeploymentsAdapter{}
@@ -128,13 +129,13 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 
 	// State documents shared by every hosting mode.
 	serviceCatalog := servicecatalog.New(bootstrap.Store(backend, "services.json",
-		[]database.PgStateTable{{Table: "mcp_platform.service_catalog", MapKey: "Services"}},
+		[]docstore.Table{{Table: "mcp_platform.service_catalog", MapKey: "Services"}},
 		servicecatalog.CreateDefault, servicecatalog.NormalizeDocument))
 	publications := toolpublication.New(bootstrap.Store(backend, "tool-publications.json",
-		[]database.PgStateTable{{Table: "mcp_platform.tool_publications", MapKey: "Publications"}},
+		[]docstore.Table{{Table: "mcp_platform.tool_publications", MapKey: "Publications"}},
 		toolpublication.CreateDefault, toolpublication.NormalizeDocument))
 	localRuntime := localmcp.NewConfigStore(bootstrap.Store(backend, "local-runtime-configs.json",
-		[]database.PgStateTable{{Table: "mcp_platform.local_runtime_config", MapKey: "Services"}},
+		[]docstore.Table{{Table: "mcp_platform.local_runtime_config", MapKey: "Services"}},
 		localmcp.DefaultConfig, localmcp.NormalizeConfig))
 	var accountRepository accounts.Repository
 	if backend.Pool != nil {
@@ -205,7 +206,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		// otherwise stop authenticating.
 		sshKeys := sshkeys.New(sshkeys.Options{
 			Root: config.SSHKeyDirectory,
-			DB:   state.Database,
+			Pool: state.Pool(),
 		})
 		catalogService := sourcecatalog.New(sourcecatalog.Options{
 			Root:     filepath.Join(config.DataDir, "checkouts"),
@@ -215,7 +216,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 			// key the Console generates and the operator pastes into the Git host
 			// was never used, and git fell back to the shared secret.
 			SSHKeys: sshKeys,
-			Store: bootstrap.Store(backend, "catalog.json", []database.PgStateTable{
+			Store: bootstrap.Store(backend, "catalog.json", []docstore.Table{
 				// The catalog document keeps the repository specs and their
 				// scanned checkouts in two collections; the schema provides one
 				// entity table for each. Table and collection names match the
@@ -243,7 +244,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		}
 		deployments := deploy.New(deploy.Options{
 			Store: bootstrap.Store(backend, "deployments.json",
-				[]database.PgStateTable{{Table: "mcp_platform.deployments", MapKey: "Deployments"}},
+				[]docstore.Table{{Table: "mcp_platform.deployments", MapKey: "Deployments"}},
 				deploy.DefaultDocument, deploy.NormalizeDocument),
 			Driver:          driver,
 			Catalog:         catalogService,
@@ -263,7 +264,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		})
 		builds := build.New(build.Options{
 			Store: bootstrap.Store(backend, "builds.json",
-				[]database.PgStateTable{{Table: "mcp_platform.builds", MapKey: "Jobs"}},
+				[]docstore.Table{{Table: "mcp_platform.builds", MapKey: "Jobs"}},
 				build.DefaultDocument, build.NormalizeDocument),
 			Catalog:      catalogService,
 			LogDirectory: filepath.Join(config.DataDir, "build-logs"),
@@ -273,7 +274,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		})
 		pipelines := pipeline.New(pipeline.Options{
 			Store: bootstrap.Store(backend, "pipelines.json",
-				[]database.PgStateTable{{Table: "mcp_platform.pipelines", MapKey: "Pipelines"}},
+				[]docstore.Table{{Table: "mcp_platform.pipelines", MapKey: "Pipelines"}},
 				pipeline.DefaultDocument, pipeline.NormalizeDocument),
 			Builds:      builds,
 			Deployments: pipelineDeploymentsAdapter{manager: deployments},
@@ -338,7 +339,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 
 	runtimeControl := runtimecontrol.New(runtimeControlOptions)
 
-	// A nil *database.LearnedResourceStore must stay a nil interface, or the
+	// A nil *resourcestore.Store must stay a nil interface, or the
 	// endpoint would answer "configured" and then dereference a nil pool.
 	var learned server.LearnedResourceStore
 	if state.LearnedResources != nil {

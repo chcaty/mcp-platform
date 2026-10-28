@@ -5,7 +5,7 @@ import (
 
 	"github.com/distribution/reference"
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 	digest "github.com/opencontainers/go-digest"
 )
 
@@ -73,7 +73,7 @@ func (m *Manager) RepositorySummary(ctx context.Context, repoID string, mcps []c
 			images[key] = append(images[key], deployment)
 		}
 	}
-	return database.ReadProjection(ctx, m.store, func(document Document) RepositoryBuilds {
+	return statestore.ReadProjection(ctx, m.store, func(document Document) RepositoryBuilds {
 		summary := RepositoryBuilds{Latest: map[string]contracts.BuildJob{}, Current: map[string]contracts.BuildJob{}, Deployed: map[string]contracts.BuildJob{}}
 		for _, job := range document.Jobs {
 			if job.RepoID != repoID || allow != nil && !allow(job.McpID) {

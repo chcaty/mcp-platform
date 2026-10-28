@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
+	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
 // gitCommand runs a git command in a directory, failing the test on error.
@@ -48,7 +48,7 @@ func TestResolveMCPAtRefKeepsRegisteredSnapshot(t *testing.T) {
 	gitCommand(t, origin, "checkout", "--quiet", "main")
 
 	root := t.TempDir()
-	store := database.NewFileDocStore[Document](filepath.Join(root, "catalog.json"), DefaultDocument, NormalizeDocument)
+	store := docstore.NewFile[Document](filepath.Join(root, "catalog.json"), DefaultDocument, NormalizeDocument)
 	service := New(Options{Root: filepath.Join(root, "repositories"), Store: store})
 	ctx := context.Background()
 	if _, err := service.Put(ctx, contracts.RepositorySpec{ID: "demo", URL: origin, Auth: contracts.RepositoryAuthHTTPSToken, Ref: "main", Enabled: true}); err != nil {
@@ -85,7 +85,7 @@ func TestServiceSyncsLocalRepository(t *testing.T) {
 	head := gitCommand(t, origin, "rev-parse", "HEAD")
 
 	root := t.TempDir()
-	store := database.NewFileDocStore[Document](
+	store := docstore.NewFile[Document](
 		filepath.Join(root, "catalog.json"),
 		DefaultDocument,
 		NormalizeDocument,
@@ -185,7 +185,7 @@ func TestServiceUsesMCPSelectionForSparseCheckoutAndScan(t *testing.T) {
 	gitCommand(t, origin, "commit", "--quiet", "-m", "initial")
 
 	root := t.TempDir()
-	store := database.NewFileDocStore[Document](
+	store := docstore.NewFile[Document](
 		filepath.Join(root, "catalog.json"),
 		DefaultDocument,
 		NormalizeDocument,
@@ -270,7 +270,7 @@ func TestSelectionMatchesTheDirectoryNameNotTheManifestID(t *testing.T) {
 	gitCommand(t, origin, "commit", "--quiet", "-m", "initial")
 
 	root := t.TempDir()
-	store := database.NewFileDocStore[Document](
+	store := docstore.NewFile[Document](
 		filepath.Join(root, "catalog.json"),
 		DefaultDocument,
 		NormalizeDocument,

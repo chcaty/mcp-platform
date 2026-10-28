@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/jsonvalue"
 	"github.com/mcp-platform/manager/internal/runtime"
+	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // defaultPodsRefreshInterval throttles opportunistic replica reads.
@@ -76,7 +76,7 @@ func (m *Manager) commitObservation(ctx context.Context, id string, epoch uint64
 // Reconcile preserves last-known-good routing when the runtime API is unknown.
 // Only a successful observation can replace its status, addresses, and replicas.
 func (m *Manager) Reconcile(ctx context.Context) error {
-	if err := database.EnsureLoaded(ctx, m.store); err != nil {
+	if err := statestore.EnsureLoaded(ctx, m.store); err != nil {
 		return err
 	}
 	var failures []error
@@ -161,7 +161,7 @@ func (m *Manager) RefreshPodsForced(ctx context.Context) (bool, error) {
 // only when a deployment's replica list actually changed, so a periodic caller
 // can republish only on real topology movement. `force` bypasses the throttle.
 func (m *Manager) refreshPods(ctx context.Context, force bool, minInterval time.Duration) (bool, error) {
-	if err := database.EnsureLoaded(ctx, m.store); err != nil {
+	if err := statestore.EnsureLoaded(ctx, m.store); err != nil {
 		return false, err
 	}
 	now := time.Now()
