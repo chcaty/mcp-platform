@@ -41,6 +41,7 @@ Manager 发布新快照后，Gateway 为该版本组装路由和下游连接。�
 
 - Manager 保持单副本，避免两个控制面实例并发修改同一份期望状态；Gateway 可以横向扩展。
 - Manager 在加载状态前用 `gofrs/flock` 获取 `MCP_DATA_DIR/.manager.lock`；JSON 后端还分别锁定配置和快照路径旁的 `.manager.lock` 文件，防止不同数据目录共用同一份缓存状态。资源已被占用时直接拒绝启动；停机等待工作退出并关闭数据库后才释放锁。锁文件保留在原位置，进程退出后内核释放锁，不应通过删除锁文件解除占用。
+- Manager 先校验并加载持久状态、发布初始路由快照，再开放 HTTP 并恢复远端运行态。恢复期间健康检查、只读、认证与 Playground 可用，管理写暂时返回 503；不会让失联 MCP 阻挡 HTTP 监听。关闭先取消并等待恢复、请求、本地进程与持久任务退出，再关闭数据库和释放所有权。
 - PostgreSQL 后端在迁移和恢复任务前，用独立 pgx 连接持有数据库级[会话 advisory lock](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS)，避免不同机器同时接管 `mcp_platform`。每 5 秒检查锁是否仍由本会话持有，单次期限 2 秒；检查失败即取消 Manager 生命周期、停止调度并关闭服务，不自动重连后继续使用旧状态缓存。连接池通过 [pgxpool 的 PrepareConn](https://pkg.go.dev/github.com/jackc/pgx/v5/pgxpool#Config) 拒绝所有权失效后的新获取，独立收尾 context 也不能绕过。会话锁使用额外的一个数据库连接，连接串必须支持固定会话（直连或 session pooling）。
 - Gateway 就绪以有效快照为前提；存活探针只表示进程仍运行。
 - 部署与构建操作在 Manager 进程中编排。进程重启时由恢复逻辑对未完成记录进行对账，不能假定旧构建客户端会话仍存在。

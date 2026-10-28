@@ -216,9 +216,9 @@ helm install mcp deploy/helm/mcp-platform \
   打开 `allowVolumeExpansion`。
 - `runtime.defaultCpu` / `runtime.defaultMemory`：MCP 实例 manifest 未声明资源时的默认值
   （`MCP_DEFAULT_CPU` / `MCP_DEFAULT_MEMORY`，默认 `1` / `512m`；memory 接受 `<n>[kmg]`）。
-- `runtime.podRefreshIntervalMs`：Manager 在 Kubernetes 上重新读取 MCP Pod 列表的间隔
-  （`MCP_POD_REFRESH_INTERVAL_MS`，默认 15000，`0` 关闭）。缩短它能让缩容/故障更快被 Gateway
-  看到，代价是更频繁的 Kubernetes API 调用（client-go 列 Pod，镜像里没有 kubectl）。
+- `runtime.podRefreshIntervalMs`：Kubernetes Pod 事件驱动之外的兜底协调间隔
+  （`MCP_POD_REFRESH_INTERVAL_MS`，默认 15000，`0` 关闭后台拓扑观察）。Manager 共享当前 namespace
+  的 Pod List/Watch 缓存，变更触发协调；此周期用于恢复重试，不再按实例重复调用 List API。
 - `runtime.defaultReplicas`：MCP 实例 manifest 未声明 `runtime.replicas` 时的副本数
   （`MCP_DEFAULT_REPLICAS`）。`0`（默认）保持历史的 1 副本。调大它之前请先打开
   `gateway.taskStore.enabled`：没有共享任务状态时，Tasks V2 的任务无法在另一个副本上续查。

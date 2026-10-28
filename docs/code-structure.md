@@ -138,19 +138,23 @@ flowchart LR
 | 能力枚举临时失败后被当作完整连接，缺少下一次更新机会 | Manager 保留已发现能力，将失败状态和原因暴露出来，并按既有退避重新发现；不把不完整结果永久缓存为已连接。 |
 | Gateway 局部重载超时仍确认新版本，SSE 心跳使失败版本一直无法重试 | 路由应用前核对实际配置与期望版本，超时保留旧配置时不发布或 ACK；维护循环识别缺失或过期配置。SSE 应用失败退出当前流，沿用轮询回退重试同一版本，不等待下一次发布。普通连接失败仍可应用包含错误状态的新配置。 |
 | 坏清单被当作删除，旧连接又掩盖配置错误 | `DiscoverLocalResult` 独立报告服务和目录失败，保留公开扫描 JSON；Host 按目录边界保留上次有效服务并禁止重启，冲突重命名不会接管或误停旧服务。明确删除目录、清单或有效清单中的 development 仍会停止进程。目录、API 和侧栏同步显示配置错误，保留旧连接及能力供调试。真实临时 HTTP 子进程覆盖保留、兄弟更新、修复、撤销和冲突恢复。 |
+| 本地环境覆盖保存后未应用，未知服务返回 404 却仍写入配置 | 独立的 `adminapi/server_local_runtime.go` 先验证服务再持久化，保存后等待一次应用并报告失败。配置提交、源码通知和启动共用已有 client-go workqueue，合并事件并按 1–30 秒退避重试；请求取消不丢失持久意图，停止会取消并加入工作线程。慢启动不持有全局凭据修改锁。 |
+| 大历史查询与文档锁等待不能及时取消，长投影阻挡新状态发布 | `history.PageContext` 覆盖构建、部署分页与当前部署查询；投影在锁内获取不可变快照、锁外读取。文档 Load/Mutate/MutateEntity 用已依赖的 semaphore 等待写权限，调用取消后不执行候选写入，保留提交通知顺序与快照隔离。 |
+| Kubernetes 每个实例反复 List Pods，变化只能等轮询 | 运行时用 [SharedIndexInformer](https://pkg.go.dev/k8s.io/client-go/tools/cache#SharedIndexInformer) 共享当前 namespace、平台实例标签范围的 List/Watch，按实例索引；事件合并后触发协调，原周期作恢复兜底。未同步返回错误，断线保留最后有效拓扑，关闭加入缓存线程。独立驱动可保留直接 List；Pod URL 用 net.JoinHostPort 支持 IPv6，无需扩 RBAC。 |
+| 远端恢复阻挡 HTTP 监听，关闭超时可能提前释放状态所有权 | 持久状态加载与纯持久路由投影归 `Plane.Prepare`，HTTP 绑定后才执行 `Restore`。恢复期间保留健康、只读、认证和调试入口，依赖运行态的管理写返回 503，避免旧恢复覆盖新操作。关闭统一取消并加入恢复、HTTP 请求、本地进程、持久任务和注册表，最后释放数据库与所有权；超时只结束调用方等待。 |
 
 流式哈希基准使用 WSL / Go 1.26.8、临时文件、`-benchtime=3x`：8 MiB 单文件的每次分配从 8,403,994 B 降到 38,181 B，1 MiB 文件从 1,070,674 B 降到 45,821 B。短基准只证明本场景的分配变化，不能视为生产吞吐或端到端延迟承诺；复测入口为 `source/revision_test.go` 的 `BenchmarkBuildContextRevision`。
 
-当前已经采用 `net/http.ServeMux`、官方 MCP SDK、go-git、BuildKit/Docker/client-go、pgx、sqlc、tern 和文件/PG 所有权锁。继续整理应围绕缺失的行为与可测量的成本，保留这些已有适配边界。本轮没有新增依赖或数据库 schema；清单新增可选的 `development.autoRestart`，源码指纹和进程内部标识不进入管理 API，路由复用已有能力版本字段。
+当前已经采用 `net/http.ServeMux`、官方 MCP SDK、go-git、BuildKit/Docker/client-go、pgx、sqlc、tern 和文件/PG 所有权锁。本轮沿用这些适配边界，没有增加业务框架或数据库 schema；仅为已有 client-go 缓存依赖补齐 go.mod 中已在 go.sum 的间接依赖。清单新增可选的 `development.autoRestart`，源码指纹和进程内部标识不进入管理 API，路由复用已有能力版本字段。
 
-| 后续优先级 | 代码事实与建议边界 |
+| 保留决策与验收边界 | 代码事实与建议边界 |
 |---|---|
-| 本地开发环境验收与配置应用 | 当前替换仍是先停旧进程，再启动及健康检查，不承诺无缝切换。完整 WSL 开发环境仍需按 ING-03 实测验收；另需补齐 Console 环境覆盖保存后主动协调的触发链，当前保存本身只写入覆盖存储，不能依赖下一次源码变化才应用。 |
-| P2：大历史读模型 | `build.ListPage` 已在 Go 过滤分页，但数据仍来自内存文档投影。先记录历史量和查询成本，再把 PG 热路径下沉为带索引的查询，沿用账号模块的 [sqlc + pgx](https://docs.sqlc.dev/en/latest/tutorials/getting-started-postgresql.html) 模式；JSON 后端保留相同语义，不直接用 ORM 替换全部文档存储。 |
-| P2：Kubernetes 拓扑观察 | 当前 `startTopologyRefresh` 定时查询，`ListPods` 按服务发起 List。集群规模增大时优先采用 [SharedInformer 的 List/Watch 缓存](https://pkg.go.dev/k8s.io/client-go/tools/cache#SharedInformer)，配合工作队列更新受影响服务；先补首次缓存同步、断线重连及保留最后有效拓扑的测试，Compose 继续走自己的驱动。 |
+| 本地开发环境验收 | 当前替换仍是先停旧进程，再启动及健康检查，不承诺无缝切换。真实临时子进程已覆盖更新和错误恢复，完整 WSL 开发环境仍需按 ING-03 实测验收。 |
+| 大历史读模型 | 保留现有有界 heap 和按页复制，避免误改成全量复制/排序或引入 ORM。当前仍是 O(N) 扫描，10 万条选 50 条的短基准约 20–27 ms、93–100 KB，本轮不宣称吞吐提升。需要规模化 PG 查询时，应先提供显式授权 ID 集，再设计排序索引和装载模型；当前 allow 回调不能直接翻译成 SQL，不加入不完整的双读模型。 |
+| Kubernetes 验收 | namespace/标签范围、一次 List 多实例共享、事件增删、首次同步取消、断线保留与重连、停止加入及 IPv6 已用 fake client/HTTP 回归验证；真实集群滚动更新与断网演练仍属部署验收。 |
 | 保留：持久任务和跨文件系统兼容 | `work.Queue` 的暂停、单任务取消、关闭原因和持久化待办恢复属于业务契约；这次只替换派生目录的内存调度，不把 workqueue 当作持久任务库。源码监听继续保留轮询：[fsnotify](https://github.com/fsnotify/fsnotify/blob/main/README.md) 并不提供通用轮询后端，当前 WSL 挂载目录需要保留兼容路径。 |
 
-前一阶段在 WSL / Go 1.26.8 对 Manager、Gateway 和共享 `go-contracts` 执行构建、vet、全量测试及 race；清单容错阶段再次通过 Manager 的 `go build ./...`、`go vet ./...`、`go test ./... -count=1 -timeout=120s` 和 `go test -race ./... -count=1 -timeout=120s`。源码格式、清单 JSON Schema 语法与文档相对链接一并校验。
+前一阶段在 WSL / Go 1.26.8 对 Manager、Gateway 和共享 `go-contracts` 执行构建、vet、全量测试及 race；Manager 收尾阶段再次执行 `go build ./...`、`go vet ./...`、`go test ./... -count=1 -timeout=120s` 和 `go test -race ./... -count=1 -timeout=120s`，并核对 go mod tidy -diff、源码格式与文档相对链接。
 
 Console 使用 WSL Node 完成 `tsc --noEmit` 和实际侧栏组件的独立渲染校验，验证配置错误、恢复及连接保留。新增 Vitest DOM 回归因 worker 启动超时尚未执行成功，不将独立渲染校验记作 Vitest 通过。上线前仍需按[需求验收](requirements.md)执行完整开发环境及两种部署拓扑的真实恢复演练，不将需求中的实测待办改为已验收。
 

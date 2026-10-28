@@ -95,8 +95,9 @@ runtime:
 - 子进程最终环境优先级（由低到高）为：宿主安全变量/`inheritEnv`、`envFile`、
   合并后的 `runtime.env` + `development.env`、Console 本地运行覆盖、平台托管变量；
 - Console 覆盖保存在平台数据目录，不修改 `mcp.yaml`；支持直接值、Secret 引用和移除变量，
-  下一次本地协调会按最终环境只更新受影响的 MCP。当前 Console 保存后主动触发协调的链路待补，
-  不能把保存成功视为进程已应用；源码变化或恢复重试会触发协调。`PORT`、`MCP_PORT` 为监督器保留变量；
+  保存后立即尝试应用，按最终环境只更新受影响的 MCP；提交事件同时进入后台协调队列。
+  应用失败会返回错误，已保存的配置仍保留并退避重试；关闭编辑页不会取消后台应用。
+  未知服务不会写入孤立覆盖。`PORT`、`MCP_PORT` 为监督器保留变量；
 - Python 项目既支持 `pyproject.toml`，也支持只有 `requirements.txt` + `server.py` 的脚本型目录。
   `startCommand` 可写 `[python, server.py]` 或直接写 `[server.py]`；
 - `autoRestart` 默认 `true`：平台按每个 MCP 目录中受监听文件的内容指纹判断是否需要重启，

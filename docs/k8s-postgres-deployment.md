@@ -451,8 +451,8 @@ runtime:
     minReplicas: 1
     maxReplicas: 10
     targetActiveTasksPerReplica: 5
-  # 仅 Kubernetes：Manager 轮询 MCP Pod 列表的间隔（毫秒，MCP_POD_REFRESH_INTERVAL_MS）。
-  # 缩短它能让缩容/故障更快被 Gateway 看到，代价是更频繁的 API Server 调用（client-go）。
+  # 仅 Kubernetes：Pod List/Watch 事件之外的兜底刷新间隔（毫秒，MCP_POD_REFRESH_INTERVAL_MS）。
+  # Pod 变化由共享 informer 触发；此周期用于重试协调，不再按实例重复 List API Server。
   podRefreshIntervalMs: 15000
   namespace: ""                             # 空 = release 命名空间；跨命名空间需先建好目标 ns
   imagePullSecret: mcp-image-pull            # MCP 镜像来自私有仓库时必填
@@ -693,10 +693,11 @@ helm rollback mcp -n mcp
 会把请求轮询到任意 Pod，于是 `tasks/get` 有 (N-1)/N 的概率落到不认识该任务的副本。所以数据面必须
 **按副本寻址**：Gateway 为每个 Pod 建一条独立会话，任务创建时绑定一个 Pod，后续请求回到同一个。
 
-**Manager 如何发现 Pod。** Manager 每 `runtime.podRefreshIntervalMs`（`MCP_POD_REFRESH_INTERVAL_MS`，
-默认 15000，`0` 关闭）经 client-go 列一次 `<mcp id>` 的 Pod（等价于
-`kubectl get pods -l mcp-platform/instance=<mcp id> -o json`，但镜像里没有 kubectl），把每个 Pod 的
-**name 与 Pod IP** 写进路由快照：
+**Manager 如何发现 Pod。** Manager 使用 client-go SharedIndexInformer，在当前 namespace 内共享
+`mcp-platform/instance` 标签范围的 Pod List/Watch，按实例索引读取。Pod 变化触发协调，
+`runtime.podRefreshIntervalMs`（`MCP_POD_REFRESH_INTERVAL_MS`，默认 15000）作为失败恢复的兜底周期，
+不再每个周期按实例重复 List；`0` 关闭后台拓扑观察。首次未同步返回错误，断线保留最近有效拓扑。
+Manager 把每个 Pod 的 **name 与 Pod IP** 写进路由快照：
 
 | Pod 状态 | 快照中的 `status` | Gateway 的行为 |
 |---|---|---|
@@ -774,7 +775,7 @@ HPA 由 Manager 生成（MCP Deployment 只在运行时存在，chart 渲染不�
 | HPA 一直 `minReplicas`，`describe` 显示 `unable to get external metric mcp_active_tasks` | 没有 Prometheus Adapter，或它的 rules 没有匹配上这个指标名 |
 | `/metrics` 里没有 `mcp_active_tasks` | `gateway.taskStore.enabled=false`，或数据库不可达（Gateway 日志有 `task count for /metrics failed`）。此时 HPA 保持当前规模，不会误缩容 |
 | `/metrics` 返回 404 | `gateway.metrics.enabled=false`（默认关闭） |
-| 扩容后新 Pod 收不到任务 | 快照还没更新：确认 Manager 的 `runtime.podRefreshIntervalMs` 不是 0，且 Gateway 能拉到新快照 |
+| 扩容后新 Pod 收不到任务 | 确认 `runtime.podRefreshIntervalMs` 不是 0、Manager 有目标 namespace 的 Pod List/Watch 权限；检查缓存同步日志及 Gateway 是否能拉到新快照 |
 | 缩容后调用方拿到 failed | 预期行为：`terminationGracePeriodSeconds` 内没跑完的任务无法迁移。调大该值，或调低 `targetActiveTasksPerReplica` 让扩容更早发生 |
 
 完整的任务生命周期与配置说明见 [MCP 横向扩展](mcp-horizontal-scaling.md)。

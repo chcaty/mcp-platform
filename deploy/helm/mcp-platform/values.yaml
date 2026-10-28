@@ -446,10 +446,10 @@ runtime:
   # (MCP_DEFAULT_CPU / MCP_DEFAULT_MEMORY). Memory accepts <n>[kmg].
   defaultCpu: 1
   defaultMemory: 512m
-  # How often the Manager re-reads the MCP Pod list on Kubernetes, ms
-  # (MCP_POD_REFRESH_INTERVAL_MS). 0 disables the tick, in which case a scale-down
-  # or a failed replica is only noticed when something else republishes routes.
-  # Shorter notices it sooner at the cost of more API-server calls (client-go).
+  # Fallback reconciliation interval alongside the shared Pod List/Watch, ms
+  # (MCP_POD_REFRESH_INTERVAL_MS). 0 disables background topology observation;
+  # explicit route publication can still refresh replicas. Pod events normally
+  # trigger updates without waiting for this retry interval.
   podRefreshIntervalMs: 15000
   # Platform-wide replica default for MCP instances whose mcp.yaml declares no
   # `runtime.replicas`. 0 keeps the historical behaviour (1 replica). Raising it

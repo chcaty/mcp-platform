@@ -121,7 +121,7 @@ x-manager-env: &manager-env
   # CPU 利用率指标（占容器 CPU request 的百分比）；0 关闭。要求 MCP 声明
   # runtime.docker.resources.cpus，否则 Kubernetes 永远报 <unknown>。
   MCP_AUTOSCALING_CPU_UTILIZATION: ${MCP_AUTOSCALING_CPU_UTILIZATION:-0}
-  # MCP Pod 列表轮询间隔（毫秒）；0 关闭。仅 Kubernetes 驱动。
+  # Pod 事件驱动之外的兜底协调间隔（毫秒）；0 关闭拓扑观察。仅 Kubernetes 驱动。
   MCP_POD_REFRESH_INTERVAL_MS: ${MCP_POD_REFRESH_INTERVAL_MS:-15000}
   RUNTIME_BUILD_ROOT: /app/state/build-cache
   # buildkitd 网关地址。Manager 直接用 buildkit/client 说网关协议（镜像里没有
