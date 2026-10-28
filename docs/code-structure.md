@@ -137,6 +137,7 @@ flowchart LR
 | MCP 注册表关闭等待无预算，在途探测与重连未统一取消 | 注册表统一操作准入和生命周期 context；CloseAll 先停止准入与重连、取消在途操作，后台等操作退出后关闭资源。调用方超时仅结束等待，再次 CloseAll 可继续等待收尾；Playground 与 Apps 检查保留独立客户端。 |
 | 能力枚举临时失败后被当作完整连接，缺少下一次更新机会 | Manager 保留已发现能力，将失败状态和原因暴露出来，并按既有退避重新发现；不把不完整结果永久缓存为已连接。 |
 | Gateway 局部重载超时仍确认新版本，SSE 心跳使失败版本一直无法重试 | 路由应用前核对实际配置与期望版本，超时保留旧配置时不发布或 ACK；维护循环识别缺失或过期配置。SSE 应用失败退出当前流，沿用轮询回退重试同一版本，不等待下一次发布。普通连接失败仍可应用包含错误状态的新配置。 |
+| 坏清单被当作删除，旧连接又掩盖配置错误 | `DiscoverLocalResult` 独立报告服务和目录失败，保留公开扫描 JSON；Host 按目录边界保留上次有效服务并禁止重启，冲突重命名不会接管或误停旧服务。明确删除目录、清单或有效清单中的 development 仍会停止进程。目录、API 和侧栏同步显示配置错误，保留旧连接及能力供调试。真实临时 HTTP 子进程覆盖保留、兄弟更新、修复、撤销和冲突恢复。 |
 
 流式哈希基准使用 WSL / Go 1.26.8、临时文件、`-benchtime=3x`：8 MiB 单文件的每次分配从 8,403,994 B 降到 38,181 B，1 MiB 文件从 1,070,674 B 降到 45,821 B。短基准只证明本场景的分配变化，不能视为生产吞吐或端到端延迟承诺；复测入口为 `source/revision_test.go` 的 `BenchmarkBuildContextRevision`。
 
@@ -144,12 +145,14 @@ flowchart LR
 
 | 后续优先级 | 代码事实与建议边界 |
 |---|---|
-| 本地开发验收与配置容错 | 当前替换仍是先停旧进程，再启动及健康检查，不承诺无缝切换。非法清单当前会使该 MCP 被发现结果排除，后续应区分扫描失败与明确删除，保留旧服务并报告配置错误；完整 WSL 开发环境仍需按 ING-03 实测验收。 |
+| 本地开发环境验收与配置应用 | 当前替换仍是先停旧进程，再启动及健康检查，不承诺无缝切换。完整 WSL 开发环境仍需按 ING-03 实测验收；另需补齐 Console 环境覆盖保存后主动协调的触发链，当前保存本身只写入覆盖存储，不能依赖下一次源码变化才应用。 |
 | P2：大历史读模型 | `build.ListPage` 已在 Go 过滤分页，但数据仍来自内存文档投影。先记录历史量和查询成本，再把 PG 热路径下沉为带索引的查询，沿用账号模块的 [sqlc + pgx](https://docs.sqlc.dev/en/latest/tutorials/getting-started-postgresql.html) 模式；JSON 后端保留相同语义，不直接用 ORM 替换全部文档存储。 |
 | P2：Kubernetes 拓扑观察 | 当前 `startTopologyRefresh` 定时查询，`ListPods` 按服务发起 List。集群规模增大时优先采用 [SharedInformer 的 List/Watch 缓存](https://pkg.go.dev/k8s.io/client-go/tools/cache#SharedInformer)，配合工作队列更新受影响服务；先补首次缓存同步、断线重连及保留最后有效拓扑的测试，Compose 继续走自己的驱动。 |
 | 保留：持久任务和跨文件系统兼容 | `work.Queue` 的暂停、单任务取消、关闭原因和持久化待办恢复属于业务契约；这次只替换派生目录的内存调度，不把 workqueue 当作持久任务库。源码监听继续保留轮询：[fsnotify](https://github.com/fsnotify/fsnotify/blob/main/README.md) 并不提供通用轮询后端，当前 WSL 挂载目录需要保留兼容路径。 |
 
-本轮在 WSL / Go 1.26.8 对 Manager、Gateway 和共享 `go-contracts` 执行 `go build ./...`、`go vet ./...`、`go test ./... -count=1 -timeout=120s` 和 `go test -race ./... -count=1 -timeout=120s`；改动的 gofmt、清单 JSON Schema 语法与文档相对链接一并校验。上线前仍需按[需求验收](requirements.md)执行完整开发环境及两种部署拓扑的真实恢复演练，不将需求中的实测待办改为已验收。
+前一阶段在 WSL / Go 1.26.8 对 Manager、Gateway 和共享 `go-contracts` 执行构建、vet、全量测试及 race；清单容错阶段再次通过 Manager 的 `go build ./...`、`go vet ./...`、`go test ./... -count=1 -timeout=120s` 和 `go test -race ./... -count=1 -timeout=120s`。源码格式、清单 JSON Schema 语法与文档相对链接一并校验。
+
+Console 使用 WSL Node 完成 `tsc --noEmit` 和实际侧栏组件的独立渲染校验，验证配置错误、恢复及连接保留。新增 Vitest DOM 回归因 worker 启动超时尚未执行成功，不将独立渲染校验记作 Vitest 通过。上线前仍需按[需求验收](requirements.md)执行完整开发环境及两种部署拓扑的真实恢复演练，不将需求中的实测待办改为已验收。
 
 ## Gateway
 
