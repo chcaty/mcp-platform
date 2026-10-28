@@ -10,7 +10,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/contracts/identity"
 	"github.com/mcp-platform/gateway/internal/config"
-	"github.com/mcp-platform/gateway/internal/routing"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 )
 
 // --- downstream credentials through the snapshot ---------------------------
@@ -182,7 +182,7 @@ func TestTasksV2EndToEnd(t *testing.T) {
 		t.Fatal("the task was never recorded: a follow-up poll could not be routed")
 	}
 	owner := &contracts.UserContext{Subject: "dev-user", Issuer: "development"}
-	if record.OwnerHash != routing.TaskOwnerHash(owner) {
+	if record.OwnerHash != tasktoken.OwnerHash(owner) {
 		t.Fatalf("ownerHash = %q, want the caller's", record.OwnerHash)
 	}
 	if record.ExpiresAt == "" || record.CreatedAt == "" {
@@ -281,7 +281,7 @@ func TestDepartedReplicaTasksAreFailed(t *testing.T) {
 	// A task bound to a replica that is about to disappear.
 	record := &contracts.TaskRecord{
 		TaskID: "downstream-1", SourceServerID: "srv-1", PodID: "pod-a",
-		OwnerHash: routing.TaskOwnerHash(&contracts.UserContext{Subject: "dev-user", Issuer: "development"}),
+		OwnerHash: tasktoken.OwnerHash(&contracts.UserContext{Subject: "dev-user", Issuer: "development"}),
 		Status:    contracts.TaskStatusWorking,
 		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
 		UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano),

@@ -1,4 +1,4 @@
-package routing
+package download
 
 import (
 	"net/http"
@@ -16,7 +16,7 @@ func TestDownloadPreservesTargetQuery(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer upstream.Close()
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	for _, target := range []string{"/file?token=abc", "/file%2Fpart?token=a%2Bb&version=2"} {
 		request := httptest.NewRequest(http.MethodGet, signedDownloadURL(t, dlKey, "srv", target, time.Now().Add(time.Hour).Unix()), nil)
 		response := httptest.NewRecorder()

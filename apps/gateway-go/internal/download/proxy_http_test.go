@@ -1,4 +1,4 @@
-package routing
+package download
 
 import (
 	"context"
@@ -17,7 +17,7 @@ func TestDownloadDoesNotForwardHopByHopResponseHeaders(t *testing.T) {
 		_, _ = w.Write([]byte("file"))
 	}))
 	defer upstream.Close()
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	response := httptest.NewRecorder()
 	proxy.ServeDownload(response, httptest.NewRequest(http.MethodGet, signedDownloadURL(t, dlKey, "server", "/file", time.Now().Add(time.Minute).Unix()), nil), "server", func(string) (string, map[string]string, error) { return upstream.URL, nil, nil })
 	for _, header := range []string{"Connection", "Keep-Alive", "X-Internal"} {
@@ -43,7 +43,7 @@ func TestDownloadRelaysTrailersAndConditionalRanges(t *testing.T) {
 		w.Header().Set("X-Checksum", "digest")
 	}))
 	defer upstream.Close()
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	request := httptest.NewRequest(http.MethodGet, signedDownloadURL(t, dlKey, "server", "/file", time.Now().Add(time.Minute).Unix()), nil)
 	request.Header.Set("Range", "bytes=0-3")
 	request.Header.Set("If-Range", `"version-1"`)
@@ -63,7 +63,7 @@ func TestDownloadRelaysTrailersAndConditionalRanges(t *testing.T) {
 func TestDownloadHeaderTimeoutCancelsUnresponsiveUpstream(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	defer upstream.Close()
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	proxy.headerTimeout = 20 * time.Millisecond
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()

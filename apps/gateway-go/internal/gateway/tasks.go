@@ -9,7 +9,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/registry"
-	"github.com/mcp-platform/gateway/internal/routing"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 	"github.com/mcp-platform/mcptasks"
 )
 
@@ -78,8 +78,8 @@ func (h *Handler) issueTask(entry *registry.ServerSnapshot, task *contracts.Crea
 	if h.publication != nil {
 		authorizationID, auditServerID = h.publicationGrant(), h.publication.id
 	}
-	recordID := routing.TaskRecordKey(task.TaskID, podID, task.Generation, task.CreatedAt, user)
-	externalID, err := h.tasks.Tokens.Encode(routing.TaskRoute{
+	recordID := tasktoken.RecordKey(task.TaskID, podID, task.Generation, task.CreatedAt, user)
+	externalID, err := h.tasks.Tokens.Encode(tasktoken.Route{
 		SourceServerID:   entry.ID,
 		DownstreamTaskID: task.TaskID,
 		AuthorizationID:  authorizationID,
@@ -98,7 +98,7 @@ func (h *Handler) issueTask(entry *registry.ServerSnapshot, task *contracts.Crea
 			TaskID:         recordID,
 			SourceServerID: entry.ID,
 			PodID:          podID,
-			OwnerHash:      routing.TaskOwnerHash(user),
+			OwnerHash:      tasktoken.OwnerHash(user),
 			Status:         task.Status,
 			CreatedAt:      time.UnixMilli(createdAtMs).UTC().Format(time.RFC3339Nano),
 			UpdatedAt:      now.UTC().Format(time.RFC3339Nano),

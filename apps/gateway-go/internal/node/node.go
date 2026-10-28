@@ -17,13 +17,14 @@ import (
 	"github.com/mcp-platform/gateway/internal/audit"
 	"github.com/mcp-platform/gateway/internal/config"
 	"github.com/mcp-platform/gateway/internal/control"
+	"github.com/mcp-platform/gateway/internal/download"
 	"github.com/mcp-platform/gateway/internal/gateway"
 	"github.com/mcp-platform/gateway/internal/metrics"
 	"github.com/mcp-platform/gateway/internal/ratelimit"
 	"github.com/mcp-platform/gateway/internal/registry"
 	"github.com/mcp-platform/gateway/internal/resourcestore"
-	"github.com/mcp-platform/gateway/internal/routing"
 	"github.com/mcp-platform/gateway/internal/taskstore"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 )
 
 // Node is the top-level Gateway data-plane process.
@@ -53,9 +54,9 @@ type Node struct {
 	// serverLoads caches each server's task backlog for admission. A background
 	// worker refreshes it independently of snapshots, never per request.
 	serverLoads   map[string]int
-	downloadProxy *routing.DownloadProxy
+	downloadProxy *download.Proxy
 	tasks         taskstore.Store
-	taskTokens    *routing.TokenCodec
+	taskTokens    *tasktoken.Codec
 	learned       resourcestore.Store
 
 	snapshotMu           sync.Mutex
@@ -141,8 +142,8 @@ func NewWithContext(ctx context.Context, cfg *config.Config) (*Node, error) {
 		toolMetrics:    metrics.NewToolCallMetrics(),
 		limiter:        limiter,
 		admissionCtrl:  admission.New(admissionCfg),
-		downloadProxy:  routing.NewDownloadProxy(cfg.DownloadKeys()),
-		taskTokens:     routing.NewTokenCodec(cfg.TaskKeys()),
+		downloadProxy:  download.New(cfg.DownloadKeys()),
+		taskTokens:     tasktoken.New(cfg.TaskKeys()),
 		taskOrphans:    make(map[string]time.Time),
 		serverLoads:    make(map[string]int),
 		taskChanges:    make(chan struct{}, 1),

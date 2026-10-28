@@ -1,4 +1,4 @@
-package routing
+package tasktoken
 
 import (
 	"bytes"
@@ -33,8 +33,8 @@ func user(issuer, subject string) *contracts.UserContext {
 	}
 }
 
-func sampleRoute() TaskRoute {
-	return TaskRoute{
+func sampleRoute() Route {
+	return Route{
 		SourceServerID:   "echo",
 		DownstreamTaskID: "task-123",
 		AuthorizationID:  "authz-1",
@@ -78,7 +78,7 @@ func basePayload(u *contracts.UserContext) map[string]any {
 
 func TestTokenCodecRoundTripSymmetry(t *testing.T) {
 	owner := user("https://keycloak.example/realms/platform", "user-1")
-	codec := NewTokenCodec([]string{testKey})
+	codec := New([]string{testKey})
 
 	expires := time.Now().Add(time.Hour).UnixMilli()
 	want := sampleRoute()
@@ -130,7 +130,7 @@ func TestTokenCodecRoundTripSymmetry(t *testing.T) {
 
 func TestTokenCodecRoundTripWithoutOptionalFields(t *testing.T) {
 	owner := user("iss", "sub")
-	codec := NewTokenCodec([]string{testKey})
+	codec := New([]string{testKey})
 
 	token, err := codec.Encode(sampleRoute(), owner)
 	if err != nil {
@@ -166,7 +166,7 @@ func TestTokenCodecRoundTripWithoutOptionalFields(t *testing.T) {
 // --- owner binding ---------------------------------------------------------
 
 func TestTokenCodecOwnerBinding(t *testing.T) {
-	codec := NewTokenCodec([]string{testKey})
+	codec := New([]string{testKey})
 	owner := user("https://keycloak.example/realms/platform", "user-1")
 	token, err := codec.Encode(sampleRoute(), owner)
 	if err != nil {
@@ -183,7 +183,7 @@ func TestTokenCodecOwnerBinding(t *testing.T) {
 	}
 	for name, other := range rejections {
 		t.Run(name, func(t *testing.T) {
-			if _, err := codec.Decode(token, other); !errors.Is(err, ErrInvalidTaskToken) {
+			if _, err := codec.Decode(token, other); !errors.Is(err, ErrInvalid) {
 				t.Fatalf("Decode for %s = %v, want ErrInvalidTaskToken", name, err)
 			}
 		})
@@ -204,7 +204,7 @@ func TestTokenCodecOwnerBinding(t *testing.T) {
 // (issuer, subject) pair. See the report: this is a hardening note, not a
 // divergence from the TypeScript Gateway.
 func TestTokenCodecOwnerBindingIsIssuerAndSubjectOnly(t *testing.T) {
-	codec := NewTokenCodec([]string{testKey})
+	codec := New([]string{testKey})
 	owner := user("iss", "sub")
 	owner.TenantID = "tenant-a"
 	owner.Username = "alice"
@@ -225,7 +225,7 @@ func TestTokenCodecOwnerBindingIsIssuerAndSubjectOnly(t *testing.T) {
 		t.Fatalf("Decode with the same (issuer, subject) but different claims = %v; "+
 			"the binding is documented as issuer+subject only", err)
 	}
-	if TaskOwnerHash(owner) != TaskOwnerHash(sameSubjectDifferentClaims) {
+	if OwnerHash(owner) != OwnerHash(sameSubjectDifferentClaims) {
 		t.Error("TaskOwnerHash must depend only on (issuer, subject), so these must be equal")
 	}
 }
@@ -235,23 +235,23 @@ func TestTaskOwnerHashProperties(t *testing.T) {
 	b := user("iss-b", "sub")
 	c := user("iss-a", "other")
 
-	ha := TaskOwnerHash(a)
+	ha := OwnerHash(a)
 	if len(ha) != 64 {
 		t.Errorf("TaskOwnerHash length = %d, want 64 hex chars", len(ha))
 	}
-	if TaskOwnerHash(a) != ha {
+	if OwnerHash(a) != ha {
 		t.Error("TaskOwnerHash is not stable")
 	}
-	if TaskOwnerHash(b) == ha {
+	if OwnerHash(b) == ha {
 		t.Error("different issuers must produce different hashes")
 	}
-	if TaskOwnerHash(c) == ha {
+	if OwnerHash(c) == ha {
 		t.Error("different subjects must produce different hashes")
 	}
 
 	// The NUL separator must prevent concatenation ambiguity:
 	// ("ab","c") and ("a","bc") must not collide.
-	if TaskOwnerHash(user("ab", "c")) == TaskOwnerHash(user("a", "bc")) {
+	if OwnerHash(user("ab", "c")) == OwnerHash(user("a", "bc")) {
 		t.Error("issuer/subject boundary is ambiguous: the NUL separator is missing")
 	}
 }
@@ -266,7 +266,7 @@ func TestOwnerHashEncodingsDescribeTheSameDigest(t *testing.T) {
 	t.Parallel()
 	owner := user("https://issuer", "alice")
 
-	fromHex, err := hex.DecodeString(TaskOwnerHash(owner))
+	fromHex, err := hex.DecodeString(OwnerHash(owner))
 	if err != nil {
 		t.Fatalf("TaskOwnerHash is not hex: %v", err)
 	}
@@ -289,7 +289,7 @@ func TestOwnerHashEncodingsDescribeTheSameDigest(t *testing.T) {
 // --- tamper rejection ------------------------------------------------------
 
 func TestTokenCodecRejectsTamperedTokens(t *testing.T) {
-	codec := NewTokenCodec([]string{testKey})
+	codec := New([]string{testKey})
 	owner := user("iss", "sub")
 	token, err := codec.Encode(sampleRoute(), owner)
 	if err != nil {
@@ -322,7 +322,7 @@ func TestTokenCodecRejectsTamperedTokens(t *testing.T) {
 	}
 	for name, bad := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := codec.Decode(bad, owner); !errors.Is(err, ErrInvalidTaskToken) {
+			if _, err := codec.Decode(bad, owner); !errors.Is(err, ErrInvalid) {
 				t.Fatalf("Decode(%s) = %v, want ErrInvalidTaskToken", name, err)
 			}
 		})
@@ -330,7 +330,7 @@ func TestTokenCodecRejectsTamperedTokens(t *testing.T) {
 
 	// A token re-signed with a DIFFERENT payload but the original signature must
 	// also be rejected (no length-extension / body-swap).
-	otherPayload, err := codec.Encode(TaskRoute{
+	otherPayload, err := codec.Encode(Route{
 		SourceServerID: "victim", DownstreamTaskID: "task-999",
 		AuthorizationID: "authz-9", AuditServerID: "victim",
 	}, owner)
@@ -339,13 +339,13 @@ func TestTokenCodecRejectsTamperedTokens(t *testing.T) {
 	}
 	otherParts := strings.Split(otherPayload, ".")
 	swapped := "mpt1." + otherParts[1] + "." + signature
-	if _, err := codec.Decode(swapped, owner); !errors.Is(err, ErrInvalidTaskToken) {
+	if _, err := codec.Decode(swapped, owner); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("swapped payload with stale signature = %v, want ErrInvalidTaskToken", err)
 	}
 }
 
 func TestTokenCodecRejectsMalformedInput(t *testing.T) {
-	codec := NewTokenCodec([]string{testKey})
+	codec := New([]string{testKey})
 	owner := user("iss", "sub")
 
 	cases := map[string]string{
@@ -362,7 +362,7 @@ func TestTokenCodecRejectsMalformedInput(t *testing.T) {
 	}
 	for name, bad := range cases {
 		t.Run(name, func(t *testing.T) {
-			if _, err := codec.Decode(bad, owner); !errors.Is(err, ErrInvalidTaskToken) {
+			if _, err := codec.Decode(bad, owner); !errors.Is(err, ErrInvalid) {
 				t.Fatalf("Decode(%q) = %v, want ErrInvalidTaskToken", bad, err)
 			}
 		})
@@ -370,19 +370,19 @@ func TestTokenCodecRejectsMalformedInput(t *testing.T) {
 
 	// Correctly signed but not JSON.
 	encoded := base64.RawURLEncoding.EncodeToString([]byte("not json at all"))
-	if _, err := codec.Decode("mpt1."+encoded+"."+signWith(testKey, encoded), owner); !errors.Is(err, ErrInvalidTaskToken) {
+	if _, err := codec.Decode("mpt1."+encoded+"."+signWith(testKey, encoded), owner); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("non-JSON payload = %v, want ErrInvalidTaskToken", err)
 	}
 
 	// Oversized token is rejected before any parsing.
 	huge := "mpt1." + strings.Repeat("A", 17000) + ".sig"
-	if _, err := codec.Decode(huge, owner); !errors.Is(err, ErrInvalidTaskToken) {
+	if _, err := codec.Decode(huge, owner); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("oversized token = %v, want ErrInvalidTaskToken", err)
 	}
 }
 
 func TestTokenCodecRejectsSignedButInvalidPayloads(t *testing.T) {
-	codec := NewTokenCodec([]string{testKey})
+	codec := New([]string{testKey})
 	owner := user("iss", "sub")
 
 	mutations := map[string]func(map[string]any){
@@ -403,7 +403,7 @@ func TestTokenCodecRejectsSignedButInvalidPayloads(t *testing.T) {
 			payload := basePayload(owner)
 			mutate(payload)
 			token := craftToken(t, testKey, payload)
-			if _, err := codec.Decode(token, owner); !errors.Is(err, ErrInvalidTaskToken) {
+			if _, err := codec.Decode(token, owner); !errors.Is(err, ErrInvalid) {
 				t.Fatalf("Decode with %s = %v, want ErrInvalidTaskToken", name, err)
 			}
 		})
@@ -418,7 +418,7 @@ func TestTokenCodecRejectsSignedButInvalidPayloads(t *testing.T) {
 // --- expiry ----------------------------------------------------------------
 
 func TestTokenCodecExpiry(t *testing.T) {
-	codec := NewTokenCodec([]string{testKey})
+	codec := New([]string{testKey})
 	owner := user("iss", "sub")
 
 	past := time.Now().Add(-time.Second).UnixMilli()
@@ -429,7 +429,7 @@ func TestTokenCodecExpiry(t *testing.T) {
 		t.Fatalf("Encode: %v", err)
 	}
 	_, err = codec.Decode(token, owner)
-	if !errors.Is(err, ErrInvalidTaskToken) {
+	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("expired token = %v, want ErrInvalidTaskToken", err)
 	}
 	if !strings.Contains(err.Error(), "expired") {
@@ -453,7 +453,7 @@ func TestTokenCodecExpiry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
-	if _, err := codec.Decode(token, owner); !errors.Is(err, ErrInvalidTaskToken) {
+	if _, err := codec.Decode(token, owner); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("token expiring now = %v, want ErrInvalidTaskToken", err)
 	}
 
@@ -471,10 +471,10 @@ func TestTokenCodecExpiry(t *testing.T) {
 // --- key management --------------------------------------------------------
 
 func TestTokenCodecDisabledWhenNoKeys(t *testing.T) {
-	for name, codec := range map[string]*TokenCodec{
-		"nil keys":   NewTokenCodec(nil),
-		"empty keys": NewTokenCodec([]string{}),
-		"blank keys": NewTokenCodec([]string{"", "   ", "\t"}),
+	for name, codec := range map[string]*Codec{
+		"nil keys":   New(nil),
+		"empty keys": New([]string{}),
+		"blank keys": New([]string{"", "   ", "\t"}),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if codec.Enabled() {
@@ -483,7 +483,7 @@ func TestTokenCodecDisabledWhenNoKeys(t *testing.T) {
 			if _, err := codec.Encode(sampleRoute(), user("iss", "sub")); err == nil {
 				t.Fatal("Encode succeeded with no signing key")
 			}
-			if _, err := codec.Decode("mpt1.abc.def", user("iss", "sub")); !errors.Is(err, ErrInvalidTaskToken) {
+			if _, err := codec.Decode("mpt1.abc.def", user("iss", "sub")); !errors.Is(err, ErrInvalid) {
 				t.Fatalf("Decode = %v, want ErrInvalidTaskToken", err)
 			}
 		})
@@ -495,13 +495,13 @@ func TestTokenCodecKeyRotationOverlap(t *testing.T) {
 
 	// Old key signs; the rotated codec lists the new key first and keeps the old
 	// one for verification overlap.
-	oldCodec := NewTokenCodec([]string{testKeyPrev})
+	oldCodec := New([]string{testKeyPrev})
 	token, err := oldCodec.Encode(sampleRoute(), owner)
 	if err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
 
-	rotated := NewTokenCodec([]string{testKey, testKeyPrev})
+	rotated := New([]string{testKey, testKeyPrev})
 	if !rotated.Enabled() {
 		t.Fatal("rotated codec should be enabled")
 	}
@@ -510,8 +510,8 @@ func TestTokenCodecKeyRotationOverlap(t *testing.T) {
 	}
 
 	// After dropping the old key, the old token must be rejected.
-	afterRotation := NewTokenCodec([]string{testKey})
-	if _, err := afterRotation.Decode(token, owner); !errors.Is(err, ErrInvalidTaskToken) {
+	afterRotation := New([]string{testKey})
+	if _, err := afterRotation.Decode(token, owner); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("token signed by a retired key = %v, want ErrInvalidTaskToken", err)
 	}
 
@@ -520,13 +520,13 @@ func TestTokenCodecKeyRotationOverlap(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
-	if _, err := NewTokenCodec([]string{testKey}).Decode(newToken, owner); err != nil {
+	if _, err := New([]string{testKey}).Decode(newToken, owner); err != nil {
 		t.Fatalf("rotated codec did not sign with the first key: %v", err)
 	}
 }
 
 func TestTokenCodecDeduplicatesAndTrimsKeys(t *testing.T) {
-	codec := NewTokenCodec([]string{"  " + testKey + "  ", testKey, "", testKey})
+	codec := New([]string{"  " + testKey + "  ", testKey, "", testKey})
 	if !codec.Enabled() {
 		t.Fatal("Enabled() = false, want true")
 	}
@@ -543,7 +543,7 @@ func TestTokenCodecDeduplicatesAndTrimsKeys(t *testing.T) {
 		t.Fatalf("Encode: %v", err)
 	}
 	// The trimmed key must be the one that verifies.
-	if _, err := NewTokenCodec([]string{testKey}).Decode(token, owner); err != nil {
+	if _, err := New([]string{testKey}).Decode(token, owner); err != nil {
 		t.Fatalf("trimmed key did not verify: %v", err)
 	}
 }
@@ -551,7 +551,7 @@ func TestTokenCodecDeduplicatesAndTrimsKeys(t *testing.T) {
 func TestTokenCodecSignatureUsesConstantTimeComparison(t *testing.T) {
 	// hmacEqual decodes both sides and uses hmac.Equal. A non-base64 supplied
 	// signature must not panic and must be rejected.
-	codec := NewTokenCodec([]string{testKey})
+	codec := New([]string{testKey})
 	owner := user("iss", "sub")
 	token, err := codec.Encode(sampleRoute(), owner)
 	if err != nil {
@@ -559,7 +559,7 @@ func TestTokenCodecSignatureUsesConstantTimeComparison(t *testing.T) {
 	}
 	parts := strings.Split(token, ".")
 	bad := "mpt1." + parts[1] + ".%%%not-base64%%%"
-	if _, err := codec.Decode(bad, owner); !errors.Is(err, ErrInvalidTaskToken) {
+	if _, err := codec.Decode(bad, owner); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("non-base64 signature = %v, want ErrInvalidTaskToken", err)
 	}
 }

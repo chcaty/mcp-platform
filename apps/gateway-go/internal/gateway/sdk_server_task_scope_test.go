@@ -10,14 +10,14 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/gateway/internal/routing"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 )
 
 func TestTaskPolicyPortEnforcesEndpointScope(t *testing.T) {
 	t.Parallel()
 	peer := newFakeDownstream(t)
 	h, reg := newHarness(t, peer, allAccess)
-	codec := routing.NewTokenCodec([]string{"key"})
+	codec := tasktoken.New([]string{"key"})
 	h.tasks.Tokens = codec
 	var forwarded atomic.Int32
 	h.taskHandler = func(context.Context, []byte, *contracts.UserContext, string) []byte {
@@ -28,7 +28,7 @@ func TestTaskPolicyPortEnforcesEndpointScope(t *testing.T) {
 	sum := sha256.Sum256([]byte(contracts.CanonicalJSON(descriptor)))
 	publication := contracts.RouteToolPublication{Revision: 1, Tools: []contracts.ToolPublicationBinding{{ExposedName: "alias", SourceServerID: "srv-1", SourceToolName: reg.Get("srv-1").Tools[0].Name, Descriptor: descriptor, DescriptorSHA256: hex.EncodeToString(sum[:])}}}
 	token := func(source, grant string) string {
-		id, err := codec.Encode(routing.TaskRoute{SourceServerID: source, DownstreamTaskID: "task", AuthorizationID: grant, AuditServerID: source}, testUser())
+		id, err := codec.Encode(tasktoken.Route{SourceServerID: source, DownstreamTaskID: "task", AuthorizationID: grant, AuditServerID: source}, testUser())
 		if err != nil {
 			t.Fatal(err)
 		}

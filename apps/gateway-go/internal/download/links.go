@@ -1,4 +1,4 @@
-package routing
+package download
 
 import (
 	"encoding/base64"
@@ -13,7 +13,7 @@ import (
 // ExternalizeLinks signs only links on the owning service origin. JSON branches
 // are copied on their first change; ordinary tool results keep their original
 // maps and slices without allocating a duplicate structured-content tree.
-func (p *DownloadProxy) ExternalizeLinks(result map[string]any, serverID, origin, requestURL string) map[string]any {
+func (p *Proxy) ExternalizeLinks(result map[string]any, serverID, origin, requestURL string) map[string]any {
 	if len(p.keys) == 0 || result == nil || strings.TrimSpace(origin) == "" {
 		return result
 	}
@@ -101,7 +101,7 @@ func rewriteStructuredDownloads(value any, rewrite func(string) string) (any, bo
 	return value, false
 }
 
-func (p *DownloadProxy) proxiedURL(uri, serverID, origin, requestURL, secret string) string {
+func (p *Proxy) proxiedURL(uri, serverID, origin, requestURL, secret string) string {
 	source, err := url.Parse(uri)
 	if err != nil || (source.Scheme != "http" && source.Scheme != "https") {
 		return uri

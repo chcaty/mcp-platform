@@ -11,7 +11,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/registry"
-	"github.com/mcp-platform/gateway/internal/routing"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 )
 
 func serveTestPublication(t *testing.T, h *Handler, publication contracts.RouteToolPublication, id, method, params string, internalManager bool) map[string]any {
@@ -96,7 +96,7 @@ func TestPublicationResourcesAreBoundAndLearnedWithinThePublication(t *testing.T
 
 func TestPublicationTaskTokensAuthorizeThePublication(t *testing.T) {
 	t.Parallel()
-	codec := routing.NewTokenCodec([]string{"signing-key"})
+	codec := tasktoken.New([]string{"signing-key"})
 	h := &Handler{tasks: TaskOptions{Tokens: codec}, publication: &publicationRoute{id: "selected"}}
 	task := contracts.ParseCreateTaskResult(map[string]any{"resultType": "task", "lastUpdatedAt": "2026-10-01T00:00:00Z", "taskId": "downstream-task", "status": "working", "createdAt": "2026-10-01T00:00:00Z", "ttlMs": nil})
 	if task == nil {

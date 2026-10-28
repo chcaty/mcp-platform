@@ -5,13 +5,13 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/registry"
-	"github.com/mcp-platform/gateway/internal/routing"
 	"github.com/mcp-platform/gateway/internal/taskstore"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 )
 
 func TestTaskBookkeepingScopesRepeatedIDs(t *testing.T) {
 	t.Parallel()
-	codec := routing.NewTokenCodec([]string{"key"})
+	codec := tasktoken.New([]string{"key"})
 	state := taskstore.NewMemory()
 	h := &Handler{tasks: TaskOptions{Tokens: codec, Store: state}}
 	task := contracts.ParseCreateTaskResult(map[string]any{"resultType": "task", "taskId": "local-id", "status": "working", "createdAt": "2026-10-10T00:00:00Z", "lastUpdatedAt": "2026-10-10T00:00:00Z", "ttlMs": nil})
@@ -21,7 +21,7 @@ func TestTaskBookkeepingScopesRepeatedIDs(t *testing.T) {
 	first := testUser()
 	second := *first
 	second.Subject = "another-user"
-	routes := make([]*routing.TaskRoute, 0, 3)
+	routes := make([]*tasktoken.Route, 0, 3)
 	for _, entry := range []struct {
 		pod  string
 		user *contracts.UserContext
@@ -55,7 +55,7 @@ func TestTaskBookkeepingScopesRepeatedIDs(t *testing.T) {
 			t.Fatalf("cancelling one task changed another: %+v %v", record, err)
 		}
 	}
-	legacy := routing.TaskRoute{DownstreamTaskID: "legacy-id"}
+	legacy := tasktoken.Route{DownstreamTaskID: "legacy-id"}
 	if legacy.RecordKey() != "legacy-id" {
 		t.Fatal("legacy token storage lookup changed")
 	}

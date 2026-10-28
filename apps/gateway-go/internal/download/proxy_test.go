@@ -1,4 +1,4 @@
-package routing
+package download
 
 import (
 	"encoding/base64"
@@ -27,27 +27,27 @@ func signedDownloadURL(t *testing.T, key, serverID, target string, expires int64
 }
 
 func TestDownloadProxyEnabled(t *testing.T) {
-	if NewDownloadProxy(nil).Enabled() {
+	if New(nil).Enabled() {
 		t.Error("Enabled() = true with no keys")
 	}
-	if NewDownloadProxy([]string{}).Enabled() {
+	if New([]string{}).Enabled() {
 		t.Error("Enabled() = true with an empty key list")
 	}
-	if !NewDownloadProxy([]string{dlKey}).Enabled() {
+	if !New([]string{dlKey}).Enabled() {
 		t.Error("Enabled() = false with a key")
 	}
-	// Asymmetry with routing.NewTokenCodec: NewDownloadProxy does not trim or
+	// Asymmetry with tasktoken.New: New does not trim or
 	// drop blank keys, so a blank key counts as "configured" and the proxy would
 	// sign with an empty HMAC key. config.Config.DownloadKeys() only appends
 	// non-empty keys, so this is unreachable in production; pinned here so the
 	// difference is deliberate rather than accidental.
-	if !NewDownloadProxy([]string{""}).Enabled() {
+	if !New([]string{""}).Enabled() {
 		t.Error("blank-key handling changed: NewDownloadProxy now filters blank keys")
 	}
 }
 
 func TestExternalizeLinksDisabledIsIdentity(t *testing.T) {
-	proxy := NewDownloadProxy(nil)
+	proxy := New(nil)
 	in := map[string]any{"content": []any{map[string]any{"type": "resource_link", "uri": "http://x/f.txt"}}}
 	got := proxy.ExternalizeLinks(in, "echo", "http://x", "http://gw/mcp")
 	if fmt.Sprintf("%v", got) != fmt.Sprintf("%v", in) {
@@ -56,7 +56,7 @@ func TestExternalizeLinksDisabledIsIdentity(t *testing.T) {
 }
 
 func TestExternalizeLinksRewritesOnlySameOriginResourceLinks(t *testing.T) {
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	requestURL := "http://gateway.example/mcp/echo"
 	origin := "http://downstream.internal"
 
@@ -214,7 +214,7 @@ func TestRewriteStructuredDownloadsReportsChange(t *testing.T) {
 // there is nothing to compare against, so no link may be signed.
 func TestExternalizeLinksNeedsAnOrigin(t *testing.T) {
 	t.Parallel()
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	in := map[string]any{"content": []any{map[string]any{"type": "resource_link", "uri": "http://downstream.internal/f.csv"}}}
 	if got := proxy.ExternalizeLinks(in, "echo", "", "http://gw/mcp"); fmt.Sprintf("%v", got) != fmt.Sprintf("%v", in) {
 		t.Fatalf("no origin must mean no rewrite, got %v", got)
@@ -225,7 +225,7 @@ func TestExternalizeLinksNeedsAnOrigin(t *testing.T) {
 }
 
 func TestExternalizeLinksReturnsSameMapWhenNothingChanged(t *testing.T) {
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	in := map[string]any{"content": []any{map[string]any{"type": "text", "text": "hi"}}}
 	got := proxy.ExternalizeLinks(in, "echo", "http://downstream.internal", "http://gw/mcp")
 	if fmt.Sprintf("%v", got) != fmt.Sprintf("%v", in) {
@@ -234,14 +234,14 @@ func TestExternalizeLinksReturnsSameMapWhenNothingChanged(t *testing.T) {
 }
 
 func TestExternalizeLinksNilResult(t *testing.T) {
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	if got := proxy.ExternalizeLinks(nil, "echo", "http://downstream.internal", "http://gw/mcp"); got != nil {
 		t.Errorf("ExternalizeLinks(nil) = %v, want nil", got)
 	}
 }
 
 func TestServeDownloadNotConfigured(t *testing.T) {
-	proxy := NewDownloadProxy(nil)
+	proxy := New(nil)
 	rec := httptest.NewRecorder()
 	proxy.ServeDownload(rec, httptest.NewRequest(http.MethodGet, "/mcp/echo/_download?target=x", nil),
 		"echo", func(string) (string, map[string]string, error) { return "", nil, nil })
@@ -251,7 +251,7 @@ func TestServeDownloadNotConfigured(t *testing.T) {
 }
 
 func TestServeDownloadMethodNotAllowed(t *testing.T) {
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete} {
 		rec := httptest.NewRecorder()
 		proxy.ServeDownload(rec, httptest.NewRequest(method, "/mcp/echo/_download", nil),
@@ -266,7 +266,7 @@ func TestServeDownloadMethodNotAllowed(t *testing.T) {
 }
 
 func TestServeDownloadRejectsBadLinks(t *testing.T) {
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	future := time.Now().Add(time.Hour).Unix()
 	past := time.Now().Add(-time.Hour).Unix()
 
@@ -304,7 +304,7 @@ func TestServeDownloadRejectsBadLinks(t *testing.T) {
 }
 
 func TestServeDownloadRejectsNonAbsoluteTarget(t *testing.T) {
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	future := time.Now().Add(time.Hour).Unix()
 	for _, target := range []string{"relative/path", "//protocol-relative/x", "http://absolute/x", ""} {
 		rec := httptest.NewRecorder()
@@ -317,7 +317,7 @@ func TestServeDownloadRejectsNonAbsoluteTarget(t *testing.T) {
 }
 
 func TestServeDownloadOriginUnavailable(t *testing.T) {
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	future := time.Now().Add(time.Hour).Unix()
 	rec := httptest.NewRecorder()
 	proxy.ServeDownload(rec, httptest.NewRequest(http.MethodGet, signedDownloadURL(t, dlKey, "echo", "/f", future), nil),
@@ -342,7 +342,7 @@ func TestServeDownloadProxiesUpstream(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	future := time.Now().Add(time.Hour).Unix()
 
 	req := httptest.NewRequest(http.MethodGet, signedDownloadURL(t, dlKey, "echo", "/files/report.csv", future), nil)
@@ -400,7 +400,7 @@ func TestServeDownloadDoesNotForwardCustomSecretAcrossRedirect(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	rec := httptest.NewRecorder()
 	proxy.ServeDownload(rec,
 		httptest.NewRequest(http.MethodGet, signedDownloadURL(t, dlKey, "echo", "/file", time.Now().Add(time.Hour).Unix()), nil),
@@ -431,7 +431,7 @@ func TestServeDownloadFollowsSameOriginRedirect(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	rec := httptest.NewRecorder()
 	proxy.ServeDownload(rec,
 		httptest.NewRequest(http.MethodGet, signedDownloadURL(t, dlKey, "echo", "/file", time.Now().Add(time.Hour).Unix()), nil),
@@ -450,7 +450,7 @@ func TestServeDownloadAcceptsPreviousKeyDuringRotation(t *testing.T) {
 	defer upstream.Close()
 
 	// Link signed with the retired key; proxy still lists it for overlap.
-	proxy := NewDownloadProxy([]string{dlKey, dlKeyPrev})
+	proxy := New([]string{dlKey, dlKeyPrev})
 	future := time.Now().Add(time.Hour).Unix()
 	rec := httptest.NewRecorder()
 	proxy.ServeDownload(rec, httptest.NewRequest(http.MethodGet, signedDownloadURL(t, dlKeyPrev, "echo", "/f", future), nil),
@@ -460,7 +460,7 @@ func TestServeDownloadAcceptsPreviousKeyDuringRotation(t *testing.T) {
 	}
 
 	// Once the retired key is dropped, the same link is rejected.
-	strict := NewDownloadProxy([]string{dlKey})
+	strict := New([]string{dlKey})
 	rec = httptest.NewRecorder()
 	strict.ServeDownload(rec, httptest.NewRequest(http.MethodGet, signedDownloadURL(t, dlKeyPrev, "echo", "/f", future), nil),
 		"echo", func(string) (string, map[string]string, error) { return upstream.URL, nil, nil })
@@ -470,7 +470,7 @@ func TestServeDownloadAcceptsPreviousKeyDuringRotation(t *testing.T) {
 }
 
 func TestServeDownloadUpstreamFailureIsBadGateway(t *testing.T) {
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	future := time.Now().Add(time.Hour).Unix()
 	rec := httptest.NewRecorder()
 	proxy.ServeDownload(rec, httptest.NewRequest(http.MethodGet, signedDownloadURL(t, dlKey, "echo", "/f", future), nil),

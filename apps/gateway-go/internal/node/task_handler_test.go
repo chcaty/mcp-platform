@@ -12,12 +12,12 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/config"
 	"github.com/mcp-platform/gateway/internal/registry"
-	"github.com/mcp-platform/gateway/internal/routing"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 )
 
 // --- helpers ---
 
-func mintTaskToken(t *testing.T, n *Node, route routing.TaskRoute, user *contracts.UserContext) string {
+func mintTaskToken(t *testing.T, n *Node, route tasktoken.Route, user *contracts.UserContext) string {
 	t.Helper()
 	tok, err := n.taskTokenCodec().Encode(route, user)
 	if err != nil {
@@ -32,7 +32,7 @@ func seedTaskRecord(t *testing.T, n *Node, taskID, serverID, podID, status strin
 		TaskID:         taskID,
 		SourceServerID: serverID,
 		PodID:          podID,
-		OwnerHash:      routing.TaskOwnerHash(user),
+		OwnerHash:      tasktoken.OwnerHash(user),
 		Status:         status,
 		CreatedAt:      time.Now().UTC().Format(time.RFC3339Nano),
 		UpdatedAt:      time.Now().UTC().Format(time.RFC3339Nano),
@@ -80,8 +80,8 @@ func rpcResult(t *testing.T, resp map[string]any) map[string]any {
 	return res
 }
 
-func defaultRoute() routing.TaskRoute {
-	return routing.TaskRoute{
+func defaultRoute() tasktoken.Route {
+	return tasktoken.Route{
 		SourceServerID:   "srv-1",
 		DownstreamTaskID: "down-1",
 		AuthorizationID:  "srv-1",

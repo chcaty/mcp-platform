@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/gateway/internal/routing"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 	"github.com/mcp-platform/mcptasks"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 )
@@ -76,7 +76,7 @@ func taskListenFrames(t *testing.T, body string) []map[string]any {
 func TestTaskListenAcknowledgesThenPushesCompleteSnapshot(t *testing.T) {
 	var observed atomic.Int32
 	h := &Handler{tasks: TaskOptions{
-		Tokens: routing.NewTokenCodec([]string{"key"}),
+		Tokens: tasktoken.New([]string{"key"}),
 		OnListenRead: func(failed bool) {
 			if failed {
 				t.Error("successful task read reported as failed")
@@ -140,7 +140,7 @@ func TestTaskListenAcknowledgesThenPushesCompleteSnapshot(t *testing.T) {
 }
 
 func TestTaskListenRejectsMissingCapabilityBeforeAcknowledgement(t *testing.T) {
-	h := &Handler{tasks: TaskOptions{Tokens: routing.NewTokenCodec([]string{"key"})}}
+	h := &Handler{tasks: TaskOptions{Tokens: tasktoken.New([]string{"key"})}}
 	var reads atomic.Int32
 	h.taskHandler = func(context.Context, []byte, *contracts.UserContext, string) []byte {
 		reads.Add(1)
@@ -167,7 +167,7 @@ func TestTaskListenRejectsMissingCapabilityBeforeAcknowledgement(t *testing.T) {
 }
 
 func TestTaskListenRejectsForeignTaskBeforeAcknowledgement(t *testing.T) {
-	h := &Handler{tasks: TaskOptions{Tokens: routing.NewTokenCodec([]string{"key"})}}
+	h := &Handler{tasks: TaskOptions{Tokens: tasktoken.New([]string{"key"})}}
 	h.taskHandler = func(_ context.Context, body []byte, _ *contracts.UserContext, _ string) []byte {
 		if strings.Contains(string(body), "foreign-task") {
 			return []byte(`{"jsonrpc":"2.0","id":"task-listen-check","error":{"code":-32602,"message":"Task not found"}}`)
@@ -189,7 +189,7 @@ func TestTaskListenReleasesStreamOnDisconnectOrShutdown(t *testing.T) {
 			policyStop := make(chan struct{})
 			var active atomic.Int32
 			h := &Handler{tasks: TaskOptions{
-				Tokens: routing.NewTokenCodec([]string{"key"}), ListenStop: stop, PolicyStop: policyStop,
+				Tokens: tasktoken.New([]string{"key"}), ListenStop: stop, PolicyStop: policyStop,
 				AcquireListen: func() (func(), bool) {
 					active.Add(1)
 					return func() { active.Add(-1) }, true

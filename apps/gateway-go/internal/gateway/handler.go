@@ -12,10 +12,11 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/admission"
 	"github.com/mcp-platform/gateway/internal/audit"
+	"github.com/mcp-platform/gateway/internal/download"
 	"github.com/mcp-platform/gateway/internal/registry"
 	"github.com/mcp-platform/gateway/internal/resourcestore"
-	"github.com/mcp-platform/gateway/internal/routing"
 	"github.com/mcp-platform/gateway/internal/taskstore"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 	"github.com/mcp-platform/mcpapps"
 	"github.com/mcp-platform/mcptasks"
 )
@@ -31,7 +32,7 @@ type Handler struct {
 	grants    func() []contracts.AccessGrant
 	tasks     TaskOptions
 	learned   resourcestore.Store
-	downloads *routing.DownloadProxy
+	downloads *download.Proxy
 	// publicBaseURL is the Gateway's externally reachable origin, used to build
 	// signed download links. Empty falls back to the request's own host.
 	publicBaseURL string
@@ -48,7 +49,7 @@ type TaskOptions struct {
 	// OnChange coalesces a background load refresh after a successful task write.
 	OnChange func()
 	// Tokens issues the caller-facing, owner-bound task id.
-	Tokens *routing.TokenCodec
+	Tokens *tasktoken.Codec
 	// Store persists the task so another replica can resolve a follow-up poll.
 	Store taskstore.Store
 	// TTL bounds a record when the downstream declares no task lifetime.
@@ -118,7 +119,7 @@ func WithLearnedResources(learned resourcestore.Store) Option {
 
 // WithDownloadProxy enables signed download links for same-origin file links
 // found in tool results.
-func WithDownloadProxy(proxy *routing.DownloadProxy) Option {
+func WithDownloadProxy(proxy *download.Proxy) Option {
 	return func(h *Handler) { h.downloads = proxy }
 }
 

@@ -10,7 +10,7 @@ import (
 	"github.com/mcp-platform/gateway/internal/authz"
 	"github.com/mcp-platform/gateway/internal/mcpmeta"
 	"github.com/mcp-platform/gateway/internal/registry"
-	"github.com/mcp-platform/gateway/internal/routing"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 	"github.com/mcp-platform/mcptasks"
 )
 
@@ -159,7 +159,7 @@ func (h *Handler) handleTasksListV1(w http.ResponseWriter, r *http.Request, req 
 	if index < len(endpoints) {
 		nextEndpoint := endpoints[index]
 		expires := time.Now().Add(h.tasks.ttl()).UnixMilli()
-		cursor, err := h.tasks.Tokens.Encode(routing.TaskRoute{SourceServerID: nextEndpoint.server.ID, DownstreamTaskID: "list", AuthorizationID: nextEndpoint.server.ID, AuditServerID: h.taskListScope(serverID), PodID: nextEndpoint.podID, Generation: "v1", Kind: "list", Detail: next, ExpiresAt: &expires}, user)
+		cursor, err := h.tasks.Tokens.Encode(tasktoken.Route{SourceServerID: nextEndpoint.server.ID, DownstreamTaskID: "list", AuthorizationID: nextEndpoint.server.ID, AuditServerID: h.taskListScope(serverID), PodID: nextEndpoint.podID, Generation: "v1", Kind: "list", Detail: next, ExpiresAt: &expires}, user)
 		if err != nil {
 			h.writeError(w, -32603, err.Error(), req.ID)
 			return

@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/gateway/internal/routing"
 	"github.com/mcp-platform/gateway/internal/taskstore"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 )
 
 // recordTaskStatus writes the observed status of a forwarded task reply into
@@ -22,7 +22,7 @@ import (
 // to notice would keep steering work away from a replica that is already idle.
 // Without a shared store the refresh is skipped (a per-process store only knows
 // this replica's tasks, which inFlight already counts).
-func (n *Node) recordTaskStatus(ctx context.Context, ts taskstore.Store, route routing.TaskRoute, status string, result map[string]any) {
+func (n *Node) recordTaskStatus(ctx context.Context, ts taskstore.Store, route tasktoken.Route, status string, result map[string]any) {
 	if ts == nil {
 		return
 	}
@@ -45,7 +45,7 @@ func (n *Node) recordTaskStatus(ctx context.Context, ts taskstore.Store, route r
 // without a protocol-version header. It is not the current V2 wire snapshot:
 // its lifetime and timestamps reflect platform bookkeeping, so current requests
 // must obtain the authoritative get response from the downstream.
-func cancelledTaskResult(record *contracts.TaskRecord, route routing.TaskRoute) map[string]any {
+func cancelledTaskResult(record *contracts.TaskRecord, route tasktoken.Route) map[string]any {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	result := map[string]any{
 		"taskId":        route.DownstreamTaskID,

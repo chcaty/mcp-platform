@@ -1,5 +1,5 @@
-// Package routing implements HMAC-signed task token encoding/decoding.
-package routing
+// Package tasktoken implements HMAC-signed task token encoding/decoding.
+package tasktoken
 
 import (
 	"crypto/hmac"
@@ -15,8 +15,8 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-// TaskRoute carries the routing information embedded in a signed task token.
-type TaskRoute struct {
+// Route carries the routing information embedded in a signed task token.
+type Route struct {
 	SourceServerID   string `json:"sourceServerId"`
 	DownstreamTaskID string `json:"downstreamTaskId"`
 	AuthorizationID  string `json:"authorizationId"`
@@ -30,23 +30,23 @@ type TaskRoute struct {
 }
 
 // RecordKey selects the platform storage key. Old tokens used the downstream ID.
-func (r TaskRoute) RecordKey() string {
+func (r Route) RecordKey() string {
 	if r.RecordID != "" {
 		return r.RecordID
 	}
 	return r.DownstreamTaskID
 }
 
-// TaskRecordKey scopes bookkeeping without changing the downstream wire ID or
+// RecordKey scopes bookkeeping without changing the downstream wire ID or
 // the shared table schema. Task lists and repeated creates resolve the same row.
-func TaskRecordKey(taskID, podID, generation, createdAt string, user *contracts.UserContext) string {
-	data, _ := json.Marshal([]string{taskID, podID, generation, createdAt, TaskOwnerHash(user)})
+func RecordKey(taskID, podID, generation, createdAt string, user *contracts.UserContext) string {
+	data, _ := json.Marshal([]string{taskID, podID, generation, createdAt, OwnerHash(user)})
 	digest := sha256.Sum256(data)
 	return "mpt-record:" + hex.EncodeToString(digest[:])
 }
 
-// ErrInvalidTaskToken is returned when a task token fails validation.
-var ErrInvalidTaskToken = errors.New("invalid task ID")
+// ErrInvalid is returned when a task token fails validation.
+var ErrInvalid = errors.New("invalid task ID")
 
 // taskOwnerDigest is sha256(issuer \0 subject): the platform's user key.
 //
@@ -64,8 +64,8 @@ func taskOwnerDigest(user *contracts.UserContext) [sha256.Size]byte {
 	return sha256.Sum256(subject)
 }
 
-// TaskOwnerHash computes the hex owner hash the task store keys a row by.
-func TaskOwnerHash(user *contracts.UserContext) string {
+// OwnerHash computes the hex owner hash the task store keys a row by.
+func OwnerHash(user *contracts.UserContext) string {
 	digest := taskOwnerDigest(user)
 	return hex.EncodeToString(digest[:])
 }
@@ -76,14 +76,14 @@ func taskOwnerHashBase64URL(user *contracts.UserContext) string {
 	return base64.RawURLEncoding.EncodeToString(digest[:])
 }
 
-// TokenCodec encodes and decodes signed task tokens.
-type TokenCodec struct {
+// Codec encodes and decodes signed task tokens.
+type Codec struct {
 	keys []string
 }
 
-// NewTokenCodec creates a codec with the given signing keys.
+// New creates a codec with the given signing keys.
 // The first key signs; all keys verify (for rotation overlap).
-func NewTokenCodec(keys []string) *TokenCodec {
+func New(keys []string) *Codec {
 	seen := make(map[string]bool)
 	var deduped []string
 	for _, k := range keys {
@@ -93,11 +93,11 @@ func NewTokenCodec(keys []string) *TokenCodec {
 			deduped = append(deduped, k)
 		}
 	}
-	return &TokenCodec{keys: deduped}
+	return &Codec{keys: deduped}
 }
 
 // Enabled reports whether any signing key is configured.
-func (c *TokenCodec) Enabled() bool {
+func (c *Codec) Enabled() bool {
 	return len(c.keys) > 0
 }
 
@@ -117,7 +117,7 @@ type tokenPayload struct {
 }
 
 // Encode produces a signed task token: mpt1.<base64url-payload>.<hmac-signature>
-func (c *TokenCodec) Encode(route TaskRoute, user *contracts.UserContext) (string, error) {
+func (c *Codec) Encode(route Route, user *contracts.UserContext) (string, error) {
 	if len(c.keys) == 0 {
 		return "", errors.New("task routing is not configured")
 	}
@@ -145,13 +145,13 @@ func (c *TokenCodec) Encode(route TaskRoute, user *contracts.UserContext) (strin
 }
 
 // Decode verifies and extracts the route from a task token.
-func (c *TokenCodec) Decode(token string, user *contracts.UserContext) (*TaskRoute, error) {
+func (c *Codec) Decode(token string, user *contracts.UserContext) (*Route, error) {
 	if len(c.keys) == 0 || len(token) > 16384 {
-		return nil, ErrInvalidTaskToken
+		return nil, ErrInvalid
 	}
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 || parts[0] != "mpt1" {
-		return nil, ErrInvalidTaskToken
+		return nil, ErrInvalid
 	}
 	encoded, supplied := parts[1], parts[2]
 
@@ -164,38 +164,38 @@ func (c *TokenCodec) Decode(token string, user *contracts.UserContext) (*TaskRou
 		}
 	}
 	if !valid {
-		return nil, ErrInvalidTaskToken
+		return nil, ErrInvalid
 	}
 
 	// Decode payload.
 	data, err := base64.RawURLEncoding.DecodeString(encoded)
 	if err != nil {
-		return nil, ErrInvalidTaskToken
+		return nil, ErrInvalid
 	}
 	var payload tokenPayload
 	if err := json.Unmarshal(data, &payload); err != nil {
-		return nil, ErrInvalidTaskToken
+		return nil, ErrInvalid
 	}
 
 	// Validate fields.
 	if payload.Version != 1 || payload.Owner != taskOwnerHashBase64URL(user) {
-		return nil, ErrInvalidTaskToken
+		return nil, ErrInvalid
 	}
 	if payload.Generation != "" && payload.Generation != "v1" && payload.Generation != "v2" {
-		return nil, ErrInvalidTaskToken
+		return nil, ErrInvalid
 	}
 	if payload.Kind != "" && payload.Kind != "list" {
-		return nil, ErrInvalidTaskToken
+		return nil, ErrInvalid
 	}
 	if payload.SourceServerID == "" || payload.DownstreamTaskID == "" ||
 		payload.AuthorizationID == "" || payload.AuditServerID == "" {
-		return nil, ErrInvalidTaskToken
+		return nil, ErrInvalid
 	}
 	if payload.ExpiresAt != nil && *payload.ExpiresAt <= time.Now().UnixMilli() {
-		return nil, fmt.Errorf("%w: expired", ErrInvalidTaskToken)
+		return nil, fmt.Errorf("%w: expired", ErrInvalid)
 	}
 
-	return &TaskRoute{
+	return &Route{
 		SourceServerID:   payload.SourceServerID,
 		DownstreamTaskID: payload.DownstreamTaskID,
 		AuthorizationID:  payload.AuthorizationID,

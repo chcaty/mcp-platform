@@ -7,8 +7,8 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/registry"
-	"github.com/mcp-platform/gateway/internal/routing"
 	"github.com/mcp-platform/gateway/internal/taskstore"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 )
 
 func (n *Node) applySnapshot(doc *contracts.RoutesDocument) error {
@@ -89,7 +89,7 @@ func (n *Node) taskStore() taskstore.Store {
 	return n.tasks
 }
 
-func (n *Node) taskTokenCodec() *routing.TokenCodec {
+func (n *Node) taskTokenCodec() *tasktoken.Codec {
 	return n.taskTokens
 }
 

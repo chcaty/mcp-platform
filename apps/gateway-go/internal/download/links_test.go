@@ -1,4 +1,4 @@
-package routing
+package download
 
 import (
 	"net/http"
@@ -11,7 +11,7 @@ import (
 func TestExternalizedDownloadRetainsEscapedPath(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(r.RequestURI)) }))
 	defer upstream.Close()
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	for _, path := range []string{"/file%2Fpart?a=b", "/file%3Fpart?token=a%2Bb", "/file%23part", "/file%25part", "?attachment=id"} {
 		input := map[string]any{"structuredContent": map[string]any{"download_url": upstream.URL + path}}
 		output := proxy.ExternalizeLinks(input, "server", upstream.URL, "http://gateway/mcp")
@@ -29,7 +29,7 @@ func TestExternalizedDownloadRetainsEscapedPath(t *testing.T) {
 }
 
 func TestExternalizedLinkDoesNotIncludeGatewayRequestSecrets(t *testing.T) {
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	input := map[string]any{"structuredContent": map[string]any{"download_url": "http://downstream/file"}}
 	output := proxy.ExternalizeLinks(input, "server", "http://downstream", "http://user:password@gateway/mcp?private=token#fragment")
 	uri := output["structuredContent"].(map[string]any)["download_url"].(string)
@@ -50,7 +50,7 @@ func BenchmarkExternalizeLinksUnchanged(b *testing.B) {
 		rows[i] = map[string]any{"name": "record", "nested": map[string]any{"quantity": 1, "description": "ordinary data"}}
 	}
 	input := map[string]any{"content": []any{map[string]any{"type": "text", "text": "ready"}}, "structuredContent": map[string]any{"rows": rows}}
-	proxy := NewDownloadProxy([]string{dlKey})
+	proxy := New([]string{dlKey})
 	b.ReportAllocs()
 	for b.Loop() {
 		rewrittenBenchmarkResult = proxy.ExternalizeLinks(input, "server", "http://downstream", "http://gateway/mcp")

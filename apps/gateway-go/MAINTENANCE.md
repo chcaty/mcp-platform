@@ -187,7 +187,7 @@ linux/amd64 (Go 1.26). The measured walk was about 635 microseconds before and
 throughput measurements. Reproduce with:
 
 ```sh
-go test ./internal/routing -run '^$' -bench BenchmarkExternalizeLinksUnchanged -benchmem -benchtime=200ms
+go test ./internal/download -run '^$' -bench BenchmarkExternalizeLinksUnchanged -benchmem -benchtime=200ms
 ```
 
 ## Verification

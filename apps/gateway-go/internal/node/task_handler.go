@@ -11,8 +11,8 @@ import (
 	"github.com/mcp-platform/gateway/internal/authz"
 	"github.com/mcp-platform/gateway/internal/mcpmeta"
 	"github.com/mcp-platform/gateway/internal/registry"
-	"github.com/mcp-platform/gateway/internal/routing"
 	"github.com/mcp-platform/gateway/internal/taskstore"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 	"github.com/mcp-platform/mcptasks"
 )
 
@@ -143,7 +143,7 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 	}
 
 	if record != nil {
-		expectedHash := routing.TaskOwnerHash(user)
+		expectedHash := tasktoken.OwnerHash(user)
 		if record.OwnerHash != expectedHash {
 			audit(route.AuditServerID, false, "Task not found")
 			return marshalRPCError(rpc.ID, -32602, "Task not found")

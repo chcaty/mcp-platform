@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/gateway/internal/routing"
 	"github.com/mcp-platform/gateway/internal/taskstore"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 )
 
 // recordingTaskStore is a shared-capable store that records the transitions the
@@ -100,7 +100,7 @@ func taskStatusNode(t *testing.T, user *contracts.UserContext) (*Node, *fakeDown
 	n.tasks = &recordingTaskStore{record: &contracts.TaskRecord{
 		TaskID:         "down-1",
 		SourceServerID: "srv-1",
-		OwnerHash:      routing.TaskOwnerHash(user),
+		OwnerHash:      tasktoken.OwnerHash(user),
 		Status:         contracts.TaskStatusWorking,
 		CreatedAt:      now.Format(time.RFC3339Nano),
 		UpdatedAt:      now.Format(time.RFC3339Nano),
@@ -196,7 +196,7 @@ func TestTasksCancelAckGetAnswersDetailedTask(t *testing.T) {
 	record := &contracts.TaskRecord{
 		TaskID:         "down-1",
 		SourceServerID: "srv-1",
-		OwnerHash:      routing.TaskOwnerHash(user),
+		OwnerHash:      tasktoken.OwnerHash(user),
 		Status:         contracts.TaskStatusWorking,
 		CreatedAt:      time.Now().Add(-30 * time.Second).UTC().Format(time.RFC3339Nano),
 		UpdatedAt:      time.Now().UTC().Format(time.RFC3339Nano),
@@ -268,7 +268,7 @@ func TestTasksCancelAckGetAnswersDetailedTask(t *testing.T) {
 // records a schema-valid object instead of skipping the transition.
 func TestCancelledTaskResultWithoutRecord(t *testing.T) {
 	t.Parallel()
-	route := routing.TaskRoute{SourceServerID: "srv-1", DownstreamTaskID: "down-1"}
+	route := tasktoken.Route{SourceServerID: "srv-1", DownstreamTaskID: "down-1"}
 	result := cancelledTaskResult(nil, route)
 	if result["taskId"] != "down-1" || result["status"] != contracts.TaskStatusCancelled {
 		t.Fatalf("result = %#v", result)

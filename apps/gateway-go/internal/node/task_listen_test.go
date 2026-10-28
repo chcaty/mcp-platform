@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/gateway/internal/routing"
+	"github.com/mcp-platform/gateway/internal/tasktoken"
 	"github.com/mcp-platform/mcptasks"
 )
 
@@ -72,7 +72,7 @@ func TestTaskListenRejectsForeignOwnerWithoutPartialAck(t *testing.T) {
 	registerServer(t, n, "srv-1", peer, true)
 	created := rpcResult(t, decodeJSON(t, currentTaskHTTP(t, n, "tools/call", map[string]any{"name": "echo"})))
 	owned := created["taskId"].(string)
-	foreign, err := n.taskTokens.Encode(routing.TaskRoute{
+	foreign, err := n.taskTokens.Encode(tasktoken.Route{
 		SourceServerID: "srv-1", DownstreamTaskID: "foreign-downstream",
 		AuthorizationID: "srv-1", AuditServerID: "srv-1", Generation: "v2",
 	}, &contracts.UserContext{Issuer: "https://issuer", Subject: "someone-else"})

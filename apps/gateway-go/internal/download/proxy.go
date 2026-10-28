@@ -1,4 +1,5 @@
-package routing
+// Package download signs, rewrites and proxies MCP download links.
+package download
 
 import (
 	"context"
@@ -18,25 +19,25 @@ import (
 
 const downloadTTLSeconds = 10 * 60
 
-// DownloadProxy handles signed download requests.
-type DownloadProxy struct {
+// Proxy handles signed download requests.
+type Proxy struct {
 	keys          []string
 	client        *http.Client
 	headerTimeout time.Duration
 }
 
-// NewDownloadProxy creates a download proxy with the given signing keys.
-func NewDownloadProxy(keys []string) *DownloadProxy {
-	return &DownloadProxy{keys: slices.Clone(keys), client: httpclient.NewSameOrigin(), headerTimeout: 30 * time.Second}
+// New creates a download proxy with the given signing keys.
+func New(keys []string) *Proxy {
+	return &Proxy{keys: slices.Clone(keys), client: httpclient.NewSameOrigin(), headerTimeout: 30 * time.Second}
 }
 
 // Enabled reports whether any signing key is configured.
-func (p *DownloadProxy) Enabled() bool {
+func (p *Proxy) Enabled() bool {
 	return len(p.keys) > 0
 }
 
 // ServeDownload handles a signed download request.
-func (p *DownloadProxy) ServeDownload(w http.ResponseWriter, r *http.Request, serverID string,
+func (p *Proxy) ServeDownload(w http.ResponseWriter, r *http.Request, serverID string,
 	getOrigin func(serverID string) (string, map[string]string, error)) {
 	if len(p.keys) == 0 {
 		http.Error(w, `{"error":"Gateway download proxy is not configured"}`, http.StatusServiceUnavailable)
