@@ -9,8 +9,9 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
+
+	"golang.org/x/sync/errgroup"
 )
 
 // Status is the probe result for one Gateway node.
@@ -25,6 +26,9 @@ type Status struct {
 // gatewayProbeTimeoutDefault mirrors the TypeScript default
 // (`options.timeoutMs ?? 3_000`).
 const gatewayProbeTimeoutDefault = 3000
+
+// Both health and metrics fan-out bound simultaneous requests per operation.
+const maxConcurrentProbes = 8
 
 // gatewayHealthPayloadLimit caps how much of a health response is decoded. The
 // TypeScript reads the whole body; the cap only guards against a misbehaving
@@ -71,15 +75,15 @@ func Probe(ctx context.Context, nodes []Input, timeoutMs int) []Status {
 	timeout := time.Duration(timeoutMs) * time.Millisecond
 
 	statuses := make([]Status, len(nodes))
-	var wg sync.WaitGroup
+	var workers errgroup.Group
+	workers.SetLimit(maxConcurrentProbes)
 	for index, node := range nodes {
-		wg.Add(1)
-		go func(index int, node Input) {
-			defer wg.Done()
+		workers.Go(func() error {
 			statuses[index] = probeGatewayNode(ctx, node, timeout)
-		}(index, node)
+			return nil
+		})
 	}
-	wg.Wait()
+	_ = workers.Wait() // Failures are retained in each node's status.
 	return statuses
 }
 

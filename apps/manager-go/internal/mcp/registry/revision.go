@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
+
+	"github.com/mcp-platform/manager/internal/foundation/httpx"
 )
 
 // WaitForRevision blocks until the Gateway has applied a published revision.
@@ -17,10 +20,7 @@ func (r *Registry) WaitForRevision(ctx context.Context, revision int64, timeout 
 	deadline := time.Now().Add(timeout)
 	lastError := "Gateway has not acknowledged the revision"
 
-	httpClient := r.options.HTTPClient
-	if httpClient == nil {
-		httpClient = &http.Client{}
-	}
+	httpClient := httpx.WithoutRedirects(r.options.HTTPClient)
 
 	for time.Now().Before(deadline) {
 		remaining := time.Until(deadline)
@@ -48,7 +48,7 @@ func (r *Registry) WaitForRevision(ctx context.Context, revision int64, timeout 
 			var body struct {
 				Revision int64 `json:"revision"`
 			}
-			decodeErr := json.NewDecoder(response.Body).Decode(&body)
+			decodeErr := json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&body)
 			_ = response.Body.Close()
 			cancel()
 			if response.StatusCode >= 200 && response.StatusCode < 300 && decodeErr == nil {
