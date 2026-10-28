@@ -3,13 +3,14 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"github.com/mcp-platform/contracts"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/mcp-platform/contracts"
 )
 
 func TestLearnedResourceRequestsRejectForeignRedirects(t *testing.T) {

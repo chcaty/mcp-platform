@@ -10,6 +10,48 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
+func TestStatusReportsBuilderAndMissingExecutor(t *testing.T) {
+	ctx := context.Background()
+	manager := NewManager(ManagerOptions{Executor: &fakeExecutor{}})
+	status, err := manager.Status(ctx)
+	if err != nil {
+		t.Fatalf("Status() error = %v", err)
+	}
+	if status.Status != BuildkitOK || status.Builder != "mcp-builder" {
+		t.Fatalf("Status() = %+v, want an ok mcp-builder", status)
+	}
+	if status.Detail == "" {
+		t.Fatal("Status() must report the builder detail line")
+	}
+
+	if _, err := NewManager(ManagerOptions{}).Status(ctx); err == nil {
+		t.Fatal("Status() without an executor should fail")
+	}
+}
+
+func TestListReturnsNewestFirst(t *testing.T) {
+	ctx := context.Background()
+	store := newBuildStore(t)
+	if _, err := store.Load(ctx); err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if _, err := store.Mutate(ctx, func(document *BuildsDocument) error {
+		document.Jobs["older"] = contracts.BuildJob{ID: "older", Phase: contracts.BuildDone, CreatedAt: "2025-01-01T00:00:00.000Z"}
+		document.Jobs["newer"] = contracts.BuildJob{ID: "newer", Phase: contracts.BuildDone, CreatedAt: "2025-02-01T00:00:00.000Z"}
+		return nil
+	}); err != nil {
+		t.Fatalf("Mutate() error = %v", err)
+	}
+	manager := NewManager(ManagerOptions{Store: store, Catalog: newFakeCatalog(), LogDirectory: t.TempDir()})
+	jobs, err := manager.List(ctx)
+	if err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	if len(jobs) != 2 || jobs[0].ID != "newer" || jobs[1].ID != "older" {
+		t.Fatalf("List() = %+v, want newer first", jobs)
+	}
+}
+
 func TestTriggerQueuesJobAndCompletesBuild(t *testing.T) {
 	t.Setenv("IMAGE_BUILDER", "")
 	t.Setenv("MCP_BUILD_PUSH_RETRIES", "")
@@ -159,66 +201,6 @@ func TestTriggerKeepsExplicitRef(t *testing.T) {
 	}
 }
 
-func TestBuildRejectsStaleCatalogAfterSyncFailure(t *testing.T) {
-	ctx := context.Background()
-	catalog := newFakeCatalog()
-	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "old-commit", ImageRepository: "registry.test/mcp"}
-	catalog.repositories["repo"] = &contracts.CatalogEntryView{
-		Spec:     contracts.RepositorySpec{ID: "repo", Ref: "main"},
-		Checkout: &contracts.RepositoryCheckout{Commit: "old-commit", Error: "Git is offline"},
-	}
-	executor := &fakeExecutor{}
-	manager := NewManager(ManagerOptions{Store: newBuildStore(t), Catalog: catalog, Executor: executor, LogDirectory: t.TempDir()})
-	job, err := manager.Trigger(ctx, "repo", "mcp", "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	waitForBuildCondition(t, "stale build rejection", func() bool {
-		current, err := manager.Job(ctx, job.ID)
-		return err == nil && current != nil && current.Phase == contracts.BuildFailed
-	})
-	if len(executor.inputs()) != 0 {
-		t.Fatal("build used stale catalog after a failed refresh")
-	}
-}
-
-func TestSshKeyRepositoryDoesNotForwardStoredSecretRef(t *testing.T) {
-	ctx := context.Background()
-	catalog := newFakeCatalog()
-	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "abc123", ImageRepository: "registry.example.test/mcp"}
-	catalog.repositories["repo"] = &contracts.CatalogEntryView{Spec: contracts.RepositorySpec{
-		ID:        "repo",
-		URL:       "git@example.test:repo.git",
-		Auth:      contracts.RepositoryAuthSSHKey,
-		SecretRef: "env:SHOULD_NOT_BE_FORWARDED",
-	}}
-	executor := &fakeExecutor{}
-	manager := NewManager(ManagerOptions{
-		Store:        newBuildStore(t),
-		Catalog:      catalog,
-		LogDirectory: t.TempDir(),
-		Executor:     executor,
-	})
-	job, err := manager.Trigger(ctx, "repo", "mcp", "main")
-	if err != nil {
-		t.Fatalf("Trigger() error = %v", err)
-	}
-	waitForBuildCondition(t, "job to finish", func() bool {
-		current, err := manager.Job(ctx, job.ID)
-		return err == nil && current != nil && current.Phase == contracts.BuildDone
-	})
-	inputs := executor.inputs()
-	if len(inputs) != 1 {
-		t.Fatalf("executor received %d builds, want 1", len(inputs))
-	}
-	if inputs[0].Authentication != string(contracts.RepositoryAuthSSHKey) {
-		t.Fatalf("authentication = %q, want ssh-key", inputs[0].Authentication)
-	}
-	if inputs[0].SecretRef != "" {
-		t.Fatalf("ssh-key repository forwarded its stored secretRef %q", inputs[0].SecretRef)
-	}
-}
-
 func TestTriggerFailsWhenMcpIsUnknown(t *testing.T) {
 	ctx := context.Background()
 	manager := NewManager(ManagerOptions{
@@ -244,35 +226,5 @@ func TestTriggerFailsWhenMcpIsUnknown(t *testing.T) {
 	}
 	if current.FinishedAt == "" {
 		t.Fatal("failed job has no finishedAt")
-	}
-}
-
-func TestBuildSyncsTheRepositoryBeforeResolving(t *testing.T) {
-	ctx := context.Background()
-	catalog := newFakeCatalog()
-	catalog.entries["repo/weather"] = &contracts.CatalogMcp{
-		RepoID: "repo", ID: "weather", ImageRepository: "registry.local/weather", Commit: "abc123",
-	}
-	catalog.repositories["repo"] = &contracts.CatalogEntryView{
-		Spec: contracts.RepositorySpec{ID: "repo", URL: "https://git.local/repo.git"},
-	}
-	manager := NewManager(ManagerOptions{
-		Store:        newBuildStore(t),
-		Catalog:      catalog,
-		LogDirectory: filepath.Join(t.TempDir(), "build-logs"),
-		Executor:     &fakeExecutor{result: ExecutionResult{Digest: "sha256:" + strings.Repeat("a", 64)}},
-	})
-
-	job, err := manager.Trigger(ctx, "repo", "weather", "")
-	if err != nil {
-		t.Fatalf("Trigger: %v", err)
-	}
-	waitForBuildCondition(t, "the build to finish", func() bool {
-		current, err := manager.Job(ctx, job.ID)
-		return err == nil && current != nil && current.Phase == contracts.BuildDone
-	})
-
-	if len(catalog.synced) != 1 || catalog.synced[0] != "repo" {
-		t.Fatalf("synced = %v, want the built repository", catalog.synced)
 	}
 }

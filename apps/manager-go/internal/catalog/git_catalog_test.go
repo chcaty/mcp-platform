@@ -1,152 +1,195 @@
 package catalog
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
-	"net"
-	"os"
-	"path/filepath"
+	"context"
+	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
-	gossh "golang.org/x/crypto/ssh"
-	"golang.org/x/crypto/ssh/knownhosts"
+	"github.com/go-git/go-git/v5/plumbing"
+	"github.com/mcp-platform/contracts"
 )
 
-// newTestHostKey generates a distinct ed25519 host key.
-func newTestHostKey(t *testing.T) gossh.PublicKey {
-	t.Helper()
-	public, _, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatalf("generate host key: %v", err)
-	}
-	key, err := gossh.NewPublicKey(public)
-	if err != nil {
-		t.Fatalf("wrap host key: %v", err)
-	}
-	return key
-}
-
-// testRemoteAddr is the remote address the callback is handed; only the hostname
-// string carries the identity.
-func testRemoteAddr() net.Addr {
-	return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 2222}
-}
-
-// unsetEnv removes a variable for one test and restores it afterwards, so a
-// resolution test can exercise "not configured" without t.Setenv's empty string.
-func unsetEnv(t *testing.T, key string) {
-	t.Helper()
-	previous, present := os.LookupEnv(key)
-	if err := os.Unsetenv(key); err != nil {
-		t.Fatalf("unset %s: %v", key, err)
-	}
-	t.Cleanup(func() {
-		if present {
-			_ = os.Setenv(key, previous)
-			return
-		}
-		_ = os.Unsetenv(key)
+// TestSyncMaterializesTheSelectedDirectories pins what mcpSelection means now
+// that the sparse checkout is go-git's work: the selected top-level directories
+// reach Materialize, in a deterministic order.
+//
+// It replaces the `sparse-checkout init --cone` / `set --skip-checks` command
+// assertions. Those described a `git` invocation; what the catalog actually
+// promises is which paths a selected checkout contains, which
+// TestServiceUsesMCPSelectionForSparseCheckoutAndScan verifies against a real
+// repository.
+func TestSyncMaterializesTheSelectedDirectories(t *testing.T) {
+	selection, err := parseSelectedMCPs(&contracts.MCPSelection{
+		MCPIDs: []string{"weather-mcp", "orders-mcp"},
 	})
-}
-
-// TestAcceptNewHostKeyRecordsTheKeyItAccepts pins the defect: accepting an unknown
-// host key never wrote it anywhere, so every connection accepted a freshly
-// presented key and a later substitution was undetectable. The key is now
-// appended to the Manager's known_hosts file, which makes the second connection a
-// verification against the first.
-func TestAcceptNewHostKeyRecordsTheKeyItAccepts(t *testing.T) {
-	stateDirectory := t.TempDir()
-	t.Setenv("MCP_SSH_KEY_DIR", stateDirectory)
-	path := filepath.Join(stateDirectory, "known_hosts")
-	// A host that cannot already be pinned in the user's or the system's file.
-	host := "tofu-" + filepath.Base(stateDirectory) + ".example.com:2222"
-	key := newTestHostKey(t)
-
-	if err := acceptNewHostKey()(host, testRemoteAddr(), key); err != nil {
-		t.Fatalf("the first contact must be accepted: %v", err)
-	}
-
-	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("the accepted key was not recorded: %v", err)
+		t.Fatalf("parseSelectedMCPs: %v", err)
 	}
-	line := strings.TrimSpace(string(data))
-	if !strings.HasPrefix(line, "[tofu-"+filepath.Base(stateDirectory)+".example.com]:2222 ") {
-		t.Fatalf("recorded line = %q, want a known_hosts entry for the host", line)
+	git := newFakeGit()
+	service, _ := seededSyncService(t, git)
+	spec := contracts.RepositorySpec{
+		ID: "repo", URL: "https://example.com/repo.git", Ref: "main",
+		Auth: contracts.RepositoryAuthHTTPSToken, Enabled: true,
+		MCPSelection: &contracts.MCPSelection{MCPIDs: selection.IDs()},
 	}
-	// The recorded line is what ssh would have written: a plain knownhosts
-	// verifier accepts it.
-	verify, err := knownhosts.New(path)
+	if _, err := service.Put(context.Background(), spec); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+
+	if git.cloned != 1 || git.fetched != 1 {
+		t.Fatalf("cloned = %d, fetched = %d, want one of each", git.cloned, git.fetched)
+	}
+	want := [][]string{{"orders-mcp", "weather-mcp"}}
+	if !reflect.DeepEqual(git.selections, want) {
+		t.Fatalf("selection = %v, want %v", git.selections, want)
+	}
+	if len(git.commits) != 1 || git.commits[0] != fakeCommit {
+		t.Fatalf("materialized commits = %v, want %s", git.commits, fakeCommit)
+	}
+}
+
+func TestSyncUsesLocallyAvailablePinnedCommitWithoutFetch(t *testing.T) {
+	git := newFakeGit()
+	git.cloned = 1
+	git.remoteURL = "https://example.com/repo.git"
+	service, _ := seededSyncService(t, git)
+	if err := service.Sync(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	fetched := git.fetched
+	entry := service.syncCheckout(context.Background(), contracts.RepositorySpec{
+		ID: "repo", URL: git.remoteURL, Ref: fakeCommit,
+		Auth: contracts.RepositoryAuthHTTPSToken, Enabled: true,
+	})
+	if entry.Error != "" || entry.Checkout == nil || entry.Checkout.Commit != fakeCommit {
+		t.Fatalf("pinned checkout = %+v", entry)
+	}
+	if git.fetched != fetched {
+		t.Fatalf("pinned commit caused another fetch: before=%d after=%d", fetched, git.fetched)
+	}
+}
+
+// TestSyncWithoutSelectionMaterializesEverything checks that clearing
+// mcpSelection hands Materialize no filter, which is what restores a full
+// checkout.
+func TestSyncWithoutSelectionMaterializesEverything(t *testing.T) {
+	git := newFakeGit()
+	service, _ := seededSyncService(t, git)
+	spec := contracts.RepositorySpec{
+		ID: "repo", URL: "https://example.com/repo.git", Ref: "main",
+		Auth: contracts.RepositoryAuthHTTPSToken, Enabled: true,
+	}
+	if _, err := service.Put(context.Background(), spec); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	if len(git.selections) != 1 || len(git.selections[0]) != 0 {
+		t.Fatalf("selection = %v, want an unfiltered materialize", git.selections)
+	}
+}
+
+// TestSyncReusesAnExistingCheckout pins the clone-once behaviour: the second
+// sync has to open the checkout and fetch, because re-cloning would throw away
+// the object database every catalog sync just paid for.
+func TestSyncReusesAnExistingCheckout(t *testing.T) {
+	git := newFakeGit()
+	service, _ := seededSyncService(t, git)
+	spec := contracts.RepositorySpec{
+		ID: "repo", URL: "https://example.com/repo.git", Ref: "main",
+		Auth: contracts.RepositoryAuthHTTPSToken, Enabled: true,
+	}
+	for attempt := 0; attempt < 2; attempt++ {
+		if _, err := service.Put(context.Background(), spec); err != nil {
+			t.Fatalf("Put: %v", err)
+		}
+	}
+	if git.cloned != 1 {
+		t.Fatalf("cloned = %d, want 1", git.cloned)
+	}
+	if git.fetched != 2 {
+		t.Fatalf("fetched = %d, want 2", git.fetched)
+	}
+}
+
+// TestSyncReportsMaterializeFailure checks that a checkout failure lands in the
+// catalog entry rather than aborting the whole sync, and keeps naming the
+// operation the operator would recognise.
+func TestSyncReportsMaterializeFailure(t *testing.T) {
+	git := newFakeGit()
+	git.materializeErr = errors.New("tree entry \"../escape\" escapes the export root")
+	service, _ := seededSyncService(t, git)
+	spec := contracts.RepositorySpec{
+		ID: "repo", URL: "https://example.com/repo.git", Ref: "main",
+		Auth: contracts.RepositoryAuthHTTPSToken, Enabled: true,
+	}
+	view, err := service.Put(context.Background(), spec)
 	if err != nil {
-		t.Fatalf("the recorded file is not valid known_hosts: %v", err)
+		t.Fatalf("Put: %v", err)
 	}
-	if err := verify(host, testRemoteAddr(), key); err != nil {
-		t.Fatalf("the recorded key does not verify: %v", err)
-	}
-
-	// A later connection builds a fresh callback and now verifies against the
-	// recorded key: the same key is accepted, a substitution is rejected.
-	if err := acceptNewHostKey()(host, testRemoteAddr(), key); err != nil {
-		t.Fatalf("the recorded key must be accepted on the next connection: %v", err)
-	}
-	if err := acceptNewHostKey()(host, testRemoteAddr(), newTestHostKey(t)); err == nil {
-		t.Fatal("a substituted host key was accepted, want it rejected")
+	if view.Checkout == nil || !strings.Contains(view.Checkout.Error, "git checkout failed") {
+		t.Fatalf("checkout = %+v, want a reported checkout failure", view.Checkout)
 	}
 }
 
-// TestAcceptNewHostKeyAcceptsWhenTheKeyCannotBeRecorded pins the best-effort
-// contract: a read-only filesystem must log and continue, never fail the sync.
-func TestAcceptNewHostKeyAcceptsWhenTheKeyCannotBeRecorded(t *testing.T) {
-	blocker := filepath.Join(t.TempDir(), "blocker")
-	if err := os.WriteFile(blocker, []byte("not a directory\n"), 0o644); err != nil {
-		t.Fatalf("write blocker: %v", err)
+// TestResolveCommitPrefersTheRemoteBranch pins the candidate order: an
+// unqualified ref means the branch, a refs/tags/ ref means the tag, and a raw
+// 40-character SHA means that commit.
+func TestResolveCommitPrefersTheRemoteBranch(t *testing.T) {
+	other := "89abcdef0123456789abcdef0123456789abcdef"
+	cases := map[string]string{
+		"main":            "refs/remotes/origin/main",
+		"refs/heads/main": "refs/remotes/origin/main",
+		"refs/tags/v1":    "refs/tags/v1",
+		"v1":              "refs/tags/v1",
+		fakeCommit:        fakeCommit,
 	}
-	// A state directory under a regular file can never be created, whatever the
-	// test runs as: the append fails with ENOTDIR.
-	t.Setenv("MCP_SSH_KEY_DIR", filepath.Join(blocker, "ssh"))
-	host := "unwritable-" + filepath.Base(blocker) + ".example.com:2222"
+	for ref, resolved := range cases {
+		git := newFakeGit()
+		git.resolutions[resolved] = fakeCommit
+		hash, err := resolveCommit(git, ref)
+		if err != nil {
+			t.Fatalf("resolveCommit(%q): %v", ref, err)
+		}
+		if hash != fakeCommit {
+			t.Fatalf("resolveCommit(%q) = %s, want %s", ref, hash, fakeCommit)
+		}
+	}
 
-	if err := acceptNewHostKey()(host, testRemoteAddr(), newTestHostKey(t)); err != nil {
-		t.Fatalf("an unwritable known_hosts must not fail the connection: %v", err)
+	// A branch always wins over a tag of the same name, as it does in Git.
+	git := newFakeGit()
+	git.resolutions["refs/tags/main"] = other
+	hash, err := resolveCommit(git, "main")
+	if err != nil {
+		t.Fatalf("resolveCommit(main): %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(blocker, "ssh", "known_hosts")); err == nil {
-		t.Fatal("the key was recorded into a path that cannot exist")
+	if hash != fakeCommit {
+		t.Fatalf("resolveCommit(main) = %s, want the branch %s", hash, fakeCommit)
 	}
 
-	// Nothing was pinned, so the next connection is still a first contact and
-	// still accepts.
-	if err := acceptNewHostKey()(host, testRemoteAddr(), newTestHostKey(t)); err != nil {
-		t.Fatalf("with nothing recorded every key is still a first contact: %v", err)
+	// Nothing resolves: the ref is reported, because a build pinned to an
+	// unresolved ref must not fall back to the default branch.
+	git = newFakeGit()
+	if _, err := resolveCommit(git, "nope"); err == nil || !strings.Contains(err.Error(), "could not be resolved") {
+		t.Fatalf("error = %v, want an unresolved ref report", err)
 	}
 }
 
-// TestManagerKnownHostsFileFollowsTheManagerStateDirectory documents where the key
-// is written: the Manager's SSH state directory (the one that holds the deploy
-// keys), resolved like bootstrap resolves MCP_DATA_DIR.
-func TestManagerKnownHostsFileFollowsTheManagerStateDirectory(t *testing.T) {
-	t.Setenv("MCP_SSH_KEY_DIR", "/var/lib/mcp/ssh-keys")
-	if got, want := managerKnownHostsFile(), filepath.Join("/var/lib/mcp/ssh-keys", "known_hosts"); got != want {
-		t.Fatalf("managerKnownHostsFile() = %q, want %q", got, want)
+// TestResolveCommitAcceptsTagObjects covers the annotated-tag case: a tag ref
+// resolves to the tag object, and the catalogue must pin the commit it points
+// at, not the tag's own hash.
+func TestResolveCommitAcceptsTagObjects(t *testing.T) {
+	// Resolve is the seam here; go-git's own peeling is covered by the
+	// repository integration test against a real checkout.
+	git := newFakeGit()
+	hash, err := resolveCommit(git, "refs/tags/v1")
+	if err != nil {
+		t.Fatalf("resolveCommit: %v", err)
 	}
-
-	unsetEnv(t, "MCP_SSH_KEY_DIR")
-	t.Setenv("MCP_DATA_DIR", "/app/state")
-	if got, want := managerKnownHostsFile(), filepath.Join("/app/state/ssh", "known_hosts"); got != want {
-		t.Fatalf("managerKnownHostsFile() = %q, want %q", got, want)
+	if hash != fakeCommit {
+		t.Fatalf("resolveCommit = %s, want %s", hash, fakeCommit)
 	}
-
-	unsetEnv(t, "MCP_DATA_DIR")
-	t.Setenv("PLATFORM_ROOT", "/app")
-	if got, want := managerKnownHostsFile(), filepath.Join("/app/data/ssh", "known_hosts"); got != want {
-		t.Fatalf("managerKnownHostsFile() = %q, want %q", got, want)
-	}
-
-	// With nothing configured the ssh default is used.
-	unsetEnv(t, "PLATFORM_ROOT")
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	if got, want := knownHostsWritePath(), filepath.Join(home, ".ssh", "known_hosts"); got != want {
-		t.Fatalf("knownHostsWritePath() = %q, want the ssh default %q", got, want)
+	if plumbing.NewHash(hash).IsZero() {
+		t.Fatal("resolved commit is the zero hash")
 	}
 }

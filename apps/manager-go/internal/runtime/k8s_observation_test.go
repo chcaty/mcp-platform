@@ -195,3 +195,47 @@ func TestKubernetesResumeReadFailureDoesNotMutate(t *testing.T) {
 		}
 	}
 }
+
+// TestPodsFromPodItems pins the replica filtering: a Ready/Running Pod is
+// "ready", a terminating Pod with an IP is "draining", and a starting Pod is
+// omitted. The result is sorted so two snapshots of the same topology match.
+func TestPodsFromPodItems(t *testing.T) {
+	readyCondition := []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}}
+	notReadyCondition := []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionFalse}}
+	deletionTime := metav1.Now()
+	items := []corev1.Pod{
+		{
+			ObjectMeta: metav1.ObjectMeta{Name: "mcp-b"},
+			Status:     corev1.PodStatus{Phase: corev1.PodRunning, PodIP: "10.0.0.2", Conditions: readyCondition},
+		},
+		{
+			ObjectMeta: metav1.ObjectMeta{Name: "mcp-a"},
+			Status:     corev1.PodStatus{Phase: corev1.PodRunning, PodIP: "10.0.0.1", Conditions: readyCondition},
+		},
+		{
+			ObjectMeta: metav1.ObjectMeta{Name: "mcp-c", DeletionTimestamp: &deletionTime},
+			Status:     corev1.PodStatus{Phase: corev1.PodRunning, PodIP: "10.0.0.3"},
+		},
+		{
+			ObjectMeta: metav1.ObjectMeta{Name: "mcp-starting"},
+			Status:     corev1.PodStatus{Phase: corev1.PodPending, PodIP: "10.0.0.4", Conditions: notReadyCondition},
+		},
+		{
+			ObjectMeta: metav1.ObjectMeta{Name: "mcp-no-ip"},
+			Status:     corev1.PodStatus{Phase: corev1.PodRunning, Conditions: readyCondition},
+		},
+	}
+	pods := podsFromPodItems(items, 8080)
+	if len(pods) != 3 {
+		t.Fatalf("podsFromPodItems() returned %d pods, want 3: %#v", len(pods), pods)
+	}
+	if pods[0].PodID != "mcp-a" || pods[1].PodID != "mcp-b" || pods[2].PodID != "mcp-c" {
+		t.Fatalf("pods are not sorted by id: %#v", pods)
+	}
+	if pods[0].URL != "http://10.0.0.1:8080" || pods[0].Status != contracts.PodStatusReady {
+		t.Fatalf("unexpected ready pod: %#v", pods[0])
+	}
+	if pods[2].Status != contracts.PodStatusDraining {
+		t.Fatalf("terminating pod status = %q, want draining", pods[2].Status)
+	}
+}

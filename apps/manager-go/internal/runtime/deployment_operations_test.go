@@ -129,30 +129,6 @@ func TestDeploymentManagerDeployMultiEndpoint(t *testing.T) {
 	}
 }
 
-func TestDeploymentManagerFindByServerID(t *testing.T) {
-	ctx := context.Background()
-	driver := &dmFakeDriver{deployResult: DeployResult{ContainerID: "container-1", InternalURL: "http://10.0.0.2:8000/mcp"}}
-	manager := newDMTestManager(t, dmSingleEndpointCatalog(), driver)
-
-	if _, err := manager.Deploy(ctx, DeployOptions{RepoID: "repo", McpID: "weather", Tag: "v1"}); err != nil {
-		t.Fatalf("Deploy() error = %v", err)
-	}
-	owner, err := manager.FindByServerID(ctx, "weather")
-	if err != nil {
-		t.Fatalf("FindByServerID() error = %v", err)
-	}
-	if owner == nil || owner.ID != "weather" {
-		t.Fatalf("FindByServerID(weather) = %#v", owner)
-	}
-	missing, err := manager.FindByServerID(ctx, "unknown")
-	if err != nil {
-		t.Fatalf("FindByServerID(unknown) error = %v", err)
-	}
-	if missing != nil {
-		t.Fatalf("FindByServerID(unknown) = %#v, want nil", missing)
-	}
-}
-
 func TestDeploymentManagerDeployFailureIsPersisted(t *testing.T) {
 	ctx := context.Background()
 	driver := &dmFakeDriver{deployErr: errors.New("boom")}
@@ -187,94 +163,5 @@ func TestDeploymentManagerDeployFailureIsPersisted(t *testing.T) {
 	}
 	if _, err := manager.Deploy(ctx, DeployOptions{RepoID: "repo", McpID: "weather", Tag: "v1", DeployID: "bad id"}); err == nil {
 		t.Error("expected an error for an invalid deployment id")
-	}
-}
-
-func TestDeploymentManagerOperationLog(t *testing.T) {
-	ctx := context.Background()
-	driver := &dmFakeDriver{deployResult: DeployResult{ContainerID: "container-1", InternalURL: "http://10.0.0.2:8000/mcp"}}
-	manager := newDMTestManager(t, dmSingleEndpointCatalog(), driver)
-	if _, err := manager.Deploy(ctx, DeployOptions{RepoID: "repo", McpID: "weather", Tag: "v1"}); err != nil {
-		t.Fatalf("Deploy() error = %v", err)
-	}
-
-	lines, err := manager.ReadLog(ctx, "weather", 0)
-	if err != nil {
-		t.Fatalf("ReadLog() error = %v", err)
-	}
-	if len(lines) != 2 {
-		t.Fatalf("ReadLog() = %#v, want 2 lines", lines)
-	}
-	if lines[0] != "[deploy] start registry.local/weather:v1" {
-		t.Errorf("first log line = %q", lines[0])
-	}
-	if lines[1] != "[deploy] healthy at http://10.0.0.2:8000/mcp" {
-		t.Errorf("second log line = %q", lines[1])
-	}
-
-	slice, err := manager.ReadLogSlice(ctx, "weather", 1, 1)
-	if err != nil {
-		t.Fatalf("ReadLogSlice() error = %v", err)
-	}
-	if slice.Total != 2 {
-		t.Errorf("total = %d, want 2", slice.Total)
-	}
-	if len(slice.Lines) != 1 || slice.Lines[0] != "[deploy] healthy at http://10.0.0.2:8000/mcp" {
-		t.Errorf("slice = %#v", slice.Lines)
-	}
-
-	// A deployment that never logged reads as an empty result, not an error.
-	missing, err := manager.ReadLog(ctx, "unknown", 0)
-	if err != nil {
-		t.Fatalf("ReadLog(unknown) error = %v", err)
-	}
-	if len(missing) != 0 {
-		t.Errorf("ReadLog(unknown) = %#v, want empty", missing)
-	}
-}
-
-func TestDeploymentManagerRemoveAndForget(t *testing.T) {
-	ctx := context.Background()
-	driver := &dmFakeDriver{deployResult: DeployResult{ContainerID: "container-1", InternalURL: "http://10.0.0.2:8000/mcp"}}
-	manager := newDMTestManager(t, dmSingleEndpointCatalog(), driver)
-
-	if _, err := manager.Deploy(ctx, DeployOptions{RepoID: "repo", McpID: "weather", Tag: "v1"}); err != nil {
-		t.Fatalf("Deploy() error = %v", err)
-	}
-
-	removed, err := manager.Remove(ctx, "weather", false)
-	if err != nil {
-		t.Fatalf("Remove() error = %v", err)
-	}
-	if removed == nil || removed.State != contracts.DeploymentStopped {
-		t.Fatalf("Remove() = %#v, want a stopped record", removed)
-	}
-	if removed.InternalURL != "" || removed.ContainerID != "" {
-		t.Errorf("Remove() kept runtime identity: %#v", removed)
-	}
-	stored, err := manager.Get(ctx, "weather")
-	if err != nil {
-		t.Fatalf("Get() error = %v", err)
-	}
-	if stored == nil || stored.State != contracts.DeploymentStopped {
-		t.Fatalf("Get() after Remove = %#v", stored)
-	}
-
-	forgotten, err := manager.Forget(ctx, "weather", false)
-	if err != nil {
-		t.Fatalf("Forget() error = %v", err)
-	}
-	if forgotten == nil || forgotten.State != contracts.DeploymentStopped {
-		t.Fatalf("Forget() = %#v, want the pre-deletion snapshot", forgotten)
-	}
-	gone, err := manager.Get(ctx, "weather")
-	if err != nil {
-		t.Fatalf("Get() after Forget error = %v", err)
-	}
-	if gone != nil {
-		t.Fatalf("Get() after Forget = %#v, want nil", gone)
-	}
-	if _, removes := driver.calls(); removes != 2 {
-		t.Errorf("driver remove calls = %d, want 2", removes)
 	}
 }

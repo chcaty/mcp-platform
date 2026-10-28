@@ -2,11 +2,92 @@ package toolpublication
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/mcp-platform/contracts"
 )
+
+// TestActiveRoutesDeepCopiesDescriptors pins the copy depth of a projected route.
+//
+// ActiveRoutes copied the binding slice only, so every binding's `Descriptor any`
+// — the JSON object the data plane routes on — stayed shared with the document it
+// was projected from: a caller editing a route's descriptor in place changed
+// control-plane state without persisting it.
+func TestActiveRoutesDeepCopiesDescriptors(t *testing.T) {
+	descriptor := map[string]any{
+		"name":        "export_excel",
+		"inputSchema": map[string]any{"type": "object"},
+	}
+	document := Document{Version: 1, Publications: map[string]contracts.ToolPublication{
+		"report-tools": {
+			ID: "report-tools", DisplayName: "Report tools", Enabled: true,
+			ActiveRevision: &contracts.ToolPublicationRevision{
+				Revision: 3,
+				Tools: []contracts.ToolPublicationBinding{{
+					ExposedName:    "export_excel",
+					SourceServerID: "excel",
+					SourceToolName: "render",
+					Descriptor:     descriptor,
+				}},
+			},
+		},
+	}}
+	publications := New(staticPublicationStore{document: document})
+
+	routes := publications.ActiveRoutes()
+	route, ok := routes["report-tools"]
+	if !ok {
+		t.Fatalf("ActiveRoutes() = %+v, want the enabled published route", routes)
+	}
+	if route.Revision != 3 || route.DisplayName != "Report tools" || len(route.Tools) != 1 {
+		t.Fatalf("route = %+v, want the active revision", route)
+	}
+
+	cloned, ok := route.Tools[0].Descriptor.(map[string]any)
+	if !ok {
+		t.Fatalf("route descriptor = %T, want a JSON object", route.Tools[0].Descriptor)
+	}
+	cloned["name"] = "tampered"
+	nested, ok := cloned["inputSchema"].(map[string]any)
+	if !ok {
+		t.Fatalf("route descriptor inputSchema = %T, want a JSON object", cloned["inputSchema"])
+	}
+	nested["type"] = "tampered"
+
+	if got := descriptor["name"]; got != "export_excel" {
+		t.Errorf("the stored descriptor was mutated through the route: %v", got)
+	}
+	if got := descriptor["inputSchema"].(map[string]any)["type"]; got != "object" {
+		t.Errorf("the stored nested descriptor was mutated through the route: %v", got)
+	}
+}
+
+// TestActiveRoutesMarshalsAnEmptyToolListAsAnArray pins the wire shape: a
+// published revision with no tools must project to `"tools": []`, never
+// `"tools": null`.
+func TestActiveRoutesMarshalsAnEmptyToolListAsAnArray(t *testing.T) {
+	document := Document{Version: 1, Publications: map[string]contracts.ToolPublication{
+		"empty-tools": {
+			ID: "empty-tools", DisplayName: "Empty tools", Enabled: true,
+			ActiveRevision: &contracts.ToolPublicationRevision{Revision: 1},
+		},
+	}}
+	publications := New(staticPublicationStore{document: document})
+
+	route := publications.ActiveRoutes()["empty-tools"]
+	if route.Tools == nil {
+		t.Fatal("route Tools = nil, want an empty slice")
+	}
+	encoded, err := json.Marshal(route)
+	if err != nil {
+		t.Fatalf("marshal route: %v", err)
+	}
+	if !strings.Contains(string(encoded), `"tools":[]`) {
+		t.Errorf("route = %s, want an empty tools array rather than null", encoded)
+	}
+}
 
 // 5. Activate twice produces revisions 1 then 2, with the first preserved as
 // PreviousRevision.
@@ -207,35 +288,5 @@ func TestStoreReturnedRevisionsShareNothingWithTheStore(t *testing.T) {
 	listed[0].ActiveRevision.Tools[0].Descriptor.(map[string]any)["name"] = "listed-tamper"
 	if freshAgain := publications.Get("report-tools"); freshAgain.ActiveRevision.Tools[0].Descriptor.(map[string]any)["name"] != "export_excel" {
 		t.Error("List() handed out a descriptor aliasing the store")
-	}
-}
-
-// TestClonePublicationDeepCopiesDescriptors pins the copy depth of the cloning
-// helper itself.
-//
-// The store now hands out a deep copy of its document, so an end-to-end test
-// cannot tell whether cloneRevision is deep (it passes either way) — this one
-// calls the helper directly, which is where the two notions of "copy" lived:
-// cloneBindings deep-copied while cloneRevision copied the tools slice only,
-// leaving every `Descriptor any` map aliased.
-func TestClonePublicationDeepCopiesDescriptors(t *testing.T) {
-	original := contracts.ToolPublication{
-		ID: "report-tools", DisplayName: "Report tools",
-		ActiveRevision: &contracts.ToolPublicationRevision{
-			Revision: 1,
-			Tools:    []contracts.ToolPublicationBinding{bindingFor("export_excel", "excel", "render")},
-		},
-		Draft: []contracts.ToolPublicationDraftBinding{},
-	}
-
-	cloned := clonePublication(original)
-	cloned.ActiveRevision.Tools[0].Descriptor.(map[string]any)["name"] = "tampered"
-	cloned.ActiveRevision.Tools[0].ExposedName = "tampered"
-
-	if got := original.ActiveRevision.Tools[0].Descriptor.(map[string]any)["name"]; got != "export_excel" {
-		t.Errorf("the original descriptor was mutated through the copy: %v", got)
-	}
-	if got := original.ActiveRevision.Tools[0].ExposedName; got != "export_excel" {
-		t.Errorf("the original binding was mutated through the copy: %q", got)
 	}
 }

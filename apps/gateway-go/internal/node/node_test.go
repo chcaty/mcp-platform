@@ -3,7 +3,6 @@ package node
 import (
 	"context"
 	"errors"
-	"github.com/mcp-platform/gateway/internal/config"
 	"net"
 	"os"
 	"path/filepath"
@@ -11,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/mcp-platform/gateway/internal/config"
 )
 
 func TestAuditDatabaseProbeHonorsConnectTimeout(t *testing.T) {

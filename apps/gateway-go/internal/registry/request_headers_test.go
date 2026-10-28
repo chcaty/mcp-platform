@@ -2,9 +2,10 @@ package registry
 
 import (
 	"context"
-	"github.com/mcp-platform/contracts"
 	"strings"
 	"testing"
+
+	"github.com/mcp-platform/contracts"
 )
 
 // TestPinnedHeadersNotSecretResolved pins a divergence from the TypeScript

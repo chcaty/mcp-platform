@@ -3,13 +3,14 @@ package pipeline
 import (
 	"context"
 	"encoding/json"
-	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/database"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/database"
 )
 
 func TestPipelinePrepareRecovery(t *testing.T) {
@@ -173,5 +174,19 @@ func TestPipelineRetryResumesFromRecordedTag(t *testing.T) {
 	}
 	if unknown != nil {
 		t.Fatalf("Retry() on an unknown pipeline = %+v, want nil", unknown)
+	}
+}
+
+func TestNormalizePipelinesDocument(t *testing.T) {
+	normalized := NormalizePipelinesDocument(PipelinesDocument{})
+	if normalized.Version != 1 {
+		t.Fatalf("version = %d, want 1", normalized.Version)
+	}
+	if normalized.Pipelines == nil {
+		t.Fatal("pipelines map is nil, want an empty map")
+	}
+	normalized = NormalizePipelinesDocument(PipelinesDocument{Version: 4, Pipelines: map[string]contracts.Pipeline{"a": {ID: "a"}}})
+	if normalized.Version != 1 || len(normalized.Pipelines) != 1 {
+		t.Fatalf("normalized = %+v, want version 1 with the existing pipelines", normalized)
 	}
 }

@@ -3,9 +3,10 @@ package store
 import (
 	"context"
 	"errors"
-	"github.com/mcp-platform/contracts"
 	"sync"
 	"testing"
+
+	"github.com/mcp-platform/contracts"
 )
 
 // stubLearnedResourceStore is a programmable fake for layered-store tests.

@@ -1,11 +1,12 @@
 package registry
 
 import (
-	"github.com/mcp-platform/contracts"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+
+	"github.com/mcp-platform/contracts"
 )
 
 func TestDownstreamProbeDoesNotForwardCredentialsOnRedirect(t *testing.T) {

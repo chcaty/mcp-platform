@@ -4,16 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/contracts/identity"
-	"github.com/mcp-platform/gateway/internal/control"
-	"github.com/mcp-platform/gateway/internal/store"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/contracts/identity"
+	"github.com/mcp-platform/gateway/internal/control"
+	"github.com/mcp-platform/gateway/internal/store"
 )
 
 func TestStartPreservesLKGClaimMapping(t *testing.T) {

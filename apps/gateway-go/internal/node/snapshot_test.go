@@ -1,12 +1,13 @@
 package node
 
 import (
-	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/contracts/identity"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/contracts/identity"
 )
 
 func TestInvalidSnapshotPreservesActiveIdentityAndDocument(t *testing.T) {

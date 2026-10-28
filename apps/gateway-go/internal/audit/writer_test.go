@@ -3,8 +3,6 @@ package audit
 import (
 	"context"
 	"encoding/json"
-	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/mcp-platform/contracts"
 	"io"
 	"os"
 	"path/filepath"
@@ -12,6 +10,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/mcp-platform/contracts"
 )
 
 func TestWriterWithoutPathIsANoop(t *testing.T) {

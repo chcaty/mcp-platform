@@ -2,13 +2,14 @@ package registry
 
 import (
 	"context"
-	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/mcpapps"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/mcpapps"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestReloadPrefersCurrentProtocolForModernDownstream(t *testing.T) {

@@ -2,11 +2,12 @@ package auth
 
 import (
 	"encoding/json"
-	"github.com/mcp-platform/contracts"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mcp-platform/contracts"
 )
 
 // TestDownstreamHeadersResolvesSecretRefs covers the downstream credential

@@ -1,6 +1,8 @@
 package runtime
 
-import "testing"
+import (
+	"testing"
+)
 
 // TestKubeCredentialEnvNames pins the variable names the deployment templates
 // set. The driver read MCP_IMAGE_PULL_SECRET / MCP_STORAGE_CLASS_NAME instead of
@@ -51,41 +53,6 @@ func TestKubeCredentialEnvNames(t *testing.T) {
 		}
 		if got := kubeStorageClass(""); got != "" {
 			t.Errorf("storage class = %q, want empty", got)
-		}
-	})
-}
-
-// TestPlatformAutoscalingDefaults pins the MCP_AUTOSCALING_* resolution the
-// composition root hands to both the HPA generator and the route publisher.
-// Without it `DeploymentRoutes(deployments, nil)` was published, so the Gateway
-// had no target to size its admission ceiling against.
-func TestPlatformAutoscalingDefaults(t *testing.T) {
-	t.Run("unset stays nil", func(t *testing.T) {
-		for _, key := range []string{
-			"MCP_AUTOSCALING_ENABLED", "MCP_AUTOSCALING_MIN_REPLICAS", "MCP_AUTOSCALING_MAX_REPLICAS",
-			"MCP_AUTOSCALING_TARGET_ACTIVE_TASKS", "MCP_AUTOSCALING_CPU_UTILIZATION",
-		} {
-			t.Setenv(key, "")
-		}
-		if spec := PlatformAutoscalingDefaults(); spec != nil {
-			t.Fatalf("defaults = %+v, want nil when nothing is configured", spec)
-		}
-	})
-
-	t.Run("resolved values are published", func(t *testing.T) {
-		t.Setenv("MCP_AUTOSCALING_ENABLED", "true")
-		t.Setenv("MCP_AUTOSCALING_MIN_REPLICAS", "2")
-		t.Setenv("MCP_AUTOSCALING_MAX_REPLICAS", "9")
-		t.Setenv("MCP_AUTOSCALING_TARGET_ACTIVE_TASKS", "7")
-		t.Setenv("MCP_AUTOSCALING_CPU_UTILIZATION", "80")
-
-		spec := PlatformAutoscalingDefaults()
-		if spec == nil {
-			t.Fatal("defaults = nil, want the configured policy")
-		}
-		if !spec.Enabled || spec.MinReplicas != 2 || spec.MaxReplicas != 9 ||
-			spec.TargetActiveTasksPerReplica != 7 || spec.CPUUtilization != 80 {
-			t.Fatalf("defaults = %+v", spec)
 		}
 	})
 }

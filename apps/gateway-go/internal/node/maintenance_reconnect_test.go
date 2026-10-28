@@ -2,14 +2,15 @@ package node
 
 import (
 	"context"
-	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/contracts/identity"
-	"github.com/mcp-platform/gateway/internal/registry"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/contracts/identity"
+	"github.com/mcp-platform/gateway/internal/registry"
 )
 
 func TestReconnectRunsWithUnchangedDocument(t *testing.T) {

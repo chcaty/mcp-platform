@@ -2,10 +2,11 @@ package store
 
 import (
 	"context"
-	"github.com/mcp-platform/contracts"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/mcp-platform/contracts"
 )
 
 func TestLearnedResourceRememberAndOwners(t *testing.T) {

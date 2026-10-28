@@ -51,13 +51,14 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - catalog 扫描测试按清单、来源发现、仓库同步、SSH 凭据和来源监听分文件；共用扫描夹具在 `scan_fixture_test.go`，与生产包保持同一测试包。
 - catalog 包的 `git_catalog.go` 负责提交解析和检出同步，`git_credentials.go` 负责 HTTPS/SSH 认证，`git_known_hosts.go` 负责主机密钥验证与记录；凭据直接交给 go-git，不再保留空的临时文件清理钩子。
 - `internal/mcpclient/client.go` 保存连接生命周期与能力状态；`operations.go` 提供工具、资源和提示词调用，`request_decode.go` 解码原始结果，`sdk_transport.go` 负责 SDK 传输。
-- MCP 客户端测试按共用 JSON-RPC 夹具、列表与分页、错误响应和并发请求分别放在 `client_*_test.go`；其余生命周期、扩展与描述符测试维持独立文件。
+- MCP 客户端测试按共用 JSON-RPC 夹具、列表与分页、错误响应和并发请求分别放在 `client_*_test.go`；扩展结果与 Session 传输分别归 `operations_extensions_test.go`、`sdk_transport_session_test.go`。
 - `internal/mcpchecks`：`conformance.go` 使用官方 SDK 会话执行只读检查并协调报告，`declarations.go` 检查工具和 Tasks 声明，`apps.go` 检查 MCP App 资源，`report.go` 隔离缓存报告与调用方可变数据。
 - `internal/bootstrap/config.go`：配置类型；`config_load.go` 负责 env 文件加载、默认值和组装，`config_environment.go` 适配环境变量解析库，`config_policy.go` 保留端口/路径、Token、别名和其他业务策略。
 - `internal/build/manager.go`、`ports.go`：构建管理器配置、初始化及目录查询/构建执行端口。
 - build 包的 `jobs.go`、`queue.go`：任务读写、重试/排队取消，以及"哪个排队任务值得执行"的判定与阶段持久化；后台构建仍独立于触发请求上下文。
 - build 包的 `execution.go`、`recovery.go`、`logs.go`：仓库同步与构建参数组装、持久化文档与中断恢复、日志读取及写入错误记录。并发回归验证槽位上限、排队取消和请求结束后继续执行，未改变执行器或凭据规则。
-- build 管理器测试按夹具、标签、状态、触发、日志和恢复分别放在 `manager_*_test.go`；database 文档存储测试按文件、集合、PostgreSQL 与共用夹具放在 `state_store_*_test.go`。
+- build 测试跟随源码职责：`jobs*_test.go` 覆盖任务触发、查询与重试，`execution*_test.go` 覆盖实际构建与镜像标签，`logs_test.go` 和 `recovery_test.go` 覆盖日志与恢复，共享夹具放在 `manager_fixture_test.go`。pipeline 同样按 jobs、execution、child_cleanup、recovery 和 work 归类。
+- database 文档存储测试按文件、集合、PostgreSQL 与共用夹具放在 `state_store_*_test.go`；连接初始化由 `database_test.go` 和 `database_postgres_integration_test.go` 覆盖。
 - `internal/platform/job_queue.go`：`JobQueue` 统一持有排队 id、活跃 drain 计数与并发上限（一把锁），并提供"取槽 → 逐条弹出 → 在空队列判定同一把锁下释放槽位"的 drain 循环；构建管理器与流水线管理器各自只提供"这条 id 该不该跑"的 handler，两者不再各有一份记账实现。
 - `internal/control/control_api_repositories.go`：仓库与仓库 SSH 密钥 HTTP 接口。
 - `control_api_auth_middleware.go` 负责管理会话鉴权、角色与服务范围；`control_api_auth.go` 负责登录、首次设置、登出和 Cookie；`control_api_accounts.go` 负责账号 CRUD。认证策略与 HTTP 响应的边界由账号域限流器和控制 API 适配函数连接。
@@ -93,7 +94,7 @@ Manager 使用的共享 wire 类型按配置、部署、构建/流水线、目�
 - `internal/runtimecontrol` 独立承载 Runtime Agent 的 HTTP 控制协议；`server.go` 负责鉴权和分发，`operations.go`、`protocol.go`、`stream.go` 分别处理操作、协议校验和流式结果。`server` 通过 `http.Handler` 挂载该协议，`app` 提供驱动和构建适配器，控制平面无需依赖该协议实现。
 - `internal/toolpublication/store.go` 负责发布记录存储；`operations.go`、`resolution.go`、`validation.go`、`cloning.go` 分别处理修改、绑定和 MCP App 元数据解析、校验及复制。
 - `internal/runtime/deployment_manager.go`：部署管理器配置、状态读模型、端点解析和操作锁。
-- 部署管理测试按公共夹具、部署操作、环境覆盖、Pod 观察、恢复和仓库同步分文件；测试仍在 runtime 包内，不额外暴露生产接口。
+- 部署测试使用对应的 `deployment_operations`、`deployment_reconcile`、`deployment_removal`、`deployment_replay`、`deployment_logs` 和 `deployment_spec` 前缀。Docker 与 Kubernetes 的卷、资源、观察及伸缩测试跟随各自驱动源码，公共替身放在 `deployment_fixture_test.go`、`docker_fixture_test.go` 和 `k8s_fixture_test.go`；测试仍在 runtime 包内，不额外暴露生产接口。
 - `deployment_operations.go` 处理首次部署与驱动结果持久化，`deployment_replay.go` 处理回滚、重试和已记录镜像的再次部署，`deployment_removal.go` 处理停止与删除；驱动失败和持久化错误保持原有处理语义。
 - `deployment_recovery.go`、`deployment_reconcile.go`：启动恢复、状态协调和副本刷新；恢复并发上限、刷新节流与拓扑比较规则保持一致。
 - `deployment_spec.go`、`deployment_logs.go`：资源/环境覆盖、密钥解析、配置摘要及部署日志。
@@ -132,11 +133,13 @@ HTTP API 暂时仍在 control 包中，这一步只按功能整理文件，不�
 - `responses.go`、`audit.go`：业务 JSON-RPC 响应和审计记录。模块拆分在原包内完成，未改变公开接口或跨包依赖。
 - `task_listen.go` 保留订阅生命周期与轮询循环；`task_listen_protocol.go` 处理参数校验、SSE 帧和状态指纹，`task_listen_snapshot.go` 负责任务状态查询及订阅审计。
 
-测试按路径、诊断、身份、HTTP 路由、快照/任务、下载和准入拆分；共享测试夹具保留在 `node_test.go`。
+测试按路径、诊断、身份、HTTP 路由、快照/任务、下载和准入拆分；共享测试夹具位于 `node_fixture_test.go`，`node_test.go` 覆盖构造与启动依赖检查。
 
 ## 演进规则
 
 - 优先按职责与依赖边界拆分，不以行数作为唯一依据，不给每个函数建立文件。
+- Go 单元测试与源码放在同一个包目录，使用 `foo_test.go` 或 `foo_<场景>_test.go` 对应 `foo.go`。不要求严格一一对应，也不为满足命名添加空源码文件；跨文件场景可以明确使用 `_integration_test.go` 或 `_contract_test.go`，共用替身与辅助函数使用 `_fixture_test.go`、`_helpers_test.go` 或 `test_helpers_test.go`。纯测试包不受源码前缀限制。
+- `manager-go/internal/architecture/source_layout_test.go` 在既有 Go 校验流程中检查上述文件归属；拆分或重命名源码时同步调整测试，避免继续沿用旧模块名称。
 - 普通生产文件以 200–400 行作为检查参考，超过 500 行复核职责；这不是 Go 的硬性规范。测试和生成代码单独判断。
 - 小接口定义在消费方；只有确实存在独立职责时才新增类型或包。
 - 平台管理账号与 Playground 模拟用户保持独立，不能因结构调整合并权限和身份语义。
