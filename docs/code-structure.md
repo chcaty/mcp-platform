@@ -132,20 +132,24 @@ flowchart LR
 | 指标读取、路由版本确认会跟随重定向，且节点探测没有并发上限 | `httpx.WithoutRedirects` 保留客户端配置并禁止重定向；指标读取归 `gateway/nodes`。健康与指标分别用 [errgroup.SetLimit](https://pkg.go.dev/golang.org/x/sync/errgroup#Group.SetLimit) 限制每批 8 个请求，保留顺序与逐节点错误；版本确认响应最多读取 64 KiB。 |
 | 显式 tag/branch/commit 不存在时可能替换为同名的另一类引用 | `source/catalog` 对完整 SHA、`refs/heads/`、`refs/tags/`、其他完整 ref 严格解析。只有短名称保留平台既有的“分支优先、再找 tag”策略；不把这项平台兼容策略描述成 Git 自身的歧义解析顺序。 |
 | 构建指纹整文件分配、监听遗漏 Go/依赖文件，忽略目录的元数据又造成无效更新 | `io.Copy` 流式哈希并保持旧指纹编码；监听补齐 Go、常见依赖锁文件、Dockerfile 和 `.env.*`，忽略缓存与日志造成的目录 mtime 变化，元数据签名直接写入哈希。 |
+| 本地源码变化后仍复用旧进程，同地址重启后仍复用旧能力缓存 | `source` 共享监听文件筛选规则，按 MCP 计算可取消的流式内容指纹；`hosting/local/process` 比较源码版本，返回实际进程身份；本地路由通过已有 `capabilityRevision` 让 Gateway 重新发现，再刷新 Manager 注册。`development.autoRestart` 默认开启，自带重载命令可关闭；未变服务保持运行。 |
+| 本地启动、重试和关闭存在取消及失败隔离缺口 | Host 用 `semaphore` 串行协调并传递生命周期取消，监听先建立基线再启动初次协调，通知直接触发单次发现。启动/发布失败会重试；Secret 解析失败阻止替换该服务。关闭等待超时后继续收尾，后续 Stop 可加入同一次关闭。 |
+| MCP 注册表关闭等待无预算，在途探测与重连未统一取消 | 注册表统一操作准入和生命周期 context；CloseAll 先停止准入与重连、取消在途操作，后台等操作退出后关闭资源。调用方超时仅结束等待，再次 CloseAll 可继续等待收尾；Playground 与 Apps 检查保留独立客户端。 |
+| 能力枚举临时失败后被当作完整连接，缺少下一次更新机会 | Manager 保留已发现能力，将失败状态和原因暴露出来，并按既有退避重新发现；不把不完整结果永久缓存为已连接。 |
+| Gateway 局部重载超时仍确认新版本，SSE 心跳使失败版本一直无法重试 | 路由应用前核对实际配置与期望版本，超时保留旧配置时不发布或 ACK；维护循环识别缺失或过期配置。SSE 应用失败退出当前流，沿用轮询回退重试同一版本，不等待下一次发布。普通连接失败仍可应用包含错误状态的新配置。 |
 
 流式哈希基准使用 WSL / Go 1.26.8、临时文件、`-benchtime=3x`：8 MiB 单文件的每次分配从 8,403,994 B 降到 38,181 B，1 MiB 文件从 1,070,674 B 降到 45,821 B。短基准只证明本场景的分配变化，不能视为生产吞吐或端到端延迟承诺；复测入口为 `source/revision_test.go` 的 `BenchmarkBuildContextRevision`。
 
-当前已经采用 `net/http.ServeMux`、官方 MCP SDK、go-git、BuildKit/Docker/client-go、pgx、sqlc、tern 和文件/PG 所有权锁。继续整理应围绕缺失的行为与可测量的成本，保留这些已有适配边界。本轮没有新增依赖，也没有变更公开 HTTP/JSON 字段或数据库 schema。
+当前已经采用 `net/http.ServeMux`、官方 MCP SDK、go-git、BuildKit/Docker/client-go、pgx、sqlc、tern 和文件/PG 所有权锁。继续整理应围绕缺失的行为与可测量的成本，保留这些已有适配边界。本轮没有新增依赖或数据库 schema；清单新增可选的 `development.autoRestart`，源码指纹和进程内部标识不进入管理 API，路由复用已有能力版本字段。
 
 | 后续优先级 | 代码事实与建议边界 |
 |---|---|
-| P1：补齐本地源码热重载 | `source.Watch` 会触发 `Host.Reconcile`，但 `process.startLocked` 在命令、环境、端口相同时复用进程，没有比较每个 MCP 的源码版本。需增加按服务的变化标识和重启策略；若由启动命令自行热重载，监督器不能再重复重启。当前替换流程是先停旧进程，不能承诺健康检查后无缝切换。对应需求 ING-03 仍未完整交付。 |
-| P1：统一 MCP 注册表关闭预算 | `Registry.CloseAll(ctx)` 在处理带 context 的路由锁之前调用 `reloads.Wait()`，等待本身不受关闭 context 限制；重连也使用独立 Background。下一步应由注册表持有生命周期 context，关闭时先取消探测，再等待客户端退出，并验证关闭超时后仍被使用的资源不会提前释放。 |
+| 本地开发验收与配置容错 | 当前替换仍是先停旧进程，再启动及健康检查，不承诺无缝切换。非法清单当前会使该 MCP 被发现结果排除，后续应区分扫描失败与明确删除，保留旧服务并报告配置错误；完整 WSL 开发环境仍需按 ING-03 实测验收。 |
 | P2：大历史读模型 | `build.ListPage` 已在 Go 过滤分页，但数据仍来自内存文档投影。先记录历史量和查询成本，再把 PG 热路径下沉为带索引的查询，沿用账号模块的 [sqlc + pgx](https://docs.sqlc.dev/en/latest/tutorials/getting-started-postgresql.html) 模式；JSON 后端保留相同语义，不直接用 ORM 替换全部文档存储。 |
 | P2：Kubernetes 拓扑观察 | 当前 `startTopologyRefresh` 定时查询，`ListPods` 按服务发起 List。集群规模增大时优先采用 [SharedInformer 的 List/Watch 缓存](https://pkg.go.dev/k8s.io/client-go/tools/cache#SharedInformer)，配合工作队列更新受影响服务；先补首次缓存同步、断线重连及保留最后有效拓扑的测试，Compose 继续走自己的驱动。 |
 | 保留：持久任务和跨文件系统兼容 | `work.Queue` 的暂停、单任务取消、关闭原因和持久化待办恢复属于业务契约；这次只替换派生目录的内存调度，不把 workqueue 当作持久任务库。源码监听继续保留轮询：[fsnotify](https://github.com/fsnotify/fsnotify/blob/main/README.md) 并不提供通用轮询后端，当前 WSL 挂载目录需要保留兼容路径。 |
 
-本轮已在 WSL / Go 1.26.8 通过 Manager 的 `go build ./...`、`go vet ./...`、`go test ./... -count=1 -timeout=120s` 和 `go test -race ./... -count=1 -timeout=120s`；本轮改动的 gofmt 与文档相对链接也已校验。上线前仍需按[需求验收](requirements.md)执行两种部署拓扑的真实恢复演练，不将需求中的实测待办改为已验收。
+本轮在 WSL / Go 1.26.8 对 Manager、Gateway 和共享 `go-contracts` 执行 `go build ./...`、`go vet ./...`、`go test ./... -count=1 -timeout=120s` 和 `go test -race ./... -count=1 -timeout=120s`；改动的 gofmt、清单 JSON Schema 语法与文档相对链接一并校验。上线前仍需按[需求验收](requirements.md)执行完整开发环境及两种部署拓扑的真实恢复演练，不将需求中的实测待办改为已验收。
 
 ## Gateway
 

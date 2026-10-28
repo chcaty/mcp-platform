@@ -35,6 +35,7 @@ displayName: Weather MCP
 development:
   runtime: node       # auto / node / python / command
   startCommand: [node, server.mjs]
+  autoRestart: true  # 默认；源码变化后由平台重启当前 MCP，自带热重载工具请设 false
   envFile: .env.local # 相对当前 MCP 目录，建议加入 .gitignore
   inheritEnv: [WEATHER_API_TOKEN]
   env:
@@ -97,9 +98,14 @@ runtime:
   保存后只重启当前 MCP。`PORT`、`MCP_PORT` 为监督器保留变量；
 - Python 项目既支持 `pyproject.toml`，也支持只有 `requirements.txt` + `server.py` 的脚本型目录。
   `startCommand` 可写 `[python, server.py]` 或直接写 `[server.py]`；
-- 文件监听触发重新发现与配置协调，覆盖 Go/Python/JS 源码、常见依赖文件和 `.env.*`。
-  当前命令、环境和端口不变时会复用进程；普通源码编辑并不保证触发重启，源码热重载需由
-  `startCommand` 中的开发工具提供。平台统一的按服务源码版本重启仍是待完成项。
+- `autoRestart` 默认 `true`：平台按每个 MCP 目录中受监听文件的内容指纹判断是否需要重启，
+  修改一个服务只重启该服务；相同内容重写不会重启。监听覆盖 Go/Python/JS 源码、常见依赖文件、
+  HTML/CSS 等资源、`.env.*` 及声明的目录内 `envFile`（包括自定义扩展名）。忽略缓存、日志、
+  `node_modules`、虚拟环境、`data`、`outputs`、`tests` 和 `docs` 等目录，不跟踪指向目录外的文件。
+- 如果 `startCommand` 已使用 Air、`go run` 外层监听器或其他自带热重载的开发工具，显式设置
+  `autoRestart: false`，由该工具处理源码变化，避免重复重启。命令、端口和最终环境变化仍会生效。
+- 每个新进程健康后分别发布；即使 URL 不变，也会通过能力版本让 Gateway 和 Manager 重新发现工具、
+  资源和提示词。启动或发布失败会重试；Secret 解析失败时保留该服务的旧进程，不以缺失凭据的环境替换。
 - 需要替换进程时，当前先停止该服务的旧进程，再启动并等待新进程健康；这不是无缝切换。
   一个服务启动失败不会回滚或停止其他 MCP。此模式不构建或累积开发镜像。
 
