@@ -156,7 +156,7 @@ func TestResolveCommitPrefersTheRemoteBranch(t *testing.T) {
 		}
 	}
 
-	// A branch always wins over a tag of the same name, as it does in Git.
+	// The platform preserves branch-first lookup for ambiguous short names.
 	git := newFakeGit()
 	git.resolutions["refs/tags/main"] = other
 	hash, err := resolveCommit(git, "main")

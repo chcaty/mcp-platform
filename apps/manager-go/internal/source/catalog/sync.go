@@ -27,18 +27,18 @@ var fullCommitPattern = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 // here. An explicit ref must resolve exactly; it never falls back to the
 // default branch, which would build and pin an unexpected commit.
 func resolveCommit(repository gitrepo.Repository, ref string) (string, error) {
-	candidates := []string{}
-	if fullCommitPattern.MatchString(ref) {
-		candidates = append(candidates, ref)
-	}
-	short := strings.TrimPrefix(ref, "refs/heads/")
-	short = strings.TrimPrefix(short, "refs/tags/")
-	asBranch := "refs/remotes/origin/" + short
-	asTag := "refs/tags/" + short
-	if strings.HasPrefix(ref, "refs/tags/") {
-		candidates = append(candidates, asTag, asBranch)
-	} else {
-		candidates = append(candidates, asBranch, asTag)
+	var candidates []string
+	switch {
+	case fullCommitPattern.MatchString(ref):
+		candidates = []string{strings.ToLower(ref)}
+	case strings.HasPrefix(ref, "refs/heads/"):
+		candidates = []string{"refs/remotes/origin/" + strings.TrimPrefix(ref, "refs/heads/")}
+	case strings.HasPrefix(ref, "refs/"):
+		candidates = []string{ref}
+	default:
+		// Preserve the platform's branch-first policy only for short names.
+		// Explicit refs and commit IDs must never resolve to a substitute.
+		candidates = []string{"refs/remotes/origin/" + ref, "refs/tags/" + ref}
 	}
 	for _, candidate := range candidates {
 		hash, err := repository.Resolve(candidate)
