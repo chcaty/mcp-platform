@@ -114,7 +114,7 @@ HTTP API 暂时仍在 control 包中，这一步只按功能整理文件，不�
 
 - `internal/control` 的客户端测试按假 Manager 夹具、SSE 流与重连、快照校验/回退、LKG 持久化和配置辅助函数分文件；测试仍使用原包私有接口。
 - `internal/store/learned_resource.go` 保留本地资源归属缓存及公共端口；`learned_resource_layered.go`、`learned_resource_postgres.go`、`learned_resource_remote.go` 分别实现本地/远端组合、PostgreSQL 与 Manager HTTP 存储。保留本地写入优先、远端失败降级、TTL 和容量规则。
-- `internal/node/node.go`：Node 状态、依赖组装、启动和关闭。
+- `internal/node/node.go`：Node 状态和依赖组装；`lifecycle.go` 管理单次启动、HTTP 排空、超时取消和共享依赖关闭，`generation.go` 按请求引用保留路由代际。`cmd/gateway` 在初始化前注册信号，启动失败也会执行清理。
 - `dependencies.go`、`identity.go`：基础设施依赖与身份认证器构造。
 - `http.go`：路由注册和 MCP 请求编排；`http_download.go` 解析签名下载来源，`http_mcp_auth.go` 处理身份、限流与审计，`http_mcp_target.go` 解析服务、主机路由和发布集目标。准入成功后才解析目标并转发。
 - `snapshot.go`：应用身份/权限快照，调用拓扑协调，记录孤立任务宽限期。

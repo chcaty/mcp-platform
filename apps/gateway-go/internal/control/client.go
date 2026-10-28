@@ -97,13 +97,24 @@ func (c *Client) Start(ctx context.Context, onSnapshot func(doc *contracts.Route
 // Close stops the subscription and waits for the loop to exit. It is safe to
 // call on a client that was never started, and safe to call more than once.
 func (c *Client) Close() {
+	_ = c.CloseContext(context.Background())
+}
+
+// CloseContext requests cancellation and waits within the caller's deadline.
+// A timed-out caller may wait again without releasing an in-use dependency.
+func (c *Client) CloseContext(ctx context.Context) error {
 	if c.cancel != nil {
 		c.cancel()
 	}
 	if c.started.Load() {
-		<-c.done
-		c.started.Store(false)
+		select {
+		case <-c.done:
+			c.started.Store(false)
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
+	return nil
 }
 
 // CurrentRevision returns the last successfully applied revision.

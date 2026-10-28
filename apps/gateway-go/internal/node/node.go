@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
+
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -32,10 +32,14 @@ type Node struct {
 	owner             *Node
 	published         *routingGeneration
 	generations       map[*routingGeneration]struct{}
-	generationWG      sync.WaitGroup
 	retirementContext context.Context
 	retirementCancel  context.CancelFunc
 	closing           bool
+	closeGate         chan struct{}
+	closed            bool // guarded by closeGate
+	closeErr          error
+	startAttempted    bool // guarded by closeGate
+	requestCancel     context.CancelFunc
 	cfg               *config.Config
 	controlClient     *control.Client
 	reg               *registry.Registry
@@ -87,7 +91,19 @@ type Node struct {
 
 // New creates a Gateway node from configuration.
 func New(cfg *config.Config) (*Node, error) {
-	auditWriter, err := newAuditWriter(cfg)
+	return NewWithContext(context.Background(), cfg)
+}
+
+// NewWithContext makes database initialization cancelable. Optional audit
+// failures retain the file fallback; required shared task storage still fails.
+func NewWithContext(ctx context.Context, cfg *config.Config) (*Node, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if cfg == nil {
+		return nil, errors.New("Gateway configuration is required")
+	}
+	auditWriter, err := newAuditWriter(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("init audit writer: %w", err)
 	}
@@ -115,7 +131,8 @@ func New(cfg *config.Config) (*Node, error) {
 	retirementContext, retirementCancel := context.WithCancel(context.Background())
 	n := &Node{
 		generations: make(map[*routingGeneration]struct{}), retirementContext: retirementContext, retirementCancel: retirementCancel,
-		cfg: cfg,
+		closeGate: make(chan struct{}, 1),
+		cfg:       cfg,
 		reg: registry.New(
 			registry.WithConnectTimeout(cfg.ConnectTimeout),
 			registry.WithRequestTimeout(cfg.RequestTimeout),
@@ -131,18 +148,21 @@ func New(cfg *config.Config) (*Node, error) {
 		taskChanges:    make(chan struct{}, 1),
 		taskListenStop: make(chan struct{}),
 	}
+	initialized := false
+	defer func() {
+		if !initialized {
+			cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = n.Close(cleanup)
+		}
+	}()
 
 	// Initialize task store.
 	if cfg.TaskStoreEnabled && cfg.DatabaseURL != "" {
-		connectTimeout := cfg.ConnectTimeout
-		if connectTimeout <= 0 {
-			connectTimeout = 5 * time.Second
-		}
-		initCtx, cancel := context.WithTimeout(context.Background(), connectTimeout)
+		initCtx, cancel := context.WithTimeout(ctx, databaseConnectTimeout(cfg))
 		ts, err := store.NewPostgresTaskStore(initCtx, cfg.DatabaseURL, cfg.TaskTable, cfg.TaskEnsureSchema)
 		cancel()
 		if err != nil {
-			_ = auditWriter.Close()
 			return nil, fmt.Errorf("init task store: %w", err)
 		}
 		n.tasks = ts
@@ -156,7 +176,7 @@ func New(cfg *config.Config) (*Node, error) {
 	// multi-replica Gateway; without one the mapping is mirrored through the
 	// Manager, which needs no extra infrastructure. Either way the node-local
 	// cache is always present, so routing keeps working during an outage.
-	n.learned = newLearnedResourceStore(cfg)
+	n.learned = newLearnedResourceStore(ctx, cfg)
 
 	n.controlClient = control.NewClient(
 		cfg.ControlAddress,
@@ -172,100 +192,10 @@ func New(cfg *config.Config) (*Node, error) {
 	if cfg.KeycloakJWKSURI != "" {
 		n.jwks = identity.NewJWKSClient(identity.JWKSOptions{URI: cfg.KeycloakJWKSURI})
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	initialized = true
 
 	return n, nil
-}
-
-// Start begins serving on the configured port.
-func (n *Node) Start(ctx context.Context) error {
-	// Defaults are only the bootstrap: a restored or streamed snapshot must
-	// replace them, never be overwritten by startup after subscription begins.
-	n.mu.Lock()
-	if err := n.buildAuthenticator(nil); err != nil {
-		n.mu.Unlock()
-		return fmt.Errorf("build authenticator: %w", err)
-	}
-	n.gatewayHandler = n.buildGatewayHandler()
-	n.mu.Unlock()
-	listener, err := net.Listen("tcp", fmt.Sprintf("0.0.0.0:%d", n.cfg.Port))
-	if err != nil {
-		return fmt.Errorf("listen for Gateway: %w", err)
-	}
-	controlCtx, controlCancel := context.WithCancel(ctx)
-	n.controlCancel = controlCancel
-	if err := n.controlClient.Start(controlCtx, func(doc *contracts.RoutesDocument) error { return n.applySnapshotContext(controlCtx, doc) }); err != nil {
-		controlCancel()
-		_ = listener.Close()
-		return fmt.Errorf("start control client: %w", err)
-	}
-
-	// Create HTTP server.
-	addr := fmt.Sprintf("0.0.0.0:%d", n.cfg.Port)
-	n.server = &http.Server{
-		Addr:         addr,
-		Handler:      n.handler(),
-		ReadTimeout:  30 * time.Second,
-		WriteTimeout: 10 * time.Minute, // MCP calls can be long-running
-		IdleTimeout:  120 * time.Second,
-		BaseContext:  func(_ net.Listener) context.Context { return ctx },
-	}
-	n.serveErr = make(chan error, 1)
-
-	n.startOrphanSweep(ctx)
-
-	n.startMaintenance(ctx)
-
-	slog.Info("MCP gateway listening", "addr", addr, "control", n.cfg.ControlAddress)
-
-	go func() {
-		if err := n.server.Serve(listener); err != http.ErrServerClosed {
-			slog.Error("HTTP server error", "error", err)
-			n.serveErr <- err
-		}
-	}()
-
-	return nil
-}
-
-// ServeErrors reports an unexpected listener failure to the process loop.
-func (n *Node) ServeErrors() <-chan error { return n.serveErr }
-
-// Close gracefully shuts down the node.
-func (n *Node) Close(ctx context.Context) error {
-	n.mu.Lock()
-	if !n.closing {
-		n.closing = true
-		if n.taskListenStop != nil {
-			close(n.taskListenStop)
-		}
-	}
-	n.mu.Unlock()
-	if n.controlCancel != nil {
-		n.controlCancel()
-	}
-	if err := n.stopMaintenance(ctx); err != nil {
-		return err
-	}
-	if err := n.stopOrphanSweep(ctx); err != nil {
-		return err
-	}
-	n.admissionCtrl.Close()
-	n.controlClient.Close()
-	// Keep downstream sessions and task dependencies alive until HTTP requests
-	// have drained. The caller's deadline also bounds downstream cleanup.
-	var shutdownErr error
-	if n.server != nil {
-		shutdownErr = n.server.Shutdown(ctx)
-	}
-	generationErr := n.closeGenerations(ctx)
-	cleanupErr := n.reg.CloseAllContext(ctx)
-	if n.learned != nil {
-		_ = n.learned.Close()
-	}
-	if n.tasks != nil {
-		n.tasks.Close()
-	}
-	n.auditWriter.Close()
-
-	return errors.Join(shutdownErr, cleanupErr, generationErr)
 }

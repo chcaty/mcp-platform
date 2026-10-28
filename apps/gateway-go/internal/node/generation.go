@@ -94,9 +94,7 @@ func (n *Node) closeGenerationLocked(g *routingGeneration) {
 		return
 	}
 	g.closing = true
-	n.generationWG.Add(1)
 	go func() {
-		defer n.generationWG.Done()
 		ctx, cancel := context.WithTimeout(n.retirementContext, 10*time.Second)
 		defer cancel()
 		g.view.reg.Discard(ctx)
@@ -154,22 +152,34 @@ func (n *Node) totalInFlight(serverID string) int {
 func (n *Node) closeGenerations(ctx context.Context) error {
 	n.mu.Lock()
 	n.closing = true
+	done := make([]<-chan struct{}, 0, len(n.generations))
 	for g := range n.generations {
-		g.retired = true
-		n.closeGenerationLocked(g)
+		if !g.retired {
+			g.retired = true
+			g.refs-- // release the publication's ownership exactly once
+		}
+		if g.refs == 0 {
+			n.closeGenerationLocked(g)
+		}
+		done = append(done, g.done)
 	}
 	n.mu.Unlock()
 	stopCancellation := context.AfterFunc(ctx, n.retirementCancel)
 	defer stopCancellation()
-	done := make(chan struct{})
-	go func() { n.generationWG.Wait(); close(done) }()
-	select {
-	case <-done:
-		n.retirementCancel()
-		return nil
-	case <-ctx.Done():
-		return fmt.Errorf("close routing generations: %w", ctx.Err())
+	for _, retired := range done {
+		select {
+		case <-retired:
+			continue
+		default:
+		}
+		select {
+		case <-retired:
+		case <-ctx.Done():
+			return fmt.Errorf("close routing generations: %w", ctx.Err())
+		}
 	}
+	n.retirementCancel()
+	return nil
 }
 
 // A canceled preparation still needs a short independent window to terminate

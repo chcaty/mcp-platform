@@ -131,12 +131,29 @@ fallback uses its configured interval. Control status adds `authorizationStale`,
 `authorizationMaxStaleMs` and `appliedPolicyConfirmedAt` so proof age is separate
 from mere control contact.
 
-## Verification
+## Startup and shutdown
+
+`NewWithContext` binds initialization to its caller. Audit and task database
+connections use `MCP_CONNECT_TIMEOUT_MS` (five seconds when unset in a direct
+constructor). An optional audit probe timeout retains the JSONL fallback;
+caller cancellation aborts startup. Required task storage still fails startup.
+Signals are registered before initialization, and a failed listener or LKG
+startup releases already opened resources. A Node permits one startup attempt.
+
+Background workers stop on cancellation while HTTP requests retain their grace
+period. [http.Server.Shutdown](https://pkg.go.dev/net/http#Server.Shutdown) does
+not itself cancel active connections on timeout, so the deadline also closes the
+server and cancels request contexts. Control subscription shutdown respects the
+same deadline. Retired route generations wait for their final request reference;
+shared stores and audit sinks remain owned until this drain completes. A timed-out
+`Close` may be retried with a fresh context; completed cleanup is idempotent.
 
 The audit writer owns a successfully transferred PostgreSQL pool. Closing it
 waits for accepted writes, releases both sinks, and rejects subsequent events.
 An initialization failure leaves pool ownership with the composition root,
 which closes it before returning the error.
+
+## Verification
 
 Run `go test ./...`, `go test -race ./...`, `go vet ./...` and
 `go build ./cmd/gateway` in this module. The optional real PostgreSQL test uses only

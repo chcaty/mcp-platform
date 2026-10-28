@@ -3,10 +3,13 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/mcp-platform/gateway/internal/config"
 	"github.com/mcp-platform/gateway/internal/node"
@@ -18,49 +21,47 @@ func main() {
 		Level: slog.LevelInfo,
 	})))
 
-	// os.Args is passed in rather than read by the config package, so a flag can
-	// never be picked up by accident (a test binary's own arguments, for instance).
-	cfg, err := config.LoadWithArgs(os.Args[1:])
+	// Register before any network initialization so a blocked startup is cancelable.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	err := run(ctx, os.Args[1:])
+	stop()
 	if err != nil {
-		slog.Error("failed to load configuration", "error", err)
+		slog.Error("gateway stopped with an error", "error", err)
 		os.Exit(1)
 	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	n, err := node.New(cfg)
-	if err != nil {
-		slog.Error("failed to create gateway node", "error", err)
-		os.Exit(1)
-	}
-
-	if err := n.Start(ctx); err != nil {
-		slog.Error("failed to start gateway", "error", err)
-		os.Exit(1)
-	}
-
-	// Wait for shutdown signal.
-	sigCh := make(chan os.Signal, 1)
-	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-	var serveErr error
-	select {
-	case sig := <-sigCh:
-		slog.Info("received signal, shutting down", "signal", sig)
-	case serveErr = <-n.ServeErrors():
-		slog.Error("gateway HTTP server stopped", "error", serveErr)
-	}
-
-	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30_000_000_000) // 30s
-	defer shutdownCancel()
-
-	if err := n.Close(shutdownCtx); err != nil {
-		slog.Error("shutdown error", "error", err)
-		os.Exit(1)
-	}
-
 	slog.Info("gateway stopped")
-	if serveErr != nil {
-		os.Exit(1)
+}
+
+func run(ctx context.Context, args []string) (runErr error) {
+	cfg, err := config.LoadWithArgs(args)
+	if err != nil {
+		return fmt.Errorf("load configuration: %w", err)
+	}
+	n, err := node.NewWithContext(ctx, cfg)
+	if err != nil {
+		if errors.Is(err, context.Canceled) && ctx.Err() != nil {
+			return nil
+		}
+		return fmt.Errorf("create Gateway: %w", err)
+	}
+	// This also releases resources when Start cannot bind its listener or finish
+	// LKG restoration. os.Exit in main runs only after cleanup has returned.
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		runErr = errors.Join(runErr, n.Close(shutdownCtx))
+	}()
+	if err := n.Start(ctx); err != nil {
+		if errors.Is(err, context.Canceled) && ctx.Err() != nil {
+			return nil
+		}
+		return fmt.Errorf("start Gateway: %w", err)
+	}
+	select {
+	case <-ctx.Done():
+		slog.Info("received shutdown signal")
+		return nil
+	case err := <-n.ServeErrors():
+		return fmt.Errorf("Gateway HTTP server stopped: %w", err)
 	}
 }
