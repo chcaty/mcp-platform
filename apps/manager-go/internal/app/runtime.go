@@ -3,14 +3,12 @@ package app
 import (
 	"context"
 	"log/slog"
-	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/control"
 	localhosting "github.com/mcp-platform/manager/internal/hosting/local"
-	mcpregistry "github.com/mcp-platform/manager/internal/mcp/registry"
 	"github.com/mcp-platform/manager/internal/runtime"
 	dockerruntime "github.com/mcp-platform/manager/internal/runtime/docker"
 	kuberuntime "github.com/mcp-platform/manager/internal/runtime/kubernetes"
@@ -111,92 +109,6 @@ func startTopologyRefresh(ctx context.Context, plane *control.Plane, config *boo
 	return func() {
 		cancel()
 		<-done
-	}
-}
-
-// startCatalogSync rebuilds the derived service catalog whenever the Gateway
-// registry changes, and returns a stop function.
-//
-// The catalog is a projection of the registry — reconcileCatalog reads
-// Registry.List() to learn what each Gateway currently observes — so a Gateway
-// that connects, reloads or leaves makes the published catalog stale until
-// something rebuilds it. The Node Manager wired exactly this:
-// `registry.onChange(() => refreshServiceCatalog())`.
-//
-// It must not run on the registry's stack: notify() fires from inside
-// Registry.Reload, while Reconcile does database work and republishes routes —
-// inline it would slow every reload and let a publish re-enter the reload path.
-// Requests are therefore recorded and drained by at most one goroutine, which
-// coalesces a burst of changes into one rebuild (the refreshing/queued pair the
-// Node implementation used).
-//
-// `reconcile` is passed in rather than taken from the plane so the coalescing
-// can be tested without a database or a Gateway.
-func startCatalogSync(ctx context.Context, reconcile func(context.Context) error,
-	registry *mcpregistry.Registry, logger *slog.Logger) func() {
-	ctx, cancel := context.WithCancel(ctx)
-	var workers sync.WaitGroup
-	var (
-		mu      sync.Mutex
-		running bool
-		pending bool
-		stopped bool
-	)
-
-	// drain rebuilds until no further change was requested while it ran. `running`
-	// is cleared under the same lock that request() checks, so a change arriving
-	// as the drainer exits either extends this drain or starts a new one — never
-	// neither.
-	drain := func() {
-		for {
-			mu.Lock()
-			if !pending {
-				running = false
-				mu.Unlock()
-				return
-			}
-			pending = false
-			mu.Unlock()
-
-			if ctx.Err() != nil {
-				mu.Lock()
-				running, pending = false, false
-				mu.Unlock()
-				return
-			}
-			if err := reconcile(ctx); err != nil && ctx.Err() == nil {
-				logger.Error("[service-catalog] synchronization failed", "error", err)
-			}
-		}
-	}
-
-	request := func() {
-		mu.Lock()
-		if stopped {
-			mu.Unlock()
-			return
-		}
-		pending = true
-		start := !running
-		running = true
-		if start {
-			workers.Add(1)
-		}
-		mu.Unlock()
-		if start {
-			go func() { defer workers.Done(); drain() }()
-		}
-	}
-
-	unsubscribe := registry.Subscribe(request)
-	return func() {
-		mu.Lock()
-		stopped = true
-		pending = false
-		mu.Unlock()
-		unsubscribe()
-		cancel()
-		workers.Wait()
 	}
 }
 
