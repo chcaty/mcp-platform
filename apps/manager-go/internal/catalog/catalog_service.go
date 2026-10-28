@@ -11,7 +11,7 @@ import (
 	"github.com/mcp-platform/manager/internal/catalog/gitrepo"
 	"github.com/mcp-platform/manager/internal/changes"
 	"github.com/mcp-platform/manager/internal/database"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/keylock"
 )
 
 // imageNamespaceEnv names the registry namespace prefixed to derived images.
@@ -68,7 +68,7 @@ type Service struct {
 	declared       bool
 	// locks serializes each repository's configuration, checkout and state
 	// publication as one operation.
-	locks *platform.KeyedLock
+	locks *keylock.Lock
 }
 
 // New creates a catalog service.
@@ -92,7 +92,7 @@ func New(options Options) *Service {
 		changes:        trackCatalogChanges(options.Store),
 		idPattern:      pattern,
 		imageNamespace: namespace,
-		locks:          platform.NewKeyedLock(),
+		locks:          keylock.New(),
 		git:            git,
 		declared:       options.Declared,
 	}

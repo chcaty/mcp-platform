@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/httpx"
 )
 
 // runtimeControlStream writes the log lines and the final frame of one
@@ -61,7 +61,7 @@ func (s *runtimeControlStream) result(result map[string]any) {
 	if _, exists := payload["logs"]; !exists {
 		payload["logs"] = s.lines
 	}
-	platform.WriteJSON(s.writer, http.StatusOK, payload)
+	httpx.WriteJSON(s.writer, http.StatusOK, payload)
 }
 
 // fail writes the final failure response. A stream that already sent frames
@@ -72,7 +72,7 @@ func (s *runtimeControlStream) fail(err error) {
 		s.frame(map[string]any{"type": "error", "error": err.Error()})
 		return
 	}
-	platform.WriteJSON(s.writer, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+	httpx.WriteJSON(s.writer, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 }
 
 // frame writes one NDJSON frame.

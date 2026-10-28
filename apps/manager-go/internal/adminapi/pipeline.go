@@ -5,9 +5,9 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/manager/internal/envoverrides"
+	"github.com/mcp-platform/manager/internal/jsonvalue"
 	mcpmanifest "github.com/mcp-platform/manager/internal/manifest"
 	"github.com/mcp-platform/manager/internal/pipeline"
-	"github.com/mcp-platform/manager/internal/platform"
 )
 
 // --- Pipelines ------------------------------------------------------------
@@ -209,7 +209,7 @@ func (api *API) apiPipelineRetry(w http.ResponseWriter, r *http.Request) {
 // repository spec body. The conversion itself lives in platform so every caller
 // shares one implementation.
 func apiDecodeInto(value any, target any) error {
-	return platform.DecodeInto(value, target)
+	return jsonvalue.Decode(value, target)
 }
 
 // apiErrorMessage is a plain error wrapper for a message that arrived as a string.

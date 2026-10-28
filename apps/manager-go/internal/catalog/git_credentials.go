@@ -11,7 +11,7 @@ import (
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
 	gitssh "github.com/go-git/go-git/v5/plumbing/transport/ssh"
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/contracts/secretref"
 	gossh "golang.org/x/crypto/ssh"
 )
 
@@ -51,7 +51,7 @@ func (s *Service) credentialEnvironment(ctx context.Context, spec contracts.Repo
 		if strings.TrimSpace(spec.SecretRef) == "" {
 			return gitCredentials{}, nil
 		}
-		token, err := platform.ReadSecret(spec.SecretRef)
+		token, err := secretref.Read(spec.SecretRef)
 		if err != nil {
 			return gitCredentials{}, err
 		}
@@ -71,7 +71,7 @@ func (s *Service) credentialEnvironment(ctx context.Context, spec contracts.Repo
 			}
 		}
 		if reference := PlatformSecretRef(); reference != "" {
-			key, err := platform.ReadSecret(reference)
+			key, err := secretref.Read(reference)
 			if err != nil {
 				return gitCredentials{}, err
 			}

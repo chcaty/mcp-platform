@@ -1,4 +1,4 @@
-package platform
+package work
 
 import (
 	"context"
@@ -30,7 +30,7 @@ func TestNewJobQueueClampsConcurrency(t *testing.T) {
 		{given: 1, want: 1},
 		{given: 4, want: 4},
 	} {
-		queue := NewJobQueue(testCase.given, func(context.Context, string) {})
+		queue := NewQueue(testCase.given, func(context.Context, string) {})
 		if got := queue.Concurrency(); got != testCase.want {
 			t.Errorf("NewJobQueue(%d).Concurrency() = %d, want %d", testCase.given, got, testCase.want)
 		}
@@ -46,7 +46,7 @@ func TestJobQueueCapsConcurrentHandlersAndDrainsEveryId(t *testing.T) {
 
 	var mu sync.Mutex
 	var active, maximum, handled int
-	queue := NewJobQueue(concurrency, func(_ context.Context, _ string) {
+	queue := NewQueue(concurrency, func(_ context.Context, _ string) {
 		mu.Lock()
 		active++
 		handled++
@@ -91,7 +91,7 @@ func TestJobQueueQueuedTracksWaitingIdsOnly(t *testing.T) {
 	var startedOnce sync.Once
 	started := make(chan struct{})
 	release := make(chan struct{})
-	queue := NewJobQueue(1, func(_ context.Context, _ string) {
+	queue := NewQueue(1, func(_ context.Context, _ string) {
 		startedOnce.Do(func() { close(started) })
 		<-release
 	})
@@ -123,9 +123,9 @@ func TestJobQueueQueuedTracksWaitingIdsOnly(t *testing.T) {
 // inside: an id enqueued while a drain is running is picked up without any
 // external kick.
 func TestJobQueueHandlesIdEnqueuedByItsHandler(t *testing.T) {
-	var queue *JobQueue
+	var queue *Queue
 	handled := make(chan string, 4)
-	queue = NewJobQueue(1, func(_ context.Context, id string) {
+	queue = NewQueue(1, func(_ context.Context, id string) {
 		handled <- id
 		if id == "a" {
 			queue.Enqueue("b")
@@ -152,7 +152,7 @@ func TestJobQueueLosesNoIdEnqueuedAsDrainsExit(t *testing.T) {
 	const producers, perProducer = 8, 25
 	var mu sync.Mutex
 	handled := map[string]int{}
-	queue := NewJobQueue(2, func(_ context.Context, id string) {
+	queue := NewQueue(2, func(_ context.Context, id string) {
 		mu.Lock()
 		handled[id]++
 		mu.Unlock()
@@ -187,7 +187,7 @@ func TestJobQueueLosesNoIdEnqueuedAsDrainsExit(t *testing.T) {
 func BenchmarkJobQueueBacklog(b *testing.B) {
 	started := make(chan struct{})
 	release := make(chan struct{})
-	queue := NewJobQueue(1, func(_ context.Context, id string) {
+	queue := NewQueue(1, func(_ context.Context, id string) {
 		if id == "first" {
 			close(started)
 			<-release

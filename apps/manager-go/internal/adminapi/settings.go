@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/mcp-platform/contracts/secretref"
 	"github.com/mcp-platform/manager/internal/catalog"
 	"github.com/mcp-platform/manager/internal/gatewaynodes"
 	"github.com/mcp-platform/manager/internal/platform"
@@ -134,7 +135,7 @@ func (api *API) apiSettingsSSHPublicKey(w http.ResponseWriter, r *http.Request) 
 
 	if strings.TrimSpace(requested) != "" {
 		reference := strings.TrimSpace(requested)
-		privateKey, err := platform.ReadSecret(reference)
+		privateKey, err := secretref.Read(reference)
 		if err != nil {
 			apiError(w, http.StatusBadRequest, err.Error())
 			return
@@ -150,7 +151,7 @@ func (api *API) apiSettingsSSHPublicKey(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if reference := catalog.PlatformSecretRef(); reference != "" {
-		privateKey, err := platform.ReadSecret(reference)
+		privateKey, err := secretref.Read(reference)
 		if err != nil {
 			apiError(w, http.StatusBadRequest, err.Error())
 			return

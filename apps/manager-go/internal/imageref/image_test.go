@@ -1,13 +1,12 @@
 package imageref
 
 import (
+	"strings"
 	"testing"
-
-	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
 func TestImageDigestReferences(t *testing.T) {
-	d := testfixture.Digest("a")
+	d := "sha256:" + strings.Repeat("a", 64)
 	if got := WithDigest("registry.local:5000/team/weather:v1", d); got != "registry.local:5000/team/weather@"+d {
 		t.Fatalf("pinned image = %s", got)
 	}
@@ -28,5 +27,20 @@ func TestImageDigestReferences(t *testing.T) {
 		if got := RegistryDigest(tc.id, "registry.local/weather:v1"); got != tc.want {
 			t.Errorf("digest(%s) = %q, want %q", tc.id, got, tc.want)
 		}
+	}
+}
+
+func TestValidDigestSupportsOCIAlgorithms(t *testing.T) {
+	for _, test := range []struct {
+		algorithm string
+		length    int
+	}{
+		{"sha256", 64}, {"sha384", 96}, {"sha512", 128},
+	} {
+		t.Run(test.algorithm, func(t *testing.T) {
+			if value := test.algorithm + ":" + strings.Repeat("a", test.length); !ValidDigest(value) {
+				t.Fatalf("valid OCI digest rejected: %s", value)
+			}
+		})
 	}
 }

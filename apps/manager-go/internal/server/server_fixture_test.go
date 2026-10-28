@@ -12,7 +12,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/control"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/httpx"
 	"github.com/mcp-platform/manager/internal/runtimecontrol"
 )
 
@@ -66,10 +66,10 @@ func (a *stubAPI) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a.paths = append(a.paths, r.URL.Path)
 		if r.URL.Path == "/health" {
-			platform.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+			httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 			return
 		}
-		platform.WriteJSON(w, http.StatusOK, map[string]any{"path": r.URL.Path})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"path": r.URL.Path})
 	})
 }
 

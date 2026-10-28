@@ -1,4 +1,4 @@
-package platform
+package keylock
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 )
 
 func TestKeyedLockCancelsWaiterWithoutReleasingOwner(t *testing.T) {
-	var lock KeyedLock // The zero value is ready for use.
+	var lock Lock // The zero value is ready for use.
 	started, release, ownerDone := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(ownerDone)
@@ -44,7 +44,7 @@ func TestKeyedLockCancelsWaiterWithoutReleasingOwner(t *testing.T) {
 }
 
 func TestKeyedLockReleasesAfterPanic(t *testing.T) {
-	lock := NewKeyedLock()
+	lock := New()
 	func() {
 		defer func() {
 			if recover() == nil {
@@ -64,7 +64,7 @@ func TestKeyedLockReleasesAfterPanic(t *testing.T) {
 }
 
 func TestKeyedLockSerialisesSameKey(t *testing.T) {
-	lock := NewKeyedLock()
+	lock := New()
 	var concurrent int32
 	var maxConcurrent int32
 	var wait sync.WaitGroup
@@ -97,7 +97,7 @@ func TestKeyedLockSerialisesSameKey(t *testing.T) {
 }
 
 func TestKeyedLockRunsDifferentKeysConcurrently(t *testing.T) {
-	lock := NewKeyedLock()
+	lock := New()
 	started := make(chan struct{}, 2)
 	release := make(chan struct{})
 
@@ -128,7 +128,7 @@ func TestKeyedLockRunsDifferentKeysConcurrently(t *testing.T) {
 }
 
 func TestKeyedLockReleasesOnError(t *testing.T) {
-	lock := NewKeyedLock()
+	lock := New()
 	sentinel := errSentinel{}
 	if err := lock.Run("repo", func() error { return sentinel }); err != sentinel {
 		t.Fatalf("expected the operation error to propagate, got %v", err)

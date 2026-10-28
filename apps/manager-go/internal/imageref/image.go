@@ -1,6 +1,11 @@
+// Package imageref validates and pins registry manifest references.
 package imageref
 
 import (
+	// OCI digest validation must not depend on hashes registered by a runtime
+	// provider or a test fixture's transitive imports.
+	_ "crypto/sha256"
+	_ "crypto/sha512"
 	"strings"
 
 	"github.com/distribution/reference"

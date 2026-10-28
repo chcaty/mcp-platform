@@ -1,17 +1,19 @@
-package platform
+package work
 
-import "context"
+import (
+	"context"
+)
 
 // Pause holds waiting work without interrupting a handler already running.
 // Startup uses it before recovery so every subsystem is ready before dispatch.
-func (q *JobQueue) Pause() {
+func (q *Queue) Pause() {
 	q.mu.Lock()
 	q.paused = true
 	q.mu.Unlock()
 }
 
 // Resume starts available workers. A stopped queue cannot be restarted.
-func (q *JobQueue) Resume() {
+func (q *Queue) Resume() {
 	q.mu.Lock()
 	if q.closed {
 		q.mu.Unlock()
@@ -29,7 +31,7 @@ func (q *JobQueue) Resume() {
 // Stop rejects new dispatch, drops the memory backlog and cancels active
 // handlers. The persisted job records remain the source for the next startup.
 // Stop does not wait; callers stop dependent queues before waiting for either.
-func (q *JobQueue) Stop() {
+func (q *Queue) Stop() {
 	q.mu.Lock()
 	if q.closed {
 		q.mu.Unlock()
@@ -47,13 +49,13 @@ func (q *JobQueue) Stop() {
 	}
 	q.mu.Unlock()
 	for _, cancel := range cancels {
-		cancel(ErrJobQueueStopped)
+		cancel(ErrQueueStopped)
 	}
 }
 
 // Wait waits for all handlers to exit after Stop. It never closes resources a
 // running handler may still use; the owner decides how to handle its deadline.
-func (q *JobQueue) Wait(ctx context.Context) error {
+func (q *Queue) Wait(ctx context.Context) error {
 	select {
 	case <-q.stopped:
 		return nil
@@ -68,7 +70,7 @@ func (q *JobQueue) Wait(ctx context.Context) error {
 }
 
 // releaseSlot runs under q.mu whenever a drain exits.
-func (q *JobQueue) releaseSlot() {
+func (q *Queue) releaseSlot() {
 	q.active--
 	if q.closed && q.active == 0 {
 		close(q.stopped)

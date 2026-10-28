@@ -1,12 +1,12 @@
 package platform
 
 import (
-	"encoding/json"
 	"net/url"
 	"regexp"
 	"strings"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/jsonvalue"
 )
 
 // StdioNotSupported is the rejection reason for a stdio server registration.
@@ -15,6 +15,7 @@ import (
 const StdioNotSupported = "stdio MCP servers are not supported: the Gateway only speaks Streamable HTTP. Declare the service in a repository mcp.yaml (or the local mcp-services directory) so the execution plane publishes an HTTP endpoint for it."
 
 var subjectTypes = map[string]bool{"authenticated": true, "user": true, "group": true, "role": true}
+
 var accessActions = map[string]bool{"discover": true, "call": true, "manage": true}
 
 // headerNamePattern is the HTTP field-name shape a downstream `api-key`
@@ -60,7 +61,7 @@ func ValidateServerConfig(value any) (*contracts.McpServerConfig, string) {
 			}
 		}
 		if env, present := raw["env"]; present {
-			if _, ok := StringRecord(env); !ok {
+			if _, ok := jsonvalue.StringRecord(env); !ok {
 				return nil, "Invalid MCP server configuration"
 			}
 		}
@@ -70,7 +71,7 @@ func ValidateServerConfig(value any) (*contracts.McpServerConfig, string) {
 			return nil, "Invalid MCP server configuration"
 		}
 		if headers, present := raw["headers"]; present {
-			if _, ok := StringRecord(headers); !ok {
+			if _, ok := jsonvalue.StringRecord(headers); !ok {
 				return nil, "Invalid MCP server configuration"
 			}
 		}
@@ -88,23 +89,10 @@ func ValidateServerConfig(value any) (*contracts.McpServerConfig, string) {
 	// honest conversion, and it lives in one place so the three callers cannot
 	// drift on error handling.
 	var config contracts.McpServerConfig
-	if err := DecodeInto(value, &config); err != nil {
+	if err := jsonvalue.Decode(value, &config); err != nil {
 		return nil, "Invalid MCP server configuration"
 	}
 	return &config, ""
-}
-
-// DecodeInto re-decodes an already parsed JSON value into a typed target.
-//
-// It exists because the management API validates request bodies as
-// `map[string]any` (that is what the TypeScript handlers did) and then needs the
-// typed shape: a marshal/unmarshal round trip is the only correct conversion.
-func DecodeInto(value, target any) error {
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(encoded, target)
 }
 
 // ServerConfigRejection returns the rejection reason for a management-API

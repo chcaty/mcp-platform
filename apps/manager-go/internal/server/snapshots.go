@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/httpx"
 )
 
 const snapshotRevisionHeader = "X-MCP-Snapshot-Revision"
@@ -46,7 +46,7 @@ func (s *Server) handleSnapshotPoll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.gateway == nil {
-		platform.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Gateway control is not configured"})
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Gateway control is not configured"})
 		return
 	}
 	since := parseInt64(r.URL.Query().Get("since"))
@@ -59,7 +59,7 @@ func (s *Server) handleSnapshotPoll(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	platform.WriteJSON(w, http.StatusOK, current)
+	httpx.WriteJSON(w, http.StatusOK, current)
 }
 
 // handleSnapshotStream streams new snapshots as Server-Sent Events, with a
@@ -69,12 +69,12 @@ func (s *Server) handleSnapshotStream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.gateway == nil {
-		platform.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Gateway control is not configured"})
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Gateway control is not configured"})
 		return
 	}
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		platform.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": "Streaming not supported"})
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": "Streaming not supported"})
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -130,7 +130,7 @@ func (s *Server) handleControlStatus(w http.ResponseWriter, r *http.Request) {
 	} else if s.plane != nil {
 		revision = s.plane.Revision()
 	}
-	platform.WriteJSON(w, http.StatusOK, map[string]any{"revision": revision})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"revision": revision})
 }
 
 // parseInt64 parses a query parameter, treating garbage as zero.

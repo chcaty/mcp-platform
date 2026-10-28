@@ -1,4 +1,4 @@
-package platform
+package httpx
 
 import (
 	"encoding/json"
@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 )
-
-// --- WriteJSON -----------------------------------------------------------
 
 func TestWriteJSONShape(t *testing.T) {
 	recorder := httptest.NewRecorder()
@@ -73,8 +71,6 @@ func jsonBody(t *testing.T, body string, _ int) *http.Request {
 	return request
 }
 
-// --- DecodeJSON ----------------------------------------------------------
-
 type decodeTarget struct {
 	Name string `json:"name"`
 }
@@ -110,8 +106,6 @@ func TestDecodeJSONErrors(t *testing.T) {
 	}
 }
 
-// --- JSONBodyLimit -------------------------------------------------------
-
 func TestJSONBodyLimitResolution(t *testing.T) {
 	t.Setenv("MAX_JSON_BODY_BYTES", "")
 	if got := JSONBodyLimit(); got != DefaultJSONBodyLimit {
@@ -128,8 +122,6 @@ func TestJSONBodyLimitResolution(t *testing.T) {
 		}
 	}
 }
-
-// --- token validation ----------------------------------------------------
 
 func TestValidHeaderToken(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/api/x", nil)
@@ -178,26 +170,5 @@ func TestValidInternalToken(t *testing.T) {
 	}
 	if ValidInternalToken(byHeader, "longer-internal") {
 		t.Fatal("length-mismatched token accepted")
-	}
-}
-
-// --- StringRecord --------------------------------------------------------
-
-func TestStringRecordValidation(t *testing.T) {
-	record, ok := StringRecord(map[string]any{"A": "1", "B": "2"})
-	if !ok || record["A"] != "1" || record["B"] != "2" {
-		t.Fatalf("record = %#v ok=%v, want both entries", record, ok)
-	}
-	if _, ok := StringRecord(map[string]any{"A": 1}); ok {
-		t.Fatal("non-string value accepted")
-	}
-	if _, ok := StringRecord(map[string]any{"": "1"}); ok {
-		t.Fatal("empty key accepted")
-	}
-	if _, ok := StringRecord([]any{"1"}); ok {
-		t.Fatal("array accepted")
-	}
-	if _, ok := StringRecord(nil); ok {
-		t.Fatal("nil accepted")
 	}
 }

@@ -8,8 +8,7 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/jsonvalue"
 )
 
 // StateStore is the storage contract used by every control-plane manager.
@@ -210,5 +209,5 @@ func (s *DocStore[T]) Mutate(ctx context.Context, mutator func(*T) error) (T, er
 }
 
 func deepClone[T any](value T) (T, error) {
-	return platform.DeepClone(value)
+	return jsonvalue.Clone(value)
 }

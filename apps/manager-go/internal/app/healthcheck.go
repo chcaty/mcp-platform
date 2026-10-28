@@ -26,7 +26,7 @@ const healthcheckTimeout = 3 * time.Second
 // bootstrap.BoundPortPath() (<MCP_DATA_DIR>/manager-bound-port) right after the
 // listener is created. Re-resolving the configured port would be wrong twice
 // over: Load() resolves --port/PORT/MANAGER_PORT and then falls back to
-// platform.SelectAvailablePort when the requested port is taken, so the bound
+// ports.Select when the requested port is taken, so the bound
 // port can differ; and the healthcheck process never loaded
 // <PLATFORM_ROOT>/.env, so a port configured only there would fall back to the
 // 8080 default.
@@ -67,7 +67,7 @@ func CheckHealth(ctx context.Context, logger *slog.Logger) error {
 //     dotenv file may itself move MCP_DATA_DIR — and then the requested port is
 //     used.
 //
-// It deliberately does not re-run platform.SelectAvailablePort: in this process
+// It deliberately does not re-run ports.Select: in this process
 // the server already holds the port, so a probe would pick a third, wrong one.
 func probePort(logger *slog.Logger) int {
 	if port, ok := bootstrap.ReadBoundPort(); ok {

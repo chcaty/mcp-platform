@@ -1,3 +1,4 @@
+// Package adminapi implements the Manager management HTTP API.
 package adminapi
 
 import (
@@ -83,7 +84,7 @@ func (api *API) Handler() http.Handler { return api.apiRecover(api.apiAuthentica
 // Plane exposes the composed application core.
 func (api *API) Plane() *control.Plane { return api.plane }
 
-// register wires the API routes. Implemented across control_api_*.go.
+// register wires the API routes. Implemented across the handler files in this package.
 //
 // The routes are registered as path patterns only; each handler dispatches on
 // the request method itself so an unsupported method answers 405 with an Allow

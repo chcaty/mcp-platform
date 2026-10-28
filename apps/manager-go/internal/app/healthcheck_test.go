@@ -43,7 +43,7 @@ func publishBoundPort(t *testing.T, port int) {
 
 // TestCheckHealthProbesThePublishedBoundPort is the defect: the probe used to
 // target bootstrap.RequestedPort(), but the server can bind a different port
-// (platform.SelectAvailablePort) and the healthcheck process never loaded
+// (ports.Select) and the healthcheck process never loaded
 // <PLATFORM_ROOT>/.env. The port the server published must win over the
 // requested one.
 func TestCheckHealthProbesThePublishedBoundPort(t *testing.T) {

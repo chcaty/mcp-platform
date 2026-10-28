@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/contracts/secretref"
 )
 
 // Env-override limits mirror the removed apps/manager/src/environment-overrides.ts.
@@ -107,7 +107,7 @@ func Apply(
 		default:
 			// Anything that is not remove/literal is a secret reference, like
 			// the TypeScript else branch.
-			value, err := platform.ReadSecret(override.SecretRef)
+			value, err := secretref.Read(override.SecretRef)
 			if err != nil {
 				return nil, err
 			}

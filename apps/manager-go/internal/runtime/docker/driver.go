@@ -1,3 +1,4 @@
+// Package docker implements runtime.Driver using the Docker Engine API.
 package docker
 
 import (
@@ -5,7 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/configvalue"
+	"github.com/mcp-platform/manager/internal/httpx"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 
@@ -54,11 +56,11 @@ func New(options Options) (*Driver, error) {
 	return &Driver{
 		network:        strings.TrimSpace(options.Network),
 		client:         client,
-		probe:          platform.ProbeHTTP,
-		healthTimeout:  platform.DurationFromEnv("MCP_DEPLOY_HEALTH_TIMEOUT_MS", 120*time.Second),
+		probe:          httpx.Probe,
+		healthTimeout:  configvalue.DurationFromEnv("MCP_DEPLOY_HEALTH_TIMEOUT_MS", 120*time.Second),
 		pollInterval:   time.Second,
 		pullRetries:    intFromEnv("MCP_DEPLOY_PULL_RETRIES", 2),
-		pullRetryDelay: platform.DurationFromEnv("MCP_DEPLOY_PULL_RETRY_DELAY_MS", 2*time.Second),
+		pullRetryDelay: configvalue.DurationFromEnv("MCP_DEPLOY_PULL_RETRY_DELAY_MS", 2*time.Second),
 	}, nil
 }
 

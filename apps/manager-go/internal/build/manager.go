@@ -17,7 +17,6 @@ import (
 
 	"github.com/mcp-platform/manager/internal/changes"
 	"github.com/mcp-platform/manager/internal/database"
-	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/work"
 )
 
@@ -65,7 +64,7 @@ type Manager struct {
 
 	// queue owns the pending job ids, the active-drain count and the
 	// concurrency limit; it is shared with the pipeline manager.
-	queue      *platform.JobQueue
+	queue      *work.Queue
 	dispatcher *work.Dispatcher
 	pending    *work.Pending
 
@@ -116,7 +115,7 @@ func NewManager(options ManagerOptions) *Manager {
 		pushRetryDelayMs: pushRetryDelayMs,
 		logWarnings:      map[string]bool{},
 	}
-	manager.queue = platform.NewJobQueue(concurrency, manager.runQueuedJob)
+	manager.queue = work.NewQueue(concurrency, manager.runQueuedJob)
 	manager.pending = pendingBuilds(options.Store)
 	manager.dispatcher = work.NewDispatcher(manager.queue, manager.pending, options.DispatchRetryInterval)
 	return manager

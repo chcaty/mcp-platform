@@ -12,7 +12,8 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/lifecycle"
+	"github.com/mcp-platform/manager/internal/ports"
 )
 
 // Start launches the process in its own process group and waits for the health
@@ -62,7 +63,7 @@ func (p *Supervisor) startLocked(ctx context.Context, spec Spec) (contracts.Depl
 		// our own listener as a conflict and force a restart on every reconcile.
 		port = existing.port
 	} else {
-		port, err = platform.SelectAvailablePort(spec.Port, "local MCP "+serviceID, "127.0.0.1")
+		port, err = ports.Select(spec.Port, "local MCP "+serviceID, "127.0.0.1")
 		if err != nil {
 			return contracts.Deployment{}, err
 		}
@@ -258,7 +259,7 @@ func (p *Supervisor) waitUntilHealthy(ctx context.Context, process *localProcess
 		if p.probe(ctx, url, 2*time.Second) {
 			// Confirm the child survives the probe: a process that answered once
 			// and crashed immediately must not be reported healthy.
-			if !platform.SleepContext(ctx, 250*time.Millisecond) {
+			if !lifecycle.Sleep(ctx, 250*time.Millisecond) {
 				return fmt.Errorf("%s start cancelled: %w", serviceID, ctx.Err())
 			}
 			if !process.alive() {
@@ -266,7 +267,7 @@ func (p *Supervisor) waitUntilHealthy(ctx context.Context, process *localProcess
 			}
 			return nil
 		}
-		if !platform.SleepContext(ctx, localPollInterval) {
+		if !lifecycle.Sleep(ctx, localPollInterval) {
 			return fmt.Errorf("%s start cancelled: %w", serviceID, ctx.Err())
 		}
 	}

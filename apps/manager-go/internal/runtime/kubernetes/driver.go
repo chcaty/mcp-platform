@@ -1,3 +1,4 @@
+// Package kubernetes implements runtime.Driver using typed Kubernetes clients.
 package kubernetes
 
 import (
@@ -10,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/runtime"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -125,7 +126,7 @@ func New(options Options) (*Driver, error) {
 		imagePullPolicy:     pullPolicy,
 		runtimeClass:        strings.TrimSpace(options.RuntimeClass),
 		binary:              strings.TrimSpace(options.Binary),
-		rolloutTimeout:      platform.DurationFromEnv("MCP_DEPLOY_HEALTH_TIMEOUT_MS", 120*time.Second),
+		rolloutTimeout:      configvalue.DurationFromEnv("MCP_DEPLOY_HEALTH_TIMEOUT_MS", 120*time.Second),
 		imagePullSecret:     kubeImagePullSecret(options.ImagePullSecret),
 		storageClass:        kubeStorageClass(options.StorageClass),
 		pvcStorage:          pvcStorage,
@@ -146,7 +147,7 @@ func New(options Options) (*Driver, error) {
 // still accepted so a local environment is not silently ignored; the documented
 // name wins.
 func kubeImagePullSecret(configured string) string {
-	return platform.FirstNonEmpty(
+	return configvalue.FirstNonEmpty(
 		strings.TrimSpace(configured),
 		strings.TrimSpace(os.Getenv("MCP_KUBE_IMAGE_PULL_SECRET")),
 		strings.TrimSpace(os.Getenv("MCP_IMAGE_PULL_SECRET")),
@@ -158,7 +159,7 @@ func kubeImagePullSecret(configured string) string {
 // driver read MCP_STORAGE_CLASS_NAME while the templates set
 // MCP_KUBE_STORAGE_CLASS, so every PVC silently lost its storage class.
 func kubeStorageClass(configured string) string {
-	return platform.FirstNonEmpty(
+	return configvalue.FirstNonEmpty(
 		strings.TrimSpace(configured),
 		strings.TrimSpace(os.Getenv("MCP_KUBE_STORAGE_CLASS")),
 		strings.TrimSpace(os.Getenv("MCP_STORAGE_CLASS_NAME")),

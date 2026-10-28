@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts/envfile"
+	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/ports"
 )
 
 // Load reads and resolves the Manager configuration from the environment.
@@ -34,10 +36,10 @@ func Load() (*Config, error) {
 	}
 
 	hostFlag, _ := flagValue("host")
-	managerHost := platform.FirstNonEmpty(hostFlag, strings.TrimSpace(os.Getenv("MANAGER_HOST")), "127.0.0.1")
+	managerHost := configvalue.FirstNonEmpty(hostFlag, strings.TrimSpace(os.Getenv("MANAGER_HOST")), "127.0.0.1")
 	requestedPort := resolveRequestedPort()
 	port := requestedPort
-	if selected, err := platform.SelectAvailablePort(requestedPort, "Platform", managerHost); err != nil {
+	if selected, err := ports.Select(requestedPort, "Platform", managerHost); err != nil {
 		slog.Warn("could not probe for an available port; keeping the requested one", "port", requestedPort, "error", err)
 	} else {
 		port = selected
@@ -46,20 +48,20 @@ func Load() (*Config, error) {
 	// BASE_URL wins; MANAGER_BASE_URL is a Go-era alias kept so an environment
 	// set before the consolidation is not silently reset (the TypeScript Manager
 	// never read it).
-	baseURL := platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("BASE_URL")),
+	baseURL := configvalue.FirstNonEmpty(strings.TrimSpace(os.Getenv("BASE_URL")),
 		strings.TrimSpace(os.Getenv("MANAGER_BASE_URL")), fmt.Sprintf("http://localhost:%d", port))
 
-	configPath := resolvePath(root, platform.FirstNonEmpty(os.Getenv("PLATFORM_CONFIG_PATH"), filepath.Join(root, "config", "platform.json")))
-	auditPath := resolvePath(root, platform.FirstNonEmpty(os.Getenv("AUDIT_LOG_PATH"), filepath.Join(root, "data", "audit.jsonl")))
+	configPath := resolvePath(root, configvalue.FirstNonEmpty(os.Getenv("PLATFORM_CONFIG_PATH"), filepath.Join(root, "config", "platform.json")))
+	auditPath := resolvePath(root, configvalue.FirstNonEmpty(os.Getenv("AUDIT_LOG_PATH"), filepath.Join(root, "data", "audit.jsonl")))
 	dataDir := resolveDataDir(root)
-	sourcesDir := resolvePath(root, platform.FirstNonEmpty(os.Getenv("MCP_SOURCES_DIR"), filepath.Join(root, "mcp-services")))
+	sourcesDir := resolvePath(root, configvalue.FirstNonEmpty(os.Getenv("MCP_SOURCES_DIR"), filepath.Join(root, "mcp-services")))
 	repositoriesFile := strings.TrimSpace(os.Getenv("MCP_REPOSITORIES_FILE"))
 	if repositoriesFile != "" {
 		repositoriesFile = resolvePath(root, repositoriesFile)
 	}
 
 	// CONSOLE_DIST_DIR wins; WEB_APP_ROOT is the same Go-era alias as above.
-	webAppRoot := platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("CONSOLE_DIST_DIR")), strings.TrimSpace(os.Getenv("WEB_APP_ROOT")))
+	webAppRoot := configvalue.FirstNonEmpty(strings.TrimSpace(os.Getenv("CONSOLE_DIST_DIR")), strings.TrimSpace(os.Getenv("WEB_APP_ROOT")))
 	if webAppRoot != "" {
 		webAppRoot = resolvePath(root, webAppRoot)
 		slog.Info("[console] serving the built UI bundle", "root", webAppRoot)
@@ -99,7 +101,7 @@ func Load() (*Config, error) {
 		runtimeBuildRoot = resolvePath(root, runtimeBuildRoot)
 	}
 
-	gatewayInternalURL := platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("GATEWAY_INTERNAL_URL")), "http://127.0.0.1:8090")
+	gatewayInternalURL := configvalue.FirstNonEmpty(strings.TrimSpace(os.Getenv("GATEWAY_INTERNAL_URL")), "http://127.0.0.1:8090")
 	gatewayNodes := parseGatewayNodes(os.Getenv("GATEWAY_NODES"))
 	internalServiceToken := strings.TrimSpace(os.Getenv("INTERNAL_SERVICE_TOKEN"))
 
@@ -114,7 +116,7 @@ func Load() (*Config, error) {
 		DatabaseURL:              strings.TrimSpace(os.Getenv("DATABASE_URL")),
 		InternalServiceToken:     internalServiceToken,
 		ControlToken:             controlToken,
-		ConsoleAccessToken:       platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("MANAGER_CONSOLE_TOKEN")), strings.TrimSpace(os.Getenv("CONSOLE_ACCESS_TOKEN"))),
+		ConsoleAccessToken:       configvalue.FirstNonEmpty(strings.TrimSpace(os.Getenv("MANAGER_CONSOLE_TOKEN")), strings.TrimSpace(os.Getenv("CONSOLE_ACCESS_TOKEN"))),
 		PlatformConfigPath:       configPath,
 		AuditLogPath:             auditPath,
 		AuditRetentionDays:       resolveAuditRetentionDays(os.Getenv("AUDIT_RETENTION_DAYS")),
@@ -128,13 +130,13 @@ func Load() (*Config, error) {
 		LocalSourcesEnabled:      sourceMCPEnabled,
 		RuntimeControlEnabled:    runtimeControlEnabled,
 		RuntimeProvider:          runtimeProvider,
-		KubeNamespace:            platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("MCP_KUBE_NAMESPACE")), "default"),
+		KubeNamespace:            configvalue.FirstNonEmpty(strings.TrimSpace(os.Getenv("MCP_KUBE_NAMESPACE")), "default"),
 		ImageNamespace:           strings.TrimSpace(os.Getenv("IMAGE_NAMESPACE")),
 		RegistryPort:             5000,
-		ImageBuilder:             platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("IMAGE_BUILDER")), "mcp-builder"),
-		McpInternalNetwork:       platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("MCP_INTERNAL_NETWORK")), "mcp-internal"),
+		ImageBuilder:             configvalue.FirstNonEmpty(strings.TrimSpace(os.Getenv("IMAGE_BUILDER")), "mcp-builder"),
+		McpInternalNetwork:       configvalue.FirstNonEmpty(strings.TrimSpace(os.Getenv("MCP_INTERNAL_NETWORK")), "mcp-internal"),
 		RuntimeBuildRoot:         runtimeBuildRoot,
-		RuntimeEnvironmentID:     platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("RUNTIME_ENVIRONMENT_ID")), "local"),
+		RuntimeEnvironmentID:     configvalue.FirstNonEmpty(strings.TrimSpace(os.Getenv("RUNTIME_ENVIRONMENT_ID")), "local"),
 		GatewayInternalURL:       gatewayInternalURL,
 		GatewayPublicBaseURL:     strings.TrimSpace(os.Getenv("GATEWAY_PUBLIC_BASE_URL")),
 		GatewayNodes:             gatewayNodes,
@@ -142,14 +144,14 @@ func Load() (*Config, error) {
 
 		ManagerHost:            managerHost,
 		DataBackend:            resolveDataBackend(),
-		GatewaySnapshotTable:   platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("GATEWAY_SNAPSHOT_TABLE")), "mcp_platform.gateway_snapshot"),
-		GatewaySnapshotPath:    resolvePath(root, platform.FirstNonEmpty(os.Getenv("GATEWAY_SNAPSHOT_PATH"), filepath.Join(dataDir, "gateway-control-snapshot.json"))),
+		GatewaySnapshotTable:   configvalue.FirstNonEmpty(strings.TrimSpace(os.Getenv("GATEWAY_SNAPSHOT_TABLE")), "mcp_platform.gateway_snapshot"),
+		GatewaySnapshotPath:    resolvePath(root, configvalue.FirstNonEmpty(os.Getenv("GATEWAY_SNAPSHOT_PATH"), filepath.Join(dataDir, "gateway-control-snapshot.json"))),
 		GatewayPollInterval:    5 * time.Second,
 		GatewayApplyTimeout:    15 * time.Second,
 		ManagerGatewayToken:    strings.TrimSpace(os.Getenv("MANAGER_GATEWAY_TOKEN")),
-		GatewayDownloadSecret:  platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("GATEWAY_DOWNLOAD_SECRET")), internalServiceToken),
-		SSHKeyDirectory:        resolvePath(root, platform.FirstNonEmpty(os.Getenv("MCP_SSH_KEY_DIR"), filepath.Join(dataDir, "ssh"))),
-		LocalRuntimeDirectory:  resolvePath(root, platform.FirstNonEmpty(os.Getenv("LOCAL_MCP_RUNTIME_DIR"), filepath.Join(dataDir, "local-runtimes"))),
+		GatewayDownloadSecret:  configvalue.FirstNonEmpty(strings.TrimSpace(os.Getenv("GATEWAY_DOWNLOAD_SECRET")), internalServiceToken),
+		SSHKeyDirectory:        resolvePath(root, configvalue.FirstNonEmpty(os.Getenv("MCP_SSH_KEY_DIR"), filepath.Join(dataDir, "ssh"))),
+		LocalRuntimeDirectory:  resolvePath(root, configvalue.FirstNonEmpty(os.Getenv("LOCAL_MCP_RUNTIME_DIR"), filepath.Join(dataDir, "local-runtimes"))),
 		BuildConcurrency:       1,
 		BuildTimeout:           20 * time.Minute,
 		BuildkitAddress:        strings.TrimSpace(os.Getenv("BUILDKIT_ADDRESS")),
@@ -162,7 +164,7 @@ func Load() (*Config, error) {
 		LocalWatchExtensions:   commaSeparated(os.Getenv("LOCAL_MCP_WATCH_EXTENSIONS")),
 		LocalWatchFiles:        commaSeparated(os.Getenv("LOCAL_MCP_WATCH_FILES")),
 		DevAuth:                envBool("DEV_AUTH"),
-		RuntimeMode:            platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("RUNTIME_MODE")), "local"),
+		RuntimeMode:            configvalue.FirstNonEmpty(strings.TrimSpace(os.Getenv("RUNTIME_MODE")), "local"),
 	}
 	if err := parseEnvironment(cfg); err != nil {
 		return nil, err

@@ -1,3 +1,4 @@
+// Package control coordinates Manager services and Gateway route publication.
 package control
 
 import (

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/httpx"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 
@@ -77,23 +77,23 @@ func (s *Server) Handler() http.Handler { return s }
 
 // ServeHTTP authenticates and dispatches one Runtime Control request.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if !platform.ValidInternalToken(r, s.token) {
-		platform.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": "Invalid internal service token"})
+	if !httpx.ValidInternalToken(r, s.token) {
+		httpx.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": "Invalid internal service token"})
 		return
 	}
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
-		platform.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "Runtime Control accepts POST"})
+		httpx.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "Runtime Control accepts POST"})
 		return
 	}
 
 	var request map[string]any
-	if err := platform.DecodeJSON(r, &request, platform.JSONBodyLimit()); err != nil {
+	if err := httpx.DecodeJSON(r, &request, httpx.JSONBodyLimit()); err != nil {
 		status := http.StatusBadRequest
-		if errors.Is(err, platform.ErrBodyTooLarge) {
+		if errors.Is(err, httpx.ErrBodyTooLarge) {
 			status = http.StatusRequestEntityTooLarge
 		}
-		platform.WriteJSON(w, status, map[string]any{"error": err.Error()})
+		httpx.WriteJSON(w, status, map[string]any{"error": err.Error()})
 		return
 	}
 	if request == nil {
@@ -116,6 +116,6 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case runtimeControlOpProbeBuilder:
 		s.handleProbeBuilder(w, r)
 	default:
-		platform.WriteJSON(w, http.StatusNotFound, map[string]any{"error": "Unknown Runtime Control operation"})
+		httpx.WriteJSON(w, http.StatusNotFound, map[string]any{"error": "Unknown Runtime Control operation"})
 	}
 }

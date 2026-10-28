@@ -1,3 +1,4 @@
+// Package deploy coordinates persistent deployments through runtime.Driver.
 package deploy
 
 import (
@@ -13,7 +14,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/changes"
 	"github.com/mcp-platform/manager/internal/database"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/keylock"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 
@@ -104,7 +105,7 @@ type Manager struct {
 	logDirectory    string
 	// ops serialises state-changing operations per deployment id, so two
 	// concurrent deploys of one instance cannot interleave their persistence.
-	ops *platform.KeyedLock
+	ops *keylock.Lock
 	// observationMu guards epochs across observations and state-changing work.
 	// Runtime calls run outside this mutex; only current observations may commit.
 	observationMu    sync.Mutex
@@ -150,7 +151,7 @@ func New(options Options) *Manager {
 		network:         network,
 		driverNamespace: options.DriverNamespace,
 		logDirectory:    logDirectory,
-		ops:             platform.NewKeyedLock(),
+		ops:             keylock.New(),
 	}
 }
 

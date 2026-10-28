@@ -1,4 +1,4 @@
-package platform
+package work
 
 import (
 	"context"
@@ -9,7 +9,7 @@ import (
 
 func TestJobQueuePausePreservesOrderUntilResume(t *testing.T) {
 	started := make(chan string, 3)
-	queue := NewJobQueue(1, func(_ context.Context, id string) { started <- id })
+	queue := NewQueue(1, func(_ context.Context, id string) { started <- id })
 	queue.Pause()
 	queue.Enqueue("first")
 	queue.Enqueue("second")
@@ -33,10 +33,10 @@ func TestJobQueuePausePreservesOrderUntilResume(t *testing.T) {
 
 func TestJobQueueStopCancelsWorkersAndRetainsNoMemoryBacklog(t *testing.T) {
 	started, stopped, release := make(chan string, 2), make(chan string, 2), make(chan struct{})
-	queue := NewJobQueue(1, func(ctx context.Context, id string) {
+	queue := NewQueue(1, func(ctx context.Context, id string) {
 		started <- id
 		<-ctx.Done()
-		if !errors.Is(context.Cause(ctx), ErrJobQueueStopped) {
+		if !errors.Is(context.Cause(ctx), ErrQueueStopped) {
 			t.Errorf("stop cause = %v", context.Cause(ctx))
 		}
 		stopped <- id
@@ -65,7 +65,7 @@ func TestJobQueueStopCancelsWorkersAndRetainsNoMemoryBacklog(t *testing.T) {
 }
 
 func TestEmptyJobQueueStopsImmediately(t *testing.T) {
-	queue := NewJobQueue(1, func(context.Context, string) { t.Error("closed queue ran work") })
+	queue := NewQueue(1, func(context.Context, string) { t.Error("closed queue ran work") })
 	queue.Pause()
 	queue.Enqueue("pending")
 	queue.Stop()

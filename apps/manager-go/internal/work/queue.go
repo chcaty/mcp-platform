@@ -1,4 +1,5 @@
-package platform
+// Package work owns process-local queues and durable work dispatch.
+package work
 
 import (
 	"context"
@@ -6,25 +7,25 @@ import (
 	"sync"
 )
 
-// ErrJobQueueStopped distinguishes process shutdown from an operator cancel.
-var ErrJobQueueStopped = errors.New("job queue stopped")
+// ErrQueueStopped distinguishes process shutdown from an operator cancel.
+var ErrQueueStopped = errors.New("job queue stopped")
 
-// JobQueue is the in-memory work queue a manager's background workers drain.
+// Queue is the in-memory work queue a manager's background workers drain.
 //
 // It owns the three pieces of state that make that drain correct — the pending
 // ids, the number of active drains, and the concurrency limit — behind a single
 // lock, so the accounting cannot drift between two copies of the algorithm.
 // build.Manager (image builds) and pipeline.Manager (build→deploy pipelines)
-// each hold one and differ only in the handler they hand to NewJobQueue.
+// each hold one and differ only in the handler they hand to NewQueue.
 //
 // The drain invariant: a job enqueued at the very moment a drain exits is picked
 // up by an existing drain or a new one. Enqueue claims an available slot under
 // the same lock as a drain's empty-queue check. A full queue does not spawn a
 // goroutine for every waiting id.
 //
-// A JobQueue must not be copied after first use.
-type JobQueue struct {
-	// handle is set once by NewJobQueue and never written again, so drains may
+// A Queue must not be copied after first use.
+type Queue struct {
+	// handle is set once by NewQueue and never written again, so drains may
 	// read it without the lock.
 	handle func(ctx context.Context, id string)
 
@@ -39,14 +40,14 @@ type JobQueue struct {
 	stopped     chan struct{}
 }
 
-// NewJobQueue creates a queue that runs at most concurrency jobs at once.
+// NewQueue creates a queue that runs at most concurrency jobs at once.
 // Values below 1 are clamped to 1. handle is called for every id the queue pops,
 // with a context that is deliberately not the enqueuing caller's.
-func NewJobQueue(concurrency int, handle func(ctx context.Context, id string)) *JobQueue {
+func NewQueue(concurrency int, handle func(ctx context.Context, id string)) *Queue {
 	if concurrency < 1 {
 		concurrency = 1
 	}
-	return &JobQueue{
+	return &Queue{
 		concurrency: concurrency, handle: handle,
 		pending: make(map[string]bool), running: make(map[string]context.CancelCauseFunc),
 		stopped: make(chan struct{}),
@@ -55,7 +56,7 @@ func NewJobQueue(concurrency int, handle func(ctx context.Context, id string)) *
 
 // Enqueue appends id once and starts a drain only when a slot is available.
 // An id already pending or running is ignored.
-func (q *JobQueue) Enqueue(id string) bool {
+func (q *Queue) Enqueue(id string) bool {
 	q.mu.Lock()
 	if q.closed {
 		q.mu.Unlock()
@@ -79,7 +80,7 @@ func (q *JobQueue) Enqueue(id string) bool {
 }
 
 // Queued reports whether id is already waiting in the queue.
-func (q *JobQueue) Queued(id string) bool {
+func (q *Queue) Queued(id string) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return q.pending[id]
@@ -88,7 +89,7 @@ func (q *JobQueue) Queued(id string) bool {
 // Cancel removes a pending id or cancels its running context. A running job
 // keeps its slot until its handler returns. Managers persist cancellation before
 // calling this method and guard job transitions against late handler results.
-func (q *JobQueue) Cancel(id string) bool {
+func (q *Queue) Cancel(id string) bool {
 	q.mu.Lock()
 	if q.pending[id] {
 		for index, candidate := range q.ids {
@@ -113,25 +114,25 @@ func (q *JobQueue) Cancel(id string) bool {
 }
 
 // Len returns the number of queued ids, excluding the ones already being handled.
-func (q *JobQueue) Len() int {
+func (q *Queue) Len() int {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return len(q.ids)
 }
 
 // Concurrency returns the configured slot count.
-func (q *JobQueue) Concurrency() int { return q.concurrency }
+func (q *Queue) Concurrency() int { return q.concurrency }
 
 // Idle reports whether nothing is queued and no drain holds a slot. Both
 // counters are read under one lock so a caller cannot see a torn "drained"
 // state, which is what makes it safe to use as a test's completion condition.
-func (q *JobQueue) Idle() bool {
+func (q *Queue) Idle() bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return q.active == 0 && len(q.ids) == 0
 }
 
-func (q *JobQueue) drain() {
+func (q *Queue) drain() {
 	// Background execution must not inherit the caller's request context: a
 	// build or a pipeline outlives the HTTP request that triggered it.
 	for {

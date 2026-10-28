@@ -3,17 +3,17 @@ package mcpclient
 import (
 	"encoding/json"
 
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/jsonvalue"
 )
 
 // Clone copies both the typed tool fields and the original descriptor used by
 // publication hashing. A shallow copy would let a snapshot reader alter either.
 func (t Tool) Clone() Tool {
 	clone := t
-	clone.InputSchema = platform.CloneJSONMap(t.InputSchema)
-	clone.OutputSchema = platform.CloneJSONMap(t.OutputSchema)
-	clone.Annotations = platform.CloneJSONMap(t.Annotations)
-	clone.Meta = platform.CloneJSONMap(t.Meta)
+	clone.InputSchema = jsonvalue.CloneMap(t.InputSchema)
+	clone.OutputSchema = jsonvalue.CloneMap(t.OutputSchema)
+	clone.Annotations = jsonvalue.CloneMap(t.Annotations)
+	clone.Meta = jsonvalue.CloneMap(t.Meta)
 	clone.descriptor = cloneRawMessages(t.descriptor)
 	clone.descriptorValues = cloneRawMessages(t.descriptorValues)
 	return clone

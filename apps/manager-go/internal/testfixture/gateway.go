@@ -1,3 +1,4 @@
+// Package testfixture supplies offline backends for Manager tests only.
 package testfixture
 
 import (

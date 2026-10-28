@@ -2,12 +2,13 @@ package bootstrap
 
 import (
 	"errors"
-	"github.com/mcp-platform/manager/internal/platform"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/mcp-platform/manager/internal/configvalue"
 )
 
 // resolveDataBackend reads DATA_BACKEND. Anything that is not "postgres" keeps
@@ -50,7 +51,7 @@ var ErrMissingControlToken = errors.New(
 // `throw new Error("GATEWAY_CONTROL_TOKEN is required in production...")` in
 // the removed apps/manager/src/bootstrap/config.ts.
 func resolveControlToken() (string, error) {
-	controlToken := platform.FirstNonEmpty(
+	controlToken := configvalue.FirstNonEmpty(
 		strings.TrimSpace(os.Getenv("GATEWAY_CONTROL_TOKEN")),
 		strings.TrimSpace(os.Getenv("CONTROL_PLANE_TOKEN")),
 		strings.TrimSpace(os.Getenv("INTERNAL_SERVICE_TOKEN")),
@@ -72,7 +73,7 @@ func resolveControlToken() (string, error) {
 // It is exported for the `healthcheck` subcommand, but only as its fallback: the
 // probe normally reads the port the running server published after binding (see
 // BoundPortPath), because the requested port is not necessarily the bound one —
-// Load() falls back to platform.SelectAvailablePort when it is taken. This is
+// Load() falls back to ports.Select when it is taken. This is
 // used when no published port exists yet (the server is not up, or an older
 // build) and re-resolving the --port/PORT/MANAGER_PORT precedence is the best
 // answer available.
@@ -132,7 +133,7 @@ func resolvePath(base, value string) string {
 // bound-port file the health probe reads cannot disagree about where the state
 // directory is.
 func resolveDataDir(root string) string {
-	return resolvePath(root, platform.FirstNonEmpty(strings.TrimSpace(os.Getenv("MCP_DATA_DIR")), filepath.Join(root, "data")))
+	return resolvePath(root, configvalue.FirstNonEmpty(strings.TrimSpace(os.Getenv("MCP_DATA_DIR")), filepath.Join(root, "data")))
 }
 
 // envBool reports whether a switch is set to a truthy value.

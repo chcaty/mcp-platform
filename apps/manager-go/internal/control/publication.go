@@ -6,9 +6,9 @@ import (
 	"log/slog"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/gatewaystate"
-	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
@@ -65,7 +65,7 @@ func ConfigRoutes(config *contracts.PlatformConfig) map[string]contracts.RouteSe
 			authentication = override
 		}
 		servers[id] = contracts.RouteServerEntry{
-			DisplayName:    platform.FirstNonEmpty(server.DisplayName, id),
+			DisplayName:    configvalue.FirstNonEmpty(server.DisplayName, id),
 			URL:            server.URL,
 			Transport:      server.Transport,
 			Expose:         server.Expose,
@@ -114,7 +114,7 @@ func (p *Plane) publishRoutes(ctx context.Context, wait bool) error {
 				continue
 			}
 			servers[id] = contracts.RouteServerEntry{
-				DisplayName: platform.FirstNonEmpty(server.DisplayName, id),
+				DisplayName: configvalue.FirstNonEmpty(server.DisplayName, id),
 				URL:         server.URL,
 				Transport:   server.Transport,
 				Expose:      server.Expose,

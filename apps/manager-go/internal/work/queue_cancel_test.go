@@ -1,4 +1,4 @@
-package platform
+package work
 
 import (
 	"context"
@@ -19,7 +19,7 @@ func receiveJob(t *testing.T, ch <-chan string) string {
 
 func TestJobQueueCancelStopsRunningJobAndRemovesWaitingJob(t *testing.T) {
 	started, stopped := make(chan string, 3), make(chan string, 3)
-	queue := NewJobQueue(1, func(ctx context.Context, id string) {
+	queue := NewQueue(1, func(ctx context.Context, id string) {
 		started <- id
 		<-ctx.Done()
 		stopped <- id
@@ -58,7 +58,7 @@ func TestJobQueueCancelStopsRunningJobAndRemovesWaitingJob(t *testing.T) {
 func TestJobQueueDeduplicatesPendingAndRunningIDs(t *testing.T) {
 	started := make(chan string, 4)
 	release := make(chan struct{})
-	queue := NewJobQueue(2, func(_ context.Context, id string) {
+	queue := NewQueue(2, func(_ context.Context, id string) {
 		started <- id
 		<-release
 	})

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/configvalue"
 )
 
 // The platform's PostgreSQL schema, as the Manager creates it.
@@ -124,10 +124,10 @@ func PlatformStatements(options PlatformSchemaOptions) ([]string, error) {
 	// `repo:<repositoryId>` is a repository's own key.
 	statements = append(statements, entityTableDDL("mcp_platform.ssh_deploy_key"))
 
-	auditTable := platform.FirstNonEmpty(options.AuditTable, contracts.AuditEventDefaultTable)
-	taskTable := platform.FirstNonEmpty(options.TaskRecordTable, contracts.TaskRecordDefaultTable)
-	learnedTable := platform.FirstNonEmpty(options.LearnedResourceTable, contracts.LearnedResourceDefaultTable)
-	snapshotTable := platform.FirstNonEmpty(options.GatewaySnapshotTable, contracts.GatewaySnapshotDefaultTable)
+	auditTable := configvalue.FirstNonEmpty(options.AuditTable, contracts.AuditEventDefaultTable)
+	taskTable := configvalue.FirstNonEmpty(options.TaskRecordTable, contracts.TaskRecordDefaultTable)
+	learnedTable := configvalue.FirstNonEmpty(options.LearnedResourceTable, contracts.LearnedResourceDefaultTable)
+	snapshotTable := configvalue.FirstNonEmpty(options.GatewaySnapshotTable, contracts.GatewaySnapshotDefaultTable)
 
 	shared, err := sharedTableStatements(sharedTables{
 		audit:    auditTable,

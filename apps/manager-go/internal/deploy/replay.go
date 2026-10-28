@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/database"
-	"github.com/mcp-platform/manager/internal/platform"
 )
 
 // Rollback restores the previous image and unresolved runtime revision. It is a
@@ -127,7 +127,7 @@ func (m *Manager) deployImage(
 	if previous != nil {
 		deployment.RepoID = previous.RepoID
 		deployment.McpID = previous.McpID
-		deployment.DeployedAt = platform.FirstNonEmpty(previous.DeployedAt, now)
+		deployment.DeployedAt = configvalue.FirstNonEmpty(previous.DeployedAt, now)
 		if resume {
 			deployment.ContainerID = previous.ContainerID
 		}

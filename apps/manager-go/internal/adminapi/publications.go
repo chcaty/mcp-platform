@@ -5,7 +5,7 @@ import (
 	"strconv"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/jsonvalue"
 	"github.com/mcp-platform/manager/internal/toolpublication"
 )
 
@@ -39,7 +39,7 @@ type apiPublicationInput struct {
 // draft array. `requireID` additionally requires a string id (create).
 func apiParsePublicationInput(value any, requireID bool) (apiPublicationInput, bool) {
 	var body apiPublicationBody
-	if err := platform.DecodeInto(value, &body); err != nil {
+	if err := jsonvalue.Decode(value, &body); err != nil {
 		return apiPublicationInput{}, false
 	}
 	if requireID && body.ID == nil {

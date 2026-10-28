@@ -1,4 +1,5 @@
-package platform
+// Package ports selects listening ports for Manager and local MCP processes.
+package ports
 
 import (
 	"fmt"
@@ -6,9 +7,9 @@ import (
 	"net"
 )
 
-// SelectAvailablePort keeps the requested port when possible; otherwise it asks
+// Select keeps the requested port when possible; otherwise it asks
 // the OS for a free port. Mirrors the removed apps/manager/src/available-port.ts.
-func SelectAvailablePort(requested int, label, host string) (int, error) {
+func Select(requested int, label, host string) (int, error) {
 	if requested < 0 || requested > 65535 {
 		return 0, fmt.Errorf("%s port must be an integer between 0 and 65535", label)
 	}

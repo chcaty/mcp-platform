@@ -1,3 +1,4 @@
+// Package resourcestore owns dynamic resource routing persistence and caches.
 package resourcestore
 
 import (

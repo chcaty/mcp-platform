@@ -13,7 +13,7 @@ import (
 	"github.com/mcp-platform/manager/internal/control"
 )
 
-// --- control_api_http.go helpers -----------------------------------------
+// --- http.go helpers -----------------------------------------
 
 func TestAPIBodyHelpers(t *testing.T) {
 	api := New(Options{Plane: control.New(control.Options{})})

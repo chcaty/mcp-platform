@@ -1,3 +1,4 @@
+// Package platform defines hosting modes and platform configuration rules.
 package platform
 
 import (

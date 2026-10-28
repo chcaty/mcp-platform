@@ -5,8 +5,8 @@ import (
 	"slices"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/jsonvalue"
 	"github.com/mcp-platform/manager/internal/mcpclient"
-	"github.com/mcp-platform/manager/internal/platform"
 )
 
 // CloneConfig separates persisted configuration from the registry's live view.
@@ -34,17 +34,17 @@ func CloneSnapshot(snapshot ServerSnapshot) ServerSnapshot {
 	clone.Resources = make([]mcpclient.Resource, len(snapshot.Resources))
 	for index, resource := range snapshot.Resources {
 		clone.Resources[index] = resource
-		clone.Resources[index].Meta = platform.CloneJSONMap(resource.Meta)
+		clone.Resources[index].Meta = jsonvalue.CloneMap(resource.Meta)
 	}
 	clone.ResourceTemplates = make([]mcpclient.ResourceTemplate, len(snapshot.ResourceTemplates))
 	for index, template := range snapshot.ResourceTemplates {
 		clone.ResourceTemplates[index] = template
 		clone.ResourceTemplates[index].Icons = make([]map[string]any, len(template.Icons))
 		for iconIndex, icon := range template.Icons {
-			clone.ResourceTemplates[index].Icons[iconIndex] = platform.CloneJSONMap(icon)
+			clone.ResourceTemplates[index].Icons[iconIndex] = jsonvalue.CloneMap(icon)
 		}
-		clone.ResourceTemplates[index].Annotations = platform.CloneJSONMap(template.Annotations)
-		clone.ResourceTemplates[index].Meta = platform.CloneJSONMap(template.Meta)
+		clone.ResourceTemplates[index].Annotations = jsonvalue.CloneMap(template.Annotations)
+		clone.ResourceTemplates[index].Meta = jsonvalue.CloneMap(template.Meta)
 	}
 	clone.Prompts = make([]mcpclient.Prompt, len(snapshot.Prompts))
 	for index, prompt := range snapshot.Prompts {
@@ -54,8 +54,8 @@ func CloneSnapshot(snapshot ServerSnapshot) ServerSnapshot {
 	if snapshot.Protocol != nil {
 		protocol := *snapshot.Protocol
 		protocol.SupportedVersions = slices.Clone(snapshot.Protocol.SupportedVersions)
-		protocol.ServerInfo = platform.CloneJSONMap(snapshot.Protocol.ServerInfo)
-		protocol.Capabilities = platform.CloneJSONMap(snapshot.Protocol.Capabilities)
+		protocol.ServerInfo = jsonvalue.CloneMap(snapshot.Protocol.ServerInfo)
+		protocol.Capabilities = jsonvalue.CloneMap(snapshot.Protocol.Capabilities)
 		protocol.Cache = maps.Clone(snapshot.Protocol.Cache)
 		if snapshot.Protocol.Discover != nil {
 			discover := *snapshot.Protocol.Discover

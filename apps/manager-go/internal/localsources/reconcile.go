@@ -7,9 +7,9 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/catalog"
+	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/envoverrides"
 	"github.com/mcp-platform/manager/internal/localmcp"
-	"github.com/mcp-platform/manager/internal/platform"
 )
 
 // Reconcile discovers the sources, brings the supervised set in line with them
@@ -135,7 +135,7 @@ func (h *Host) Reconcile(ctx context.Context) (map[string]contracts.McpServerCon
 
 func localSourceServerConfig(source localmcp.Source, discovered catalog.DiscoveredSource) contracts.McpServerConfig {
 	return contracts.McpServerConfig{
-		DisplayName: platform.FirstNonEmpty(discovered.DisplayName, source.ServiceID),
+		DisplayName: configvalue.FirstNonEmpty(discovered.DisplayName, source.ServiceID),
 		Transport:   "http",
 		URL:         source.URL,
 		Enabled:     true,

@@ -5,9 +5,9 @@ import (
 	"fmt"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/imageref"
-	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 
@@ -107,7 +107,7 @@ func (m *Manager) deploy(ctx context.Context, options Request) (*contracts.Deplo
 			UpdatedAt:      now,
 		}
 		if previous != nil {
-			deployment.DeployedAt = platform.FirstNonEmpty(previous.DeployedAt, now)
+			deployment.DeployedAt = configvalue.FirstNonEmpty(previous.DeployedAt, now)
 			// A custom instance ID can be reassigned by an administrator. Do not
 			// expose or retain the other service's configuration or image history.
 			if previous.RepoID == deployment.RepoID && previous.McpID == deployment.McpID {

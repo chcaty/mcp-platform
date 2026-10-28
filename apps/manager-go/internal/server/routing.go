@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/httpx"
 )
 
 // buildHandler wires the request log around the router.
@@ -41,7 +41,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 // delegateAPI hands a request to the control API.
 func (s *Server) delegateAPI(w http.ResponseWriter, r *http.Request) {
 	if s.api == nil {
-		platform.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Management API is not configured"})
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Management API is not configured"})
 		return
 	}
 	s.api.Handler().ServeHTTP(w, r)
@@ -53,8 +53,8 @@ func (s *Server) delegateAPI(w http.ResponseWriter, r *http.Request) {
 // console access token is configured; the token comparison is constant-time.
 func (s *Server) routeAPI(w http.ResponseWriter, r *http.Request) {
 	if token := strings.TrimSpace(s.config.ConsoleAccessToken); token != "" {
-		if !platform.ValidHeaderToken(r, consoleTokenHeader, token) {
-			platform.WriteJSON(w, http.StatusForbidden, map[string]any{
+		if !httpx.ValidHeaderToken(r, consoleTokenHeader, token) {
+			httpx.WriteJSON(w, http.StatusForbidden, map[string]any{
 				"error": "Manager API is only available through the Console entrypoint",
 			})
 			return
@@ -68,19 +68,19 @@ func (s *Server) routeConsole(w http.ResponseWriter, r *http.Request) {
 	handled, err := ServeWebApp(w, r, WebAppOptions{Root: s.config.WebAppRoot})
 	if err != nil {
 		s.logger.Error("console asset could not be served", "path", r.URL.Path, "error", err)
-		platform.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": "Console asset could not be served"})
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": "Console asset could not be served"})
 		return
 	}
 	if handled {
 		return
 	}
-	platform.WriteJSON(w, http.StatusNotFound, map[string]any{"error": "Not found"})
+	httpx.WriteJSON(w, http.StatusNotFound, map[string]any{"error": "Not found"})
 }
 
 // routeRuntimeControl mounts the Runtime Agent control protocol.
 func (s *Server) routeRuntimeControl(w http.ResponseWriter, r *http.Request) {
 	if s.runtimeControl == nil {
-		platform.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Runtime control is not configured"})
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Runtime control is not configured"})
 		return
 	}
 	s.runtimeControl.ServeHTTP(w, r)
@@ -102,6 +102,6 @@ func (s *Server) routeInternal(w http.ResponseWriter, r *http.Request, path stri
 	case strings.HasPrefix(path, internalRegistryPrefix):
 		s.handleInternalRegistryServer(w, r, path)
 	default:
-		platform.WriteJSON(w, http.StatusNotFound, map[string]any{"error": "Not found"})
+		httpx.WriteJSON(w, http.StatusNotFound, map[string]any{"error": "Not found"})
 	}
 }

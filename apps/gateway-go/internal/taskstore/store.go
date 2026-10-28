@@ -1,3 +1,4 @@
+// Package taskstore owns Gateway task record persistence.
 package taskstore
 
 import (

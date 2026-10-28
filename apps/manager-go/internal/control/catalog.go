@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/gatewaycontrol"
 	"github.com/mcp-platform/manager/internal/gatewaystate"
 	"github.com/mcp-platform/manager/internal/mcpclient"
-	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 )
 
@@ -68,7 +68,7 @@ func (p *Plane) RefreshCatalog(ctx context.Context) error {
 			seen[id] = true
 			candidates = append(candidates, servicecatalog.Candidate{
 				ID:          id,
-				DisplayName: platform.FirstNonEmpty(deployment.McpID, id),
+				DisplayName: configvalue.FirstNonEmpty(deployment.McpID, id),
 				Origins: []contracts.McpServiceOrigin{{
 					Type:         "deployment",
 					DeploymentID: deployment.ID,
@@ -98,7 +98,7 @@ func (p *Plane) RefreshCatalog(ctx context.Context) error {
 				seen[id] = true
 				candidates = append(candidates, servicecatalog.Candidate{
 					ID:            id,
-					DisplayName:   platform.FirstNonEmpty(server.DisplayName, id),
+					DisplayName:   configvalue.FirstNonEmpty(server.DisplayName, id),
 					Origins:       []contracts.McpServiceOrigin{{Type: "external", Transport: server.Transport, Target: catalogExternalTarget(server)}},
 					DesiredState:  desiredStateForEnabled(server.Enabled),
 					ObservedState: observedStateForMCPConfig(server.Enabled),
@@ -129,7 +129,7 @@ func (p *Plane) RefreshCatalog(ctx context.Context) error {
 			}
 			candidates = append(candidates, servicecatalog.Candidate{
 				ID:          id,
-				DisplayName: platform.FirstNonEmpty(source.DisplayName, id),
+				DisplayName: configvalue.FirstNonEmpty(source.DisplayName, id),
 				Origins: []contracts.McpServiceOrigin{{
 					Type:         "local",
 					Directory:    source.Directory,
@@ -200,7 +200,7 @@ func (p *Plane) RefreshCatalog(ctx context.Context) error {
 			observations[snapshot.ID] = observed
 			candidates = append(candidates, servicecatalog.Candidate{
 				ID:            snapshot.ID,
-				DisplayName:   platform.FirstNonEmpty(snapshot.Config.DisplayName, snapshot.ID),
+				DisplayName:   configvalue.FirstNonEmpty(snapshot.Config.DisplayName, snapshot.ID),
 				Origins:       []contracts.McpServiceOrigin{{Type: "unknown"}},
 				DesiredState:  contracts.DesiredEnabled,
 				ObservedState: observed.ObservedState,
@@ -271,13 +271,13 @@ type catalogMcpService struct {
 // endpoint for a multi-endpoint manifest, otherwise the MCP itself.
 func catalogMcpServices(mcp contracts.CatalogMcp) []catalogMcpService {
 	if len(mcp.Endpoints) == 0 {
-		return []catalogMcpService{{id: mcp.ID, displayName: platform.FirstNonEmpty(mcp.DisplayName, mcp.ID)}}
+		return []catalogMcpService{{id: mcp.ID, displayName: configvalue.FirstNonEmpty(mcp.DisplayName, mcp.ID)}}
 	}
 	services := make([]catalogMcpService, 0, len(mcp.Endpoints))
 	for _, endpoint := range mcp.Endpoints {
 		services = append(services, catalogMcpService{
 			id:          endpoint.ID,
-			displayName: platform.FirstNonEmpty(endpoint.DisplayName, endpoint.ID),
+			displayName: configvalue.FirstNonEmpty(endpoint.DisplayName, endpoint.ID),
 		})
 	}
 	return services

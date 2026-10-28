@@ -6,7 +6,7 @@ import (
 	"sort"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/contracts/secretref"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 
@@ -122,7 +122,7 @@ func resolveDeploymentRuntimeSecrets(
 		env[name] = value
 	}
 	for _, name := range names {
-		value, err := platform.ReadSecret(envOverrides[name].SecretRef)
+		value, err := secretref.Read(envOverrides[name].SecretRef)
 		if err != nil {
 			return runtimeSpec, err
 		}

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/httpx"
 )
 
 // learnedResourceKeyPattern is the shape of a learned-resource lookup key: a
@@ -21,7 +21,7 @@ func (s *Server) handleLearnedResources(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if s.learned == nil {
-		platform.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Learned-resource store is not configured"})
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Learned-resource store is not configured"})
 		return
 	}
 
@@ -29,36 +29,36 @@ func (s *Server) handleLearnedResources(w http.ResponseWriter, r *http.Request) 
 	case http.MethodPost:
 		entries, ok := decodeLearnedResourcePush(w, r)
 		if !ok {
-			platform.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "Invalid learned-resource payload"})
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "Invalid learned-resource payload"})
 			return
 		}
 		if err := s.learned.Remember(r.Context(), entries); err != nil {
 			s.logger.Error("learned-resource push failed", "error", err)
-			platform.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": "learned-resource push failed"})
+			httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": "learned-resource push failed"})
 			return
 		}
-		platform.WriteJSON(w, http.StatusAccepted, map[string]any{"accepted": len(entries)})
+		httpx.WriteJSON(w, http.StatusAccepted, map[string]any{"accepted": len(entries)})
 
 	case http.MethodGet:
 		key := r.URL.Query().Get("key")
 		if !learnedResourceKeyPattern.MatchString(key) {
-			platform.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "key must be a sha256 hex digest"})
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "key must be a sha256 hex digest"})
 			return
 		}
 		ids, err := s.learned.Owners(r.Context(), key)
 		if err != nil {
 			s.logger.Error("learned-resource lookup failed", "error", err)
-			platform.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": "learned-resource lookup failed"})
+			httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": "learned-resource lookup failed"})
 			return
 		}
 		if ids == nil {
 			ids = []string{}
 		}
-		platform.WriteJSON(w, http.StatusOK, contracts.LearnedResourceLookup{ServerIDs: ids})
+		httpx.WriteJSON(w, http.StatusOK, contracts.LearnedResourceLookup{ServerIDs: ids})
 
 	default:
 		w.Header().Set("Allow", "GET, POST")
-		platform.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "Method not allowed"})
+		httpx.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "Method not allowed"})
 	}
 }
 
@@ -71,7 +71,7 @@ func decodeLearnedResourcePush(w http.ResponseWriter, r *http.Request) ([]contra
 	var payload struct {
 		Entries json.RawMessage `json:"entries"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, platform.JSONBodyLimit())).Decode(&payload); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, httpx.JSONBodyLimit())).Decode(&payload); err != nil {
 		return nil, false
 	}
 	if len(payload.Entries) == 0 {

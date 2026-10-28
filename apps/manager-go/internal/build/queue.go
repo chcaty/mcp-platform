@@ -9,13 +9,13 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-// The drain loop this file used to own now lives in platform.JobQueue, which
+// The drain loop this file used to own now lives in work.Queue, which
 // Manager uses too (internal/pipeline/queue.go): take a slot, pop ids
 // until the queue is empty, and release the slot under the same lock as the
 // empty-queue check. What remains here is the build-specific half — which ids
 // are worth running — passed to the queue as its handler.
 
-// runQueuedJob builds one queued job. It is the handler platform.JobQueue calls
+// runQueuedJob builds one queued job. It is the handler work.Queue calls
 // for every id it pops.
 func (m *Manager) runQueuedJob(ctx context.Context, jobID string) {
 	defer m.finishCancellation(ctx, jobID)

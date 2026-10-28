@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/httpx"
 )
 
 // runtimeControlOperation resolves the operation a request names, from the
@@ -81,17 +81,17 @@ func runtimeControlString(request map[string]any, key string) string {
 
 // writeRuntimeControlBadRequest reports a malformed or incomplete request.
 func writeRuntimeControlBadRequest(w http.ResponseWriter, err error) {
-	platform.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+	httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 }
 
 // writeRuntimeControlUnavailable reports that the requested plane is not
 // configured on this Manager.
 func writeRuntimeControlUnavailable(w http.ResponseWriter, what string) {
-	platform.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": what + " is not configured"})
+	httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": what + " is not configured"})
 }
 
 // writeRuntimeControlDriverError reports a failed runtime or build operation.
 func writeRuntimeControlDriverError(w http.ResponseWriter, operation string, err error) {
 	slog.Debug("runtime control operation failed", "operation", operation, "error", err)
-	platform.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+	httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 }

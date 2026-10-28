@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/lifecycle"
 	"github.com/mcp-platform/manager/internal/runtime"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -157,7 +157,7 @@ func (d *Driver) waitForRollout(ctx context.Context, clientset kubernetes.Interf
 		if rolloutComplete(deployment) {
 			return nil
 		}
-		if !platform.SleepContext(ctx, time.Second) {
+		if !lifecycle.Sleep(ctx, time.Second) {
 			return fmt.Errorf("deployment %s rollout cancelled or timed out: %w", target.Name, ctx.Err())
 		}
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/buildkitexec"
 	"github.com/mcp-platform/manager/internal/catalog"
+	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/database"
 	"github.com/mcp-platform/manager/internal/deploy"
@@ -26,7 +27,6 @@ import (
 	"github.com/mcp-platform/manager/internal/mcpchecks"
 	"github.com/mcp-platform/manager/internal/ownership"
 	"github.com/mcp-platform/manager/internal/pipeline"
-	"github.com/mcp-platform/manager/internal/platform"
 	kuberuntime "github.com/mcp-platform/manager/internal/runtime/kubernetes"
 	"github.com/mcp-platform/manager/internal/runtimecontrol"
 	"github.com/mcp-platform/manager/internal/server"
@@ -121,7 +121,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	// dials a downstream MCP endpoint itself.
 	registry := gatewayregistry.NewRegistry(gatewayregistry.RegistryOptions{
 		GatewayBaseURL: config.GatewayInternalURL,
-		BearerToken:    platform.FirstNonEmpty(config.ManagerGatewayToken, config.ControlToken),
+		BearerToken:    configvalue.FirstNonEmpty(config.ManagerGatewayToken, config.ControlToken),
 		ControlToken:   config.ControlToken,
 		ApplyTimeout:   config.GatewayApplyTimeout,
 	})
@@ -359,7 +359,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	}
 	// Start() creates the listener synchronously and returns only once it
 	// succeeded, so config.Port is now the port this process actually holds —
-	// including the platform.SelectAvailablePort fallback Load() applied. The
+	// including the ports.Select fallback Load() applied. The
 	// `healthcheck` subcommand is a separate process that cannot ask this one, so
 	// the port is published for it (best-effort: see bootstrap.PublishBoundPort).
 	bootstrap.PublishBoundPort(config.DataDir, config.Port, logger)

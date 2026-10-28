@@ -4,8 +4,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/jsonvalue"
 )
 
 // clonePublication copies a publication's slices and revisions so callers cannot
@@ -36,7 +35,7 @@ func clonePublication(publication contracts.ToolPublication) contracts.ToolPubli
 // this is defence in depth rather than the only guard — but a helper named "copy"
 // should not leave half the value aliased.
 func cloneRevision(revision contracts.ToolPublicationRevision) contracts.ToolPublicationRevision {
-	cloned, err := platform.DeepClone(revision)
+	cloned, err := jsonvalue.Clone(revision)
 	if err != nil {
 		// A revision is JSON by construction — it is stored as one — so this is
 		// unreachable; the slice copy keeps the copy semantics honest anyway.

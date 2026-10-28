@@ -7,8 +7,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/jsonvalue"
 )
 
 // Create stores a new publication from input, rejecting a duplicate id, an
@@ -111,7 +110,7 @@ func (p *Store) Activate(ctx context.Context, id string, tools []contracts.ToolP
 	}
 	// Deep-copied so the published revision can never be mutated in place by the
 	// caller that supplied the bindings.
-	published, err := platform.DeepClone(tools)
+	published, err := jsonvalue.Clone(tools)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +176,7 @@ func cloneRouteBindings(bindings []contracts.ToolPublicationBinding) []contracts
 	cloned := make([]contracts.ToolPublicationBinding, len(bindings))
 	copy(cloned, bindings)
 	for index := range cloned {
-		descriptor, err := platform.DeepClone(cloned[index].Descriptor)
+		descriptor, err := jsonvalue.Clone(cloned[index].Descriptor)
 		if err != nil {
 			descriptor = nil
 		}

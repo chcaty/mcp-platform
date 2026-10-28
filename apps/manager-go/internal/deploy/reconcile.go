@@ -10,7 +10,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/database"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/jsonvalue"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 
@@ -59,7 +59,7 @@ func (m *Manager) commitObservation(ctx context.Context, id string, epoch uint64
 		if current == nil || current.State == contracts.DeploymentStopped {
 			return current, nil
 		}
-		previous, cloneErr := platform.DeepClone(*current)
+		previous, cloneErr := jsonvalue.Clone(*current)
 		if cloneErr != nil {
 			return nil, cloneErr
 		}

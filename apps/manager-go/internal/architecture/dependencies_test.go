@@ -22,6 +22,10 @@ func TestManagerPackageBoundaries(t *testing.T) {
 		"runtime":            {manager + "deploy", manager + "runtime/docker", manager + "runtime/kubernetes", manager + "database", "github.com/moby", "k8s.io"},
 		"runtime/docker":     {manager + "deploy", manager + "runtime/kubernetes", "k8s.io"},
 		"runtime/kubernetes": {manager + "deploy", manager + "runtime/docker", "github.com/moby"},
+		"platform":           {"net/http", "sync", manager + "work", manager + "keylock", manager + "ports"},
+		"work":               {manager + "platform", manager + "control", manager + "adminapi", manager + "app"},
+		"keylock":            {manager + "platform", manager + "deploy", manager + "catalog"},
+		"jsonvalue":          {manager + "platform", manager + "database", manager + "mcpclient"},
 	}
 	for directory, forbidden := range boundaries {
 		files, err := filepath.Glob(filepath.Join(root, "apps/manager-go/internal", directory, "*.go"))
@@ -50,6 +54,31 @@ func TestManagerPackageBoundaries(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestGoProductionDoesNotImportTesting(t *testing.T) {
+	root := repoRoot(t)
+	for _, directory := range []string{"apps/manager-go", "apps/gateway-go", "packages"} {
+		err := filepath.WalkDir(filepath.Join(root, directory), func(file string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() {
+				switch entry.Name() {
+				case "testdata", "testfixture", "node_modules", "vendor", "dist":
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if strings.HasSuffix(file, ".go") && !strings.HasSuffix(file, "_test.go") {
+				checkImports(t, root, file, []string{"testing"})
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

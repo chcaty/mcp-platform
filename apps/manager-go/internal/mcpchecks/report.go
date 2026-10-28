@@ -5,7 +5,7 @@ import (
 	"slices"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/jsonvalue"
 )
 
 // cloneConformanceReport keeps mutable check details private to the runner.
@@ -23,7 +23,7 @@ func cloneConformanceReport(report contracts.McpConformanceReport) contracts.Mcp
 		case map[string]string:
 			cloned.Checks[index] = maps.Clone(value)
 		case map[string]any:
-			cloned.Checks[index] = platform.CloneJSONMap(value)
+			cloned.Checks[index] = jsonvalue.CloneMap(value)
 		}
 	}
 	return cloned

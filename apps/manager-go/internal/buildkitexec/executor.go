@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mcp-platform/manager/internal/configvalue"
 	"github.com/mcp-platform/manager/internal/dockerconfig"
-	"github.com/mcp-platform/manager/internal/platform"
 	bkclient "github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/exporter/containerimage/exptypes"
 	"github.com/moby/buildkit/session"
@@ -192,7 +192,7 @@ func (e *buildkitExecutor) Build(ctx context.Context, input Input) (Result, erro
 			log(hint + "\n")
 			return Result{}, fmt.Errorf("%s\n\n%s", lastRunes(strings.TrimSpace(err.Error()), 2000), hint)
 		}
-		detail := lastRunes(strings.TrimSpace(platform.FirstNonEmpty(
+		detail := lastRunes(strings.TrimSpace(configvalue.FirstNonEmpty(
 			pump.failureSummary(), strings.TrimSpace(err.Error()), output)), 2000)
 		if isRetryableBuildFailure(combined) {
 			return Result{}, fmt.Errorf("image was built but pushing to the registry failed: %s", detail)

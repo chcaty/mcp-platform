@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/configvalue"
+	"github.com/mcp-platform/manager/internal/httpx"
+	"github.com/mcp-platform/manager/internal/keylock"
 )
 
 // localLogCapacity is how many output lines one supervised process retains.
@@ -90,11 +92,11 @@ type Supervisor struct {
 	closing bool
 
 	// locks serialises lifecycle work per service id. It is the shared
-	// platform.KeyedLock rather than a map of mutexes: that map never dropped an
+	// keylock.Lock rather than a map of mutexes: that map never dropped an
 	// entry (one mutex per service id ever seen, for the life of the process) and
 	// it could not be cancelled while waiting, both of which KeyedLock handles
 	// (reference counting plus context-aware acquisition).
-	locks *platform.KeyedLock
+	locks *keylock.Lock
 }
 
 // localProcess is one supervised child process.
@@ -125,16 +127,16 @@ func NewSupervisor(options Options) *Supervisor {
 	}
 	timeout := options.StartTimeout
 	if timeout <= 0 {
-		timeout = platform.DurationFromEnv("LOCAL_MCP_START_TIMEOUT_MS", 120*time.Second)
+		timeout = configvalue.DurationFromEnv("LOCAL_MCP_START_TIMEOUT_MS", 120*time.Second)
 	}
 	return &Supervisor{
 		root:            root,
 		startTimeout:    timeout,
-		probe:           platform.ProbeHTTP,
+		probe:           httpx.Probe,
 		processes:       make(map[string]*localProcess),
 		reconcileErrors: make(map[string]error),
 		desired:         make(map[string]bool),
-		locks:           platform.NewKeyedLock(),
+		locks:           keylock.New(),
 	}
 }
 

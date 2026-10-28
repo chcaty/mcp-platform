@@ -5,8 +5,6 @@ import (
 	"log/slog"
 	"sync"
 	"time"
-
-	"github.com/mcp-platform/manager/internal/platform"
 )
 
 const defaultRetryInterval = 5 * time.Second
@@ -16,7 +14,7 @@ const defaultRetryInterval = 5 * time.Second
 // Already-running ids are deduplicated by the queue, and terminal records are
 // never retried. This is process-local dispatch, not a distributed claim store.
 type Dispatcher struct {
-	queue            *platform.JobQueue
+	queue            *Queue
 	pending          *Pending
 	interval         time.Duration
 	mu               sync.Mutex
@@ -25,7 +23,7 @@ type Dispatcher struct {
 	done             chan struct{}
 }
 
-func NewDispatcher(queue *platform.JobQueue, pending *Pending, retryInterval time.Duration) *Dispatcher {
+func NewDispatcher(queue *Queue, pending *Pending, retryInterval time.Duration) *Dispatcher {
 	if retryInterval <= 0 {
 		retryInterval = defaultRetryInterval
 	}
@@ -38,7 +36,7 @@ func (d *Dispatcher) Start(ctx context.Context) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.stopped {
-		return platform.ErrJobQueueStopped
+		return ErrQueueStopped
 	}
 	if d.started {
 		d.queue.Resume()

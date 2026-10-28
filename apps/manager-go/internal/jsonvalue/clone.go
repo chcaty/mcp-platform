@@ -1,8 +1,11 @@
-package platform
+// Package jsonvalue copies and decodes JSON-compatible management data.
+package jsonvalue
 
-import "encoding/json"
+import (
+	"encoding/json"
+)
 
-// DeepClone returns a value that shares no maps, slices or pointers with the
+// Clone returns a value that shares no maps, slices or pointers with the
 // original, by round-tripping it through JSON.
 //
 // Every store in the Manager hands out control-plane documents, and a caller
@@ -13,7 +16,7 @@ import "encoding/json"
 //
 // It reports an error rather than inventing a value: a document that cannot be
 // marshalled is one the store could not have persisted either.
-func DeepClone[T any](value T) (T, error) {
+func Clone[T any](value T) (T, error) {
 	var clone T
 	encoded, err := json.Marshal(value)
 	if err != nil {

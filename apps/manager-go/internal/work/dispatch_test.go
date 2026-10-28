@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/mcp-platform/manager/internal/database"
-	"github.com/mcp-platform/manager/internal/platform"
 )
 
 func TestDispatcherRetriesPersistedQueuedWorkAndObservesNewCommits(t *testing.T) {
@@ -16,7 +15,7 @@ func TestDispatcherRetriesPersistedQueuedWorkAndObservesNewCommits(t *testing.T)
 	pending := trackTestWork(store)
 	completed := make(chan string, 4)
 	var attempts atomic.Int32
-	queue := platform.NewJobQueue(1, func(ctx context.Context, id string) {
+	queue := NewQueue(1, func(ctx context.Context, id string) {
 		if id == "retry" && attempts.Add(1) == 1 {
 			return
 		} // transient pre-execution write failure

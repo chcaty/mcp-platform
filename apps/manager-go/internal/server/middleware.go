@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/httpx"
 )
 
 // --- Authorization -------------------------------------------------------
@@ -15,10 +15,10 @@ import (
 // configured without a control token rejects the request rather than exposing
 // the snapshot.
 func (s *Server) authorizeControl(w http.ResponseWriter, r *http.Request) bool {
-	if platform.ValidInternalToken(r, s.config.ControlToken) {
+	if httpx.ValidInternalToken(r, s.config.ControlToken) {
 		return true
 	}
-	platform.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": "Invalid control-plane credential"})
+	httpx.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": "Invalid control-plane credential"})
 	return false
 }
 
@@ -27,13 +27,13 @@ func (s *Server) authorizeControl(w http.ResponseWriter, r *http.Request) bool {
 // a component that may register routes cannot read the whole snapshot.
 func (s *Server) authorizeInternalService(w http.ResponseWriter, r *http.Request) bool {
 	if strings.TrimSpace(s.config.InternalServiceToken) == "" {
-		platform.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Internal service registration is not configured"})
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Internal service registration is not configured"})
 		return false
 	}
-	if platform.ValidInternalToken(r, s.config.InternalServiceToken) {
+	if httpx.ValidInternalToken(r, s.config.InternalServiceToken) {
 		return true
 	}
-	platform.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": "Invalid internal service token"})
+	httpx.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": "Invalid internal service token"})
 	return false
 }
 

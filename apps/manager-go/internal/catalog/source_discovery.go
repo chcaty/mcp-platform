@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/configvalue"
 )
 
 // Local source discovery identifies the local mcp-services checkout. It mirrors
@@ -111,12 +111,12 @@ func DiscoverSources(root string) ([]DiscoveredSource, error) {
 			ID:           mcp.ID,
 			Directory:    directory,
 			ManifestPath: filepath.Join(root, filepath.FromSlash(manifestPath)),
-			DisplayName:  platform.FirstNonEmpty(mcp.DisplayName, mcp.ID),
-			HealthPath:   platform.FirstNonEmpty(mcp.Runtime.HealthPath, "/health"),
-			MCPPath:      platform.FirstNonEmpty(mcp.Runtime.McpPath, "/mcp"),
+			DisplayName:  configvalue.FirstNonEmpty(mcp.DisplayName, mcp.ID),
+			HealthPath:   configvalue.FirstNonEmpty(mcp.Runtime.HealthPath, "/health"),
+			MCPPath:      configvalue.FirstNonEmpty(mcp.Runtime.McpPath, "/mcp"),
 			Deployment: LocalSourceDeployment{
 				Directory:     directory,
-				Runtime:       platform.FirstNonEmpty(mcp.Development.Runtime, "auto"),
+				Runtime:       configvalue.FirstNonEmpty(mcp.Development.Runtime, "auto"),
 				StartCommand:  mcp.Development.StartCommand,
 				RequestedPort: mcp.Development.Port,
 				// The manifest's runtime env is the base the development env

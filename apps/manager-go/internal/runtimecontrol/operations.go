@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/httpx"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 
@@ -75,7 +75,7 @@ func (s *Server) handleRemove(w http.ResponseWriter, r *http.Request, request ma
 		writeRuntimeControlDriverError(w, runtimeControlOpRemove, err)
 		return
 	}
-	platform.WriteJSON(w, http.StatusOK, map[string]any{"id": input.ID, "removed": true})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"id": input.ID, "removed": true})
 }
 
 // handleStatus reports the observed state of one instance.
@@ -94,7 +94,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request, request ma
 		writeRuntimeControlDriverError(w, runtimeControlOpStatus, err)
 		return
 	}
-	platform.WriteJSON(w, http.StatusOK, map[string]any{"id": id, "status": string(status)})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"id": id, "status": string(status)})
 }
 
 // handleLogs reads the log tail of one instance.
@@ -121,7 +121,7 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request, request map[
 	if lines == nil {
 		lines = []string{}
 	}
-	platform.WriteJSON(w, http.StatusOK, map[string]any{"id": input.ID, "lines": lines, "missing": result.Missing})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"id": input.ID, "lines": lines, "missing": result.Missing})
 }
 
 // handleListPods enumerates the directly addressable replicas of one instance.
@@ -147,7 +147,7 @@ func (s *Server) handleListPods(w http.ResponseWriter, r *http.Request, request 
 	if pods == nil {
 		pods = []contracts.DeploymentPod{}
 	}
-	platform.WriteJSON(w, http.StatusOK, map[string]any{"id": input.ID, "pods": pods})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"id": input.ID, "pods": pods})
 }
 
 // handleBuild executes one image build, streaming its output.
@@ -182,7 +182,7 @@ func (s *Server) handleProbeBuilder(w http.ResponseWriter, r *http.Request) {
 	if result == nil {
 		result = map[string]any{}
 	}
-	platform.WriteJSON(w, http.StatusOK, result)
+	httpx.WriteJSON(w, http.StatusOK, result)
 }
 
 // runtimeDeployRequest is the `deploy` payload. It mirrors RuntimeDeployInput.

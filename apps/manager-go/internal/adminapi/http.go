@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/httpx"
 )
 
 // apiRecover turns a handler panic into the same 500 the TypeScript server's
@@ -47,7 +47,7 @@ func apiWriteJSON(w http.ResponseWriter, status int, body any) {
 // apiEncodeJSON renders a value the way JSON.stringify does; the encoder lives in
 // platform so the internal control server answers the same bytes.
 func apiEncodeJSON(body any) ([]byte, error) {
-	return platform.EncodeJSON(body)
+	return httpx.EncodeJSON(body)
 }
 
 // apiError writes the `{"error": message}` shape every failing endpoint uses.

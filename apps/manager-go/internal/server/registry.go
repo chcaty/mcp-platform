@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/httpx"
 )
 
 // serverIDPattern is the id shape an internal registration may name. Mirrors
@@ -25,7 +25,7 @@ var serverIDPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 func (s *Server) handleInternalRegistryServer(w http.ResponseWriter, r *http.Request, path string) {
 	if r.Method != http.MethodPut && r.Method != http.MethodDelete {
 		w.Header().Set("Allow", "PUT, DELETE")
-		platform.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "Method not allowed"})
+		httpx.WriteJSON(w, http.StatusMethodNotAllowed, map[string]any{"error": "Method not allowed"})
 		return
 	}
 	if !s.authorizeInternalService(w, r) {
@@ -34,24 +34,24 @@ func (s *Server) handleInternalRegistryServer(w http.ResponseWriter, r *http.Req
 
 	id := strings.TrimPrefix(path, internalRegistryPrefix)
 	if !serverIDPattern.MatchString(id) {
-		platform.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "Invalid MCP server id"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "Invalid MCP server id"})
 		return
 	}
 
 	var body internalRegistryBody
 	if r.Method == http.MethodPut {
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, platform.JSONBodyLimit())).Decode(&body); err != nil {
-			platform.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "Invalid request body"})
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, httpx.JSONBodyLimit())).Decode(&body); err != nil {
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "Invalid request body"})
 			return
 		}
 		if !strings.HasPrefix(body.URL, "http://") && !strings.HasPrefix(body.URL, "https://") {
-			platform.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "A Streamable HTTP MCP url is required"})
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "A Streamable HTTP MCP url is required"})
 			return
 		}
 	}
 
 	if s.plane == nil || s.plane.Config() == nil || s.plane.Registry() == nil {
-		platform.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Internal service registration is not configured"})
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Internal service registration is not configured"})
 		return
 	}
 
@@ -61,10 +61,10 @@ func (s *Server) handleInternalRegistryServer(w http.ResponseWriter, r *http.Req
 	case http.MethodDelete:
 		if err := s.plane.RemoveServer(r.Context(), id); err != nil {
 			s.logger.Error("internal deregistration failed", "serverId", id, "error", err)
-			platform.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 			return
 		}
-		platform.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}
 }
 
@@ -110,13 +110,13 @@ func (s *Server) upsertInternalRegistryServer(w http.ResponseWriter, r *http.Req
 	}
 	if err != nil {
 		s.logger.Error("internal registration failed", "serverId", id, "error", err)
-		platform.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return
 	}
 
 	if snapshot, ok := s.plane.GetServer(id); ok {
-		platform.WriteJSON(w, http.StatusOK, snapshot)
+		httpx.WriteJSON(w, http.StatusOK, snapshot)
 		return
 	}
-	platform.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
