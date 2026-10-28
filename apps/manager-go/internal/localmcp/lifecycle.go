@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/lifecycle"
+	"github.com/mcp-platform/manager/internal/ctxwait"
 	"github.com/mcp-platform/manager/internal/ports"
 )
 
@@ -259,7 +259,7 @@ func (p *Supervisor) waitUntilHealthy(ctx context.Context, process *localProcess
 		if p.probe(ctx, url, 2*time.Second) {
 			// Confirm the child survives the probe: a process that answered once
 			// and crashed immediately must not be reported healthy.
-			if !lifecycle.Sleep(ctx, 250*time.Millisecond) {
+			if !ctxwait.Sleep(ctx, 250*time.Millisecond) {
 				return fmt.Errorf("%s start cancelled: %w", serviceID, ctx.Err())
 			}
 			if !process.alive() {
@@ -267,7 +267,7 @@ func (p *Supervisor) waitUntilHealthy(ctx context.Context, process *localProcess
 			}
 			return nil
 		}
-		if !lifecycle.Sleep(ctx, localPollInterval) {
+		if !ctxwait.Sleep(ctx, localPollInterval) {
 			return fmt.Errorf("%s start cancelled: %w", serviceID, ctx.Err())
 		}
 	}

@@ -1,4 +1,5 @@
-package lifecycle
+// Package ctxwait waits for timers while respecting context cancellation.
+package ctxwait
 
 import (
 	"context"

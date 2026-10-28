@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mcp-platform/manager/internal/ctxwait"
 	"github.com/mcp-platform/manager/internal/imageref"
-	"github.com/mcp-platform/manager/internal/lifecycle"
 	"github.com/mcp-platform/manager/internal/runtime"
 	mobyclient "github.com/moby/moby/client"
 )
@@ -134,7 +134,7 @@ func (d *Driver) pullWithRetry(ctx context.Context, image string, log func(strin
 		}
 		if err := d.pull(ctx, image); err != nil {
 			lastError = err.Error()
-			if attempt < attempts && !lifecycle.Sleep(ctx, d.pullRetryDelay) {
+			if attempt < attempts && !ctxwait.Sleep(ctx, d.pullRetryDelay) {
 				break
 			}
 			continue
@@ -174,7 +174,7 @@ func (d *Driver) waitUntilHealthy(ctx context.Context, url string, log func(stri
 		if d.probe(ctx, url, 2*time.Second) {
 			return true
 		}
-		if !lifecycle.Sleep(ctx, d.pollInterval) {
+		if !ctxwait.Sleep(ctx, d.pollInterval) {
 			return false
 		}
 		elapsed := time.Since(started)

@@ -67,7 +67,8 @@ apps/manager-go/
 │   ├── configvalue/             # 配置回退值与环境时长解析
 │   ├── httpx/                   # HTTP 请求体、响应和控制凭据
 │   ├── ports/                   # Manager 和本地 MCP 的端口选择
-│   ├── lifecycle/               # 任务阶段与可取消等待
+│   ├── lifecycle/               # 任务操作规则与取消边界
+│   ├── ctxwait/                 # 只依赖 context 和 timer 的可取消等待
 │   ├── history/                 # 历史分页规则
 │   ├── logreader/               # 字节游标、容量和日志读取
 │   ├── imageref/                # OCI digest 验证和固定镜像引用
