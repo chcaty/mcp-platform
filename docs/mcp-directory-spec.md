@@ -84,7 +84,7 @@ runtime:
 
 ### 本地源码调试（development）
 
-本地调试与正式托管共用同一份 `mcp.yaml` 和相同的目录边界；本地发现只认 `mcp.yaml`。
+本地调试与正式托管共用清单和相同的目录边界；支持 `mcp.yaml` 或 `mcp.json`，只有声明 `development` 的服务会被本地进程托管。
 
 - `startCommand` 必填，`${PORT}` 和 `${PLUGIN_ROOT}` 会在启动前替换；
 - `runtime` 可为 `auto`、`node`、`python` 或 `command`；
@@ -97,8 +97,11 @@ runtime:
   保存后只重启当前 MCP。`PORT`、`MCP_PORT` 为监督器保留变量；
 - Python 项目既支持 `pyproject.toml`，也支持只有 `requirements.txt` + `server.py` 的脚本型目录。
   `startCommand` 可写 `[python, server.py]` 或直接写 `[server.py]`；
-- 源码或依赖变化时只重启对应 MCP，不构建或累积开发镜像。新进程通过健康检查并切换路由后，
-  旧进程才进入排空；某个 MCP 启动失败不会回滚或中断其他 MCP。
+- 文件监听触发重新发现与配置协调，覆盖 Go/Python/JS 源码、常见依赖文件和 `.env.*`。
+  当前命令、环境和端口不变时会复用进程；普通源码编辑并不保证触发重启，源码热重载需由
+  `startCommand` 中的开发工具提供。平台统一的按服务源码版本重启仍是待完成项。
+- 需要替换进程时，当前先停止该服务的旧进程，再启动并等待新进程健康；这不是无缝切换。
+  一个服务启动失败不会回滚或停止其他 MCP。此模式不构建或累积开发镜像。
 
 ### 一个服务容器暴露多个 MCP 端点（`runtime.endpoints`）
 
@@ -385,6 +388,8 @@ uvicorn>=0.30
 ```
 
 `mcpSelection.mcpIds` 填仓库**顶层目录名**。不填则检出并扫描全部目录。仓库凭据通过 `secretRef` 引用环境变量或文件，不要把令牌和私钥写入 JSON。仓库从文件中移除时，目录记录会移除，但已有工作区不会自动删除；需要时由运维人员清理。未设置 `MCP_REPOSITORIES_FILE` 时保持原有的控制台/API 管理方式。
+
+仓库 `ref` 使用短名称时保留分支优先、tag 次之的兼容规则。需要消除同名歧义时，使用 `refs/heads/<分支>`、`refs/tags/<标签>` 或完整 40 位 commit。显式引用不存在会报告同步错误，不会部署同名的另一类引用。
 
 ### Docker Compose
 
