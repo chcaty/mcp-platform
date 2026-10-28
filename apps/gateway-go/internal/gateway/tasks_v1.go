@@ -1,6 +1,8 @@
 package gateway
 
 import (
+	"context"
+	"fmt"
 	"maps"
 	"net/http"
 	"sort"
@@ -141,14 +143,18 @@ func (h *Handler) handleTasksListV1(w http.ResponseWriter, r *http.Request, req 
 	}
 	result := maps.Clone(value.(map[string]any))
 	items := make([]any, 0)
+	ownershipCtx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
 	for _, item := range result["tasks"].([]any) {
 		task := contracts.ParseCreateTaskResultV1(map[string]any{"task": item})
-		rewritten, message := h.issueTask(&endpoint.server, task, endpoint.podID, true, user)
-		if message != "" {
-			h.writeError(w, -32603, message, req.ID)
+		rewritten, err := h.ownedTaskListItem(ownershipCtx, endpoint, task, user)
+		if err != nil {
+			h.writeError(w, -32603, err.Error(), req.ID)
 			return
 		}
-		items = append(items, rewritten["task"])
+		if rewritten != nil {
+			items = append(items, rewritten)
+		}
 	}
 	result["tasks"] = items
 	next, _ := result["nextCursor"].(string)
@@ -167,4 +173,34 @@ func (h *Handler) handleTasksListV1(w http.ResponseWriter, r *http.Request, req 
 		result["nextCursor"] = cursor
 	}
 	h.writeResult(w, req.ID, result)
+}
+
+// A downstream Session is shared by platform identities. A list result cannot
+// establish ownership: only a previously issued, unexpired task record can.
+// Re-encode its token with the existing expiry instead of creating or renewing
+// bookkeeping as issueTask does for a newly completed tools/call.
+func (h *Handler) ownedTaskListItem(ctx context.Context, endpoint taskListEndpoint, task *contracts.CreateTaskResult, user *contracts.UserContext) (map[string]any, error) {
+	if h.tasks.Store == nil {
+		return nil, nil
+	}
+	key := h.taskRecordKey(task, endpoint.podID, user)
+	record, err := h.tasks.Store.Get(ctx, key, endpoint.server.ID)
+	if err != nil {
+		return nil, fmt.Errorf("task ownership lookup: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if record == nil || record.OwnerHash != tasktoken.OwnerHash(user) || record.SourceServerID != endpoint.server.ID || record.PodID != endpoint.podID {
+		return nil, nil
+	}
+	expires, err := time.Parse(time.RFC3339Nano, record.ExpiresAt)
+	if err != nil || !expires.After(time.Now()) {
+		return nil, nil
+	}
+	token, err := h.encodeTaskID(endpoint.server.ID, task, endpoint.podID, key, expires.UnixMilli(), user)
+	if err != nil {
+		return nil, err
+	}
+	return rewriteTaskID(task, token)["task"].(map[string]any), nil
 }

@@ -12,7 +12,7 @@ import (
 
 func legacyTaskSnapshot(id, status string) map[string]any {
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	return map[string]any{"taskId": id, "status": status, "createdAt": now, "lastUpdatedAt": now, "ttl": nil}
+	return map[string]any{"taskId": id, "status": status, "createdAt": "2026-10-28T00:00:00Z", "lastUpdatedAt": now, "ttl": nil}
 }
 
 func legacyTaskPeer(t *testing.T) *fakeDownstream {
@@ -82,6 +82,10 @@ func TestTasksV1HTTPCreateGetResultCancelAndList(t *testing.T) {
 	if cancelled := legacyHTTPTask(t, n, mcptasks.MethodCancel, map[string]any{"taskId": token}); cancelled["status"] != "cancelled" {
 		t.Fatalf("V1 cancel did not return a task snapshot: %+v", cancelled)
 	}
+	// Shared downstream sessions are not a platform ownership authority. Only
+	// tasks this identity already created can be returned by its list page.
+	peer.setToolsCallResult(map[string]any{"task": legacyTaskSnapshot("down-2", "working")})
+	legacyHTTPTask(t, n, "tools/call", map[string]any{"name": "echo", "task": map[string]any{}})
 	page := legacyHTTPTask(t, n, mcptasks.MethodListV1, map[string]any{})
 	cursor, _ := page["nextCursor"].(string)
 	if cursor == "" || cursor == "next" {
@@ -118,5 +122,30 @@ func TestV1TaskCannotUseV2Methods(t *testing.T) {
 	error := rpcError(t, runTask(t, n, mcptasks.MethodUpdate, fmt.Sprintf(`{"taskId":%q,"inputResponses":{}}`, token), testUser(), "update"))
 	if error["code"] != float64(-32602) || len(peer.seenMethod(mcptasks.MethodUpdate)) != 0 {
 		t.Fatalf("V1 update should be rejected without forwarding: %+v", error)
+	}
+}
+
+func TestTasksV1ListResumesAfterAnUnownedPage(t *testing.T) {
+	t.Parallel()
+	n := newTestNode(t, nil)
+	peer := legacyTaskPeer(t)
+	registerServer(t, n, "srv-1", peer, true)
+	peer.setToolsCallResult(map[string]any{"task": legacyTaskSnapshot("down-2", "working")})
+	created := legacyHTTPTask(t, n, "tools/call", map[string]any{"name": "echo", "task": map[string]any{}})
+	token := created["task"].(map[string]any)["taskId"].(string)
+	page := legacyHTTPTask(t, n, mcptasks.MethodListV1, map[string]any{})
+	cursor, _ := page["nextCursor"].(string)
+	if len(page["tasks"].([]any)) != 0 || cursor == "" || cursor == "next" {
+		t.Fatalf("filtered page lost its scoped continuation: %+v", page)
+	}
+	page = legacyHTTPTask(t, n, mcptasks.MethodListV1, map[string]any{"cursor": cursor})
+	items := page["tasks"].([]any)
+	if len(items) != 1 || page["nextCursor"] != nil {
+		t.Fatalf("owned task was lost after an unowned page: %+v", page)
+	}
+	// Existing opaque IDs remain usable after the list page, even though the
+	// list token can be freshly encoded with the same original ownership expiry.
+	if result := legacyHTTPTask(t, n, mcptasks.MethodGet, map[string]any{"taskId": token}); result["taskId"] != token {
+		t.Fatalf("existing task token stopped routing: %+v", result)
 	}
 }

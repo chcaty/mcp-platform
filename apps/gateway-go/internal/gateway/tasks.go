@@ -2,6 +2,8 @@ package gateway
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -74,21 +76,8 @@ func (h *Handler) issueTask(entry *registry.ServerSnapshot, task *contracts.Crea
 	}
 	expiresAt := expiresAtMs
 
-	authorizationID, auditServerID := entry.ID, entry.ID
-	if h.publication != nil {
-		authorizationID, auditServerID = h.publicationGrant(), h.publication.id
-	}
-	recordID := tasktoken.RecordKey(task.TaskID, podID, task.Generation, task.CreatedAt, user)
-	externalID, err := h.tasks.Tokens.Encode(tasktoken.Route{
-		SourceServerID:   entry.ID,
-		DownstreamTaskID: task.TaskID,
-		AuthorizationID:  authorizationID,
-		AuditServerID:    auditServerID,
-		PodID:            podID,
-		RecordID:         recordID,
-		Generation:       task.Generation,
-		ExpiresAt:        &expiresAt,
-	}, user)
+	recordID := h.taskRecordKey(task, podID, user)
+	externalID, err := h.encodeTaskID(entry.ID, task, podID, recordID, expiresAt, user)
 	if err != nil {
 		return nil, fmt.Sprintf("MCP task routing is not configured: %v", err)
 	}
@@ -104,6 +93,9 @@ func (h *Handler) issueTask(entry *registry.ServerSnapshot, task *contracts.Crea
 			UpdatedAt:      now.UTC().Format(time.RFC3339Nano),
 			ExpiresAt:      time.UnixMilli(expiresAtMs).UTC().Format(time.RFC3339Nano),
 		}
+		// The downstream task already exists. Complete its ownership record
+		// within an independent budget so a disconnected caller can later list
+		// and recover its own task instead of leaving an unowned operation.
 		recordCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := h.tasks.Store.Set(recordCtx, record); err != nil {
@@ -114,6 +106,34 @@ func (h *Handler) issueTask(entry *registry.ServerSnapshot, task *contracts.Crea
 		}
 	}
 
+	return rewriteTaskID(task, externalID), ""
+}
+
+// Records from a publication cannot establish ownership in another publication
+// or at the source endpoint. Existing opaque tokens continue using their stored
+// RecordID; a legacy row without scope proof cannot mint a newly scoped token.
+func (h *Handler) taskRecordKey(task *contracts.CreateTaskResult, podID string, user *contracts.UserContext) string {
+	key := tasktoken.RecordKey(task.TaskID, podID, task.Generation, task.CreatedAt, user)
+	if h.publication != nil {
+		scope := sha256.Sum256([]byte(h.publicationGrant()))
+		key += ":" + hex.EncodeToString(scope[:])
+	}
+	return key
+}
+
+func (h *Handler) encodeTaskID(serverID string, task *contracts.CreateTaskResult, podID, recordID string, expiresAt int64, user *contracts.UserContext) (string, error) {
+	authorizationID, auditServerID := serverID, serverID
+	if h.publication != nil {
+		authorizationID, auditServerID = h.publicationGrant(), h.publication.id
+	}
+	return h.tasks.Tokens.Encode(tasktoken.Route{
+		SourceServerID: serverID, DownstreamTaskID: task.TaskID,
+		AuthorizationID: authorizationID, AuditServerID: auditServerID,
+		PodID: podID, RecordID: recordID, Generation: task.Generation, ExpiresAt: &expiresAt,
+	}, user)
+}
+
+func rewriteTaskID(task *contracts.CreateTaskResult, externalID string) map[string]any {
 	rewritten := make(map[string]any, len(task.Result))
 	for key, value := range task.Result {
 		rewritten[key] = value
@@ -125,7 +145,7 @@ func (h *Handler) issueTask(entry *registry.ServerSnapshot, task *contracts.Crea
 	} else {
 		rewritten["taskId"] = externalID
 	}
-	return rewritten, ""
+	return rewritten
 }
 
 func supportsTasksV1(snapshot *registry.ServerSnapshot) (mcptasks.ServerTaskCapabilitiesV1, bool) {

@@ -19,10 +19,9 @@ import (
 //
 // A generated file is commonly returned as a resource_link block and never
 // appears in `resources/list`, so without this a later aggregate
-// `resources/read` could not be routed. The write is best-effort and never
-// blocks the response: the tool call already succeeded, and bookkeeping must not
-// turn that into a failure.
-func (h *Handler) rememberLinkedResources(user *contracts.UserContext, serverID string, result any, scope string) {
+// `resources/read` could not be routed. The bounded write is awaited for shared
+// read-after-write, but cannot fail the successful tool call or outlive it.
+func (h *Handler) rememberLinkedResources(ctx context.Context, user *contracts.UserContext, serverID string, result any, scope string) {
 	uris := contracts.LinkedResourceUris(result)
 	if len(uris) == 0 {
 		return
@@ -37,7 +36,7 @@ func (h *Handler) rememberLinkedResources(user *contracts.UserContext, serverID 
 	}
 	// The local layer is applied synchronously by the layered store, so the very
 	// next read on this replica resolves; the shared push is best-effort.
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if err := h.learned.Remember(ctx, entries); err != nil {
 		slog.Warn("learned-resource push failed", "server", serverID, "error", err)
@@ -94,7 +93,7 @@ func (h *Handler) handleResourcesRead(w http.ResponseWriter, httpReq *http.Reque
 	params, _ := req.Params.(map[string]any)
 	uri, _ := params["uri"].(string)
 
-	entry, routeErr := h.resolveResourceOwner(user, serverID, uri)
+	entry, routeErr := h.resolveResourceOwner(httpReq.Context(), user, serverID, uri)
 	if routeErr != nil {
 		h.writeError(w, -32602, routeErr.Error(), req.ID)
 		h.auditWrite(requestID, user, "resource.read", uri, false, time.Since(started), routeErr.Error())
@@ -139,14 +138,14 @@ func (h *Handler) handleResourcesRead(w http.ResponseWriter, httpReq *http.Reque
 // Ambiguity is an error rather than a guess: Platform does not rename or invent
 // routes, and silently picking one of several owners would serve another
 // server's content.
-func (h *Handler) resolveResourceOwner(user *contracts.UserContext, filterServerID, uri string) (*registry.ServerSnapshot, error) {
+func (h *Handler) resolveResourceOwner(ctx context.Context, user *contracts.UserContext, filterServerID, uri string) (*registry.ServerSnapshot, error) {
 	if h.publication != nil {
-		return h.publicationResourceOwner(user, uri), nil
+		return h.publicationResourceOwner(ctx, user, uri), nil
 	}
 
 	owners := make([]string, 0, 2)
 	if h.learned != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		learned, err := h.learned.Owners(ctx, contracts.LearnedResourceKey(user, uri, ""))
 		if err != nil {

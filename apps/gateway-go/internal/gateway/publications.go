@@ -103,7 +103,7 @@ func (h *Handler) publicationBinding(name string) *contracts.ToolPublicationBind
 	return nil
 }
 
-func (h *Handler) publicationResourceOwner(user *contracts.UserContext, uri string) *registry.ServerSnapshot {
+func (h *Handler) publicationResourceOwner(ctx context.Context, user *contracts.UserContext, uri string) *registry.ServerSnapshot {
 	owners := map[string]bool{}
 	baseOwners := map[string]bool{}
 	base := contracts.AppBaseURI(uri)
@@ -120,7 +120,7 @@ func (h *Handler) publicationResourceOwner(user *contracts.UserContext, uri stri
 		}
 	}
 	if h.learned != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		learned, _ := h.learned.Owners(ctx, contracts.LearnedResourceKey(user, uri, h.resourceScope()))
 		for _, id := range learned {

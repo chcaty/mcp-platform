@@ -229,14 +229,14 @@ func (h *Handler) handleToolsCall(w http.ResponseWriter, httpReq *http.Request, 
 		}
 		// A task result is a tool result, so its resource_link blocks are exactly
 		// as routable — and just as absent from resources/list.
-		h.rememberLinkedResources(user, entry.ID, rewritten, h.resourceScope())
+		h.rememberLinkedResources(ctx, user, entry.ID, rewritten, h.resourceScope())
 		h.writeResult(w, req.ID, h.externalizeDownloads(httpReq, entry, rewritten))
 		h.auditWrite(requestID, user, "tool.call", toolName, true, time.Since(started), "")
 		metricStatus = "success"
 		return
 	}
 
-	h.rememberLinkedResources(user, entry.ID, result, h.resourceScope())
+	h.rememberLinkedResources(ctx, user, entry.ID, result, h.resourceScope())
 	h.writeResult(w, req.ID, h.externalizeDownloads(httpReq, entry, result))
 	h.auditWrite(requestID, user, "tool.call", toolName, true, time.Since(started), "")
 	if object, ok := result.(map[string]any); !ok || object["isError"] != true {

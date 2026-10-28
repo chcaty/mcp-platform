@@ -128,7 +128,7 @@ func TestResourceRoutesRejectDynamicAndAppAmbiguity(t *testing.T) {
 			addRouteReviewServer(t, reg, second)
 			for id, learn := range map[string]bool{"srv-1": tc.learnFirst, "srv-2": tc.learnSecond} {
 				if learn {
-					h.rememberLinkedResources(testUser(), id, map[string]any{"content": []any{map[string]any{"type": "resource_link", "uri": tc.uri}}}, "")
+					h.rememberLinkedResources(t.Context(), testUser(), id, map[string]any{"content": []any{map[string]any{"type": "resource_link", "uri": tc.uri}}}, "")
 				}
 			}
 			_, response := doServe(t, h, "resources/read", `{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"`+tc.uri+`"}}`, testUser(), "resource", "")
