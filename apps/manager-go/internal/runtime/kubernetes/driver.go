@@ -90,6 +90,8 @@ type Driver struct {
 
 	podsMu           sync.Mutex
 	podsReadFailures map[string]struct{}
+	podCacheMu       sync.Mutex
+	podCache         *podCache
 }
 
 // Interface assertion: the Kubernetes driver implements the runtime port.

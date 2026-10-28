@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"log/slog"
-	"sync/atomic"
 	"time"
 
 	"github.com/mcp-platform/manager/internal/bootstrap"
@@ -64,52 +63,17 @@ func planSourceDirectory(host *localhosting.Host) string {
 	return host.Directory()
 }
 
-// startTopologyRefresh polls the runtime for replica changes and republishes the
-// route snapshot when the set moved.
-//
-// Only the Kubernetes provider needs it: the docker provider's replicas are all
-// local and any deploy republishes anyway. Mirrors scheduleTopologyRefresh in
-// the removed apps/manager/src/main.ts, including its "never keep the process alive to poll"
-// behaviour and its tolerance of a runtime hiccup.
-func startTopologyRefresh(ctx context.Context, plane *control.Plane, config *bootstrap.Config, logger *slog.Logger) func() {
+// startTopologyRefresh watches Kubernetes replicas, retaining the configured
+// refresh interval as a recovery fallback. Docker keeps its deploy-driven path.
+func startTopologyRefresh(ctx context.Context, plane *control.Plane, config *bootstrap.Config, logger *slog.Logger, drivers ...runtime.Driver) func() {
 	if config.RuntimeProvider != "kubernetes" || config.PodRefreshInterval <= 0 {
 		return func() {}
 	}
-	ctx, cancel := context.WithCancel(ctx)
-	ticker := time.NewTicker(config.PodRefreshInterval)
-	done := make(chan struct{})
-	var refreshing atomic.Bool
-
-	go func() {
-		defer close(done)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
-			if !refreshing.CompareAndSwap(false, true) {
-				continue
-			}
-			func() {
-				defer refreshing.Store(false)
-				changed, err := plane.RefreshPodsAndRepublish(ctx)
-				if err != nil {
-					logger.Error("[topology] replica refresh failed", "error", err)
-					return
-				}
-				if changed {
-					logger.Info("[topology] replica set changed; republished the route snapshot")
-				}
-			}()
-		}
-	}()
-
-	return func() {
-		cancel()
-		<-done
+	var observer topologyObserver
+	if len(drivers) > 0 {
+		observer, _ = drivers[0].(topologyObserver)
 	}
+	return startTopologyLoop(ctx, config.PodRefreshInterval, plane.RefreshPodsAndRepublish, observer, logger)
 }
 
 // driverNamespace is the namespace recorded on a deployment. Mirrors the

@@ -152,6 +152,17 @@ func TestKubernetesObserveDistinguishesMissingUnknownAndEmptyPods(t *testing.T) 
 	}
 }
 
+func TestReplicaURLsSupportIPv4AndIPv6(t *testing.T) {
+	for _, tc := range []struct{ ip, want string }{{"10.0.0.1", "http://10.0.0.1:8080"}, {"fd00::1", "http://[fd00::1]:8080"}} {
+		t.Run(tc.ip, func(t *testing.T) {
+			pods := podsFromPodItems([]corev1.Pod{{ObjectMeta: metav1.ObjectMeta{Name: "pod"}, Status: corev1.PodStatus{Phase: corev1.PodRunning, PodIP: tc.ip, Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}}}}}, 8080)
+			if len(pods) != 1 || pods[0].URL != tc.want {
+				t.Fatalf("replica URL = %+v, want %s", pods, tc.want)
+			}
+		})
+	}
+}
+
 func TestKubernetesApplyCapturesResponseGeneration(t *testing.T) {
 	objects := kubernetesApplyFixture(t, "image:new")
 	client := fake.NewClientset()

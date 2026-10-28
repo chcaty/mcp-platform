@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/mcp-platform/contracts"
@@ -76,13 +78,18 @@ func (d *Driver) Observe(ctx context.Context, id string, spec contracts.McpRunti
 // A successful empty list means no routable replicas. A failed read returns an
 // error so the caller can preserve the last-known-good list.
 func (d *Driver) ListPods(ctx context.Context, id string, spec contracts.McpRuntimeSpec) ([]contracts.DeploymentPod, error) {
-	clientset, err := d.clientset()
-	if err != nil {
-		return nil, err
+	items, cached, err := d.cachedPods(ctx, id)
+	if !cached {
+		clientset, clientErr := d.clientset()
+		if clientErr != nil {
+			return nil, clientErr
+		}
+		pods, listErr := clientset.CoreV1().Pods(d.namespace).List(ctx, metav1.ListOptions{LabelSelector: instanceLabel + "=" + id})
+		err = listErr
+		if err == nil {
+			items = pods.Items
+		}
 	}
-	pods, err := clientset.CoreV1().Pods(d.namespace).List(ctx, metav1.ListOptions{
-		LabelSelector: instanceLabel + "=" + id,
-	})
 	if err != nil {
 		// Log transitions, while still returning the error to distinguish an
 		// unavailable API from an authoritative empty set.
@@ -94,7 +101,7 @@ func (d *Driver) ListPods(ctx context.Context, id string, spec contracts.McpRunt
 	if d.clearPodsReadFailure(id) {
 		slog.Info("[topology] reading replicas recovered; the replica list is live again", "id", id)
 	}
-	return podsFromPodItems(pods.Items, spec.Port), nil
+	return podsFromPodItems(items, spec.Port), nil
 }
 
 // rolloutComplete deliberately does not use Available: old replicas can keep
@@ -221,7 +228,7 @@ func podsFromPodItems(items []corev1.Pod, port int) []contracts.DeploymentPod {
 		}
 		pods = append(pods, contracts.DeploymentPod{
 			PodID:  pod.Name,
-			URL:    fmt.Sprintf("http://%s:%d", pod.Status.PodIP, port),
+			URL:    "http://" + net.JoinHostPort(pod.Status.PodIP, strconv.Itoa(port)),
 			Status: status,
 		})
 	}
