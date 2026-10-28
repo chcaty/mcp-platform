@@ -29,7 +29,8 @@ type Options struct {
 	// Path is the JSONL file. Empty disables the file sink.
 	Path string
 	// Pool enables the PostgreSQL sink. When non-nil every event is written
-	// there, and a failed insert falls back to Path.
+	// there, and a failed insert falls back to Path. A successful New transfers
+	// ownership to the Writer; the caller retains it when New returns an error.
 	Pool *pgxpool.Pool
 	// Table is the schema-qualified audit table; defaults to the shared default.
 	Table string
@@ -49,9 +50,11 @@ type Writer struct {
 	// source is stamped on events that do not carry one.
 	source string
 
-	mu      sync.Mutex
-	writers []io.WriteCloser
-	closed  bool
+	mu        sync.Mutex
+	writers   []io.WriteCloser
+	lifecycle sync.RWMutex
+	closed    bool
+	closeErr  error
 
 	warnMu sync.Mutex
 	warned bool
@@ -110,6 +113,11 @@ func NewWriter(path string) (*Writer, error) {
 // every event would double the volume and make the file useless as a fallback
 // signal.
 func (w *Writer) Write(event *contracts.AuditEvent) {
+	w.lifecycle.RLock()
+	defer w.lifecycle.RUnlock()
+	if w.closed {
+		return
+	}
 	if event.Timestamp == "" {
 		event.Timestamp = time.Now().UTC().Format(time.RFC3339Nano)
 	}
@@ -151,9 +159,6 @@ func (w *Writer) appendToFile(event *contracts.AuditEvent) error {
 
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.closed {
-		return nil
-	}
 	for _, sink := range w.writers {
 		if _, err := sink.Write(data); err != nil {
 			return err
@@ -162,20 +167,25 @@ func (w *Writer) appendToFile(event *contracts.AuditEvent) error {
 	return nil
 }
 
-// Close flushes and closes all file sinks.
+// Close waits for accepted writes, then closes the file sinks and owned pool.
 func (w *Writer) Close() error {
-	w.mu.Lock()
-	defer w.mu.Unlock()
+	w.lifecycle.Lock()
+	defer w.lifecycle.Unlock()
+	if w.closed {
+		return w.closeErr
+	}
 	w.closed = true
 
-	var firstErr error
 	for _, sink := range w.writers {
-		if err := sink.Close(); err != nil && firstErr == nil {
-			firstErr = err
+		if err := sink.Close(); err != nil && w.closeErr == nil {
+			w.closeErr = err
 		}
 	}
 	w.writers = nil
-	return firstErr
+	if w.pool != nil {
+		w.pool.Close()
+	}
+	return w.closeErr
 }
 
 // warnOnce logs the first insert failure only; a broken database must not spam

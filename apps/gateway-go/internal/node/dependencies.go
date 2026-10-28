@@ -45,7 +45,11 @@ func newAuditWriter(cfg *config.Config) (*audit.Writer, error) {
 			options.Pool = pool
 		}
 	}
-	return audit.New(options)
+	writer, err := audit.New(options)
+	if err != nil && options.Pool != nil {
+		options.Pool.Close()
+	}
+	return writer, err
 }
 
 // newLearnedResourceStore builds the layered ownership store.

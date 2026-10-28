@@ -133,6 +133,11 @@ from mere control contact.
 
 ## Verification
 
+The audit writer owns a successfully transferred PostgreSQL pool. Closing it
+waits for accepted writes, releases both sinks, and rejects subsequent events.
+An initialization failure leaves pool ownership with the composition root,
+which closes it before returning the error.
+
 Run `go test ./...`, `go test -race ./...`, `go vet ./...` and
 `go build ./cmd/gateway` in this module. The optional real PostgreSQL test uses only
 `GATEWAY_TEST_POSTGRES_DSN`; point it at a disposable database. It creates and drops
