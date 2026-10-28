@@ -26,34 +26,49 @@ func taskKey(taskID, sourceServerID string) string {
 }
 
 func (s *Memory) Set(_ context.Context, record *contracts.TaskRecord) error {
+	cp, err := cloneTaskRecord(*record)
+	if err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	key := taskKey(record.TaskID, record.SourceServerID)
+	key := taskKey(cp.TaskID, cp.SourceServerID)
 	existing, ok := s.records[key]
 	if ok && !contracts.IsActiveTaskStatus(existing.Status) {
 		return nil // terminal result is authoritative
 	}
-	cp := *record
 	s.records[key] = &cp
 	return nil
 }
 
 func (s *Memory) Get(_ context.Context, taskID, sourceServerID string) (*contracts.TaskRecord, error) {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
 	record, ok := s.records[taskKey(taskID, sourceServerID)]
 	if !ok {
+		s.mu.RUnlock()
 		return nil, nil
 	}
 	exp, err := time.Parse(time.RFC3339Nano, record.ExpiresAt)
 	if err == nil && exp.Before(time.Now()) {
+		s.mu.RUnlock()
 		return nil, nil // expired
 	}
 	cp := *record
-	return &cp, nil
+	s.mu.RUnlock()
+	// Published results are immutable; copy the detached snapshot outside the
+	// lock so serializing a large result never blocks status updates.
+	cloned, err := cloneTaskRecord(cp)
+	if err != nil {
+		return nil, err
+	}
+	return &cloned, nil
 }
 
 func (s *Memory) UpdateStatus(_ context.Context, taskID, sourceServerID string, update Update) error {
+	result, err := cloneTaskRecord(contracts.TaskRecord{Result: update.Result})
+	if err != nil {
+		return err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	record, ok := s.records[taskKey(taskID, sourceServerID)]
@@ -68,7 +83,7 @@ func (s *Memory) UpdateStatus(_ context.Context, taskID, sourceServerID string, 
 		record.PodID = update.PodID
 	}
 	if update.Result != nil {
-		record.Result = update.Result
+		record.Result = result.Result
 	}
 	if update.Error != "" {
 		record.Error = update.Error

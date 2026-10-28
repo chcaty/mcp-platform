@@ -16,7 +16,8 @@ type Update struct {
 	ExpiresAt string
 }
 
-// Store is the interface for platform-hosted task state.
+// Store is the interface for platform-hosted task state. Results must be JSON
+// serializable; accepted writes and returned reads own detached JSON values.
 type Store interface {
 	Set(ctx context.Context, record *contracts.TaskRecord) error
 	Get(ctx context.Context, taskID, sourceServerID string) (*contracts.TaskRecord, error)

@@ -119,7 +119,7 @@ func (s *Postgres) Remember(ctx context.Context, entries []contracts.LearnedReso
 		if !seen {
 			order = append(order, id)
 		}
-		if !seen || previous.TTLMS < entry.TTLMS {
+		if !seen || learnedResourceTTL(previous.TTLMS) < learnedResourceTTL(entry.TTLMS) {
 			pending[id] = entry
 		}
 	}

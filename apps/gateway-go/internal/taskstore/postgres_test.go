@@ -112,17 +112,10 @@ func TestScanTaskRecordBadResultJSON(t *testing.T) {
 		"completed", []byte("not json"), nil,
 		now, now, now,
 	}}
-	rec, err := scanTaskRecord(row)
-	if err != nil {
-		t.Fatalf("scanTaskRecord: %v", err)
-	}
-	// Pinned: the json.Unmarshal error is discarded (postgres_task_store.go:241),
-	// so malformed result JSON silently becomes a nil Result.
-	if rec.Result != nil {
-		t.Fatalf("bad result JSON must decode to nil Result, got %#v", rec.Result)
+	if rec, err := scanTaskRecord(row); err == nil || rec != nil {
+		t.Fatalf("malformed persisted result was silently accepted: %+v, %v", rec, err)
 	}
 }
-
 func TestScanTaskRecordPropagatesScanError(t *testing.T) {
 	t.Parallel()
 	if _, err := scanTaskRecord(fakeRow{err: errScanFailed}); err == nil {

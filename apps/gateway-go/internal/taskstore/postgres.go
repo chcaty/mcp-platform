@@ -3,7 +3,6 @@ package taskstore
 import (
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"time"
@@ -101,9 +100,9 @@ func (s *Postgres) Set(ctx context.Context, record *contracts.TaskRecord) error 
 	if err != nil || len(ownerHash) != 32 {
 		return fmt.Errorf("invalid owner hash")
 	}
-	var resultJSON []byte
-	if record.Result != nil {
-		resultJSON, _ = json.Marshal(record.Result)
+	resultJSON, err := encodeTaskResult(record.Result)
+	if err != nil {
+		return err
 	}
 	_, err = s.pool.Exec(ctx, fmt.Sprintf(`
 		INSERT INTO %s (task_id, source_server_id, pod_id, owner_hash, status, result, error, created_at, updated_at, expires_at)
@@ -133,11 +132,11 @@ func (s *Postgres) Get(ctx context.Context, taskID, sourceServerID string) (*con
 }
 
 func (s *Postgres) UpdateStatus(ctx context.Context, taskID, sourceServerID string, update Update) error {
-	var resultJSON []byte
-	if update.Result != nil {
-		resultJSON, _ = json.Marshal(update.Result)
+	resultJSON, err := encodeTaskResult(update.Result)
+	if err != nil {
+		return err
 	}
-	_, err := s.pool.Exec(ctx, fmt.Sprintf(`
+	_, err = s.pool.Exec(ctx, fmt.Sprintf(`
 		UPDATE %s SET status=$3, pod_id=COALESCE($4, pod_id),
 			result=CASE WHEN $5::jsonb IS NULL THEN result ELSE $5::jsonb END,
 			error=$6, updated_at=now(), expires_at=COALESCE($7::timestamptz, expires_at)
@@ -256,7 +255,10 @@ func scanTaskRecord(row scannable) (*contracts.TaskRecord, error) {
 		r.Error = *errMsg
 	}
 	if resultJSON != nil {
-		json.Unmarshal(resultJSON, &r.Result)
+		r.Result, err = decodeTaskResult(resultJSON)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return &r, nil
 }

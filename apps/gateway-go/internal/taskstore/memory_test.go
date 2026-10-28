@@ -119,48 +119,6 @@ func TestMemoryTaskStoreGetReturnsCopy(t *testing.T) {
 	}
 }
 
-// TestPinnedShallowCopyOfResult pins a surprising asymmetry against the
-// TypeScript reference:
-//
-//   - TS Memory.set() does `structuredClone(record)` (deep copy), so a
-//     caller mutating a nested map after set() cannot affect the store
-//     (the removed apps/gateway/src/task-store.ts:86).
-//   - Go Memory.Set()/Get() copy the struct shallowly
-//     (task_store.go:60, task_store.go:76): scalar fields are isolated, but a
-//     nested map/slice in Result is shared between caller and store in BOTH
-//     directions.
-//
-// The behaviour is pinned here so any future change (e.g. moving to a deep
-// copy for parity with TS) is a conscious decision.
-func TestPinnedShallowCopyOfResult(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	s := NewMemory()
-
-	inner := map[string]any{"n": 1}
-	rec := newRecord(t, "task-1", "srv-a", contracts.TaskStatusWorking)
-	rec.Result = inner
-	if err := s.Set(ctx, rec); err != nil {
-		t.Fatalf("Set: %v", err)
-	}
-
-	// Caller mutation after Set leaks into the store (TS would not).
-	inner["n"] = 99
-	got, _ := s.Get(ctx, "task-1", "srv-a")
-	m, _ := got.Result.(map[string]any)
-	if m["n"] != 99 {
-		t.Fatalf("expected aliased Result after caller mutation (pinned behaviour), got %v", m["n"])
-	}
-
-	// Store-side mutation through the Get result leaks back in as well.
-	m["n"] = 7
-	again, _ := s.Get(ctx, "task-1", "srv-a")
-	m2, _ := again.Result.(map[string]any)
-	if m2["n"] != 7 {
-		t.Fatalf("expected aliased Result after Get mutation (pinned behaviour), got %v", m2["n"])
-	}
-}
-
 // --- terminal status authority ---
 
 func TestMemoryTaskStoreTerminalStatusIsAuthoritative(t *testing.T) {

@@ -85,7 +85,9 @@ func (s *Memory) Remember(_ context.Context, entries []contracts.LearnedResource
 		if route == nil {
 			route = &memRoute{owners: make(map[string]time.Time)}
 		}
-		route.owners[entry.ServerID] = now.Add(learnedResourceTTL(entry.TTLMS))
+		if expiry := now.Add(learnedResourceTTL(entry.TTLMS)); expiry.After(route.owners[entry.ServerID]) {
+			route.owners[entry.ServerID] = expiry
+		}
 		route.touchedAt = now
 		// Re-insert so map iteration does not, but recency still does: the
 		// eviction pass below sorts by touchedAt explicitly.
@@ -157,9 +159,10 @@ func (s *Memory) pruneLocked(now time.Time) {
 // learnedResourceTTL clamps a pushed TTL: a missing or oversized value uses the
 // platform default so one push cannot pin a routing entry forever.
 func learnedResourceTTL(ttlMs int64) time.Duration {
-	ttl := time.Duration(ttlMs) * time.Millisecond
-	if ttl <= 0 || ttl > contracts.LearnedResourceDefaultTTL {
+	// Validate milliseconds before multiplication; oversized wire values can
+	// otherwise wrap time.Duration into a short, apparently valid TTL.
+	if ttlMs <= 0 || ttlMs > contracts.LearnedResourceDefaultTTL.Milliseconds() {
 		return contracts.LearnedResourceDefaultTTL
 	}
-	return ttl
+	return time.Duration(ttlMs) * time.Millisecond
 }
