@@ -9,6 +9,7 @@
 package identity
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -139,9 +140,8 @@ type JWKSClient struct {
 	// tests, which need to move past a cooldown without sleeping.
 	now func() time.Time
 
-	// fetchMu serialises downloads so a burst of requests cannot stampede the
-	// JWKS endpoint.
-	fetchMu sync.Mutex
+	// fetchGate serializes downloads while allowing canceled waiters to leave.
+	fetchGate chan struct{}
 
 	mu        sync.RWMutex
 	keys      []JWK
@@ -193,6 +193,7 @@ func NewJWKSClient(options JWKSOptions) *JWKSClient {
 		cooldown:   cooldown,
 		httpClient: client,
 		now:        time.Now,
+		fetchGate:  make(chan struct{}, 1),
 	}
 }
 
@@ -215,8 +216,15 @@ func (c *JWKSClient) keySet(ctx context.Context, force bool) ([]JWK, error) {
 		}
 	}
 
-	c.fetchMu.Lock()
-	defer c.fetchMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	select {
+	case c.fetchGate <- struct{}{}:
+		defer func() { <-c.fetchGate }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 
 	// Another caller may have refreshed while this one waited for the lock.
 	if !force {
@@ -344,6 +352,10 @@ func (c *JWKSClient) verifyKeys(ctx context.Context, kid, alg string) (JWK, erro
 // copyKeys returns a defensive copy so callers cannot mutate the cache.
 func copyKeys(keys []JWK) []JWK {
 	out := make([]JWK, len(keys))
-	copy(out, keys)
+	for index, key := range keys {
+		out[index] = key
+		out[index].KeyOps = bytes.Clone(key.KeyOps)
+		out[index].Ext = bytes.Clone(key.Ext)
+	}
 	return out
 }

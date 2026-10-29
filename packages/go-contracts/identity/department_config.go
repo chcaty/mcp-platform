@@ -12,6 +12,19 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
+// A department query carries a service credential. Keep redirects on the
+// configured origin, including the port, before net/http can forward headers.
+func departmentRedirect(request *http.Request, via []*http.Request) error {
+	if len(via) == 0 || len(via) >= 10 {
+		return errors.New("department query exceeded its redirect limit")
+	}
+	origin := via[0].URL
+	if request.URL.User != nil || !strings.EqualFold(request.URL.Scheme, origin.Scheme) || !strings.EqualFold(request.URL.Host, origin.Host) {
+		return errors.New("department query redirect must stay on its origin")
+	}
+	return nil
+}
+
 // validateDepartmentMapping requires the mapping a resolver needs. The Gateway
 // authenticates before its first route snapshot arrives, so a missing department
 // mapping has to be caught at construction rather than at the first request.

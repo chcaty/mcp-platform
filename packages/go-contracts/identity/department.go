@@ -127,7 +127,7 @@ func NewFastDBDepartmentResolver(options FastDBDepartmentResolverOptions) (*Fast
 	}
 	client := options.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: timeout}
+		client = &http.Client{Timeout: timeout, CheckRedirect: departmentRedirect}
 	}
 	now := options.Now
 	if now == nil {
