@@ -47,13 +47,21 @@ func RunSessionLifecycle(ctx context.Context, endpoint, version string, client *
 		initResponse.Body.Close()
 		return []Check{sessionLifecycleCheck("server-session-lifecycle-skipped", "SessionLifecycleSkipped", "Server is stateless; lifecycle checks do not apply", "INFO", "")}
 	}
+	cleanupVersion, cleanupNeeded := version, true
+	defer func() {
+		if cleanupNeeded {
+			// The probe owns this session even when initialization fails or its
+			// caller cancels. Cleanup has its own bounded best-effort budget.
+			terminateRawSession(context.WithoutCancel(ctx), client, endpoint, cleanupVersion, sessionID)
+		}
+	}()
 	initializeMessage, readErr := readMatchingRPC(initCtx, initResponse, 1)
 	initResponse.Body.Close()
 	negotiated, ok := objectField(initializeMessage, "result")["protocolVersion"].(string)
 	if readErr != nil || !ok || negotiated == "" {
-		terminateRawSession(context.WithoutCancel(ctx), client, endpoint, version, sessionID)
 		return []Check{sessionLifecycleCheck("server-session-lifecycle-error", "SessionLifecycleError", "Session lifecycle test execution", "FAILURE", fmt.Sprintf("invalid initialize response: %v", readErr))}
 	}
+	cleanupVersion = negotiated
 	post := func(body []byte) (int, error) {
 		request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 		if err != nil {
@@ -90,6 +98,11 @@ func RunSessionLifecycle(ctx context.Context, endpoint, version string, client *
 	}
 	deleted.Body.Close()
 	deleteStatus := deleted.StatusCode
+	if deleteStatus >= 200 && deleteStatus < 300 || deleteStatus == 404 || deleteStatus == 405 {
+		// Successful termination needs no second DELETE. A peer that explicitly
+		// declines termination cannot be cleaned up by repeating the request.
+		cleanupNeeded = false
+	}
 	if deleteStatus == 405 {
 		return append(checks, sessionLifecycleCheck("server-session-delete-accepted", "SessionDeleteAccepted", "DELETE session accepted", "SKIPPED", "explicit DELETE not supported"), sessionLifecycleCheck("server-session-terminated-returns-404", "SessionTerminatedReturns404", "Terminated session returns 404", "SKIPPED", "DELETE not supported"))
 	}

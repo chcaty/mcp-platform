@@ -63,6 +63,9 @@ func checkRawSessionID(ctx context.Context, client *http.Client, endpoint, versi
 	sessionID := response.Header.Get("Mcp-Session-Id")
 	// Only the header is needed; an SSE response body can remain open forever.
 	_ = response.Body.Close()
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		return failure(id, name, description, fmt.Sprintf("Initialize session ID probe returned HTTP %d", response.StatusCode))
+	}
 	if sessionID != "" {
 		defer terminateRawSession(ctx, client, endpoint, version, sessionID)
 	}
@@ -81,7 +84,9 @@ func checkRawSessionID(ctx context.Context, client *http.Client, endpoint, versi
 }
 
 func terminateRawSession(ctx context.Context, client *http.Client, endpoint, version, sessionID string) {
-	deleteCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	// A probe still owns its session after caller cancellation. Cleanup keeps
+	// request values but uses a separate bounded lifetime.
+	deleteCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	request, err := http.NewRequestWithContext(deleteCtx, http.MethodDelete, endpoint, nil)
 	if err != nil {
