@@ -205,7 +205,7 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
       footer={logError ? `读取失败：${logError}` : `${autoRefresh ? "每次读取完成 3 秒后刷新" : "自动刷新已暂停"} · ${LOG_WINDOW_NOTICE}`}
       controls={<>
         <select className="h-9 rounded-control border border-border bg-surface px-2 text-xs text-ink" aria-label="日志行数" value={lineLimit} onChange={(event) => setLineLimit(Number(event.target.value))}><option value={100}>最近 100 行</option><option value={500}>最近 500 行</option><option value={1000}>最近 1000 行</option></select>
-        <label className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-copy"><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />自动刷新</label>
+        <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-copy"><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />自动刷新</label>
         <button className="secondary-button compact" onClick={() => void loadRuntimeLog()} disabled={logBusy}><RefreshCw className={logBusy ? "animate-spin" : ""} size={14} />刷新</button>
         <button className="secondary-button compact" onClick={() => void copyRuntimeLog()} disabled={!logLines.length}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "已复制" : "复制"}</button>
       </>}

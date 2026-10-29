@@ -40,7 +40,7 @@ export async function copyText(text: string): Promise<boolean> {
 
 /** Shared first-level navigation used by service, repository and settings pages. */
 export const primaryTabListClass = "primary-tab-list flex flex-none gap-5 overflow-x-auto border-b border-border-subtle bg-transparent pb-2";
-export const primaryTabClass = "group relative inline-flex min-h-10 flex-none items-center gap-2 rounded-none border-0 bg-transparent px-1 text-[13px] font-medium text-copy outline-none transition-colors hover:text-ink after:absolute after:inset-x-0 after:bottom-[-9px] after:h-0.5 after:rounded-full after:bg-transparent after:transition-colors data-focus:text-ink data-selected:text-accent data-selected:after:bg-accent";
+export const primaryTabClass = "group relative inline-flex min-h-10 flex-none items-center gap-2 rounded-none border-0 bg-transparent px-1 text-[13px] font-medium text-copy transition-colors hover:text-ink after:absolute after:inset-x-0 after:bottom-[-9px] after:h-0.5 after:rounded-full after:bg-transparent after:transition-colors data-focus:text-ink data-selected:text-accent data-selected:after:bg-accent";
 export const primaryTabCountClass = "min-w-5 rounded-full bg-surface-muted px-1 text-center text-xs leading-5 text-muted tabular-nums group-data-selected:bg-accent-soft group-data-selected:text-accent";
 
 export function SelectControl<T extends string>({ value, options, onChange, disabled, ariaLabel, id, className }: {
@@ -55,7 +55,7 @@ export function SelectControl<T extends string>({ value, options, onChange, disa
   const selected = options.find((option) => option.value === value);
   return <Listbox value={value} onChange={onChange} disabled={disabled}>
     <div className={cx("relative", className)}>
-      <ListboxButton id={id} aria-label={ariaLabel} className="group inline-flex h-10 w-full items-center justify-between gap-2 rounded-control border border-border bg-surface px-3 text-left text-[13px] text-ink outline-none transition-[border-color,box-shadow,background-color] hover:border-border-strong data-disabled:cursor-not-allowed data-disabled:opacity-60 data-focus:border-border-strong data-focus:ring-2 data-focus:ring-accent/30"><span className="truncate">{selected?.label ?? value}</span><ChevronDown aria-hidden="true" className="flex-none text-muted transition-transform group-data-open:rotate-180 motion-reduce:transition-none" size={15} /></ListboxButton>
+      <ListboxButton id={id} aria-label={ariaLabel} className="group inline-flex h-10 w-full items-center justify-between gap-2 rounded-control border border-border bg-surface px-3 text-left text-[13px] text-ink transition-[border-color,box-shadow,background-color] hover:border-border-strong data-disabled:cursor-not-allowed data-disabled:opacity-60 data-focus:border-border-strong"><span className="truncate">{selected?.label ?? value}</span><ChevronDown aria-hidden="true" className="flex-none text-muted transition-transform group-data-open:rotate-180 motion-reduce:transition-none" size={15} /></ListboxButton>
       <ListboxOptions anchor="bottom start" className="z-[var(--ui-z-dropdown)] mt-1 max-h-64 w-[var(--button-width)] overflow-x-hidden overflow-y-auto rounded-overlay border border-border bg-[var(--ui-surface-overlay)] p-1 shadow-float outline-none">
         {options.map((option) => <ListboxOption key={option.value} value={option.value} className="flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-ui px-3 text-[13px] text-copy data-disabled:cursor-not-allowed data-disabled:opacity-50 data-focus:bg-surface-muted data-focus:text-ink data-selected:bg-surface-muted data-selected:text-ink">
           {({ selected: isSelected }) => <><span className="min-w-0 truncate">{option.label}</span>{isSelected && <Check aria-hidden="true" className="flex-none" size={15} />}</>}
@@ -75,11 +75,11 @@ export function ToggleField({ checked, onChange, label, description, disabled, c
 }) {
   return <Field className={cx("flex min-w-0 gap-3", description ? "items-start" : "items-center", className)} disabled={disabled}>
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <Label className="cursor-pointer text-[13px] font-medium leading-5 text-ink">{label}</Label>
+      <Label className="flex min-h-8 w-full cursor-pointer items-center text-[13px] font-medium leading-5 text-ink">{label}</Label>
       {description && <Description className="text-xs leading-[18px] text-muted">{description}</Description>}
     </span>
     <Switch checked={checked} onChange={onChange} className={cx(
-      "inline-flex h-5 w-9 flex-none cursor-pointer items-center rounded-full border p-0.5 outline-none transition-[background-color,border-color,box-shadow] duration-200 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-accent/30 motion-reduce:transition-none",
+      "inline-flex h-5 w-9 flex-none cursor-pointer items-center rounded-full border p-0.5 transition-[background-color,border-color,box-shadow] duration-200 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none",
       description && "mt-0.5",
       checked ? "border-accent bg-accent shadow-sm" : "border-border-strong bg-surface-strong hover:border-accent/40",
     )}>

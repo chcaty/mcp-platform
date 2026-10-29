@@ -47,7 +47,7 @@ export function ServiceSourceFilter({ value, options, onChange }: {
 }
 
 function SourceOption({ option, active, onSelect }: { option: ServiceSourceOption; active: boolean; onSelect: () => void }) {
-  return <button type="button" onClick={onSelect} aria-pressed={active} className={cx("flex min-h-9 w-full items-center gap-2 rounded-ui px-2 text-left text-xs text-copy outline-none hover:bg-surface-muted focus-visible:bg-surface-muted", active && "bg-surface-muted font-medium text-ink")}>
+  return <button type="button" onClick={onSelect} aria-pressed={active} className={cx("flex min-h-9 w-full items-center gap-2 rounded-ui px-2 text-left text-xs text-copy hover:bg-surface-muted focus-visible:bg-surface-muted", active && "bg-surface-muted font-medium text-ink")}>
     <span className="min-w-0 flex-1 truncate" title={option.label}>{option.label}</span>
     <span className="text-[11px] tabular-nums text-muted">{option.count}</span>
     {active && <Check aria-hidden="true" size={14} className="flex-none text-accent" />}

@@ -68,7 +68,7 @@ export function ToolCallChart({ recent, serviceNames }: {
             return <button key={bucket.minuteStart} type="button" title={label} aria-label={label}
               aria-pressed={selected?.minuteStart === bucket.minuteStart}
               onClick={() => setSelectedMinute(bucket.minuteStart)}
-              className="group flex h-full min-w-0 flex-col justify-end outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              className="group flex h-full min-w-0 flex-col justify-end">
               <span aria-hidden="true" className="block w-full bg-danger group-hover:opacity-75" style={{ height: `${bucket.error / peak * 100}%` }} />
               <span aria-hidden="true" className="block w-full bg-accent group-hover:opacity-75" style={{ height: `${bucket.success / peak * 100}%` }} />
               {bucket.count === 0 && <span aria-hidden="true" className="block h-0.5 w-full bg-surface-muted" />}

@@ -95,7 +95,7 @@ export function ToolDeclarationsView({ report, serviceCheck }: { report: ToolDec
       <TabGroup selectedIndex={selectedFilterIndex} onChange={(index) => setFilter(FILTERS[index]?.id ?? "all")}>
         <TabList className="flex items-center gap-1 overflow-x-auto rounded-control bg-surface-muted p-1 text-muted">
           <SlidersHorizontal className="mx-1 shrink-0 max-sm:hidden" size={15} />
-          {FILTERS.map((item) => <Tab key={item.id} className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-ui border-0 bg-transparent px-3 text-[13px] font-medium text-copy outline-none data-hover:text-ink data-selected:bg-surface data-selected:text-ink data-focus:ring-2 data-focus:ring-accent/30">
+          {FILTERS.map((item) => <Tab key={item.id} className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-ui border-0 bg-transparent px-3 text-[13px] font-medium text-copy data-hover:text-ink data-selected:bg-surface data-selected:text-ink">
             {item.label}{item.id === "error" && report.errorToolCount > 0 ? <span className="min-w-4 rounded-full bg-surface-strong px-1 text-center text-xs">{report.errorToolCount}</span> : item.id === "warning" && report.warningToolCount > 0 ? <span className="min-w-4 rounded-full bg-surface-strong px-1 text-center text-xs">{report.warningToolCount}</span> : null}
           </Tab>)}
         </TabList>

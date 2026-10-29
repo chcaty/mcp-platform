@@ -44,7 +44,7 @@ function ServiceFilters({ value, counts, onChange }: {
         key={key}
         aria-pressed={active}
         className={cx(
-          "flex min-h-8 min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-ui border-0 bg-transparent px-1 text-xs font-medium text-copy outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/30",
+          "flex min-h-8 min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-ui border-0 bg-transparent px-1 text-xs font-medium text-copy hover:text-ink",
           active && "bg-surface text-accent shadow-sm",
         )}
         onClick={() => onChange(key)}

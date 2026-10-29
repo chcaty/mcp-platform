@@ -53,9 +53,9 @@ export function ToolPlaygroundPanel({
           {selectedTool?.title && <code>{selectedTool.name}</code>}
           <p>{selectedTool?.description ?? "该工具没有提供描述。"}</p>
         </div>
-        <div className="flex min-w-fit flex-none items-center gap-2 max-md:w-full">
+        <div className="flex min-w-fit flex-none items-center gap-2 max-md:w-full max-md:min-w-0 max-md:flex-col max-md:items-stretch">
           {tools.length > 1 && <ToolPicker tools={tools} selectedName={selectedTool?.name} onSelect={onSelectTool} />}
-          <button className="primary-button flex-none max-md:ml-auto" onClick={onCallTool} disabled={busy}><Play size={15} fill="currentColor" />{toolBusy ? "调用中…" : "运行工具"}</button>
+          <button className="primary-button flex-none max-md:ml-0 max-md:w-full" onClick={onCallTool} disabled={busy}><Play size={15} fill="currentColor" />{toolBusy ? "调用中…" : "运行工具"}</button>
         </div>
       </header>
       <TabList className="flex gap-1 border-b border-border px-6 py-2">
@@ -66,15 +66,15 @@ export function ToolPlaygroundPanel({
         <TabPanel className="h-full overflow-auto p-6">
           <div className="mb-2 flex min-h-8 items-center gap-3 border-b border-border-subtle pb-2 text-xs font-medium text-copy [&>span]:mr-auto">
             <span>调用参数</span>
-            <div className="flex rounded-ui bg-surface-muted p-0.5 [&>button]:rounded-ui [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-2 [&>button]:py-1 [&>button]:text-xs [&>button]:text-copy [&>button.active]:bg-surface [&>button.active]:text-ink">
+            <div className="flex rounded-ui bg-surface-muted p-0.5 [&>button]:min-h-8 [&>button]:rounded-ui [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-3 [&>button]:py-1 [&>button]:text-xs [&>button]:text-copy [&>button.active]:bg-surface [&>button.active]:text-ink">
               {hasSchemaFields && <button className={argumentMode === "form" ? "active" : ""} onClick={() => onArgumentModeChange("form")}>智能表单</button>}
               <button className={argumentMode === "json" ? "active" : ""} onClick={() => onArgumentModeChange("json")}>原始 JSON</button>
             </div>
-            {argumentMode === "json" && <button className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-xs text-copy hover:text-accent" onClick={onFormatArguments}><Braces size={13} />格式化</button>}
+            {argumentMode === "json" && <button className="inline-flex min-h-8 items-center gap-1 rounded-ui border-0 bg-transparent px-2 text-xs text-copy hover:bg-surface-muted hover:text-accent" onClick={onFormatArguments}><Braces size={13} />格式化</button>}
           </div>
           {argumentMode === "form" && hasSchemaFields
             ? <SchemaArgumentsForm tool={selectedTool} fileInputs={selectedTool ? server.playground?.tools[selectedTool.name]?.fileInputs : undefined} value={parsedArguments} onChange={(value) => onArgumentsChange(JSON.stringify(value, null, 2))} />
-            : <textarea className="min-h-52 w-full resize-y rounded-ui border border-border bg-surface-subtle p-4 font-mono text-xs leading-5 text-ink outline-none [tab-size:2]" aria-label="工具参数 JSON" spellCheck={false} value={argumentsText} onChange={(event) => onArgumentsChange(event.target.value)} />}
+            : <textarea className="min-h-52 w-full resize-y rounded-ui border border-border bg-surface-subtle p-4 font-mono text-xs leading-5 text-ink outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30 [tab-size:2]" aria-label="工具参数 JSON" spellCheck={false} value={argumentsText} onChange={(event) => onArgumentsChange(event.target.value)} />}
           <div className="mt-3 flex items-center justify-between gap-2 [&>span]:font-mono [&>span]:text-xs [&>span]:text-muted"><span>{Object.keys(parsedArguments).length} 个参数 · {argumentsText.length} 字符</span></div>
         </TabPanel>
         <TabPanel className="h-full overflow-auto p-6 max-sm:p-4"><ToolResultViewer result={result} /></TabPanel>

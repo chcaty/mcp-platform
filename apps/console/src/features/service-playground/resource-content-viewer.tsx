@@ -59,8 +59,8 @@ function TextPreview({ text, mimeType, title }: { text: string; mimeType: string
   if (!hasVisualPreview) return preview;
   return <TabGroup>
     <TabList className="flex items-center gap-1 border-b border-border bg-surface px-3 py-2" aria-label="资源查看方式">
-      <Tab className="inline-flex min-h-8 items-center gap-1.5 rounded-ui border-0 bg-transparent px-3 text-xs font-medium text-copy outline-none hover:bg-surface-muted hover:text-ink data-selected:bg-surface-muted data-selected:text-ink"><Eye size={14} />预览</Tab>
-      <Tab className="inline-flex min-h-8 items-center gap-1.5 rounded-ui border-0 bg-transparent px-3 text-xs font-medium text-copy outline-none hover:bg-surface-muted hover:text-ink data-selected:bg-surface-muted data-selected:text-ink"><Code2 size={14} />源码</Tab>
+      <Tab className="inline-flex min-h-8 items-center gap-1.5 rounded-ui border-0 bg-transparent px-3 text-xs font-medium text-copy hover:bg-surface-muted hover:text-ink data-selected:bg-surface-muted data-selected:text-ink"><Eye size={14} />预览</Tab>
+      <Tab className="inline-flex min-h-8 items-center gap-1.5 rounded-ui border-0 bg-transparent px-3 text-xs font-medium text-copy hover:bg-surface-muted hover:text-ink data-selected:bg-surface-muted data-selected:text-ink"><Code2 size={14} />源码</Tab>
     </TabList>
     <TabPanels><TabPanel className="outline-none">{preview}</TabPanel><TabPanel className="outline-none"><SourceView text={text} /></TabPanel></TabPanels>
   </TabGroup>;

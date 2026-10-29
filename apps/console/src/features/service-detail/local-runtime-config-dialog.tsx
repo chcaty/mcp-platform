@@ -99,9 +99,9 @@ export function LocalRuntimeConfigDialog({ open, server, api, onClose }: {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-ui border border-border bg-surface">
       <div className="flex flex-none items-center justify-between border-b border-border bg-surface-subtle px-4 py-2">
         <span className="font-mono text-xs text-copy">runtime.env.json</span>
-        <button type="button" className="text-xs text-copy hover:text-ink disabled:opacity-50" onClick={formatJson} disabled={busy || !config}>格式化</button>
+        <button type="button" className="min-h-8 rounded-ui px-2 text-xs text-copy hover:bg-surface-muted hover:text-ink disabled:opacity-50" onClick={formatJson} disabled={busy || !config}>格式化</button>
       </div>
-      <textarea className="block min-h-[300px] min-w-0 flex-1 resize-none overflow-auto bg-surface p-4 font-mono text-xs leading-5 text-ink outline-none" value={jsonDraft} onChange={(event) => setJsonDraft(event.target.value)} spellCheck={false} disabled={busy || !config} aria-label="本地运行环境 JSON" />
+      <textarea className="block min-h-[300px] min-w-0 flex-1 resize-none overflow-auto bg-surface p-4 font-mono text-xs leading-5 text-ink outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30" value={jsonDraft} onChange={(event) => setJsonDraft(event.target.value)} spellCheck={false} disabled={busy || !config} aria-label="本地运行环境 JSON" />
     </div>
   </FormDialog>;
 }

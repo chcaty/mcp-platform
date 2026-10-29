@@ -30,7 +30,7 @@ export function FormDialog({ open, onClose, icon: Icon, eyebrow, title, descript
           </div>
           <div className="flex flex-none items-center gap-2">
             {headerActions}
-            <button type="button" className="grid size-7 place-items-center rounded-ui border-0 bg-transparent text-muted hover:bg-surface-muted hover:text-ink" onClick={onClose} aria-label={closeLabel}><X aria-hidden="true" size={16} /></button>
+            <button type="button" className="grid size-8 place-items-center rounded-ui border-0 bg-transparent text-muted hover:bg-surface-muted hover:text-ink" onClick={onClose} aria-label={closeLabel}><X aria-hidden="true" size={16} /></button>
           </div>
         </header>
         <div className={cx("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 max-sm:px-4", bodyClassName)}>{children}</div>
