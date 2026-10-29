@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Search, Settings2, X } from "lucide-react";
 import type { PlatformMode, ServerSnapshot, ServiceCatalogEntry } from "../../model";
 import { cx } from "../../components/common";
@@ -33,11 +33,10 @@ function isOnline(item: ServiceItem) {
     && (item.live?.status === "connected" || item.catalog?.observedState === "connected");
 }
 
-function ServiceFilters({ value, counts, onChange, sourceFilter }: {
+function ServiceFilters({ value, counts, onChange }: {
   value: ServiceFilter;
   counts: Record<ServiceFilter, number>;
   onChange: (value: ServiceFilter) => void;
-  sourceFilter?: ReactNode;
 }) {
   return <div className="mb-2 flex gap-1 rounded-ui bg-surface-muted p-1" role="group" aria-label="服务筛选">
     {(["all", "online", "error"] as const).map((key) => {
@@ -58,7 +57,6 @@ function ServiceFilters({ value, counts, onChange, sourceFilter }: {
         )}>{counts[key]}</span>
       </button>;
     })}
-    {sourceFilter && <div className="ml-auto flex-none pl-1">{sourceFilter}</div>}
   </div>;
 }
 
@@ -169,8 +167,8 @@ export function ServicesSidebarSection({
         </label>
         {canManage && <button className="grid size-9 flex-none place-items-center rounded-control border border-border bg-transparent text-copy hover:border-border-strong hover:bg-surface-muted hover:text-ink" onClick={onManage} aria-label="服务接入设置" title={platformMode?.capabilities.repositories ? "管理 Git 源码部署与外部接入" : "管理本地托管与外部接入"}><Settings2 aria-hidden="true" size={15} /></button>}
       </div>
-      <ServiceFilters value={filter} counts={counts} onChange={setFilter}
-        sourceFilter={sourceOptions.length > 2 ? <ServiceSourceFilter value={source} options={sourceOptionsWithCounts} onChange={setSource} /> : undefined} />
+      <ServiceFilters value={filter} counts={counts} onChange={setFilter} />
+      <div className="mb-2"><ServiceSourceFilter value={source} options={sourceOptionsWithCounts} onChange={setSource} /></div>
       {source !== "all" && <div className="mb-2 flex h-7 min-w-0 items-center gap-1 rounded-ui bg-accent-soft px-2 text-[11px] text-accent">
         <span className="min-w-0 flex-1 truncate" title={selectedSourceLabel}>来源：{selectedSourceLabel}</span>
         <span className="flex-none tabular-nums">{filteredServices.length}</span>
@@ -180,7 +178,10 @@ export function ServicesSidebarSection({
     </>}
     <nav className={cx("min-h-0 flex-1 overflow-y-auto", collapsed && "space-y-1")} aria-label="MCP 服务" aria-busy={query !== deferredQuery}>
       {visibleServices.map((item) => <ServiceRow key={item.id} item={item} selected={selectedId === item.id} collapsed={collapsed} onSelect={onSelect} />)}
-      {!collapsed && !filteredServices.length && <p className="px-3 py-8 text-center text-[13px] text-muted">{filter === "error" && !query.trim() ? "当前没有异常服务" : "没有匹配的服务"}</p>}
+      {!collapsed && !filteredServices.length && <div className="px-3 py-8 text-center text-[13px] text-muted">
+        <p>{!items.length ? "还没有可访问的服务" : filter === "error" && !query.trim() ? "当前没有异常服务" : "没有匹配的服务"}</p>
+        {(query.trim() || filter !== "all" || source !== "all") && <button type="button" className="secondary-button compact mt-3" onClick={() => { onQueryChange(""); setFilter("all"); setSource("all"); }}>清除筛选</button>}
+      </div>}
     </nav>
   </>;
 }

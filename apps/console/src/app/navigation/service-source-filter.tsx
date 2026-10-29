@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
-import { Check, ListFilter, Search } from "lucide-react";
+import { Check, ChevronDown, ListFilter, Search } from "lucide-react";
 import { cx } from "../../components/common";
+import { buttonClass } from "../../components/button";
 
 export type ServiceSourceOption = { value: string; label: string; count: number };
 
@@ -16,15 +17,16 @@ export function ServiceSourceFilter({ value, options, onChange }: {
   const otherSources = options.filter((option) => option.value !== "all" && !option.value.startsWith("repo:"));
   const matchingRepositories = repositories.filter((option) => option.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
 
-  return <Popover className="relative flex-none">{({ close, open }) => <>
+  return <Popover className="relative">{({ close, open }) => <>
     <PopoverButton
         aria-label={`按来源筛选服务，当前：${selected?.label ?? "全部来源"}`}
-        title={selected?.label ?? "筛选来源"}
+        title={`按来源筛选服务，当前：${selected?.label ?? "全部来源"}`}
         onClick={() => { if (!open) setQuery(""); }}
-        className={cx("relative grid size-7 place-items-center rounded-ui border-0 bg-transparent text-muted outline-none hover:bg-surface-muted hover:text-ink data-focus:ring-2 data-focus:ring-accent/30 data-open:bg-surface-muted", value !== "all" && "text-accent")}
+        className={buttonClass({ size: "sm" }, cx("w-full min-w-0 !justify-start data-open:bg-surface-muted", value !== "all" && "border-border-strong"))}
     >
       <ListFilter aria-hidden="true" size={15} />
-      {value !== "all" && <span aria-hidden="true" className="absolute right-0.5 top-0.5 size-1.5 rounded-full bg-accent" />}
+      <span className="min-w-0 flex-1 truncate text-left">{selected?.label ?? "全部来源"}</span>
+      <ChevronDown aria-hidden="true" size={14} />
     </PopoverButton>
     <PopoverPanel anchor="bottom end" className="z-[var(--ui-z-popover)] mt-1 flex max-h-80 w-[min(280px,calc(100vw-24px))] flex-col rounded-overlay border border-border bg-[var(--ui-surface-overlay)] p-1 shadow-float outline-none">
         <div className="px-2 py-1.5 text-xs font-medium text-ink">按来源筛选</div>
