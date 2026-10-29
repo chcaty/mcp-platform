@@ -388,6 +388,7 @@ gateway:
   # Prometheus scrape endpoint (/metrics). Off by default: it exposes MCP server
   # ids and active task counts, so it must stay reachable only from inside the
   # cluster. Required by runtime.autoscaling below.
+  # Console's authenticated internal tool statistics are collected independently.
   metrics:
     enabled: false
     # Adds prometheus.io/scrape annotations to the Gateway Pods. Enable only when
