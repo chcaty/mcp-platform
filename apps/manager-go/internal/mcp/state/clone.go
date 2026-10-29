@@ -12,6 +12,7 @@ import (
 // CloneConfig separates persisted configuration from the registry's live view.
 func CloneConfig(config contracts.McpServerConfig) contracts.McpServerConfig {
 	clone := config
+	clone.Metadata = contracts.CloneMCPMetadata(config.Metadata)
 	clone.Headers = maps.Clone(config.Headers)
 	clone.Args = slices.Clone(config.Args)
 	clone.Env = maps.Clone(config.Env)

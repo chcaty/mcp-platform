@@ -57,6 +57,7 @@ func cloneSourceMap(sources map[string]mcpsource.LocalService) map[string]mcpsou
 
 func cloneDiscoveredSource(source mcpsource.LocalService) mcpsource.LocalService {
 	cloned := source
+	cloned.Metadata = contracts.CloneMCPMetadata(source.Metadata)
 	cloned.Deployment.StartCommand = slices.Clone(source.Deployment.StartCommand)
 	cloned.Deployment.Env = maps.Clone(source.Deployment.Env)
 	cloned.Deployment.InheritEnv = slices.Clone(source.Deployment.InheritEnv)

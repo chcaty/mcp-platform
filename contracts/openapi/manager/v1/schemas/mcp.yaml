@@ -168,6 +168,8 @@ HttpServerConfig:
   properties:
     displayName:
       type: string
+    metadata:
+      $ref: ../openapi.yaml#/components/schemas/MCPMetadata
     transport:
       type: string
       const: http

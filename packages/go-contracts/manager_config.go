@@ -17,8 +17,9 @@ type DownstreamAuthentication struct {
 // McpServerConfig is the persisted configuration of one MCP server. It is the
 // flattened union of the TS StdioServerConfig and HttpServerConfig.
 type McpServerConfig struct {
-	DisplayName string `json:"displayName"`
-	Transport   string `json:"transport"` // "http" | "stdio"
+	DisplayName string       `json:"displayName"`
+	Transport   string       `json:"transport"` // "http" | "stdio"
+	Metadata    *MCPMetadata `json:"metadata,omitempty"`
 
 	// HTTP transport.
 	URL            string                    `json:"url,omitempty"`

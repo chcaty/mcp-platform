@@ -56,6 +56,19 @@ func TestSafeSnapshotCopiesCapabilityLists(t *testing.T) {
 	}
 }
 
+func TestSnapshotMetadataDoesNotAliasStoredConfiguration(t *testing.T) {
+	snapshot := ServerSnapshot{Config: contracts.McpServerConfig{Metadata: &contracts.MCPMetadata{
+		Description: "Forecast", Categories: []string{"Utilities"}, Tags: []string{"weather"},
+	}}}
+	clone := CloneSnapshot(snapshot)
+	clone.Config.Metadata.Description = "Changed"
+	clone.Config.Metadata.Categories[0] = "Changed"
+	clone.Config.Metadata.Tags[0] = "Changed"
+	if metadata := snapshot.Config.Metadata; metadata.Description != "Forecast" || metadata.Categories[0] != "Utilities" || metadata.Tags[0] != "weather" {
+		t.Fatal("snapshot metadata aliases stored configuration")
+	}
+}
+
 func TestSafeSnapshotDoesNotShareNestedCapabilityData(t *testing.T) {
 	snapshot := ServerSnapshot{
 		Config: contracts.McpServerConfig{Transport: "http", Headers: map[string]string{"Authorization": "secret"}},

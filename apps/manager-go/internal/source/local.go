@@ -25,10 +25,11 @@ const (
 // need: where the manifest is, how the service is started, and the HTTP config
 // the Manager registers once the process is healthy.
 type LocalService struct {
-	ID           string `json:"id"`
-	Directory    string `json:"directory"`
-	ManifestPath string `json:"manifestPath"`
-	DisplayName  string `json:"displayName"`
+	ID           string                 `json:"id"`
+	Directory    string                 `json:"directory"`
+	ManifestPath string                 `json:"manifestPath"`
+	DisplayName  string                 `json:"displayName"`
+	Metadata     *contracts.MCPMetadata `json:"metadata,omitempty"`
 	// SourceRevision fingerprints restart-sensitive files without exposing them
 	// through the local runtime API.
 	SourceRevision string `json:"-"`
@@ -167,6 +168,7 @@ func DiscoverLocalResultWithOptions(ctx context.Context, root string, options Lo
 			Directory:      directory,
 			ManifestPath:   filepath.Join(root, filepath.FromSlash(manifestPath)),
 			DisplayName:    configvalue.FirstNonEmpty(mcp.DisplayName, mcp.ID),
+			Metadata:       contracts.CloneMCPMetadata(mcp.Metadata),
 			SourceRevision: revision,
 			HealthPath:     configvalue.FirstNonEmpty(mcp.Runtime.HealthPath, "/health"),
 			MCPPath:        configvalue.FirstNonEmpty(mcp.Runtime.McpPath, "/mcp"),

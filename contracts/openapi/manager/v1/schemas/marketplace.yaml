@@ -1,0 +1,129 @@
+MarketOrigin:
+  type: object
+  additionalProperties: false
+  required: [type]
+  properties:
+    type:
+      type: string
+      enum: [repository, local, external, deployment, unknown]
+    repoId:
+      type: string
+    mcpId:
+      type: string
+    subdir:
+      type: string
+      description: Safe repository-relative source directory; never a local absolute path.
+    commit:
+      type: string
+      description: Current source checkout, independent of any installed instance.
+    deploymentId:
+      type: string
+MarketInstance:
+  type: object
+  additionalProperties: false
+  required: [id, state, serviceIds]
+  properties:
+    id:
+      type: string
+    state:
+      type: string
+      enum: [starting, healthy, unhealthy, stopped, error]
+    commit:
+      type: string
+      description: Fixed source revision recorded by the deployed instance.
+    imageDigest:
+      type: string
+    serviceIds:
+      type: array
+      description: Associated routes that can be attributed to this instance without ambiguity.
+      items:
+        type: string
+MarketCapabilities:
+  type: object
+  additionalProperties: false
+  required: [known, tools, resources, prompts]
+  properties:
+    known:
+      type: boolean
+      description: At least one verified associated route has a capability snapshot; unconnected routes may be unknown.
+    tools:
+      type: integer
+      minimum: 0
+    resources:
+      type: integer
+      minimum: 0
+    prompts:
+      type: integer
+      minimum: 0
+MarketEntry:
+  type: object
+  additionalProperties: false
+  description: Read-only source listing, not a separately published software release.
+  required: [id, mcpId, displayName, origins, serviceIds, deploymentCount, instances, observedState, capabilities, conflicts]
+  properties:
+    id:
+      type: string
+      pattern: '^(repository|local|external|deployment|unknown)-[0-9a-f]{32}$'
+      description: Stable source-qualified directory key. Never use this in place of mcpId in authorization or deployment requests.
+    mcpId:
+      type: string
+    displayName:
+      type: string
+    metadata:
+      $ref: ./metadata.yaml#/MCPMetadata
+    origins:
+      type: array
+      items:
+        $ref: '#/MarketOrigin'
+    serviceIds:
+      type: array
+      description: Existing associated directory/runtime routes with unambiguous ownership.
+      items:
+        type: string
+    deploymentCount:
+      type: integer
+      minimum: 0
+    instances:
+      type: array
+      items:
+        $ref: '#/MarketInstance'
+    observedState:
+      type: string
+      enum: [discovered, starting, connected, degraded, error, disabled, stopped]
+    capabilities:
+      $ref: '#/MarketCapabilities'
+    conflicts:
+      type: array
+      items:
+        type: string
+MarketList:
+  type: object
+  additionalProperties: false
+  required: [items, total, offset, limit, categories, sources]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/MarketEntry'
+    total:
+      type: integer
+      minimum: 0
+      description: Matching source listings before pagination.
+    offset:
+      type: integer
+      minimum: 0
+    limit:
+      type: integer
+      minimum: 1
+      maximum: 100
+    categories:
+      type: array
+      description: All categories from the unfiltered current directory.
+      items:
+        type: string
+    sources:
+      type: array
+      description: All origin types from the unfiltered current directory.
+      items:
+        type: string
+        enum: [repository, local, external, deployment, unknown]

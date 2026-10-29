@@ -234,6 +234,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/marketplace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse the internal MCP marketplace directory
+         * @description Read-only source projection. Does not synchronize repositories, start processes, deploy instances, or create releases. Requires the trusted Console entrypoint; unavailable to scoped model-management requests.
+         */
+        get: operations["listMarketplace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/marketplace/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source-qualified directory key returned by the marketplace list. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** Get a marketplace source listing and its existing instances */
+        get: operations["getMarketplaceEntry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/servers": {
         parameters: {
             query?: never;
@@ -982,6 +1022,72 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Public catalog information; runtime configuration and credentials do not belong here. */
+        MCPMetadata: {
+            description?: string;
+            categories?: string[];
+            tags?: string[];
+            maintainer?: string;
+            /** Format: uri */
+            documentationUrl?: string;
+            setupInstructions?: string;
+        };
+        /** @description Read-only source listing, not a separately published software release. */
+        MarketEntry: {
+            /** @description Stable source-qualified directory key. Never use this in place of mcpId in authorization or deployment requests. */
+            id: string;
+            mcpId: string;
+            displayName: string;
+            metadata?: components["schemas"]["MCPMetadata"];
+            origins: components["schemas"]["MarketOrigin"][];
+            /** @description Existing associated directory/runtime routes with unambiguous ownership. */
+            serviceIds: string[];
+            deploymentCount: number;
+            instances: components["schemas"]["MarketInstance"][];
+            /** @enum {string} */
+            observedState: "discovered" | "starting" | "connected" | "degraded" | "error" | "disabled" | "stopped";
+            capabilities: components["schemas"]["MarketCapabilities"];
+            conflicts: string[];
+        };
+        MarketList: {
+            items: components["schemas"]["MarketEntry"][];
+            /** @description Matching source listings before pagination. */
+            total: number;
+            offset: number;
+            limit: number;
+            /** @description All categories from the unfiltered current directory. */
+            categories: string[];
+            /** @description All origin types from the unfiltered current directory. */
+            sources: ("repository" | "local" | "external" | "deployment" | "unknown")[];
+        };
+        MarketOrigin: {
+            /** @enum {string} */
+            type: "repository" | "local" | "external" | "deployment" | "unknown";
+            repoId?: string;
+            mcpId?: string;
+            /** @description Safe repository-relative source directory; never a local absolute path. */
+            subdir?: string;
+            /** @description Current source checkout, independent of any installed instance. */
+            commit?: string;
+            deploymentId?: string;
+        };
+        MarketInstance: {
+            id: string;
+            /** @enum {string} */
+            state: "starting" | "healthy" | "unhealthy" | "stopped" | "error";
+            /** @description Fixed source revision recorded by the deployed instance. */
+            commit?: string;
+            imageDigest?: string;
+            /** @description Associated routes that can be attributed to this instance without ambiguity. */
+            serviceIds: string[];
+        };
+        MarketCapabilities: {
+            /** @description At least one verified associated route has a capability snapshot; unconnected routes may be unknown. */
+            known: boolean;
+            tools: number;
+            resources: number;
+            prompts: number;
+        };
         ToolMetricSummary: {
             count: number;
             success: number;
@@ -1229,6 +1335,7 @@ export interface components {
         };
         HttpServerConfig: {
             displayName: string;
+            metadata?: components["schemas"]["MCPMetadata"];
             /** @constant */
             transport: "http";
             url: string;
@@ -1473,6 +1580,7 @@ export interface components {
             subdir: string;
             id: string;
             displayName: string;
+            metadata?: components["schemas"]["MCPMetadata"];
             manifestPath: string;
             dockerfilePresent: boolean;
             build: components["schemas"]["McpBuildSpec"];
@@ -2164,6 +2272,62 @@ export interface operations {
                     "application/json": components["schemas"]["ServiceCatalogEntry"][];
                 };
             };
+        };
+    };
+    listMarketplace: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive whitespace-separated terms; every term must match source presentation data. */
+                q?: string;
+                category?: string;
+                source?: "repository" | "local" | "external" | "deployment" | "unknown";
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Source-qualified entries and complete directory facets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getMarketplaceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source-qualified directory key returned by the marketplace list. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public source information and verified runtime associations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketEntry"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listServers: {

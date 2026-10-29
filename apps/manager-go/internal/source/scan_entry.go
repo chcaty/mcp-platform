@@ -48,11 +48,13 @@ func (s *checkoutScanner) toEntry(subdir string, manifest *contracts.McpYaml, ma
 	build := mcpmanifest.DefaultBuild()
 	runtime := mcpmanifest.DefaultRuntime()
 	var development *contracts.McpDevelopmentSpec
+	var metadata *contracts.MCPMetadata
 	var declaredEndpoints []contracts.McpEndpointSpec
 	imageRepository := s.options.DefaultImageNamespace + "/" + id
 	var imageTags []string
 
 	if manifest != nil {
+		metadata = contracts.CloneMCPMetadata(manifest.Metadata)
 		if manifest.DisplayName != "" {
 			displayName = manifest.DisplayName
 		}
@@ -116,6 +118,7 @@ func (s *checkoutScanner) toEntry(subdir string, manifest *contracts.McpYaml, ma
 		Subdir:            subdir,
 		ID:                id,
 		DisplayName:       displayName,
+		Metadata:          metadata,
 		Development:       development,
 		ManifestPath:      manifestPath,
 		DockerfilePresent: true,

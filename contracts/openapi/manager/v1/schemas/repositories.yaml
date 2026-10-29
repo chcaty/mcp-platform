@@ -203,6 +203,8 @@ CatalogMcp:
       type: string
     displayName:
       type: string
+    metadata:
+      $ref: ../openapi.yaml#/components/schemas/MCPMetadata
     manifestPath:
       type: string
     dockerfilePresent:

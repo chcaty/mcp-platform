@@ -92,6 +92,13 @@ func ValidateServerConfig(value any) (*contracts.McpServerConfig, string) {
 	if err := jsonvalue.Decode(value, &config); err != nil {
 		return nil, "Invalid MCP server configuration"
 	}
+	if value, present := raw["metadata"]; present {
+		metadata, err := contracts.ParseMCPMetadata(value)
+		if err != nil {
+			return nil, err.Error()
+		}
+		config.Metadata = metadata
+	}
 	return &config, ""
 }
 

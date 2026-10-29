@@ -46,6 +46,7 @@ func cloneRepositorySpec(spec contracts.RepositorySpec) contracts.RepositorySpec
 }
 
 func cloneCatalogMcp(mcp contracts.CatalogMcp) contracts.CatalogMcp {
+	mcp.Metadata = contracts.CloneMCPMetadata(mcp.Metadata)
 	mcp.Build.BuildArgs = maps.Clone(mcp.Build.BuildArgs)
 	mcp.ImageTags = slices.Clone(mcp.ImageTags)
 	mcp.Endpoints = slices.Clone(mcp.Endpoints)

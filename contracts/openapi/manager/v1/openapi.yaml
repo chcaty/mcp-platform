@@ -35,6 +35,10 @@ paths:
     $ref: ./paths/servers.yaml#/~1external-servers
   /service-catalog:
     $ref: ./paths/servers.yaml#/~1service-catalog
+  /marketplace:
+    $ref: ./paths/marketplace.yaml#/~1marketplace
+  /marketplace/{id}:
+    $ref: ./paths/marketplace.yaml#/~1marketplace~1{id}
   /servers:
     $ref: ./paths/servers.yaml#/~1servers
   /servers/{serverId}:
@@ -210,6 +214,18 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    MCPMetadata:
+      $ref: ./schemas/metadata.yaml#/MCPMetadata
+    MarketEntry:
+      $ref: ./schemas/marketplace.yaml#/MarketEntry
+    MarketList:
+      $ref: ./schemas/marketplace.yaml#/MarketList
+    MarketOrigin:
+      $ref: ./schemas/marketplace.yaml#/MarketOrigin
+    MarketInstance:
+      $ref: ./schemas/marketplace.yaml#/MarketInstance
+    MarketCapabilities:
+      $ref: ./schemas/marketplace.yaml#/MarketCapabilities
     ToolMetricSummary:
       $ref: ./schemas/observability.yaml#/ToolMetricSummary
     ToolMetricSeries:

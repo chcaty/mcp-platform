@@ -65,6 +65,7 @@ type McpEndpoint struct {
 type McpYaml struct {
 	ID          string              `json:"id,omitempty"`
 	DisplayName string              `json:"displayName,omitempty"`
+	Metadata    *MCPMetadata        `json:"metadata,omitempty"`
 	Development *McpDevelopmentSpec `json:"development,omitempty"`
 	Image       *McpImageSpec       `json:"image,omitempty"`
 	Build       *McpBuildSpec       `json:"build,omitempty"`
@@ -79,6 +80,7 @@ type CatalogMcp struct {
 	Subdir            string              `json:"subdir"`
 	ID                string              `json:"id"`
 	DisplayName       string              `json:"displayName"`
+	Metadata          *MCPMetadata        `json:"metadata,omitempty"`
 	Development       *McpDevelopmentSpec `json:"development,omitempty"`
 	ManifestPath      string              `json:"manifestPath"`
 	DockerfilePresent bool                `json:"dockerfilePresent"`

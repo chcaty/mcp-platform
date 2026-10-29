@@ -1,0 +1,73 @@
+/marketplace:
+  get:
+    operationId: listMarketplace
+    summary: Browse the internal MCP marketplace directory
+    description: Read-only source projection. Does not synchronize repositories, start processes, deploy instances, or create releases. Requires the trusted Console entrypoint; unavailable to scoped model-management requests.
+    parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 200
+        description: Case-insensitive whitespace-separated terms; every term must match source presentation data.
+      - name: category
+        in: query
+        schema:
+          type: string
+          maxLength: 80
+      - name: source
+        in: query
+        schema:
+          type: string
+          enum: [repository, local, external, deployment, unknown]
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          default: 0
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 24
+    responses:
+      '200':
+        description: Source-qualified entries and complete directory facets.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/MarketList
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error
+/marketplace/{id}:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Source-qualified directory key returned by the marketplace list.
+  get:
+    operationId: getMarketplaceEntry
+    summary: Get a marketplace source listing and its existing instances
+    responses:
+      '200':
+        description: Public source information and verified runtime associations.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/MarketEntry
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error

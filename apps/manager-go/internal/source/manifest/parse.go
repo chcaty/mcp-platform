@@ -85,6 +85,14 @@ func validate(value any) Result {
 	if displayName, present := optionalStringField(record, "displayName", "$.displayName", &issues, "displayName"); present {
 		manifest.DisplayName = displayName
 	}
+	if value, present := record["metadata"]; present {
+		metadata, err := contracts.ParseMCPMetadata(value)
+		if err != nil {
+			issues = append(issues, Issue{Path: "$.metadata", Message: err.Error()})
+		} else {
+			manifest.Metadata = metadata
+		}
+	}
 	if development := normalizeDevelopment(record, "development", "$.development", &issues); development != nil {
 		manifest.Development = development
 	}

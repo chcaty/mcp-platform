@@ -1,6 +1,7 @@
 package source
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -54,7 +55,23 @@ func hashLocalFile(ctx context.Context, digest hash.Hash, root *os.Root, name st
 	// Hash each file separately to frame binary content unambiguously, while
 	// streaming the bytes rather than allocating the entire source file.
 	content := sha256.New()
-	_, readErr := io.Copy(content, localSourceReader{ctx: ctx, reader: file})
+	var reader io.Reader = file
+	if name == "mcp.yaml" || name == "mcp.json" {
+		// Manifests have already passed source validation. Bound this special
+		// read anyway; oversized files retain ordinary streaming semantics.
+		const maxManifestBytes = 1 << 20
+		prefix, err := io.ReadAll(io.LimitReader(localSourceReader{ctx: ctx, reader: file}, maxManifestBytes+1))
+		if err != nil {
+			_ = file.Close()
+			return err
+		}
+		if len(prefix) <= maxManifestBytes {
+			reader = bytes.NewReader(localManifestRuntimeContent(prefix))
+		} else {
+			reader = io.MultiReader(bytes.NewReader(prefix), file)
+		}
+	}
+	_, readErr := io.Copy(content, localSourceReader{ctx: ctx, reader: reader})
 	closeErr := file.Close()
 	if readErr != nil {
 		return readErr
