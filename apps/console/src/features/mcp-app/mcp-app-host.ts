@@ -58,7 +58,7 @@ export function hostContext(tool: Tool, displayMode: McpUiDisplayMode, frame?: H
     theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
     displayMode,
     availableDisplayModes: ["inline", "fullscreen"],
-    containerDimensions: { maxWidth: frame?.clientWidth || 1_200, maxHeight: displayMode === "fullscreen" ? window.innerHeight : 900 },
+    containerDimensions: { maxWidth: frame?.clientWidth || 1_200, maxHeight: displayMode === "fullscreen" ? frame?.clientHeight || window.innerHeight : 900 },
     locale: navigator.language,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     userAgent: navigator.userAgent,

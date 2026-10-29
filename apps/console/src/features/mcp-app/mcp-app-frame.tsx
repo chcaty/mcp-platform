@@ -3,7 +3,7 @@ import type { CallToolResult, Prompt as McpPrompt, ReadResourceResult, Resource 
 import {
   AppBridge, PostMessageTransport, buildAllowAttribute, type McpUiDisplayMode,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
-import { Check, ChevronDown, CircleAlert, Info, Play, ShieldCheck, Sparkles, Square } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, Info, Maximize2, Minimize2, Play, ShieldCheck, Sparkles, Square } from "lucide-react";
 import type { ApiClient, ServerSnapshot, Tool } from "../../model";
 import { auditMcpApp } from "./mcp-app-audit";
 import { appResourceContent, appResourceUri, MCP_APP_MIME, PLATFORM_CURRENT_USER_TOOL_NAME } from "../../lib/mcp-capabilities";
@@ -218,7 +218,6 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
     bridge.onrequestdisplaymode = async ({ mode }) => {
       const next: McpUiDisplayMode = mode === "fullscreen" ? "fullscreen" : "inline";
       setDisplayMode(next);
-      bridge.setHostContext(hostContext(selectedTool, next, frameRef.current));
       appendEvent("显示模式变更", next);
       return { mode: next };
     };
@@ -250,6 +249,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
 
   useEffect(() => {
     const update = () => bridgeRef.current?.setHostContext(selectedTool ? hostContext(selectedTool, displayMode, frameRef.current) : {});
+    update();
     const color = window.matchMedia("(prefers-color-scheme: dark)");
     window.addEventListener("resize", update);
     color.addEventListener("change", update);
@@ -260,7 +260,8 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
   const statusColor = status === "error" ? "text-danger" : status === "connected" ? "text-success" : status === "idle" ? "text-muted" : "text-warning";
   const auditColor = audit.status === "error" ? "text-danger" : audit.status === "warning" ? "text-warning" : "text-success";
   const auditPanelColor = audit.status === "error" ? "border-danger-border bg-danger-soft" : "border-warning-border bg-warning-soft";
-  const frameClass = displayMode === "fullscreen" ? "fixed inset-4 z-[var(--ui-z-modal)] bg-surface shadow-overlay" : "min-h-0";
+  const fullscreen = displayMode === "fullscreen";
+  const frameClass = fullscreen ? "min-h-0 flex-1 overflow-hidden" : "min-h-0";
   const auditSummary = audit.status === "complete"
     ? <div className="inline-flex items-center gap-2 text-xs font-medium text-success" role="status"><Check size={15} />兼容性检查通过</div>
     : <div className={`w-full rounded-ui border px-3 py-2 text-left ${auditPanelColor}`} role="status">
@@ -268,14 +269,17 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       {audit.issues.length > 0 && <ul className="mt-1.5 space-y-1 pl-6 text-xs leading-[18px] text-copy">{audit.issues.map((issue, index) => <li key={`${issue.message}-${index}`} className={issue.severity === "error" ? "text-danger" : "text-warning"}>{issue.message}</li>)}</ul>}
     </div>;
 
-  return <><section className={`flex min-w-0 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface p-0 shadow-card ${launched ? "min-h-[520px]" : ""}`}>
-    <div className="flex min-h-14 items-center justify-between gap-4 border-b border-border-subtle bg-surface-subtle px-4 py-2.5 max-sm:flex-col max-sm:items-stretch">
+  return <><section className={`flex min-w-0 flex-col overflow-hidden border border-border-subtle bg-surface p-0 ${fullscreen ? "fixed inset-0 z-[var(--ui-z-modal)] shadow-overlay" : "rounded-card shadow-card"} ${launched && !fullscreen ? "min-h-[520px]" : ""}`}>
+    <div className="flex min-h-14 flex-none items-center justify-between gap-4 border-b border-border-subtle bg-surface-subtle px-4 py-2.5 max-sm:flex-col max-sm:items-stretch">
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex-none rounded bg-accent-soft px-2 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-accent">MCP App</span>
         {tools.length > 1 ? <SelectBox value={selectedTool} options={tools} onChange={onSelect} placeholder="选择 MCP App" /> : <h2 className="truncate text-sm font-semibold">{selectedTool?.title ?? selectedTool?.name ?? "交互界面"}</h2>}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 max-sm:w-full max-sm:justify-start">
         <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusColor}`}><span className="size-1.5 rounded-full bg-current" />{statusLabel}</span>
+        {launched && <button type="button" className="secondary-button compact" aria-pressed={fullscreen} onClick={() => setDisplayMode(fullscreen ? "inline" : "fullscreen")}>
+          {fullscreen ? <Minimize2 aria-hidden="true" size={14} /> : <Maximize2 aria-hidden="true" size={14} />}{fullscreen ? "退出全屏" : "全屏"}
+        </button>}
         {launched ? <button className="secondary-button compact" onClick={() => void stop()} disabled={status === "stopping"}><Square aria-hidden="true" size={11} fill="currentColor" strokeWidth={0} />{status === "stopping" ? "正在停止…" : "停止 App"}</button> : <button className="primary-button compact" onClick={() => void launch()} disabled={!selectedTool || !securedHtml || !parsedMeta.valid || status === "launching" || status === "stopping"}><Play size={14} />启动 App</button>}
       </div>
     </div>
@@ -291,10 +295,9 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       {launchError && <p className="rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert">{launchError}</p>}
     </div> : <>
       <div className={frameClass}>
-        {displayMode === "fullscreen" && <button className="secondary-button absolute right-4 top-4 z-[var(--ui-z-base)]" onClick={() => { setDisplayMode("inline"); bridgeRef.current?.setHostContext(hostContext(selectedTool!, "inline", frameRef.current)); }}>退出全屏</button>}
-        <iframe ref={frameRef} className="w-full border-0 bg-surface" style={{ height: displayMode === "fullscreen" ? "100%" : frameHeight }} title={`${server.config.displayName} MCP App`} srcDoc={documentReady ? securedHtml : undefined} sandbox="allow-scripts allow-downloads allow-forms" allow={allow || undefined} />
+        <iframe ref={frameRef} className="block w-full border-0 bg-surface" style={{ height: fullscreen ? "100%" : frameHeight }} title={`${server.config.displayName} MCP App`} srcDoc={documentReady ? securedHtml : undefined} sandbox="allow-scripts allow-downloads allow-forms" allow={allow || undefined} />
       </div>
-      <div className="border-t border-border-subtle bg-surface-subtle">
+      <div className={`flex-none border-t border-border-subtle bg-surface-subtle ${fullscreen ? "max-h-[40%] overflow-y-auto" : ""}`}>
         <div className="flex min-h-12 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5">
           <span className={`inline-flex items-center gap-2 text-xs font-medium ${auditColor}`}><ShieldCheck size={15} />声明{audit.status === "complete" ? "完整" : audit.status === "warning" ? `有 ${audit.issues.length} 项建议` : `有 ${audit.issues.length} 项问题`}</span>
           <span className="inline-flex min-w-0 flex-1 items-center gap-2 text-xs text-copy"><Sparkles size={15} className="flex-none" /><span className="flex-none">Host 事件 {events.length}</span>{events.length > 0 && <span className="truncate text-muted">· {events.at(-1)?.label}{events.at(-1)?.detail ? ` · ${events.at(-1)?.detail}` : ""}</span>}</span>
