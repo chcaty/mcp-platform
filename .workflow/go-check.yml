@@ -55,6 +55,7 @@ stages:
             - npm ci
             # OpenAPI lint plus the "generated API client is up to date" check.
             - npm run contracts:check
+            - npm run test:scripts
             # tsc --noEmit + vite build + the Console's own vitest suite.
             - npm run check --workspace @mcp-platform/console
 

@@ -1,9 +1,8 @@
 // Development launcher for the whole platform: the Go Manager, the Go Gateway and
 // the Vite dev server for the Console.
 //
-// The platform is Go-only, so this runs the two Go binaries straight from source
-// with `go run` (there is no TypeScript watcher any more) and serves the Console
-// from Vite. The Console talks to the Manager through Vite's proxy, which is why
+// Go services use Air when AIR_BIN is configured, otherwise `go run`; the Console
+// uses Vite. The Console talks to the Manager through Vite's proxy, which is why
 // VITE_PLATFORM_URL / MANAGER_CONSOLE_TOKEN are passed to it rather than to the
 // browser.
 //
@@ -73,6 +72,7 @@ if (!consoleDependenciesReady()) {
   if (!consoleDependenciesReady()) throw new Error("Console dependencies are still unusable after npm ci.");
 }
 
+const assignedPorts = new Set();
 async function availablePort(requested, label, host) {
   const probe = (port) => new Promise((resolvePort) => {
     const server = createServer();
@@ -85,9 +85,18 @@ async function availablePort(requested, label, host) {
     });
   });
   const preferred = Number(requested);
-  if (Number.isInteger(preferred) && preferred > 0 && await probe(preferred)) return String(preferred);
-  const selected = await probe(0);
+  if (Number.isInteger(preferred) && preferred > 0 && !assignedPorts.has(preferred) && await probe(preferred)) {
+    assignedPorts.add(preferred);
+    return String(preferred);
+  }
+  let selected;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    selected = await probe(0);
+    if (!assignedPorts.has(selected)) break;
+  }
   if (!selected) throw new Error(`Unable to allocate a ${label} port`);
+  if (assignedPorts.has(selected)) throw new Error(`Unable to allocate a distinct ${label} port`);
+  assignedPorts.add(selected);
   console.warn(`[dev:all] ${label} port ${requested} is occupied; using ${selected}`);
   return String(selected);
 }
@@ -104,14 +113,20 @@ const localSourcesEnabled = (process.env.PLATFORM_HOSTING_MODE?.trim().toLowerCa
 const authMode = process.env.AUTH_MODE ?? "trusted-gateway";
 const children = new Map();
 let stopping = false;
+let closing;
 
 function start(name, command, args, environment = {}, cwd = root, baseEnv = process.env) {
+  if (stopping) return;
   const child = spawnManagedProcess(command, args, {
     cwd,
     env: { ...baseEnv, FORCE_COLOR: "1", ...environment },
     stdio: "inherit",
   });
   children.set(name, child);
+  child.once("error", (error) => {
+    console.error(`[dev:all] Unable to start ${name}: ${error.message}`);
+    void shutdown(1);
+  });
   child.once("exit", (code, signal) => {
     if (stopping) return;
     if (signal === "SIGINT" || signal === "SIGTERM") {
@@ -119,7 +134,7 @@ function start(name, command, args, environment = {}, cwd = root, baseEnv = proc
       return;
     }
     console.error(`[dev:all] ${name} stopped unexpectedly (${signal ?? code ?? "unknown"}).`);
-    void shutdown(code ?? 1);
+    void shutdown(code || 1);
   });
 }
 
@@ -136,17 +151,25 @@ async function waitForManager(url, timeoutMs = 120_000) {
 }
 
 async function shutdown(exitCode = 0) {
-  if (stopping) return;
+  if (closing) return closing;
   stopping = true;
-  const exits = await Promise.allSettled([...children.values()].map(stopProcessTree));
-  for (const result of exits) {
-    if (result.status === "rejected") {
-      console.error("[dev:all] Failed to stop a process tree:", result.reason);
-      exitCode = 1;
+  closing = (async () => {
+    const exits = await Promise.allSettled([...children.values()].map(stopProcessTree));
+    for (const result of exits) {
+      if (result.status === "rejected") {
+        console.error("[dev:all] Failed to stop a process tree:", result.reason);
+        exitCode = 1;
+      }
     }
-  }
-  process.exit(exitCode);
+    process.exit(exitCode);
+  })();
+  return closing;
 }
+
+// Initialization already owns child processes; signals must join them before
+// readiness completes, and every concurrent shutdown waits on the same cleanup.
+process.once("SIGINT", () => void shutdown());
+process.once("SIGTERM", () => void shutdown());
 
 console.log(`[dev:all] Console: ${consoleUrl}`);
 console.log(`[dev:all] Manager: ${platformUrl} (control plane + management API)`);
@@ -198,11 +221,9 @@ start("Console", process.execPath, [
   viteCli,
   "--port",
   consolePort,
+  "--strictPort",
 ], {
   VITE_PLATFORM_URL: platformUrl,
   VITE_GATEWAY_URL: gatewayUrl,
   MANAGER_CONSOLE_TOKEN: consoleAccessToken,
 }, resolve(root, "apps/console"));
-
-process.once("SIGINT", () => void shutdown());
-process.once("SIGTERM", () => void shutdown());

@@ -17,9 +17,10 @@ export function spawnManagedProcess(command, args, options = {}) {
 
 /** @param {import("node:child_process").ChildProcess} child */
 export async function stopProcessTree(child) {
-  if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+  if (!child.pid) return;
 
   if (process.platform === "win32") {
+    if (child.exitCode !== null || child.signalCode !== null) return;
     await new Promise((resolve, reject) => {
       const killer = spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
         stdio: "ignore",
@@ -40,6 +41,8 @@ export async function stopProcessTree(child) {
     return;
   }
 
+  // A process group can outlive its leader (for example an exited watcher).
+  // Its remaining members still belong to this launcher and must be stopped.
   const signalGroup = (signal) => {
     try {
       process.kill(-child.pid, signal);
