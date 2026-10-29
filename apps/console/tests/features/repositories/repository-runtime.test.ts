@@ -32,7 +32,8 @@ it("uses complete server state when a quiet service is outside the latest histor
   expect(host.querySelector("article")?.textContent).toContain("运行中");
   expect(tab("构建")?.textContent).toBe("构建71");
   expect(tab("部署")?.textContent).toBe("部署101");
-  expect(host.textContent).toContain("完整记录");
+  expect(host.textContent).not.toContain("概览基于最近");
+  expect(host.textContent).not.toContain("概览由 Manager");
   expect(api.mock.calls.some(([path]) => path === "/api/repositories/repo/runtime")).toBe(true);
 });
 

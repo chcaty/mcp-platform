@@ -100,24 +100,26 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, 
     return <EmptyState icon={Hammer} title="还没有构建任务" text="前往“服务”页选择要发布的 MCP。构建成功后，本页会保留构建记录并提供部署入口。" />;
   }
 
-  return <div className="flex flex-col gap-4">
+  return <div className="flex flex-col gap-3">
     {jobs.map((job) => (
       <section className="min-w-0 overflow-hidden rounded-card border border-border bg-surface shadow-card" key={job.id}>
         <header className="flex items-start justify-between gap-4 px-5 py-4 max-sm:flex-col max-sm:gap-2 max-sm:px-4">
           <div className="flex min-w-0 items-start gap-3">
             <span className={cx(statusPillClass(job.phase), "mt-0.5 flex-none")}>{PHASE_LABELS[job.phase] ?? job.phase}</span>
-            <div className="flex min-w-0 flex-col gap-1 [&>h2]:truncate [&>h2]:text-base [&>h2]:font-semibold [&>p]:m-0 [&>p]:truncate [&>p]:text-xs [&>p]:text-copy">
-              <h2>{job.mcpId}</h2>
-              <p className="mono">{job.repoId} · {job.commit ? `commit ${job.commit.slice(0, 12)}` : job.ref || "—"}</p>
+            <div className="flex min-w-0 flex-col gap-1 [&>h2]:truncate [&>h2]:text-sm [&>h2]:font-semibold [&>p]:m-0 [&>p]:truncate [&>p]:text-xs [&>p]:text-copy">
+              <h2 title={job.mcpId}>{job.mcpId}</h2>
+              <p className="font-mono" title={`构建 ${job.id} · ${job.commit || job.ref}`}>{job.commit ? job.commit.slice(0, 12) : job.ref || "—"} · {job.id}</p>
             </div>
           </div>
-          <time className="flex-none whitespace-nowrap text-xs leading-[18px] text-muted">创建于 {new Date(job.createdAt).toLocaleString()}</time>
+          <time dateTime={job.createdAt} className="flex-none whitespace-nowrap text-xs leading-[18px] text-muted">创建于 {new Date(job.createdAt).toLocaleString()}</time>
         </header>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-surface-subtle px-5 py-3 max-sm:px-4">
-          <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs text-copy">
-            {job.imageRepository && <span className="break-all font-mono">{job.imageRepository}:{job.tag || "—"}</span>}
+          <div className="min-w-0 flex-1 space-y-1 text-xs text-copy">
+            {job.imageRepository && <p className="truncate font-mono" title={`${job.imageRepository}:${job.tag || "—"}`}>{job.imageRepository}:{job.tag || "—"}</p>}
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted">
             {job.pipIndexSource && <span>PyPI 来源：{job.pipIndexSource === "selection" ? "本次选择" : job.pipIndexSource === "project" ? "项目配置" : "默认"}</span>}
             {job.finishedAt && <span>结束于 {new Date(job.finishedAt).toLocaleString()}</span>}
+            </div>
           </div>
           <div className="repo-actions ml-auto flex-wrap justify-end">
             {canManage && buildActions(job).cancel?.allowed && onCancel && <button className="secondary-button compact" onClick={() => onCancel(job)} disabled={busy} title="停止本次构建，等待执行器退出后可以重试"><Square size={15} />取消构建</button>}
@@ -126,11 +128,13 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, 
             <button className="secondary-button compact" onClick={() => openLog(job)} title="查看该次构建的输出"><ScrollText size={15} />查看日志</button>
           </div>
         </div>
-        {job.checks && job.checks.length > 0 && <div className="flex flex-wrap gap-2 border-t border-border-subtle px-5 py-3 max-sm:px-4" aria-label="构建校验">
-          {job.checks.map((check) => <span key={check.id} className={cx("rounded-pill border px-2.5 py-1 text-xs", check.status === "passed" ? "border-success-border bg-success-soft text-success" : "border-danger-border bg-danger-soft text-danger")} title={check.detail}>
-            {check.id === "source" ? "源码" : check.id === "configuration" ? "配置" : check.id === "image" ? "镜像" : check.id}：{check.status === "passed" ? "通过" : "失败"}
-          </span>)}
-        </div>}
+        {job.checks && job.checks.length > 0 && <details className="border-t border-border-subtle px-5 py-2.5 text-xs max-sm:px-4" aria-label="构建校验">
+          <summary className="cursor-pointer text-copy marker:text-muted">构建校验 · {job.checks.filter((check) => check.status === "passed").length} 项通过{job.checks.some((check) => check.status !== "passed") && <span className="ml-2 text-danger">存在失败项</span>}</summary>
+          <dl className="mt-3 space-y-2">{job.checks.map((check) => <div key={check.id}>
+            <dt className={check.status === "passed" ? "text-success" : "text-danger"}>{check.id === "source" ? "源码" : check.id === "configuration" ? "配置" : check.id === "image" ? "镜像" : check.id === "build" ? "构建" : check.id}：{check.status === "passed" ? "通过" : "失败"}</dt>
+            {check.detail && <dd className="mt-1 break-all font-mono leading-5 text-muted">{check.detail}</dd>}
+          </div>)}</dl>
+        </details>}
         {job.error && <div className="border-t border-danger-border bg-danger-soft px-5 py-3 max-sm:px-4 [&>strong]:mb-1 [&>strong]:block [&>strong]:text-xs [&>strong]:font-medium [&>strong]:text-danger [&>pre]:m-0 [&>pre]:max-h-40 [&>pre]:overflow-auto [&>pre]:whitespace-pre-wrap [&>pre]:break-all [&>pre]:font-mono [&>pre]:text-xs [&>pre]:leading-5 [&>pre]:text-danger"><strong>构建失败</strong><pre>{job.error}</pre></div>}
       </section>
     ))}
@@ -148,4 +152,3 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, 
     />
   </div>;
 }
-

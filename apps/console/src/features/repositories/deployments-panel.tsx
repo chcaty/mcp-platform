@@ -33,16 +33,16 @@ function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetr
     <header className="flex items-start justify-between gap-4 px-5 py-4 max-sm:flex-col max-sm:gap-2 max-sm:px-4">
       <div className="flex min-w-0 items-start gap-3">
         <span className={cx(statusPillClass(item.state), "mt-0.5 flex-none")}>{STATE_LABELS[item.state] ?? item.state}</span>
-        <div className="flex min-w-0 flex-col gap-1 [&>h2]:truncate [&>h2]:text-base [&>h2]:font-semibold [&>p]:m-0 [&>p]:truncate [&>p]:text-xs [&>p]:text-copy">
-          <h2>{item.id}</h2>
-          <p className="mono">{item.mcpId !== item.id ? `源码 ${item.mcpId} · ` : ""}{item.image}</p>
+        <div className="flex min-w-0 flex-col gap-1 [&>h2]:truncate [&>h2]:text-sm [&>h2]:font-semibold [&>p]:m-0 [&>p]:text-xs [&>p]:text-copy">
+          <h2 title={item.id}>{item.id}</h2>
+          <p className="truncate font-mono" title={item.image}>{item.mcpId !== item.id ? `源码 ${item.mcpId} · ` : ""}{item.image}</p>
           <p className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${sourceState === "current" ? "bg-success-soft text-success" : sourceState === "outdated" ? "bg-warning-soft text-warning" : "bg-surface-muted text-muted"}`}>{sourceState === "current" ? "当前源码版本" : sourceState === "outdated" ? "源码有更新" : "版本来源未知"}</span>{sourceBuild?.commit && <span className="font-mono">commit {sourceBuild.commit.slice(0, 12)}</span>}</p>
         </div>
       </div>
-      <time className="flex-none whitespace-nowrap text-xs leading-[18px] text-muted">更新于 {item.updatedAt ? new Date(item.updatedAt).toLocaleString() : "—"}</time>
+      <time dateTime={item.updatedAt} className="flex-none whitespace-nowrap text-xs leading-[18px] text-muted">更新于 {item.updatedAt ? new Date(item.updatedAt).toLocaleString() : "—"}</time>
     </header>
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-surface-subtle px-5 py-3 max-sm:px-4">
-      <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs text-copy">
+      <div className="flex min-w-0 flex-1 flex-wrap gap-x-4 gap-y-1 text-xs text-copy">
         {item.internalUrl && <span className="break-all font-mono">{item.internalUrl}</span>}
         {item.containerId && <span className="font-mono">容器 {item.containerId.slice(0, 12)}</span>}
         {item.deployedAt && <span>部署于 {new Date(item.deployedAt).toLocaleString()}</span>}
@@ -59,7 +59,7 @@ function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetr
     {item.verification && <div className="border-t border-border-subtle px-5 py-3 text-xs max-sm:px-4">
       <strong className={item.verification.status === "passed" ? "text-success" : "text-danger"}>上线验证{item.verification.status === "passed" ? "通过" : "失败"}</strong>
       <span className="ml-2 text-muted">{new Date(item.verification.checkedAt).toLocaleString()}</span>
-      <ul className="mt-2 space-y-1 text-copy">{item.verification.endpoints.map((endpoint) => <li key={endpoint.serverId}>
+      <ul className="mt-2 space-y-2 text-copy">{item.verification.endpoints.map((endpoint) => <li className="flex flex-wrap items-baseline gap-x-2 gap-y-1 break-all" key={endpoint.serverId}>
         <span className={endpoint.status === "passed" ? "text-success" : "text-danger"}>{endpoint.status === "passed" ? "已连接" : "未连接"}</span>
         <span className="ml-2 font-mono">{endpoint.serverId}</span>
         {endpoint.status === "passed" ? <span className="ml-2">工具 {endpoint.tools} · 资源 {endpoint.resources} · 提示词 {endpoint.prompts}</span>
@@ -179,12 +179,12 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
 
   return <div className="flex flex-col gap-4">
     <section className="flex flex-col gap-3">
-      <SectionHeading eyebrow="运行实例" title="运行中的部署" aside={<span className="rounded-full bg-surface-muted px-2 text-xs text-copy">{running.length}</span>} />
+      <SectionHeading title="运行中的部署" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">{running.length}</span>} />
       {running.length === 0 ? <p className="text-xs text-muted">暂无运行中的部署。</p> : running.map((item) => <DeploymentRecordCard key={item.id} item={item} sourceBuild={buildByImage.get(item.image)} currentMcp={mcpById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} canManage={canManage} />)}
     </section>
 
     <section className="flex flex-col gap-3">
-      <SectionHeading eyebrow="部署历史" title="失败与已停止" aside={<span className="rounded-full bg-surface-muted px-2 text-xs text-copy">{history.length}</span>} />
+      <SectionHeading title="失败与已停止" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">{history.length}</span>} />
       {history.length === 0 ? <p className="text-xs text-muted">暂无失败或已停止的部署记录。</p> : history.map((item) => <DeploymentRecordCard key={item.id} item={item} sourceBuild={buildByImage.get(item.image)} currentMcp={mcpById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} canManage={canManage} />)}
     </section>
 
@@ -212,4 +212,3 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
     />
   </div>;
 }
-

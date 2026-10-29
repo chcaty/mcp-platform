@@ -26,6 +26,19 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+it("exposes full validation details in a keyboard-accessible disclosure", async () => {
+  await act(async () => root.render(React.createElement(BuildsPanel, {
+    jobs: [{ ...job, checks: [{ id: "source", status: "passed", detail: "Full source commit" }, { id: "build", status: "failed", detail: "Complete build failure detail" }] }],
+    busy: false, onDeploy: vi.fn(), readLog: vi.fn(),
+  })));
+  const details = host.querySelector<HTMLDetailsElement>('details[aria-label="构建校验"]')!;
+  expect(details).not.toBeNull();
+  expect(details.querySelector("summary")?.textContent).toContain("1 项通过");
+  expect(details.querySelector("summary")?.textContent).toContain("存在失败项");
+  expect(details.querySelector("dl")?.textContent).toContain("Complete build failure detail");
+  expect(host.querySelector("time")?.dateTime).toBe(job.createdAt);
+});
+
 it.each([false, true])("clears a recovered read error without adding it to build output (previous output: %s)", async (hasOutput) => {
   const initial = hasOutput ? ["previous build output"] : [];
   const readLog = vi.fn<(...args: unknown[]) => Promise<LogSlice>>();

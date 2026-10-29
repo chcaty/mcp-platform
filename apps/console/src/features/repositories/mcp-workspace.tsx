@@ -1,6 +1,5 @@
 import { Boxes, Rocket } from "lucide-react";
 import type { BuildJob, CatalogMcp, Deployment, RepositoryServiceRuntime } from "../../model";
-import { cx } from "../../components/common";
 import { EmptyState } from "../../components/empty-state";
 import { SectionHeading } from "../../components/section-heading";
 import { StatePill } from "./state-pill";
@@ -19,12 +18,11 @@ function serviceState(mcp: CatalogMcp, builds: BuildJob[], deployments: Deployme
  * is an explicit card action so reading/selecting a row never unexpectedly
  * opens a modal.
  */
-export function McpWorkspace({ repoMcps, builds, deployments, runtime, selectedMcpId, onSelect, checkoutError, issues, loadingMcpId, buildsComplete = true, deploymentsComplete = true, canManage = true }: {
+export function McpWorkspace({ repoMcps, builds, deployments, runtime, onSelect, checkoutError, issues, loadingMcpId, buildsComplete = true, deploymentsComplete = true, canManage = true }: {
   repoMcps: CatalogMcp[];
   builds: BuildJob[];
   deployments: Deployment[];
   runtime?: RepositoryServiceRuntime[];
-  selectedMcpId?: string;
   loadingMcpId?: string;
   buildsComplete?: boolean;
   deploymentsComplete?: boolean;
@@ -33,19 +31,17 @@ export function McpWorkspace({ repoMcps, builds, deployments, runtime, selectedM
   checkoutError?: string;
   issues: Array<{ subdir: string; message: string }>;
 }) {
-  const selected = repoMcps.find((mcp) => mcp.id === selectedMcpId);
   const serviceById = new Map(runtime?.map((service) => [service.mcpId, service]));
 
   if (checkoutError) return <EmptyState title="同步失败" text={checkoutError} />;
-  if (!repoMcps.length) return <EmptyState title="还没有扫描到 MCP" text={canManage ? "点击顶部“检查更新”拉取仓库并扫描子目录。" : "请联系平台管理员检查仓库同步与 mcp.yaml。"} />;
 
   return <div className="flex min-h-0 flex-col gap-4">
-    <section className="flex flex-col gap-3">
+    {!repoMcps.length ? <EmptyState title="还没有扫描到 MCP" text={canManage ? "点击顶部“检查更新”拉取仓库并扫描子目录。" : "请联系平台管理员检查仓库同步与 mcp.yaml。"} /> : <section className="flex flex-col gap-3">
       <header className="flex items-center justify-between gap-3">
         <SectionHeading title="仓库服务" />
         <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">{repoMcps.length}</span>
       </header>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,400px),1fr))] gap-3">
         {repoMcps.map((mcp) => {
           const service = serviceById.get(mcp.id);
           const state = service ? { build: service.latestBuild, deployment: service.deployment, sourceState: service.buildSourceState } : serviceState(mcp, builds, deployments);
@@ -55,15 +51,25 @@ export function McpWorkspace({ repoMcps, builds, deployments, runtime, selectedM
           const buildLabel = !mcp.dockerfilePresent ? "缺少 Dockerfile" : state.build?.phase === "failed" ? "构建失败" : buildProgressLabel ?? (state.sourceState === "current" ? "当前源码已构建" : state.sourceState === "outdated" ? "源码有更新" : state.build?.phase === "done" ? "版本待确认" : buildsComplete ? "等待构建" : "构建状态待确认");
           const deployTone = state.deployment?.state === "healthy" ? "success" : state.deployment?.state === "error" ? "danger" : state.deployment && state.deployment.state !== "stopped" ? "warning" : "neutral";
           const deployLabel = state.deployment?.state === "healthy" ? "运行中" : state.deployment?.state === "starting" ? "部署中" : state.deployment?.state === "unhealthy" ? "运行异常" : state.deployment?.state === "error" ? "部署失败" : deploymentsComplete ? "未部署" : "部署状态待确认";
-          return <article key={mcp.id} className={cx("flex min-w-0 flex-wrap items-start gap-3 rounded-card border bg-surface px-4 py-4 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_100px]", selected?.id === mcp.id ? "border-accent/50 bg-accent-soft shadow-sm" : "border-border")}>
-            <span aria-hidden="true" className={cx("mt-0.5 grid size-9 flex-none place-items-center rounded-ui", selected?.id === mcp.id ? "bg-surface-strong text-ink" : "bg-surface-muted text-copy")}><Boxes size={17} /></span>
-            <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-ink">{mcp.displayName}</span><span className="mt-0.5 block truncate font-mono text-xs text-muted">{mcp.id} · {mcp.subdir || "仓库根目录"}</span><span className="mt-2 flex flex-wrap gap-1.5"><StatePill tone={buildTone}>{buildLabel}</StatePill><StatePill tone={deployTone}>{deployLabel}</StatePill>{mcp.endpoints?.length ? <StatePill tone="neutral">{mcp.endpoints.length} 个端点</StatePill> : null}</span></span>
-            {canManage && <button className="secondary-button compact flex-none max-sm:ml-12" onClick={() => onSelect(mcp)} disabled={loadingMcpId === mcp.id}><Rocket aria-hidden="true" size={14} />{loadingMcpId === mcp.id ? "读取配置…" : "发布"}</button>}
+          return <article key={mcp.id} className="min-w-0 rounded-card border border-border bg-surface text-left">
+            <div className="flex items-start gap-3 p-4">
+              <span aria-hidden="true" className="grid size-9 flex-none place-items-center rounded-ui bg-surface-muted text-copy"><Boxes size={17} /></span>
+              <div className="min-w-0 flex-1">
+                <h3 title={mcp.displayName} className="truncate text-sm font-semibold text-ink">{mcp.displayName}</h3>
+                <p title={`${mcp.id} · ${mcp.subdir || "仓库根目录"}`} className="mt-0.5 truncate font-mono text-xs text-muted">{mcp.id} · {mcp.subdir || "仓库根目录"}</p>
+              </div>
+              {canManage && <button className="secondary-button compact flex-none" onClick={() => onSelect(mcp)} disabled={loadingMcpId === mcp.id}><Rocket aria-hidden="true" size={14} />{loadingMcpId === mcp.id ? "读取中…" : "发布"}</button>}
+            </div>
+            <dl className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-subtle px-4 py-3 text-xs">
+              <div className="flex items-center gap-2"><dt className="text-muted">构建</dt><dd><StatePill tone={buildTone}>{buildLabel}</StatePill></dd></div>
+              <div className="flex items-center gap-2"><dt className="text-muted">部署</dt><dd><StatePill tone={deployTone}>{deployLabel}</StatePill></dd></div>
+              {mcp.endpoints?.length ? <div className="flex items-center gap-1 text-muted"><dt>端点</dt><dd>{mcp.endpoints.length}</dd></div> : null}
+            </dl>
           </article>;
         })}
       </div>
-    </section>
+    </section>}
 
-    {issues.length > 0 && <section className="rounded-card border border-warning-border bg-warning-soft px-5 py-4"><strong className="text-[13px] font-semibold text-warning">发现 {issues.length} 个仓库配置问题</strong><div className="mt-2 space-y-1">{issues.slice(0, 6).map((issue, index) => <div key={index} className="font-mono text-xs text-warning">{issue.subdir}: {issue.message}</div>)}</div>{issues.length > 6 && <p className="mt-2 text-xs text-warning">另有 {issues.length - 6} 个问题未显示。</p>}</section>}
+    {issues.length > 0 && <details open className="rounded-card border border-warning-border bg-warning-soft px-5 py-4"><summary className="cursor-pointer text-[13px] font-semibold text-warning">发现 {issues.length} 个仓库配置问题</summary><ul className="mt-2 max-h-60 space-y-2 overflow-auto">{issues.map((issue, index) => <li key={index} className="break-all font-mono text-xs leading-5 text-warning">{issue.subdir || "仓库根目录"}: {issue.message}</li>)}</ul></details>}
   </div>;
 }

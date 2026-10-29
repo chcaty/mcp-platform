@@ -42,7 +42,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
     visibleBuilds, visibleDeployments, buildsComplete, deploymentsComplete, buildPage, deploymentPage,
     setBuildPage, setDeploymentPage, runtimeBusy, runtimeLoaded, buildsLoaded, deploymentsLoaded, runtimeError, loadRuntime } = data;
   const { error, busy, syncing, syncNotice, dismissSyncNotice } = feedback;
-  const { selectedMcp, selectedMcpId, openPublish, publishOpen, setPublishOpen, publishMcp, publishLoading,
+  const { selectedMcpId, openPublish, publishOpen, setPublishOpen, publishMcp, publishLoading,
     pipIndexPreset, setPipIndexPreset, mcpIdDraft, setMcpIdDraft, deployTag, setDeployTag,
     deployCpus, setDeployCpus, deployMemory, setDeployMemory, deployVolumeSizes, setDeployVolumeSizes,
     deployEnvOverrides, setDeployEnvOverrides } = publish;
@@ -80,21 +80,29 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
       <PageTabGroup>
         <PageTabBar className="!my-4" label="仓库内容">
           <Tab className={primaryTabClass}><Boxes size={15} />服务<span className={primaryTabCountClass}>{repoMcps.length}</span></Tab>
-          <Tab className={primaryTabClass}><Hammer size={15} />构建<span className={primaryTabCountClass}>{overview?.buildCount ?? (runtimeLoaded ? repoBuilds.length : "—")}{runtimeLoaded && !buildsComplete ? "+" : ""}</span></Tab>
-          <Tab className={primaryTabClass}><Rocket size={15} />部署<span className={primaryTabCountClass}>{overview?.deploymentCount ?? (runtimeLoaded ? repoDeployments.length : "—")}{runtimeLoaded && !deploymentsComplete ? "+" : ""}</span></Tab>
+          <Tab className={primaryTabClass}><Hammer aria-hidden="true" size={15} />构建<span className={primaryTabCountClass}>{overview?.buildCount ?? (runtimeLoaded ? repoBuilds.length : "—")}{!overview && runtimeLoaded && !buildsComplete ? "+" : ""}</span></Tab>
+          <Tab className={primaryTabClass}><Rocket aria-hidden="true" size={15} />部署<span className={primaryTabCountClass}>{overview?.deploymentCount ?? (runtimeLoaded ? repoDeployments.length : "—")}{!overview && runtimeLoaded && !deploymentsComplete ? "+" : ""}</span></Tab>
           <Tab className={primaryTabClass}><Settings2 size={15} />仓库设置</Tab>
         </PageTabBar>
 
         <PageTabPanels>
-          <PageTabPanel><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} runtime={overview?.services} selectedMcpId={selectedMcp?.id} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} canManage={isAdmin} /></PageTabPanel>
+          <PageTabPanel><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} runtime={overview?.services} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} canManage={isAdmin} /></PageTabPanel>
           <PageTabPanel>
-            <section>{!buildsLoaded ? <RuntimePlaceholder label="构建记录" error={runtimeError} /> : <><SectionHeading className="mb-3" eyebrow="镜像构建" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} onCancel={cancelBuild} readLog={readBuildLog} canManage={isAdmin} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></>}</section>
+            <section>{!buildsLoaded ? <RuntimePlaceholder label="构建记录" error={runtimeError} /> : <><SectionHeading className="mb-3" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} onCancel={cancelBuild} readLog={readBuildLog} canManage={isAdmin} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></>}</section>
           </PageTabPanel>
           <PageTabPanel>{!deploymentsLoaded ? <RuntimePlaceholder label="部署记录" error={runtimeError} /> : <><DeploymentsPanel deployments={visibleDeployments} builds={repoBuilds} mcps={repoMcps} busy={busy} act={act} onRetry={retryDeployment} canManage={isAdmin} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={setDeploymentPage} /></>}</PageTabPanel>
           <PageTabPanel>
             <section className="rounded-card border border-border bg-surface shadow-card">
-              <div className="border-b border-border-subtle px-6 py-5 max-sm:px-4"><span className="section-kicker">仓库设置</span><h2 className="mt-1 text-lg font-semibold text-ink">仓库连接与同步</h2></div>
-              <dl className="grid grid-cols-[140px_minmax(0,1fr)] gap-x-5 gap-y-4 px-6 py-5 text-[13px] max-sm:grid-cols-1 max-sm:gap-y-1 max-sm:px-4 [&_dt]:text-muted [&_dd]:min-w-0 [&_dd]:break-all [&_dd]:text-ink"><dt>仓库 ID</dt><dd className="font-mono">{selected.spec.id}</dd><dt>Git URL</dt><dd className="font-mono">{selected.spec.url}</dd><dt>跟踪分支</dt><dd className="font-mono">{selected.spec.ref}</dd><dt>认证方式</dt><dd>{selected.spec.auth}</dd><dt>自动同步</dt><dd>{selected.spec.enabled ? "已启用" : "已停用"}</dd></dl>
+              <div className="border-b border-border-subtle px-5 py-4 max-sm:px-4"><h2 className="text-sm font-semibold text-ink">仓库连接与同步</h2><p className="mt-1 text-xs text-muted">{isAdmin ? `当前连接信息只读，修改请前往${repositoriesManaged ? "仓库配置" : "管理仓库"}。` : "当前连接信息只读，如需修改请联系平台管理员。"}</p></div>
+              <dl className="space-y-4 px-5 py-5 text-[13px] max-sm:px-4">
+                {([
+                  ["仓库 ID", selected.spec.id, true],
+                  ["Git URL", selected.spec.url, true],
+                  ["跟踪分支", selected.spec.ref, true],
+                  ["认证方式", selected.spec.auth === "ssh-key" ? "SSH Key" : "HTTPS Token", false],
+                  ["自动同步", selected.spec.enabled ? "已启用" : "已停用", false],
+                ] as const).map(([label, value, mono]) => <div key={label} className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-5 gap-y-1 max-sm:grid-cols-1"><dt className="text-muted">{label}</dt><dd className={`min-w-0 break-all text-ink${mono ? " font-mono" : ""}`}>{value}</dd></div>)}
+              </dl>
               <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle px-6 py-4 max-sm:px-4"><button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button>{isAdmin && <button className="primary-button" onClick={onOpenSettings}><Settings2 size={15} />{repositoriesManaged ? "查看仓库配置" : "管理仓库"}</button>}</div>
             </section>
           </PageTabPanel>
