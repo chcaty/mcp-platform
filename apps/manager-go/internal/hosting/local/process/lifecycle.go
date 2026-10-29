@@ -13,7 +13,6 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/foundation/ctxwait"
-	"github.com/mcp-platform/manager/internal/foundation/ports"
 )
 
 // Start launches the process in its own process group and waits for the health
@@ -66,17 +65,11 @@ func (p *Supervisor) startLocked(ctx context.Context, spec Spec) (contracts.Depl
 	}
 
 	existing := p.process(serviceID)
-	port := 0
-	if existing != nil && existing.alive() && existing.spec.Port == spec.Port {
-		// The child owns this port already; probing it would incorrectly treat
-		// our own listener as a conflict and force a restart on every reconcile.
-		port = existing.port
-	} else {
-		port, err = ports.Select(spec.Port, "local MCP "+serviceID, "127.0.0.1")
-		if err != nil {
-			return contracts.Deployment{}, err
-		}
+	port, releasePort, err := p.reserveStartPort(serviceID, spec.Port, existing)
+	if err != nil {
+		return contracts.Deployment{}, err
 	}
+	defer releasePort()
 	command, args, extraEnv, err := p.resolveStart(ctx, spec, absoluteDirectory, runtimeDirectory, port)
 	if err != nil {
 		return contracts.Deployment{}, err

@@ -33,9 +33,13 @@ func TestReconcileRestartsOnlyChangedSource(t *testing.T) {
 			t.Fatalf("reconcile: active=%d ready=%d err=%v alpha=%v beta=%v", len(active), len(ready), err,
 				provider.ReconcileError("alpha"), provider.ReconcileError("beta"))
 		}
-		for i := range active {
-			if active[i].Generation != ready[i].Generation {
-				t.Fatalf("progress and final generations differ for %s", active[i].ServiceID)
+		generations := make(map[string]string, len(ready))
+		for _, source := range ready {
+			generations[source.ServiceID] = source.Generation
+		}
+		for _, source := range active {
+			if source.Generation != generations[source.ServiceID] {
+				t.Fatalf("progress and final generations differ for %s", source.ServiceID)
 			}
 		}
 		return active

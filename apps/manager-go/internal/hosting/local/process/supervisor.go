@@ -90,6 +90,9 @@ type Supervisor struct {
 
 	mu        sync.Mutex
 	processes map[string]*localProcess
+	// reservedPorts covers the gap between selecting a port and the child
+	// binding it, including dependency preparation and health checks.
+	reservedPorts map[int]string
 	// reconcileErrors records the last failure per service id, so the Console can
 	// show which service failed without an operator reading the Manager log.
 	reconcileErrors map[string]error
@@ -143,6 +146,7 @@ func NewSupervisor(options Options) *Supervisor {
 		startTimeout:    timeout,
 		probe:           httpx.Probe,
 		processes:       make(map[string]*localProcess),
+		reservedPorts:   make(map[int]string),
 		reconcileErrors: make(map[string]error),
 		desired:         make(map[string]bool),
 		locks:           keylock.New(),

@@ -7,10 +7,14 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"golang.org/x/sync/errgroup"
 )
+
+const maxConcurrentStarts = 4
 
 // Reconcile brings the running set of local services in line with the desired
 // set in one operation.
@@ -28,9 +32,9 @@ func (p *Supervisor) Reconcile(ctx context.Context, sources []Source) ([]Source,
 	return p.reconcile(ctx, sources, nil)
 }
 
-// ReconcileWithProgress reports each healthy source before preparing the next.
-// The callback lets the host publish a ready MCP while slower dependencies for
-// other sources are still being installed.
+// ReconcileWithProgress starts independent sources concurrently and reports each
+// healthy source immediately. Callbacks run serially in readiness order; the
+// returned sources retain their input order.
 func (p *Supervisor) ReconcileWithProgress(ctx context.Context, sources []Source, onReady func(Source)) ([]Source, error) {
 	return p.reconcile(ctx, sources, onReady)
 }
@@ -74,42 +78,71 @@ func (p *Supervisor) reconcile(ctx context.Context, sources []Source, onReady fu
 		}
 	}
 
-	active := make([]Source, 0, len(sources))
-	for _, source := range sources {
-		if err := ctx.Err(); err != nil {
-			return active, err
+	results := make([]*Source, len(sources))
+	var starts errgroup.Group
+	starts.SetLimit(maxConcurrentStarts)
+	var progress sync.Mutex
+	for i, source := range sources {
+		if ctx.Err() != nil {
+			break
 		}
 		if !source.Enabled {
 			continue
 		}
-		var deployment contracts.Deployment
-		err := source.PreparationError
-		if err == nil {
-			deployment, err = p.Start(ctx, source.Spec)
-		}
-		if err != nil {
-			p.setReconcileError(source.ServiceID, err)
-			slog.Error("[local-process] reconcile failed; other MCP services are unaffected",
-				"service", source.ServiceID, "error", err)
-			// Keep the configuration a running process published: the endpoint
-			// still works, and dropping it would take a healthy service out of
-			// the registry because of an unrelated restart failure.
-			if current := p.process(source.ServiceID); current != nil && current.alive() {
-				active = append(active, current.source())
+		starts.Go(func() error {
+			// Admission can wait for a slot: canceled work must not start after
+			// that wait. Ordinary service failures do not cancel other starts.
+			if ctx.Err() != nil {
+				return nil
 			}
-			continue
-		}
-		p.clearReconcileError(source.ServiceID)
-		source.URL = deployment.InternalURL
-		if current := p.process(source.ServiceID); current != nil {
-			source = current.source()
-		}
-		active = append(active, source)
-		if onReady != nil {
-			onReady(source)
+			active, ready := p.reconcileSource(ctx, source)
+			results[i] = active
+			if ready && onReady != nil {
+				progress.Lock()
+				if ctx.Err() == nil {
+					onReady(*active)
+				}
+				progress.Unlock()
+			}
+			return nil
+		})
+	}
+	// Start reaps failed or canceled candidates before returning. Wait for all
+	// admitted work so neither child cleanup nor publication can outlive us.
+	_ = starts.Wait()
+	active := make([]Source, 0, len(sources))
+	for _, source := range results {
+		if source != nil {
+			active = append(active, *source)
 		}
 	}
 	return active, ctx.Err()
+}
+
+func (p *Supervisor) reconcileSource(ctx context.Context, source Source) (*Source, bool) {
+	var deployment contracts.Deployment
+	err := source.PreparationError
+	if err == nil {
+		deployment, err = p.Start(ctx, source.Spec)
+	}
+	if err != nil {
+		p.setReconcileError(source.ServiceID, err)
+		slog.Error("[local-process] reconcile failed; other MCP services are unaffected",
+			"service", source.ServiceID, "error", err)
+		// Preserve the configuration of a live child when preparation or
+		// validation failed before replacing it.
+		if current := p.process(source.ServiceID); current != nil && current.alive() {
+			source = current.source()
+			return &source, false
+		}
+		return nil, false
+	}
+	p.clearReconcileError(source.ServiceID)
+	source.URL = deployment.InternalURL
+	if current := p.process(source.ServiceID); current != nil {
+		source = current.source()
+	}
+	return &source, true
 }
 
 // ReconcileError returns the error the last reconcile recorded for a service, or
