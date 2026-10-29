@@ -33,7 +33,7 @@ type ConsoleSidebarProps = {
 const WORKSPACE_ITEMS = [
   ["marketplace", Store, "市场"],
   ["servers", Server, "服务"],
-  ["publications", Boxes, "发布集"],
+  ["publications", Boxes, "工具组合"],
   ["repositories", GitBranch, "仓库"],
   ["observability", Activity, "调用观测"],
   ["settings", Settings, "设置"],

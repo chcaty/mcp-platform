@@ -97,7 +97,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, 
   }, [logJob, running]);
 
   if (jobs.length === 0) {
-    return <EmptyState icon={Hammer} title="还没有构建任务" text="前往“服务”页选择要发布的 MCP。构建成功后，本页会保留构建记录并提供部署入口。" />;
+    return <EmptyState icon={Hammer} title="还没有构建任务" text="前往仓库的“服务”页签选择要构建的 MCP。构建成功后，本页会保留构建记录并提供部署入口。" />;
   }
 
   return <div className="flex flex-col gap-3">

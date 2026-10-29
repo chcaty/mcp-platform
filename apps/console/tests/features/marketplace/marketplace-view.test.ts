@@ -55,6 +55,7 @@ function deferred<T>() {
 it("uses server-side facets, search and pagination and keeps filters when returning from a detail", async () => {
   const entry = marketEntry();
   const api = vi.fn(async (path: string) => {
+    if (path.includes("/releases?")) return { items: [], total: 0, offset: 0, limit: 24 };
     if (!path.includes("?")) return entry;
     const params = new URL(path, "https://manager.test").searchParams;
     return marketList([entry], { total: 49, offset: Number(params.get("offset") ?? 0) });
@@ -73,7 +74,7 @@ it("uses server-side facets, search and pagination and keeps filters when return
   // The displayed item deliberately does not contain the query: the Manager owns filtering.
   expect(host.textContent).toContain("发票查询");
   await click("查看详情");
-  expect(api.mock.calls.at(-1)![0]).toBe(`/api/marketplace/${encodeURIComponent(entry.id)}`);
+  expect(api.mock.calls.some(([path]) => path === `/api/marketplace/${encodeURIComponent(entry.id)}`)).toBe(true);
   await click("返回市场");
   expect(host.querySelector<HTMLInputElement>('[aria-label="搜索 MCP 市场"]')?.value).toBe("server search");
   expect(host.querySelector('[aria-label="筛选 MCP 分类"]')?.textContent).toContain("财务");

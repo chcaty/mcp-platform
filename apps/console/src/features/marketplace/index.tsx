@@ -13,6 +13,7 @@ import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
 import { MarketplaceDetail } from "./marketplace-detail";
 import { marketEntryQuery, marketplaceQuery } from "./marketplace-queries";
+import { MarketReleasePanel, supportsMarketReleases } from "./release-panel";
 import { defaultMarketplaceFilters, MARKET_PAGE_SIZE, marketSourceLabel, marketSourceSummary, marketStatusLabel, marketStatusTone, type MarketplaceFilters } from "./model";
 
 type Props = {
@@ -45,7 +46,8 @@ export function MarketplaceView({ api, platformMode, selectedId, filters, onFilt
       <div className="mt-2 flex gap-2"><Button size="sm" onClick={() => onSelect()}><ArrowLeft aria-hidden="true" size={14} />返回市场</Button><Button size="sm" disabled={detail.isFetching} onClick={() => void detail.refetch()}>重试</Button></div>
     </InlineNotice>}
     {entry && <MarketplaceDetail entry={entry} platformMode={platformMode} onBack={() => onSelect()} onOpenService={onOpenService} onOpenRepository={onOpenRepository}
-      refreshing={detail.isFetching} onRefresh={() => void detail.refetch()} />}
+      refreshing={detail.isFetching} onRefresh={() => void detail.refetch()}
+      releases={supportsMarketReleases(entry) ? <MarketReleasePanel key={entry.id} api={api} entry={entry} platformMode={platformMode} onOpenRepository={onOpenRepository} onOpenService={onOpenService} /> : undefined} />}
   </>;
 
   const categories = [...new Set([...(snapshot?.categories ?? []), ...(filters.category ? [filters.category] : [])])];

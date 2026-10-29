@@ -2,7 +2,9 @@
 
 统一接入、托管和调试 MCP 服务的平台。Console 提供管理界面，Go Manager 保存期望状态并协调构建、部署与恢复，Go Gateway 提供 MCP 数据入口。
 
-当前面向企业内部 MCP 市场：市场目录用于查看已接入来源的用途、分类和接入说明，再进入现有仓库部署或服务调试流程。目录覆盖未部署条目，按来源区分同名 MCP；可选资料清单见[清单与目录](docs/mcp-integration-guide.md#清单与目录)。
+当前面向企业内部 MCP 市场：市场目录用于查看已接入来源的用途、分类和接入说明，再进入现有仓库部署或服务调试流程。目录覆盖未部署条目，按来源区分同名 MCP；可选资料清单见[清单与目录](docs/mcp-integration-guide.md#2-清单与目录)。
+
+仓库 MCP 可从已验证部署生成固定 commit/digest 的发行版本，经只读检查和人工确认后上架，支持保留历史的撤回。发行资料与检查快照独立于当前源码；范围和使用方式见[市场发行版本](docs/mcp-integration-guide.md#36-市场发行版本)。
 
 | 接入方式 | 用途 | 运行方 |
 |---|---|---|
@@ -10,7 +12,7 @@
 | 外部 HTTP | 接入已有 Streamable HTTP 服务 | 外部系统 |
 | 本地源码 | 本机开发、进程托管与热重载 | Manager 本地 Supervisor |
 
-Gateway 提供聚合入口 `/mcp`、单服务入口 `/mcp/:serverId`，以及工具发布集入口 `/mcp/publish/:publicationId`。Console 是免账号的受信管理入口；模型通过 Manager 独立的 `/mcp/management` 使用授权码部署和发布 MCP。两类 MCP 入口及 Playground 模拟身份分别管理，见[架构](docs/architecture.md#状态与身份)与[接入指南](docs/mcp-integration-guide.md)。
+Gateway 提供聚合入口 `/mcp`、单服务入口 `/mcp/:serverId`，以及工具组合入口 `/mcp/publish/:publicationId`。Console 是免账号的受信管理入口；模型通过 Manager 独立的 `/mcp/management` 使用授权码部署和发布 MCP。两类 MCP 入口及 Playground 模拟身份分别管理，见[架构](docs/architecture.md#状态与身份)与[接入指南](docs/mcp-integration-guide.md)。
 
 ## 本地开发
 

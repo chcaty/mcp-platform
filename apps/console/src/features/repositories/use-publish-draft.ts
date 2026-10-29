@@ -53,7 +53,7 @@ export function usePublishDraft({ api, repoId, repoMcps, repoBuilds, currentComm
       const instances = await api<Deployment[]>(`/api/deployments?repoId=${encodeURIComponent(repoId)}&mcpId=${encodeURIComponent(mcp.id)}&current=true`, { signal: controller.signal });
       if (!isCurrent()) return;
       if (!currentCatalog.current.some((item) => item.id === mcp.id && item.repoId === repoId && item.commit === mcp.commit && item.sourceRevision === mcp.sourceRevision)) {
-        setError("仓库源码在读取发布配置期间发生变化，请重新打开发布设置。");
+        setError("仓库源码在读取部署配置期间发生变化，请重新打开构建与部署设置。");
         return;
       }
       if (instances.some((item) => item.repoId !== repoId || item.mcpId !== mcp.id)) throw new Error("部署配置查询返回了其他服务的记录，请刷新后重试。");

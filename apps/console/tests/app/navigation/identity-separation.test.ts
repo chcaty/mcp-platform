@@ -34,7 +34,7 @@ describe("Console navigation and Playground identity", () => {
     const navigation = html.match(/<nav\b[^>]*>(.*?)<\/nav>/)?.[1];
     expect(navigation).toContain("设置");
     expect(navigation).toContain("市场");
-    expect(navigation).toContain("发布集");
+    expect(navigation).toContain("工具组合");
     expect(navigation).toContain("调用观测");
     expect(navigation).not.toContain("账号");
   });

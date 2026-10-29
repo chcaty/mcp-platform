@@ -150,7 +150,7 @@ describe("publication operations", () => {
     await mount(api as ApiClient);
     await act(async () => state.perform("publish"));
     expect(state.selected?.activeRevision?.revision).toBe(3);
-    expect(state.error).toContain("修订版 3 已保存，但网关同步未完成");
+    expect(state.error).toContain("配置修订 3 已保存，但网关同步未完成");
     expect(state.message).toBeUndefined();
   });
 

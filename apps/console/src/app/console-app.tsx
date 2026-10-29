@@ -32,7 +32,7 @@ const ObservabilityView = lazy(() => sections.observability().then((module) => (
 const SettingsView = lazy(() => sections.settings().then((module) => ({ default: module.SettingsView })));
 const MarketplaceView = lazy(() => sections.marketplace().then((module) => ({ default: module.MarketplaceView })));
 const sectionTitles: Record<ConsoleSection, string> = {
-  servers: "服务概览", marketplace: "MCP 市场", publications: "工具发布集", repositories: "源码仓库", observability: "调用观测", settings: "平台设置",
+  servers: "服务概览", marketplace: "MCP 市场", publications: "工具组合", repositories: "源码仓库", observability: "调用观测", settings: "平台设置",
 };
 
 /** Compose navigation and workspaces; forms and requests belong to their feature. */

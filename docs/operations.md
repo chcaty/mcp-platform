@@ -471,6 +471,8 @@ gateway:
 
 备份覆盖 PostgreSQL、Manager 文件/SSH 密钥、MCP 业务卷、所需镜像与部署配置；BuildKit 缓存可重建，其余不能假定可丢弃。记录平台/数据库版本与 values/overlays，敏感备份妥善保存。迁移前暂停发布并等待任务稳定，避免数据库和运行状态取自不同时刻。
 
+市场发行记录也属于持久状态：JSON 为 `release-versions.json`，PostgreSQL 为 `mcp_platform.release_versions`。备份和迁移需保留固定产物、冻结清单、检查证据及撤回修订；恢复后核对撤回版本仍被禁止用于新的发行版本部署。发行记录保留不代表镜像仍可拉取，registry 中被引用的 digest 也须按保留策略保存。
+
 ```bash
 pg_dump --dbname="$DATABASE_URL" --format=custom \
   --schema=mcp_platform --file=mcp-platform.dump
@@ -485,7 +487,7 @@ pg_restore --list mcp-platform.dump
 
 1. 暂停管理写入、构建与发布，备份旧 state 和密钥。确认没有第二个 Manager 继续写旧数据。
 2. 创建目标数据库，保持旧 state 挂载，配置数据库连接与迁移开关。由一个 Manager 启动并完成 schema 迁移和文档加载。
-3. 检查迁移日志，运行 `db-check`，逐项核对仓库/MCP、构建和部署历史、流水线、平台设置、发布集及模型授权码元数据、哈希与撤销状态。文件类密钥和本地业务数据另外核对。
+3. 检查迁移日志，运行 `db-check`，逐项核对仓库/MCP、构建和部署历史、流水线、平台设置、工具组合及模型授权码元数据、哈希与撤销状态。文件类密钥和本地业务数据另外核对。
 4. 移除迁移开关后重启，确认数据来自 PostgreSQL，执行一次读取与可回收的写入验证，再恢复管理操作。
 5. 保留旧备份。若要关闭 state PVC，先迁走仍需持久化的 SSH 私钥等文件，再单独变更存储；不要在首次导入的同一次变更中删除源卷。
 
@@ -587,7 +589,7 @@ python3 -B scripts/acceptance/docker.py --repo-root "$REPO_ROOT" \
   --report "$REPO_ROOT/tmp-verify/acceptance/$ACCEPTANCE_TAG/docker-git.json"
 ```
 
-`local.py` 验证逐个上线、源码重载、坏清单恢复、发布集、观测、权限和进程重启；`docker.py` 使用真实生产 Dockerfile、Git 提交、BuildKit 和私有测试 registry，验证构建、部署、升级/回滚、重试/取消、发布及重启恢复。构建/部署操作日志按字节游标续读并与完整输出对比，容器日志另外检查 `since`。报告须同时满足 `passed: true`、`details.completed: true` 和清理步骤通过，不能用执行中的部分结果判定通过。
+`local.py` 验证逐个上线、源码重载、坏清单恢复、工具组合、观测、权限和进程重启；`docker.py` 使用真实生产 Dockerfile、Git 提交、BuildKit 和私有测试 registry，验证构建、部署、升级/回滚、重试/取消、发布及重启恢复。构建/部署操作日志按字节游标续读并与完整输出对比，容器日志另外检查 `since`。报告须同时满足 `passed: true`、`details.completed: true` 和清理步骤通过，不能用执行中的部分结果判定通过。
 
 Docker 用例仅发布回环端口，让 BuildKit 与测试 registry 共享网络命名空间，避免修改宿主 daemon 的 registry 配置。它清理本次容器、网络、卷和业务夹具镜像；保留平台镜像、报告和运行目录供定位。临时凭据位于该目录的 `compose.env`，不提交；确认不再排查后清理本次目录和临时二进制。WSL 没有 Linux Docker socket 时，验收工具可通过 PATH 中的 Docker Desktop `docker.exe` 控制同一个 Engine；这不意味着原生 WSL Manager 已获得 socket。
 

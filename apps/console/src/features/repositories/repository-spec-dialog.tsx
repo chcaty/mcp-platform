@@ -145,7 +145,7 @@ export function RepositorySpecDialog({ onClose }: { onClose: () => void }) {
                 <li>含 mcp.yaml 但缺 Dockerfile / 清单解析失败 / id 非法或重复 → 报“扫描提示”，不生成条目；.git、.venv 等点开头目录跳过。</li>
                 <li>id 只能由字母/数字开头，可含 - _；子目录名与 id 尽量保持稳定，便于回滚与版本对照。</li>
                 <li>镜像默认命名 &lt;IMAGE_NAMESPACE&gt;/&lt;id&gt;；tag = 构建时刻的时间戳（每条构建可直接部署）+ mcp.yaml 声明的 tags，不再自动打 git 短 commit 与 latest。</li>
-                <li>写好两个文件后 commit &amp; push → 本页“同步” → 处理扫描提示 → 在本仓库的“服务”页签选择 MCP 发布；也可以先构建，再从“构建”页签部署成功的记录。完整说明见 docs/mcp-integration-guide.md。</li>
+                <li>写好两个文件后 commit &amp; push → 本页“同步” → 处理扫描提示 → 在本仓库的“服务”页签选择 MCP 构建与部署；也可以先构建，再从“构建”页签部署成功的记录。完整说明见 docs/mcp-integration-guide.md。</li>
               </ul>
             </section>
   </FormDialog>;

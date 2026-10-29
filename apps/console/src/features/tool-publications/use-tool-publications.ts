@@ -67,7 +67,7 @@ export function useToolPublications(api: ApiClient, platformMode?: PlatformMode)
 
   const perform = async (action: Action) => {
     if (accessBlocked.current || pending.current) return;
-    if (!form.id.trim() || !form.displayName.trim()) { setError("请填写发布集 ID 和名称。"); return; }
+    if (!form.id.trim() || !form.displayName.trim()) { setError("请填写工具组合 ID 和名称。"); return; }
     pending.current = true; setBusy(true); setError(undefined); setMessage(undefined);
     let phase: Action = "save";
     try {
@@ -79,14 +79,14 @@ export function useToolPublications(api: ApiClient, platformMode?: PlatformMode)
       });
       if (!await updateList(saved)) return;
       setSelectedId(saved.id); setForm(toForm(saved)); setCreating(false);
-      if (action === "save") { setMessage("草稿已保存。工具映射在重新发布后生效。"); return; }
+      if (action === "save") { setMessage("草稿已保存。工具映射在应用配置后生效。"); return; }
       phase = action;
       const result = await api<ToolPublication | { valid: true }>(`/api/tool-publications/${encodeURIComponent(saved.id)}/${action}`, { method: "POST" });
       if (action === "publish") {
         const published = result as ToolPublication;
         if (!await updateList(published)) return;
         setForm(toForm(published));
-        setMessage(`已发布修订版 ${published.activeRevision?.revision ?? ""}，独立 MCP 地址已生效。`);
+        setMessage(`配置修订 ${published.activeRevision?.revision ?? ""} 已应用。${published.enabled ? "工具组合调用入口已启用。" : "工具组合调用入口仍处于停用状态。"}`);
       } else { setMessage("校验通过：来源服务在线，工具描述与当前能力一致。"); }
     } catch (reason) {
       const detail = messageOf(reason);
@@ -95,7 +95,7 @@ export function useToolPublications(api: ApiClient, platformMode?: PlatformMode)
         try { await refresh(form.id.trim()); } catch { /* Keep the action error and the last known list. */ }
       }
       setError(phase === "save" ? detail : phase === "validate" ? `草稿已保存，但校验失败：${detail}`
-        : partial?.persistedRevision ? `修订版 ${partial.persistedRevision} 已保存，但网关同步未完成：${detail}` : `发布操作未完成：${detail}`);
+        : partial?.persistedRevision ? `配置修订 ${partial.persistedRevision} 已保存，但网关同步未完成：${detail}` : `应用配置未完成：${detail}`);
     } finally { pending.current = false; setBusy(false); }
   };
 
@@ -108,14 +108,14 @@ export function useToolPublications(api: ApiClient, platformMode?: PlatformMode)
       await queryClient.cancelQueries({ queryKey });
       if (accessBlocked.current) return;
       queryClient.setQueryData<ToolPublication[]>(queryKey, (current = []) => current.filter((item) => item.id !== selected.id));
-      setEditorOpen(false); setMessage("发布集已删除。");
+      setEditorOpen(false); setMessage("工具组合已删除。");
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 503 && reason.details?.deleted === true) {
         if (accessBlocked.current) return;
         await queryClient.cancelQueries({ queryKey });
         if (accessBlocked.current) return;
         queryClient.setQueryData<ToolPublication[]>(queryKey, (current = []) => current.filter((item) => item.id !== selected.id));
-        setEditorOpen(false); setError(`发布集已删除，但网关同步未完成：${messageOf(reason)}`);
+        setEditorOpen(false); setError(`工具组合已删除，但网关同步未完成：${messageOf(reason)}`);
       } else { setError(`删除失败：${messageOf(reason)}`); }
     } finally { pending.current = false; setBusy(false); }
   };

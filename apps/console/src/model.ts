@@ -110,6 +110,10 @@ export type ServiceCatalogEntry = components["schemas"]["ServiceCatalogEntry"];
 
 export type MarketEntry = components["schemas"]["MarketEntry"];
 export type MarketplaceList = components["schemas"]["MarketList"];
+export type MarketRelease = components["schemas"]["MarketRelease"];
+export type MarketReleaseList = components["schemas"]["MarketReleaseList"];
+export type MarketReleaseCandidate = components["schemas"]["MarketReleaseCandidate"];
+export type MarketReleaseQuality = components["schemas"]["MarketReleaseQuality"];
 
 export type PlatformMode = {
   mode: "local" | "git";

@@ -78,13 +78,13 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
     open
     onClose={onClose}
     icon={Rocket}
-    eyebrow={<>发布服务 · {mcp.subdir || "仓库根目录"}</>}
+    eyebrow={<>构建与部署 · {mcp.subdir || "仓库根目录"}</>}
     title={<span className="flex min-w-0 items-center gap-2"><span className="truncate">{mcp.displayName}</span><StatePill tone={mcp.dockerfilePresent ? "success" : "danger"}>{mcp.dockerfilePresent ? "可构建" : "配置不完整"}</StatePill></span>}
-    description={multiEndpoint ? `一次发布将注册 ${mcp.endpoints?.length} 个独立网关端点。` : "使用仓库声明的默认配置构建镜像并部署到运行环境。"}
-    closeLabel="关闭发布设置"
+    description={multiEndpoint ? `一次部署将注册 ${mcp.endpoints?.length} 个独立网关端点。` : "使用仓库声明的默认配置构建镜像并部署到运行环境。"}
+    closeLabel="关闭构建与部署设置"
     panelClassName={LOG_DIALOG_PANEL_CLASS}
     footer={<>
-      <span className="mr-auto hidden text-xs text-muted sm:block">发布任务在弹窗关闭后仍会继续执行。</span>
+      <span className="mr-auto hidden text-xs text-muted sm:block">构建和部署任务在弹窗关闭后仍会继续执行。</span>
       <button className="secondary-button" onClick={build} disabled={busy || !mcp.dockerfilePresent}><Hammer aria-hidden="true" size={15} />仅构建</button>
       <button className="secondary-button" onClick={deploy} disabled={busy || !deployTag.trim() || !environmentValid || !volumeSizesValid || !resourcesValid} title={!deployTag.trim() ? "请先填写已有镜像 Tag" : !environmentValid ? "请填写完整的 Secret 引用" : !volumeSizesValid ? "请修正卷容量格式" : !resourcesValid ? "请修正 CPU 或内存配置" : undefined}><Rocket aria-hidden="true" size={15} />部署已有镜像</button>
       <button className="primary-button min-w-32" onClick={oneClick} disabled={busy || !mcp.dockerfilePresent || !environmentValid || !volumeSizesValid || !resourcesValid} title={!environmentValid ? "请填写完整的 Secret 引用" : !volumeSizesValid ? "请修正卷容量格式" : !resourcesValid ? "请修正 CPU 或内存配置" : "构建当前源码并部署"}><Zap aria-hidden="true" size={15} />构建并部署</button>
@@ -117,7 +117,7 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
           </section>
 
           <section className="mt-5">
-            <div className="flex items-center gap-2 text-[13px] font-medium text-ink"><Settings2 size={15} />高级发布设置</div>
+            <div className="flex items-center gap-2 text-[13px] font-medium text-ink"><Settings2 size={15} />高级部署设置</div>
             <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <TextField label="MCP ID（部署 / 路由 ID）" hint={multiEndpoint ? `多端点 MCP 固定为 ${mcp.id}` : idChanged ? `将部署为 ${mcpIdDraft.trim()}` : `默认来自 mcp.yaml：${mcp.id}`} value={mcpIdDraft} onChange={(event) => setMcpIdDraft(event.target.value)} placeholder={mcp.id} disabled={multiEndpoint} spellCheck={false} />
               <TextField label="已有镜像 Tag" hint="仅支持平台成功构建的 Tag；找不到构建清单时不会部署。上方配置展示的是当前源码。" value={deployTag} onChange={(event) => setDeployTag(event.target.value)} placeholder="填写构建列表中的 Tag" spellCheck={false} />

@@ -132,7 +132,7 @@ export function useRepositoryWorkspace({ repos, repoId, live = false, onReposCha
   };
 
   const pipelineMcp = () => {
-    if (!repoId || !publishMcp) { setError("请选择要发布的 MCP。"); return; }
+    if (!repoId || !publishMcp) { setError("请选择要构建部署的 MCP。"); return; }
     const resources = resourceInputErrors(deployCpus, deployMemory);
     if (resources.cpus || resources.memory) { setError(resources.cpus ?? resources.memory); return; }
     const options = deploymentOverrides({ mcp: publishMcp, activeDeployId, cpus: deployCpus, memory: deployMemory, volumeSizes: deployVolumeSizes, envOverrides: deployEnvOverrides });
