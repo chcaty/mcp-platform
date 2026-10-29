@@ -13,7 +13,7 @@ import (
 // no-op (returning the current record) when there is nothing to roll back to.
 func (m *Manager) Rollback(ctx context.Context, id string) (*contracts.Deployment, error) {
 	var deployment *contracts.Deployment
-	err := m.runExclusive(id, func() error {
+	err := m.runExclusive(ctx, id, func() error {
 		var innerErr error
 		deployment, innerErr = m.rollback(ctx, id)
 		return innerErr
@@ -55,7 +55,7 @@ func (m *Manager) rollback(ctx context.Context, id string) (*contracts.Deploymen
 // image) is not repeated. It is safe to call on a healthy deployment.
 func (m *Manager) Retry(ctx context.Context, id string) (*contracts.Deployment, error) {
 	var deployment *contracts.Deployment
-	err := m.runExclusive(id, func() error {
+	err := m.runExclusive(ctx, id, func() error {
 		var innerErr error
 		deployment, innerErr = m.retry(ctx, id)
 		return innerErr

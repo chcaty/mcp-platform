@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"log/slog"
 	"sort"
-	"sync"
+	"sync/atomic"
 
 	"github.com/mcp-platform/contracts"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
+	"golang.org/x/sync/errgroup"
 )
 
 // PrepareRecovery marks deployments whose process died mid-operation as
@@ -44,11 +45,8 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 
 // RestoreDesiredState retries every deployment that should be running.
 //
-// PrepareRecovery only *marks* a deployment whose process died mid-operation as
-// starting; nothing else ever brings it back. Without this pass a restart leaves
-// every such record marked "starting" forever and the instances are never
-// recreated, which is why the Node Manager retries each recoverable deployment at
-// startup (main.ts).
+// PrepareRecovery marks interrupted deployments as starting. This pass resumes
+// each persisted runtime revision instead of resolving current source again.
 //
 // A single deployment that cannot be restored must not abort the others: each
 // failure is recorded on its own record by retry(), so the Console shows which
@@ -74,40 +72,45 @@ func (m *Manager) RestoreDesiredState(ctx context.Context) error {
 	sort.Strings(recoverable)
 	slog.Info("restoring the desired state of deployments", "count", len(recoverable))
 
-	// Bounded concurrency: the Node Manager uses Promise.all, but an unbounded
-	// fan-out would hit the container runtime with one request per deployment at
-	// once.
 	const maxConcurrent = 4
-	semaphore := make(chan struct{}, maxConcurrent)
-	var waitGroup sync.WaitGroup
-	var mu sync.Mutex
-	var failures int
+	var group errgroup.Group
+	group.SetLimit(maxConcurrent)
+	var failures atomic.Int64
 
 	for _, id := range recoverable {
-		waitGroup.Add(1)
-		semaphore <- struct{}{}
-		go func(id string) {
-			defer waitGroup.Done()
-			defer func() { <-semaphore }()
+		if ctx.Err() != nil {
+			break
+		}
+		group.Go(func() error {
+			// Go may have waited for a slot while cancellation stopped active
+			// recoveries. Do not start another instance after that transition.
+			if ctx.Err() != nil {
+				return nil
+			}
 
 			restored, err := m.Retry(ctx, id)
+			if ctx.Err() != nil {
+				return nil
+			}
 			switch {
 			case err != nil:
 				slog.Error("failed to restore a deployment", "deployment", id, "error", err)
 			case restored != nil && restored.State == contracts.DeploymentError:
 				slog.Error("failed to restore desired state", "deployment", id, "error", restored.Error)
 			default:
-				return
+				return nil
 			}
-			mu.Lock()
-			failures++
-			mu.Unlock()
-		}(id)
+			failures.Add(1)
+			return nil // A failed instance must not stop independent recoveries.
+		})
 	}
-	waitGroup.Wait()
+	_ = group.Wait() // Workers account for ordinary failures independently.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
-	if failures > 0 {
-		return fmt.Errorf("restore: %d of %d deployment(s) could not be restored", failures, len(recoverable))
+	if count := failures.Load(); count > 0 {
+		return fmt.Errorf("restore: %d of %d deployment(s) could not be restored", count, len(recoverable))
 	}
 	return nil
 }

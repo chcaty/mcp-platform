@@ -25,7 +25,7 @@ func (m *Manager) Deploy(ctx context.Context, options Request) (*contracts.Deplo
 		key = options.McpID
 	}
 	var deployment *contracts.Deployment
-	err := m.runExclusive(key, func() error {
+	err := m.runExclusive(ctx, key, func() error {
 		var innerErr error
 		deployment, innerErr = m.deploy(ctx, options)
 		return innerErr

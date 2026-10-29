@@ -54,7 +54,7 @@ func (m *Manager) markStopped(ctx context.Context, id string) error {
 // Returns (nil, nil) when the deployment is unknown.
 func (m *Manager) Remove(ctx context.Context, id string, purgeStorage bool) (*contracts.Deployment, error) {
 	var deployment *contracts.Deployment
-	err := m.runExclusive(id, func() error {
+	err := m.runExclusive(ctx, id, func() error {
 		var innerErr error
 		deployment, innerErr = m.remove(ctx, id, purgeStorage)
 		return innerErr
@@ -102,7 +102,7 @@ func (m *Manager) remove(ctx context.Context, id string, purgeStorage bool) (*co
 // returned.
 func (m *Manager) Forget(ctx context.Context, id string, purgeStorage bool) (*contracts.Deployment, error) {
 	var deployment *contracts.Deployment
-	err := m.runExclusive(id, func() error {
+	err := m.runExclusive(ctx, id, func() error {
 		var innerErr error
 		deployment, innerErr = m.forget(ctx, id, purgeStorage)
 		return innerErr

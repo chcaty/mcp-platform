@@ -268,7 +268,10 @@ func (m *Manager) getOrThrow(ctx context.Context, id string) (*contracts.Deploym
 }
 
 // runExclusive serialises an operation against one deployment id.
-func (m *Manager) runExclusive(key string, operation func() error) error {
+func (m *Manager) runExclusive(ctx context.Context, key string, operation func() error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	guarded := func() error {
 		m.observationMu.Lock()
 		m.invalidateObservations(key)
@@ -285,7 +288,7 @@ func (m *Manager) runExclusive(key string, operation func() error) error {
 	if m.ops == nil {
 		return guarded()
 	}
-	return m.ops.Run(key, guarded)
+	return m.ops.RunContext(ctx, key, guarded)
 }
 
 // sortedDeploymentIDs returns the document's deployment ids in a stable order.

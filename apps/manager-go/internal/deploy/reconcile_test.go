@@ -188,7 +188,7 @@ func TestObservationsSkipActiveOperations(t *testing.T) {
 		return nil, nil
 	}
 	m := observeTestManager(t, driver)
-	if err := m.runExclusive("weather", func() error {
+	if err := m.runExclusive(t.Context(), "weather", func() error {
 		if err := m.Reconcile(t.Context()); err != nil {
 			return err
 		}
