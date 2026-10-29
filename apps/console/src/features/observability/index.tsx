@@ -108,7 +108,7 @@ export function ObservabilityView({ api, servers }: { api: ApiClient; servers: S
     .map((row) => row.tool))].sort();
 
   return <div className="min-h-0 space-y-4 overflow-y-auto pb-6">
-    <PageIntro eyebrow="Gateway · 调用指标" title="调用观测"
+    <PageIntro eyebrow="Gateway · 调用指标" title="调用趋势与明细"
       description="查看最近 60 分钟的分钟级趋势及 Gateway 节点启动以来的累计数据；节点重启后该节点数据清零，页面每 10 秒更新。"
       actions={<>
         <SelectControl value={selectedServer} options={[

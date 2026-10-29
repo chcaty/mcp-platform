@@ -109,11 +109,11 @@ export function AccountsView({ api }: { api: ApiClient }) {
   };
 
   return <div className="space-y-5 pb-1">
-    <PageIntro title="账号与权限" description="管理 Console 登录账号及项目账号可访问的 MCP。这里的身份不用于 Playground 或 MCP 调用。" actions={<button className="primary-button" onClick={create}><Plus aria-hidden="true" size={15} />新增账号</button>} />
+    <PageIntro title="登录账号管理" description="管理 Console 登录账号及项目账号可访问的 MCP。这里的身份不用于 Playground 或 MCP 调用。" actions={<button className="primary-button" onClick={create}><Plus aria-hidden="true" size={15} />新增账号</button>} />
     {error && !editorOpen && <InlineNotice tone="danger">{error}</InlineNotice>}
     <section>
       <SectionHeading className="mb-3" title="账号列表" aside={<span className="text-xs text-muted">共 {items.length} 个</span>} />
-      {items.length === 0 ? <EmptyState icon={UsersRound} title="还没有账号" text="创建账号后，可在这里管理访问权限。" /> : <div className="space-y-3">
+      {items.length === 0 ? <EmptyState icon={UsersRound} title="还没有账号" text="创建账号后，可在这里管理访问权限。" /> : <div className="grid gap-3 xl:grid-cols-2">
         {items.map((account) => <EntityCard key={account.id}
           eyebrow={account.enabled ? "已启用" : "已停用"}
           title={account.displayName || account.username}
