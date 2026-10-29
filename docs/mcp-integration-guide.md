@@ -2,7 +2,7 @@
 
 本指南集中说明三种接入方式、目录清单、用户身份、Tasks 和 MCP Apps。WSL 开发环境见[本地开发](../README.md#本地开发)；平台安装、数据库、伸缩与恢复见[运维指南](operations.md)；管理 API 以 [OpenAPI](../contracts/openapi/manager/v1/openapi.yaml) 为准。
 
-MCP 协议规定通信；清单、构建、平台账号、Secret 和路由属于本项目。协议行为需同时核对官方规范、固定版本 SDK 和实际消费链，不能仅依据旧文档。
+MCP 协议规定通信；清单、构建、模型授权码、Secret 和路由属于本项目。协议行为需同时核对官方规范、固定版本 SDK 和实际消费链，不能仅依据旧文档。
 
 ## 1. 选择接入方式
 
@@ -14,7 +14,7 @@ MCP 协议规定通信；清单、构建、平台账号、Secret 和路由属于
 
 一个仓库可包含多个 MCP，按选中的 MCP 分别构建、部署；同一 MCP 的多端点共享镜像、进程和工作负载。
 
-Manager 负责管理，Gateway 承接 MCP 调用，Console 展示状态和操作。平台账号、模拟用户、仓库和下游凭据分别管理。
+Manager 负责管理，Gateway 承接业务 MCP 调用，Console 通过受信入口直接展示状态和操作。Console 准入、模型授权码、模拟用户、仓库和下游凭据分别管理。
 
 接入前先确认：
 
@@ -226,7 +226,7 @@ Console 覆盖保存到平台数据目录，支持字面值、Secret 和移除�
 
 `runtime.env` 只接受字面字符串，敏感值在部署/本地覆盖中选择 Secret。引用在执行操作的进程解析，Manager/Gateway 均可能需要相应环境或挂载。引用缺失会失败，不会把引用文字发给下游。
 
-| 对外路径 | 用途 |
+| Gateway 对外路径 | 用途 |
 |---|---|
 | `/mcp` | 聚合当前用户可发现的 MCP 能力 |
 | `/mcp/:serverId` | 固定单个服务或端点 |
@@ -235,21 +235,41 @@ Console 覆盖保存到平台数据目录，支持字面值、Secret 和移除�
 
 同名工具使用单服务或发布集解决。`discover` 与 `call` 分开授权，发布集另有入口范围与权限，需分别验证。
 
+上述三个业务 MCP 入口及下载路径保持不变。模型管理使用 Manager 的 `/mcp/management`，与 Gateway 地址和业务调用身份独立，见[模型管理 MCP](#模型管理-mcp)。
+
 对外地址使用 `GATEWAY_PUBLIC_BASE_URL`，不复制容器地址/Pod IP。`resource_link` 可经支持的代理规则改成签名链接，但有时效且文件需真实可读，不是永久存储。
 
 <a id="用户身份"></a>
 ## 4. 用户身份与凭据边界
 
-### 4.1 四类身份分开使用
+### 4.1 凭据分开使用
 
 | 来源 | 用途 | 不应代替 |
 |---|---|---|
-| Console 平台账号与 Session | 保护 Manager 管理 API，执行管理权限 | 下游业务用户身份 |
-| Playground 模拟授权 | 以选定业务用户测试发现和调用 | Console 登录 Session |
+| Console 受信准入 | 部署环境限制管理网络；配置可选代理 token 时检查 `X-MCP-Console-Token` | 模型授权范围或下游业务用户身份 |
+| 模型授权码 | 在 Manager `/mcp/management` 部署、发布指定 MCP | Console 准入、Gateway 业务 Token |
+| Playground 模拟授权 | 以选定业务用户测试发现和调用 | 模型部署、发布授权码 |
 | Gateway 验证或受信映射后的用户 | 业务权限、数据所有者、租户隔离 | 仓库或服务级认证 |
 | Git/下游服务 Secret | 访问 Git 或平台连接下游 | 用户身份和用户授权 |
 
-Playground 以 `x-mcp-playground-authorization` 传模拟 Bearer 凭据，管理请求仍需 Session。“模拟用户”不改变平台账号权限。填 Token 后仍是默认用户，检查认证模式、模拟请求和 `platform_get_current_user` 返回。
+Playground 仍以 `x-mcp-playground-authorization` 传模拟 Bearer 凭据，Console 管理请求由受信入口准入。“模拟用户”只改变业务 MCP 调用上下文，不改变模型部署、发布授权范围。填 Token 后仍是默认用户，检查认证模式、模拟请求和 `platform_get_current_user` 返回。
+
+### 模型管理 MCP
+
+Manager 的 `MANAGER_MCP_ENABLED` 和 `MANAGER_MCP_WRITE_ENABLED` 默认均为 `false`。管理员在“设置 → 模型授权码”创建授权码，选择明确的 `mcpIds`、`deploy` / `publish` 权限和可选 `expiresAt`。授权码不是环境变量；完整原码只在创建后显示一次，服务端只持久化哈希，列表无法取回原码。停用、删除或到期会拒绝后续请求，已经提交的构建、部署或发布任务不会自动撤销。
+
+启用入口和写操作后，将设置页显示的完整 Manager 地址和请求头配置到模型 MCP 客户端。以下域名及占位符按实际环境替换：
+
+```json
+{
+  "url": "https://manager-model.example.com/mcp/management",
+  "headers": {
+    "Authorization": "Bearer <模型授权码>"
+  }
+}
+```
+
+原码不放入 URL、仓库或浏览器存储。Console 管理 API 不向模型开放；应以网络分离或独立入口限制阻止模型直达 `/api`，否则客户端可能绕过管理 MCP 的范围约束。Console 的可选代理准入及部署环境网络限制见[运维指南](operations.md#身份和认证入口)。旧 JSON/PostgreSQL 账号数据不自动删除，也不会转换为模型授权码。
 
 ### 4.2 标准用户上下文
 
@@ -277,7 +297,7 @@ Gateway 从受信来源得到用户后，通过当前请求的 `params._meta` �
 
 Server 从当前请求上下文读取，可复制[Python](../examples/platform-user/platform_user.py)/[TypeScript helper](../examples/platform-user/platform_user.ts)，它们是示例而非发布 SDK。不反向调用平台查同一请求用户，不信任 arguments 中的身份或角色。
 
-客户端/App 展示用户时调用 `platform_get_current_user`，App 经 Host 桥接，不读取管理 Session 或直连平台内部服务。
+客户端/App 展示用户时调用 `platform_get_current_user`，App 经 Host 桥接，不读取 Console 准入凭据、模型授权码或直连平台内部服务。
 
 ### 4.3 认证模式决定身份可信度
 
@@ -465,7 +485,7 @@ AddResource 默认补 UI MIME，SDKClientCapabilities 声明 HTML 支持；它�
 
 ## 8. 联调与定位
 
-按“进程 → 健康 → 初始化 → 发现 → 权限 → 调用 → App/任务结果”定位。管理 API 需 Session/内部认证，`401` 先检查管理鉴权。
+按“进程 → 健康 → 初始化 → 发现 → 权限 → 调用 → App/任务结果”定位。Console 管理 API 在配置代理 token 时检查准入头，管理网络由部署环境限制；内部 API 使用独立控制凭据，模型请求检查 Manager MCP 开关与授权码，业务调用检查 Gateway 身份。先按实际入口区分拒绝原因。
 
 | 现象 | 优先检查 |
 |---|---|

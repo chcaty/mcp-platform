@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -37,11 +38,15 @@ class LocalAcceptance:
         self.manager_url = f"http://127.0.0.1:{self.manager_port}"
         self.gateway_url = f"http://127.0.0.1:{self.gateway_port}"
         self.control_token, self.console_token, self.download_secret = [secrets.token_hex(24) for _ in range(3)]
-        self.password = "local-acceptance-" + secrets.token_hex(8)
-        suite.redactions.extend([self.control_token, self.console_token, self.download_secret, self.password])
+        suite.redactions.extend([self.control_token, self.console_token, self.download_secret])
         suite.details.update({"runRoot": str(self.root), "manager": self.manager_url, "gateway": self.gateway_url,
                               "customWatchFiles": ["mcp.yaml", "version.txt"], "completed": False})
         self.api = ApiClient(self.manager_url, self.console_token)
+        self.mcp_api = ApiClient(self.manager_url)
+        self.management_code = None
+        self.authorization_id = None
+        self.mcp_version = "2025-11-25"
+        self.mcp_request_id = 0
         self.gateway = ApiClient(self.gateway_url)
         self.processes = {}
         self.logs = []
@@ -67,6 +72,7 @@ class LocalAcceptance:
             values.update({
                 "PORT": self.manager_port, "MANAGER_HOST": "127.0.0.1", "BASE_URL": self.manager_url,
                 "MANAGER_CONSOLE_TOKEN": self.console_token, "PLATFORM_HOSTING_MODE": "local",
+                "MANAGER_MCP_ENABLED": "true", "MANAGER_MCP_WRITE_ENABLED": "true",
                 "ENABLE_SOURCE_MCP": "true", "DISABLE_RUNTIME_CONTROL": "true",
                 "MCP_SOURCES_DIR": self.root / "sources", "MCP_DATA_DIR": self.root / "state",
                 "PLATFORM_CONFIG_PATH": self.root / "config/platform.json", "AUDIT_LOG_PATH": self.root / "state/audit.jsonl",
@@ -98,12 +104,10 @@ class LocalAcceptance:
         wait_for("Gateway readiness", lambda: self.gateway.call("GET", "/health/ready", timeout=2), timeout=30)
 
     def setup(self):
-        status = self.api.call("GET", "/api/auth/status")
-        require(not status["initialized"], "Isolated state was unexpectedly initialized")
-        self.api.call("POST", "/api/auth/setup", {"username": "localadmin", "password": self.password,
-                      "displayName": "Local acceptance"}, expected=201)
-        require(self.api.call("GET", "/api/auth/status")["authenticated"], "Setup did not establish a management session")
+        require(not list(self.api.cookie_jar), "Trusted Console should not need a session cookie")
         require(self.api.call("GET", "/api/settings/mode")["mode"] == "local", "Wrong hosting mode")
+        status = self.api.call("GET", "/api/authorization-codes/status")
+        require(status["enabled"] and status["writeEnabled"], "Management MCP gates were not enabled")
 
     def add_source(self, name, version="v1", delay=0, version_file="version.yaml"):
         directory = self.root / "sources" / name
@@ -218,26 +222,121 @@ class LocalAcceptance:
         require(self.gateway.request("GET", "/metrics")[0] == 404, "Public metrics were unexpectedly exposed")
         require(self.gateway.request("GET", "/internal/tool-metrics")[0] == 401, "Private metrics lacked credential protection")
 
+    def management_request(self, method, params=None, expected=200):
+        self.mcp_request_id += 1
+        message = {"jsonrpc": "2.0", "id": self.mcp_request_id, "method": method}
+        if params is not None:
+            message["params"] = params
+        headers = {"Accept": "application/json, text/event-stream", "MCP-Protocol-Version": self.mcp_version}
+        if self.management_code is not None:
+            headers["Authorization"] = "Bearer " + self.management_code
+        status, payload = self.mcp_api.request("POST", "/mcp/management", message, headers=headers)
+        require(status == expected, f"Management MCP {method} returned HTTP {status}, expected {expected}")
+        if expected != 200:
+            return payload
+        require(isinstance(payload, dict) and payload.get("id") == message["id"] and "error" not in payload,
+                f"Management MCP {method} returned an invalid JSON-RPC response")
+        require("result" in payload, f"Management MCP {method} omitted its result")
+        return payload["result"]
+
+    def initialize_management(self):
+        initialized = self.management_request("initialize", {"protocolVersion": self.mcp_version,
+                         "capabilities": {}, "clientInfo": {"name": "local-acceptance", "version": "1"}})
+        require(isinstance(initialized.get("protocolVersion"), str), "Management MCP did not negotiate a protocol version")
+        self.mcp_version = initialized["protocolVersion"]
+        status, _ = self.mcp_api.request("POST", "/mcp/management",
+                    {"jsonrpc": "2.0", "method": "notifications/initialized"}, headers={
+                        "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": self.mcp_version,
+                        "Authorization": "Bearer " + self.management_code})
+        require(status == 202, "Management MCP did not accept the initialized notification")
+
+    def management_tool(self, name, arguments=None, denied=False):
+        result = self.management_request("tools/call", {"name": name, "arguments": arguments or {}})
+        require(bool(result.get("isError")) == denied, f"Management MCP tool {name} returned the wrong permission outcome")
+        if denied:
+            return result
+        value = result.get("structuredContent")
+        if value is None:
+            for block in result.get("content", []):
+                if block.get("type") == "text":
+                    try:
+                        value = json.loads(block["text"])
+                        break
+                    except (KeyError, ValueError):
+                        pass
+        if isinstance(value, dict) and set(value) == {"result"}:
+            value = value["result"]
+        require(value is not None, f"Management MCP tool {name} omitted its structured output")
+        return value
+
+    def assert_management_scope(self):
+        visible = self.management_tool("list_mcps")
+        require(isinstance(visible, list) and [entry["id"] for entry in visible] == ["z-fast"],
+                "Scoped management code exposed an unassigned MCP")
+
+    def assert_authorization_metadata(self):
+        records = self.api.call("GET", "/api/authorization-codes")
+        serialized = json.dumps(records)
+        digest = hashlib.sha256(self.management_code.encode()).hexdigest()
+        require(self.management_code not in serialized and digest not in serialized and "codeHash" not in serialized,
+                "Authorization list exposed raw credential or hash material")
+        record = next((item for item in records if item["id"] == self.authorization_id), None)
+        require(record is not None and record["enabled"] and record["mcpIds"] == ["z-fast"] and record["permissions"] == ["deploy"],
+                "Stored management code lost its explicit enabled state or scope")
+
     def permissions(self):
-        require(ApiClient(self.manager_url, self.console_token).request("GET", "/api/servers")[0] == 401, "Unsigned management request was accepted")
-        require(ApiClient(self.manager_url, cookie_jar=self.api.cookie_jar).request("GET", "/api/servers")[0] == 403, "Console admission was not enforced")
-        self.api.call("POST", "/api/accounts", {"username": "localproject", "password": self.password, "role": "project", "mcpIds": ["z-fast"]}, expected=201)
-        project = ApiClient(self.manager_url, self.console_token)
-        project.call("POST", "/api/auth/login", {"username": "localproject", "password": self.password})
-        visible = project.call("GET", "/api/servers")
-        require([entry["id"] for entry in visible] == ["z-fast"], "Project account saw unassigned services")
-        require(project.request("GET", "/api/settings/tool-metrics")[0] == 403, "Project account read administrator observability")
-        require(project.request("POST", "/api/playground/a-slow/tools/echo/call", {"arguments": {}})[0] == 404, "Project account called an unassigned source")
+        require(ApiClient(self.manager_url).request("GET", "/api/servers")[0] == 403, "Console admission was not enforced")
+        trusted = ApiClient(self.manager_url, self.console_token)
+        require(trusted.request("GET", "/api/servers")[0] == 200 and not list(trusted.cookie_jar),
+                "Trusted Console entrypoint unexpectedly required a login cookie")
+        for method, path in [("GET", "/api/auth/status"), ("POST", "/api/auth/setup"),
+                             ("POST", "/api/auth/login"), ("POST", "/api/auth/logout"),
+                             ("GET", "/api/accounts"), ("POST", "/api/accounts")]:
+            require(trusted.request(method, path, {} if method == "POST" else None)[0] == 404,
+                    "A removed account or login route remains available")
+        self.management_request("tools/list", {}, expected=401)
+        created = self.api.call("POST", "/api/authorization-codes", {"name": "Scoped acceptance model",
+                                "mcpIds": ["z-fast"], "permissions": ["deploy"]}, expected=201)
+        self.management_code = created.get("code")
+        require(isinstance(self.management_code, str) and self.management_code, "Authorization creation omitted its one-time code")
+        self.suite.redactions.extend([self.management_code, hashlib.sha256(self.management_code.encode()).hexdigest()])
+        self.authorization_id = created["authorization"]["id"]
+        self.suite.details["scopedAuthorization"] = {"id": self.authorization_id, "mcpIds": ["z-fast"],
+                                                     "permissions": ["deploy"], "survivedRestart": False}
+        self.assert_authorization_metadata()
+        self.initialize_management()
+        tools = self.management_request("tools/list", {})
+        names = {tool["name"] for tool in tools["tools"]}
+        require({"list_mcps", "list_repositories", "list_builds", "list_deployments", "deploy_mcp"} <= names,
+                "Management MCP omitted expected read or deploy tools")
+        require("publish_tools" not in names and names <= {"list_mcps", "list_repositories", "list_builds", "list_deployments",
+                "read_build_log", "read_deployment_log", "build_mcp", "deploy_mcp", "create_pipeline", "retry_deployment", "rollback_deployment"},
+                "Management MCP advertised an ungranted or generic management tool")
+        self.assert_management_scope()
+        self.management_tool("publish_tools", {"publicationId": "acceptance"}, denied=True)
+        self.management_tool("deploy_mcp", {"repoId": "unassigned-repo", "mcpId": "unassigned-mcp", "tag": "unknown-tag"}, denied=True)
+        require(self.mcp_api.request("GET", "/api/servers", headers={"Authorization": "Bearer " + self.management_code})[0] == 403,
+                "Model credential was accepted as Console admission")
+        self.api.call("PUT", "/api/authorization-codes/" + self.authorization_id, {"enabled": False})
+        self.management_request("tools/list", {}, expected=401)
+        self.api.call("PUT", "/api/authorization-codes/" + self.authorization_id, {"enabled": True})
+        self.assert_management_scope()
+        self.assert_authorization_metadata()
 
     def restart(self):
         previous_version = self.echo()["version"]
+        require(self.management_code is not None, "Scoped code must be created before restart acceptance")
         self.stop("manager")
         self.start("manager")
         wait_for("restarted Manager health", lambda: self.api.call("GET", "/health", timeout=2), timeout=30)
-        status = wait_for("persisted management session restored", lambda: self.api.call("GET", "/api/auth/status"), timeout=15)
-        require(status["initialized"] and status["authenticated"], "Account or session did not survive Manager restart")
+        mode = wait_for("trusted Console access after restart", lambda: self.api.call("GET", "/api/settings/mode"), timeout=15)
+        require(mode["mode"] == "local" and not list(self.api.cookie_jar), "Trusted Console access changed after restart")
         wait_for("sources recovered after restart", lambda: all(self.server(name) for name in self.manifests), timeout=35)
         require(self.echo()["version"] == previous_version, "Restart restored obsolete source content")
+        self.initialize_management()
+        self.assert_management_scope()
+        self.assert_authorization_metadata()
+        self.suite.details["scopedAuthorization"]["survivedRestart"] = True
 
     def stop(self, role):
         process = self.processes.pop(role, None)
@@ -293,7 +392,7 @@ def main():
         for label, action in [
             ("prepare isolated source and state directories", runner.prepare),
             ("start Manager and Gateway without Docker", runner.start_services),
-            ("bootstrap management account and local mode", runner.setup),
+            ("verify trusted Console entrypoint and local mode without an account", runner.setup),
         ]:
             suite.step(label, action)
         for label, action in [
@@ -305,8 +404,8 @@ def main():
             ("reload a configured custom version.txt source file", runner.custom_watch),
             ("validate, publish and call a tool publication", runner.publication),
             ("collect real success and error requests with public metrics closed", runner.observations),
-            ("enforce Console, session and project account permissions", runner.permissions),
-            ("restore account session and sources after Manager restart", runner.restart),
+            ("enforce trusted Console admission and real scoped management MCP codes", runner.permissions),
+            ("restore scoped authorization code and sources after Manager restart", runner.restart),
         ]:
             try:
                 suite.step(label, action)

@@ -8,7 +8,7 @@
 | 外部 HTTP | 接入已有 Streamable HTTP 服务 | 外部系统 |
 | 本地源码 | 本机开发、进程托管与热重载 | Manager 本地 Supervisor |
 
-平台提供聚合入口 `/mcp`、单服务入口 `/mcp/:serverId`，以及工具发布集入口 `/mcp/publish/:publicationId`。管理账号 Session 和 MCP 调用身份分别管理；具体授权和协议边界见[架构](docs/architecture.md#状态与身份)与[接入指南](docs/mcp-integration-guide.md)。
+Gateway 提供聚合入口 `/mcp`、单服务入口 `/mcp/:serverId`，以及工具发布集入口 `/mcp/publish/:publicationId`。Console 是免账号的受信管理入口；模型通过 Manager 独立的 `/mcp/management` 使用授权码部署和发布 MCP。两类 MCP 入口及 Playground 模拟身份分别管理，见[架构](docs/architecture.md#状态与身份)与[接入指南](docs/mcp-integration-guide.md)。
 
 ## 本地开发
 
@@ -36,6 +36,8 @@ Windows PowerShell 可使用同一个 WSL 开发入口：
 
 默认端口为 Console `5173`、Manager `8080`、Gateway `8090`。端口已占用时启动器选择空闲端口并打印最终地址；Console 代理管理 API，内部凭据由启动器传给 Vite。用 Ctrl+C 退出会清理启动器拥有的进程组。
 
+Console 直接进入管理工作区，管理网络由部署环境的反代、防火墙或网络策略限制。配置 `MANAGER_CONSOLE_TOKEN` 后必须携带正确的 `X-MCP-Console-Token`，可由可信代理注入；为空时应用不额外检查来源网段。具体配置见[运维指南](docs/operations.md#身份和认证入口)。
+
 本地没有 Keycloak 时，可在 `.env` 中同时清空下面三项并显式启用开发身份：
 
 ```dotenv
@@ -46,7 +48,7 @@ KEYCLOAK_AUDIENCE=
 KEYCLOAK_JWKS_URI=
 ```
 
-该配置让匿名 MCP 请求使用内置 `developer` / `mcp-admin` 身份，只适用于本机开发。管理账号、下游调用 Token 和 Console 模拟身份不是同一凭据，见[用户身份](docs/mcp-integration-guide.md#用户身份)。
+该配置让匿名业务 MCP 请求使用内置 `developer` / `mcp-admin` 身份，只适用于本机开发。Gateway 调用 Token、Playground 模拟身份、Console 准入凭据和模型授权码分别使用，见[用户身份](docs/mcp-integration-guide.md#用户身份)。
 
 ### 托管模式
 
@@ -57,6 +59,12 @@ KEYCLOAK_JWKS_URI=
 - Git 模式需要可用的运行时、BuildKit 和 `IMAGE_NAMESPACE`。仓库变更检测只更新目录，管理员确认后才构建、部署；发布任务固定已选择的提交和清单。
 
 同一份状态只允许一个 Manager。遇到 `manager state is already in use` 时先停止原进程；不要删除 `.manager.lock` 规避锁。旧 `apps/manager-go/data` 的兼容导入仅在 JSON 后端、默认目录和目标文档不存在时执行，并保留原文件。
+
+### 模型管理
+
+`MANAGER_MCP_ENABLED` 与 `MANAGER_MCP_WRITE_ENABLED` 默认均为 `false`。在 Console“设置 → 模型授权码”签发授权码，绑定明确的 MCP ID、`deploy` / `publish` 权限和可选有效期；两个开关启用后，将授权码作为 Bearer 凭据提供给模型客户端。授权码由设置页生成，不在环境变量中配置；原码仅显示一次，持久状态只保存哈希。停用或删除阻止后续请求，已经提交的任务不会自动撤销。[客户端配置示例](docs/mcp-integration-guide.md#模型管理-mcp)说明具体连接方式。
+
+模型只应访问 Manager 的 `/mcp/management`。Console 管理 API 必须与模型入口保持网络分离或独立访问限制，才能防止客户端绕过授权码范围。升级不会自动删除旧 JSON/PostgreSQL 账号数据，也不会把旧账号转换为授权码。
 
 ## 构建与检查
 

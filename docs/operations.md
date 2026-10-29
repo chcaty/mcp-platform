@@ -46,7 +46,7 @@ docker compose --env-file deploy/docker/.env \
   -f deploy/docker/compose.yaml ps
 ```
 
-默认 Console 是 `http://localhost:8081`，Gateway 是 `http://localhost:8090`；按 Console 引导创建管理员。Manager 挂载宿主 socket 并加入对应组，能创建/删除宿主容器，应使用专用主机。其他 socket 路径须同步改挂载和 Engine 配置，不能靠全员可写解决权限问题。
+默认 Console 是 `http://localhost:8081`，Gateway 是 `http://localhost:8090`。从受信入口直接进入 Console，无账号初始化或登录；上线前按[身份和认证入口](#身份和认证入口)配置管理来源或可信代理。Manager 挂载宿主 socket 并加入对应组，能创建/删除宿主容器，应使用专用主机。其他 socket 路径须同步改挂载和 Engine 配置，不能靠全员可写解决权限问题。
 
 ```bash
 docker compose --env-file deploy/docker/.env \
@@ -248,8 +248,10 @@ kubectl -n mcp port-forward service/<manager-service> 8081:8080
 
 | 凭据 | 边界 |
 | --- | --- |
-| Manager Session | Console/管理 API 的平台账号与管理权限。 |
-| MCP Bearer token | Gateway 按 `AUTH_MODE` 识别调用者后再授权。 |
+| Console 受信准入 | 无平台账号登录；管理网络由部署环境限制，可选代理 token 配置后强制检查准入头。 |
+| 模型授权码 | Manager `/mcp/management` 中按明确的 MCP ID、`deploy` / `publish` 和有效期授权。 |
+| 业务 MCP Bearer token | Gateway 按原有 `AUTH_MODE` 识别调用者后再授权，三个业务 MCP 入口不变。 |
+| Playground 模拟 Token | 通过专用调试头模拟业务调用者，不改变模型管理权限。 |
 | `GATEWAY_CONTROL_TOKEN` | 快照与节点协同控制通道。 |
 | `INTERNAL_SERVICE_TOKEN` | 独立的内部调用凭据。 |
 | `MANAGER_GATEWAY_TOKEN` | 可选能力探测凭据；未设有专用只读探测回退。 |
@@ -257,7 +259,22 @@ kubectl -n mcp port-forward service/<manager-service> 8081:8080
 
 `keycloak` 验证 issuer、audience 和 JWKS 签名；`trusted-gateway` 依赖外部验签入口并限制直连；`none` 使用配置的受信内网身份，不会根据填入的 token 切换用户。
 
-可选 `MANAGER_CONSOLE_TOKEN` 是代理注入的管理准入 header，不能替代 Session 或写入公共前端。Console“模拟用户”只改变 MCP 调用上下文。Helm `auth.existingSecret` 的三个必需 key 见安装示例，`manager-gateway-token` 和 `gateway-download-secret-previous` 可选；不用 existingSecret 时须在 auth values 配置有效随机值。
+`MANAGER_CONSOLE_TOKEN` 有值时，所有 Console/管理 API 请求必须携带正确的 `X-MCP-Console-Token`；由可信反向代理清除外部同名头后注入，不写入公共前端。token 为空时应用不额外检查来源网段，管理网络由部署环境的反代、防火墙或网络策略限制。模型管理 MCP 使用独立开关：
+
+```dotenv
+MANAGER_MCP_ENABLED=false
+MANAGER_MCP_WRITE_ENABLED=false
+```
+
+模型管理入口与 Console 管理 API 由部署环境保持网络分离或独立路径限制，模型客户端只访问 `/mcp/management`，避免绕过授权码范围。
+
+### 模型管理 MCP
+
+模型连接 Manager 的 `/mcp/management`，该入口始终要求授权码，与 Console token 是否配置无关；业务调用仍连接 Gateway 的 `/mcp`、`/mcp/:serverId`、`/mcp/publish/:publicationId`。Manager MCP 总开关与写操作开关默认均关闭；管理员仍可在“设置 → 模型授权码”签发授权码，绑定 `mcpIds`、`deploy` / `publish` 和可选 `expiresAt`。授权码由设置页生成，不在环境变量中配置，也不能用 Console 代理 token 代替。
+
+完整原码仅在创建响应中显示一次，持久化仅保存哈希和授权元数据；遗失后重新创建。模型使用 `Authorization: Bearer <模型授权码>`，调用地址不包含授权码，配置示例见[接入指南](mcp-integration-guide.md#模型管理-mcp)。停用、删除或到期阻止后续请求，已经提交的任务不会自动撤销；需要停止时按相应任务接口处理。Playground 模拟 Token 与 Gateway 用户身份环境变量保持原用途。
+
+Helm `auth.existingSecret` 的三个必需 key 见安装示例，`manager-gateway-token` 和 `gateway-download-secret-previous` 可选；不用 existingSecret 时须在 auth values 配置有效随机值。
 
 ### 签名轮换与配置落点
 
@@ -468,11 +485,13 @@ pg_restore --list mcp-platform.dump
 
 1. 暂停管理写入、构建与发布，备份旧 state 和密钥。确认没有第二个 Manager 继续写旧数据。
 2. 创建目标数据库，保持旧 state 挂载，配置数据库连接与迁移开关。由一个 Manager 启动并完成 schema 迁移和文档加载。
-3. 检查迁移日志，运行 `db-check`，逐项核对仓库/MCP、构建和部署历史、流水线、平台设置、发布集与账号访问。文件类密钥和本地业务数据另外核对。
+3. 检查迁移日志，运行 `db-check`，逐项核对仓库/MCP、构建和部署历史、流水线、平台设置、发布集及模型授权码元数据、哈希与撤销状态。文件类密钥和本地业务数据另外核对。
 4. 移除迁移开关后重启，确认数据来自 PostgreSQL，执行一次读取与可回收的写入验证，再恢复管理操作。
 5. 保留旧备份。若要关闭 state PVC，先迁走仍需持久化的 SSH 私钥等文件，再单独变更存储；不要在首次导入的同一次变更中删除源卷。
 
 部分表已有数据时不能假定会补齐其余 JSON；失败后确认已提交范围再修复，勿向运行库反复执行 upsert。历史脚本可能不覆盖新增状态，按当前 Go 加载路径逐项核对。
+
+旧 JSON/PostgreSQL 账号与管理 Session 数据不自动删除，也不会转换为模型授权码。保留原备份；若后续清理历史数据，应独立核对保留要求与恢复方案，不把账号表存在理解成当前仍提供账号登录。
 
 ### 恢复与版本升级
 
@@ -499,7 +518,7 @@ Console 的“调用观测”通过 Manager 读取各 Gateway 的内部统计，
 
 ### 先确定失败链路
 
-按“入口 → Manager 状态与权限 → 仓库 → BuildKit/registry → 运行环境 → Gateway → 下游 MCP”逐段确认。记录请求时间、服务 ID、build/deployment/task ID、commit 和错误原文。健康检查、登录成功或 Pod Running 都只覆盖各自一段。
+按“入口 → Manager 状态与权限 → 仓库 → BuildKit/registry → 运行环境 → Gateway → 下游 MCP”逐段确认。记录请求时间、服务 ID、build/deployment/task ID、commit 和错误原文。健康检查、入口可达或 Pod Running 都只覆盖各自一段。
 
 | 现象 | 首先检查 |
 | --- | --- |
@@ -509,7 +528,8 @@ Console 的“调用观测”通过 Manager 读取各 Gateway 的内部统计，
 | Manager 写操作 503 | 是否仍在恢复初始化，结合日志判断；恢复完成前不要不断重试构建/删除等有副作用操作。 |
 | Gateway readiness 503 | 控制地址、control token、Manager 可达性以及有效路由快照是否已应用。 |
 | Console 中没有可调用地址 | `GATEWAY_PUBLIC_BASE_URL` 是否为真实可访问地址，是否重启并被 Manager 读取；示例占位域名不能用于生产。 |
-| 登录后管理 API 401/403 | 平台 Session、账号权限、可选管理入口 header 与代理配置；不要用 MCP Bearer token 替代 Session。 |
+| Console/管理 API 被拒 | 配置 `MANAGER_CONSOLE_TOKEN` 时核对代理是否注入正确准入头；另检查部署环境的反代、防火墙或网络策略。 |
+| 模型无法部署或发布 | Manager MCP 与写操作两个开关、Manager 地址、Bearer 授权码的有效期/启停状态，以及目标 MCP ID 和 deploy/publish 范围；不要把模型请求送到 Gateway 或 Console 管理 API。 |
 | 填 token 仍是匿名用户 | 检查 `AUTH_MODE=none`、前端实际请求、可信入口和身份映射；none 使用配置的内网身份。 |
 | 仓库不出现新 MCP | 仓库 enabled/ref、选择列表、清单发现和校验错误，确认新 commit 已同步。 |
 | HTTPS/SSH 同步失败 | 凭据类型、secretRef、私钥持久化与读取权限，以及仓库服务的访问授权。 |
@@ -545,7 +565,7 @@ Manager 健康可用 `/manager healthcheck`，数据库结构可用 `/manager db
 
 ### 隔离链路验收
 
-在 Linux / WSL 的仓库根目录运行下列用例。需要 Go、Python 3；镜像用例另需 Docker Engine 和 Compose（支持 `!override` / `!reset`）。源码构建 Manager/Gateway，夹具复用 Gateway 的官方 MCP Go SDK，不另装 SDK 或业务 MCP。所有端口动态分配，状态、账号及测试仓库独立创建，不读取开发 `.env`。
+在 Linux / WSL 的仓库根目录运行下列用例。需要 Go、Python 3；镜像用例另需 Docker Engine 和 Compose（支持 `!override` / `!reset`）。源码构建 Manager/Gateway，夹具复用 Gateway 的官方 MCP Go SDK，不另装 SDK 或业务 MCP。所有端口动态分配，状态、凭据及测试仓库独立创建，不读取开发 `.env`。执行前确认脚本已适配当前受信 Console 和模型授权码流程；旧账号验收不能作为当前入口验收。
 
 ```bash
 REPO_ROOT="$PWD"
@@ -571,6 +591,6 @@ python3 -B scripts/acceptance/docker.py --repo-root "$REPO_ROOT" \
 
 Docker 用例仅发布回环端口，让 BuildKit 与测试 registry 共享网络命名空间，避免修改宿主 daemon 的 registry 配置。它清理本次容器、网络、卷和业务夹具镜像；保留平台镜像、报告和运行目录供定位。临时凭据位于该目录的 `compose.env`，不提交；确认不再排查后清理本次目录和临时二进制。WSL 没有 Linux Docker socket 时，验收工具可通过 PATH 中的 Docker Desktop `docker.exe` 控制同一个 Engine；这不意味着原生 WSL Manager 已获得 socket。
 
-2026-10-29 已完成 WSL 原生本地进程链路与 Docker Compose Git/JSON 单 Gateway 链路；仓库日志页面另有浏览器检查。该记录不覆盖 PostgreSQL 备份恢复、Kubernetes、多 Gateway、Tasks 推送、MCP Apps 或长期负载目标。完整开发启动器及真实业务 MCP 的依赖安装仍应在目标开发环境验收。
+2026-10-29 已完成当时版本的 WSL 原生本地进程链路与 Docker Compose Git/JSON 单 Gateway 链路；仓库日志页面另有浏览器检查。其中账号创建、登录和项目账号范围结果仅为历史证据，不代表当前免账号入口或模型授权码已在该拓扑验收。该记录不覆盖 PostgreSQL 备份恢复、Kubernetes、多 Gateway、Tasks 推送、MCP Apps 或长期负载目标。当前管理边界、完整开发启动器及真实业务 MCP 的依赖安装仍应在目标开发环境验收。
 
 完成修复后验证原来失败的链路：既检查错误是否消失，也确认版本、访问范围、任务归属和持久化结果正确。本文说明当前实现和操作步骤，不替代目标环境的安装、恢复、伸缩与终止行为验收。

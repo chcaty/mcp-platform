@@ -40,13 +40,10 @@ class DockerAcceptance:
         self.base = self.root / "deploy/docker/compose.yaml"
         self.overlay = self.run / "compose.acceptance.yaml"
         self.env_file = self.run / "compose.env"
-        self.control_token, self.internal_token, self.console_token = (secrets.token_hex(24) for _ in range(3))
-        self.password = secrets.token_urlsafe(24)
-        self.suite.redactions = [self.control_token, self.internal_token, self.console_token, self.password]
-        if args.ui_password:
-            self.suite.redactions.append(args.ui_password)
-        self.api = ApiClient(self.manager_url, self.console_token)
-        self.username = "acceptance-admin"
+        self.control_token, self.internal_token = (secrets.token_hex(24) for _ in range(2))
+        self.console_token = ""
+        self.suite.redactions = [self.control_token, self.internal_token]
+        self.api = ApiClient(self.manager_url)
         self.platform_started = False
         self.infra_started = False
         self.resources_admitted = False
@@ -197,15 +194,12 @@ networks:
         self.platform_started = True
         wait_for("Docker Manager health", lambda: self.api.request("GET", "/health")[0] == 200, timeout=90)
         wait_for("Docker Gateway readiness", lambda: ApiClient(self.gateway_url).request("GET", "/health/ready")[0] == 200, timeout=60)
-        self.api.call("POST", "/api/auth/setup", {"username": self.username, "password": self.password,
-                                                  "displayName": "Isolated Docker acceptance"}, expected=201)
+        if list(self.api.cookie_jar):
+            raise AcceptanceError("Private Console entrypoint unexpectedly established a login session")
         mode = self.api.call("GET", "/api/settings/mode")
         if mode.get("hostingMode", mode.get("mode")) != "git":
             raise AcceptanceError("Docker platform did not start in Git hosting mode")
         self.suite.details["mode"] = "git"
-        if self.args.ui_password:
-            self.api.call("POST", "/api/accounts", {"username": "acceptance-ui", "password": self.args.ui_password,
-                          "role": "admin", "displayName": "Temporary UI acceptance"}, expected=201)
         print(f"READY docker-git UI: {self.manager_url}; repository={self.repo_id}; MCP={self.mcp_id}", flush=True)
 
     def register_repository(self):
@@ -483,8 +477,9 @@ networks:
         self.compose(["restart", "manager-go", "gateway-go"])
         wait_for("Manager after restart", lambda: self.api.request("GET", "/health")[0] == 200, timeout=60)
         wait_for("Gateway after restart", lambda: ApiClient(self.gateway_url).request("GET", "/health/ready")[0] == 200, timeout=60)
-        self.api = ApiClient(self.manager_url, self.console_token)
-        self.api.call("POST", "/api/auth/login", {"username": self.username, "password": self.password})
+        self.api = ApiClient(self.manager_url)
+        if list(self.api.cookie_jar):
+            raise AcceptanceError("Private Console entrypoint required a session after restart")
         wait_for("deployment state recovery", lambda: self.api.call("GET", f"/api/deployments/{self.main_id}").get("state") == "healthy", timeout=60)
         wait_for("main MCP call after restart", lambda: self.echo("v4-delayed-health"), timeout=60)
         self.echo("v2", self.pipeline_id)
@@ -550,7 +545,7 @@ networks:
         steps = [("prepare isolated Compose configuration and socket group", self.prepare),
                  ("start registry and BuildKit; verify WSL loopback access", self.start_infrastructure),
                  ("prepare real local Git source", self.prepare_repository),
-                 ("start production Dockerfile images and initialize account", self.start_platform),
+                 ("start production Dockerfile images and trusted Console without an account", self.start_platform),
                  ("register and synchronize Git repository", self.register_repository),
                  ("fixed commit build, deploy and real SDK calls", self.build_and_deploy_v1),
                  ("deployment operation cursor and container since filters", self.deployment_logs),
@@ -561,7 +556,7 @@ networks:
                  ("cancel an active BuildKit solve", self.cancel_build),
                  ("failed build logs and byte-cursor continuation preserve complete output", self.build_failure_logs),
                  ("private observability enabled while public metrics stays off", self.metrics),
-                 ("restart preserves accounts, repository, deployments and publication", self.restart_recovery)]
+                 ("restart preserves trusted Console access, repository, deployments and publication", self.restart_recovery)]
         if self.args.ui_seed_only:
             steps = steps[:7] + [("seed a failed build with real Dockerfile output", self.seed_failed_log),
                                  ("cancel an active BuildKit solve", self.cancel_build)]
@@ -586,7 +581,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("repo-root", "run-root", "bin-dir", "report", "image-tag"):
         parser.add_argument("--" + name, required=True)
-    parser.add_argument("--ui-password", default="", help="Optional temporary UI test account password; never persisted to artifacts")
     parser.add_argument("--ui-seed-only", action="store_true", help="Seed successful, failed and canceled real jobs for a browser check")
     parser.add_argument("--require-build-header-newline", action="store_true",
                         help="Require BuildKit solve header and first progress event to occupy separate lines")
