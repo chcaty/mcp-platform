@@ -1,0 +1,220 @@
+ToolMetricSummary:
+  type: object
+  additionalProperties: false
+  required: [count, success, error, durationSum, errorRate, averageDurationMs]
+  properties:
+    count:
+      type: integer
+      minimum: 0
+    success:
+      type: integer
+      minimum: 0
+    error:
+      type: integer
+      minimum: 0
+    durationSum:
+      type: number
+      minimum: 0
+      description: Total observed tool request duration in seconds.
+    errorRate:
+      type: number
+      minimum: 0
+      maximum: 1
+    averageDurationMs:
+      type: number
+      minimum: 0
+    callsPerMinute:
+      type: number
+      minimum: 0
+      description: Window count divided by windowMinutes; omitted for lifetime totals because node uptimes differ.
+ToolMetricSeries:
+  type: object
+  required: [serverId, tool, count, success, error, durationSum]
+  properties:
+    serverId:
+      type: string
+    tool:
+      type: string
+    count:
+      type: integer
+      minimum: 0
+    success:
+      type: integer
+      minimum: 0
+    error:
+      type: integer
+      minimum: 0
+    durationSum:
+      type: number
+      minimum: 0
+ToolMetricAggregate:
+  allOf:
+    - $ref: '#/ToolMetricSeries'
+    - type: object
+      required: [errorRate, averageDurationMs, callsPerMinute]
+      properties:
+        errorRate:
+          type: number
+          minimum: 0
+          maximum: 1
+        averageDurationMs:
+          type: number
+          minimum: 0
+        callsPerMinute:
+          type: number
+          minimum: 0
+ToolMetricMinute:
+  allOf:
+    - $ref: '#/ToolMetricSeries'
+    - type: object
+      required: [minuteStart]
+      properties:
+        minuteStart:
+          type: integer
+          format: int64
+          description: UTC Unix epoch milliseconds, aligned to a minute.
+ToolCallRecord:
+  type: object
+  required: [timestamp, serverId, tool, status, durationMs]
+  properties:
+    timestamp:
+      type: integer
+      format: int64
+      description: Completion time as UTC Unix epoch milliseconds.
+    serverId:
+      type: string
+    tool:
+      type: string
+    status:
+      type: string
+      enum: [success, error]
+    durationMs:
+      type: number
+      minimum: 0
+  description: Bounded process-local request metadata. No arguments, result body, token or user identity is recorded. Tasks creation measures its request, not final task completion.
+ToolMetricCall:
+  allOf:
+    - $ref: '#/ToolCallRecord'
+    - type: object
+      required: [nodeId]
+      properties:
+        nodeId:
+          type: string
+ToolMetricNode:
+  type: object
+  additionalProperties: false
+  required: [id, status, series]
+  properties:
+    id:
+      type: string
+    status:
+      type: string
+      enum: [ok, error]
+    enabled:
+      type: boolean
+      description: Internal tool statistics collection, independent of public Prometheus export.
+    prometheusEnabled:
+      type: boolean
+    error:
+      type: string
+    series:
+      type: array
+      items:
+        $ref: '#/ToolMetricSeries'
+    recent:
+      type: [array, 'null']
+      items:
+        $ref: '#/ToolMetricMinute'
+      description: Null or missing means the node cannot provide minute buckets; an empty array means no recent calls.
+    calls:
+      type: [array, 'null']
+      items:
+        $ref: '#/ToolCallRecord'
+      description: At most 500 most recent completed requests per node, retained for at most 60 minutes.
+ToolMetricsView:
+  type: object
+  additionalProperties: false
+  required: [nodes, generatedAt, windowMinutes, from, to, summary, cumulative, series, recent, calls, sampledCallsCount, coverage, options]
+  properties:
+    nodes:
+      type: array
+      items:
+        $ref: '#/ToolMetricNode'
+    generatedAt:
+      type: integer
+      format: int64
+    windowMinutes:
+      type: integer
+      enum: [15, 30, 60]
+    from:
+      type: integer
+      format: int64
+      description: Start of the first included minute, as Unix epoch milliseconds.
+    to:
+      type: integer
+      format: int64
+      description: Snapshot generation time; the latest minute is partial.
+    summary:
+      $ref: '#/ToolMetricSummary'
+    cumulative:
+      $ref: '#/ToolMetricSummary'
+    series:
+      type: array
+      items:
+        $ref: '#/ToolMetricAggregate'
+    recent:
+      type: array
+      items:
+        $ref: '#/ToolMetricMinute'
+    calls:
+      type: array
+      maxItems: 200
+      items:
+        $ref: '#/ToolMetricCall'
+    sampledCallsCount:
+      type: integer
+      minimum: 0
+      description: Matching records available from node buffers before the global 200-record limit; not a complete audit count.
+    coverage:
+      type: object
+      additionalProperties: false
+      required: [total, available, disabled, failed, legacy, callsAvailable, callsTruncated]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        available:
+          type: integer
+          minimum: 0
+        disabled:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+        legacy:
+          type: integer
+          minimum: 0
+        callsAvailable:
+          type: boolean
+          description: All selected available nodes support recent request records.
+        callsTruncated:
+          type: boolean
+          description: Matching buffered records exceed the global 200-record response limit. Individual node buffers may also have lost older records.
+    options:
+      type: object
+      additionalProperties: false
+      required: [nodes, servers, tools]
+      properties:
+        nodes:
+          type: array
+          items:
+            type: string
+        servers:
+          type: array
+          items:
+            type: string
+        tools:
+          type: array
+          items:
+            type: string

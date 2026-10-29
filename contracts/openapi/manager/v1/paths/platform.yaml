@@ -38,11 +38,51 @@
         $ref: ../openapi.yaml#/components/responses/JsonObject
 /settings/tool-metrics:
   get:
-    summary: Get per-tool call metrics from all Gateway nodes
+    summary: Get aggregated tool request statistics and bounded recent calls
     operationId: getToolMetrics
+    parameters:
+      - name: windowMinutes
+        in: query
+        schema:
+          type: integer
+          enum: [15, 30, 60]
+          default: 60
+      - name: serverId
+        in: query
+        schema:
+          type: string
+      - name: tool
+        in: query
+        schema:
+          type: string
+      - name: nodeId
+        in: query
+        schema:
+          type: string
+      - name: status
+        in: query
+        description: Filters recent call records only; summaries retain all outcomes.
+        schema:
+          type: string
+          enum: [all, success, error]
+          default: all
+      - name: minDurationMs
+        in: query
+        description: Filters recent call records only.
+        schema:
+          type: number
+          minimum: 0
+          maximum: 3600000
+          default: 0
     responses:
       "200":
-        $ref: ../openapi.yaml#/components/responses/JsonObject
+        description: Process-local counters and recent request buffers; node failures are retained as partial coverage.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ToolMetricsView
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
 /settings/ssh-public-key:
   get:
     summary: Get the effective SSH public key

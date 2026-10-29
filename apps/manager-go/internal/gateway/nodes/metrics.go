@@ -30,14 +30,26 @@ type ToolMetricMinute struct {
 	MinuteStart int64 `json:"minuteStart"`
 }
 
+// ToolCall is a bounded, completed call sample. It never contains arguments,
+// results, credentials or user identifiers.
+type ToolCall struct {
+	Timestamp  int64   `json:"timestamp"`
+	ServerID   string  `json:"serverId"`
+	Tool       string  `json:"tool"`
+	Status     string  `json:"status"`
+	DurationMs float64 `json:"durationMs"`
+}
+
 // ToolMetrics is a node's metrics response or its individual read failure.
 type ToolMetrics struct {
-	ID      string             `json:"id"`
-	Status  string             `json:"status"`
-	Enabled bool               `json:"enabled,omitempty"`
-	Series  []ToolMetricSeries `json:"series"`
-	Recent  []ToolMetricMinute `json:"recent,omitempty"`
-	Error   string             `json:"error,omitempty"`
+	ID                string             `json:"id"`
+	Status            string             `json:"status"`
+	Enabled           bool               `json:"enabled,omitempty"`
+	PrometheusEnabled *bool              `json:"prometheusEnabled,omitempty"`
+	Series            []ToolMetricSeries `json:"series"`
+	Recent            []ToolMetricMinute `json:"recent"`
+	Calls             []ToolCall         `json:"calls"`
+	Error             string             `json:"error,omitempty"`
 }
 
 // ReadToolMetrics reads bounded per-node metrics in input order. A failed node
@@ -85,12 +97,22 @@ func fetchGatewayToolMetrics(ctx context.Context, input Input, token string) Too
 	if response.StatusCode != http.StatusOK {
 		return fail(fmt.Errorf("Gateway returned HTTP %d", response.StatusCode))
 	}
-	var payload struct {
-		Enabled *bool              `json:"enabled"`
-		Series  []ToolMetricSeries `json:"series"`
-		Recent  []ToolMetricMinute `json:"recent"`
+	const maxResponseBytes = 16 << 20
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
+	if err != nil {
+		return fail(err)
 	}
-	if err := json.NewDecoder(io.LimitReader(response.Body, 2<<20)).Decode(&payload); err != nil {
+	if len(data) > maxResponseBytes {
+		return fail(fmt.Errorf("Gateway metrics response exceeds 16 MiB"))
+	}
+	var payload struct {
+		Enabled           *bool              `json:"enabled"`
+		PrometheusEnabled *bool              `json:"prometheusEnabled"`
+		Series            []ToolMetricSeries `json:"series"`
+		Recent            []ToolMetricMinute `json:"recent"`
+		Calls             []ToolCall         `json:"calls"`
+	}
+	if err := json.Unmarshal(data, &payload); err != nil {
 		return fail(err)
 	}
 	if payload.Enabled == nil || payload.Series == nil {
@@ -98,7 +120,9 @@ func fetchGatewayToolMetrics(ctx context.Context, input Input, token string) Too
 	}
 	result.Status = "ok"
 	result.Enabled = *payload.Enabled
+	result.PrometheusEnabled = payload.PrometheusEnabled
 	result.Series = payload.Series
 	result.Recent = payload.Recent
+	result.Calls = payload.Calls
 	return result
 }

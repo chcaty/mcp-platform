@@ -185,7 +185,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get per-tool call metrics from all Gateway nodes */
+        /** Get aggregated tool request statistics and bounded recent calls */
         get: operations["getToolMetrics"];
         put?: never;
         post?: never;
@@ -1030,6 +1030,107 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ToolMetricSummary: {
+            count: number;
+            success: number;
+            error: number;
+            /** @description Total observed tool request duration in seconds. */
+            durationSum: number;
+            errorRate: number;
+            averageDurationMs: number;
+            /** @description Window count divided by windowMinutes; omitted for lifetime totals because node uptimes differ. */
+            callsPerMinute?: number;
+        };
+        ToolMetricSeries: {
+            serverId: string;
+            tool: string;
+            count: number;
+            success: number;
+            error: number;
+            durationSum: number;
+        };
+        ToolMetricAggregate: components["schemas"]["ToolMetricSeries"] & {
+            errorRate: number;
+            averageDurationMs: number;
+            callsPerMinute: number;
+        };
+        ToolMetricMinute: components["schemas"]["ToolMetricSeries"] & {
+            /**
+             * Format: int64
+             * @description UTC Unix epoch milliseconds, aligned to a minute.
+             */
+            minuteStart: number;
+        };
+        /** @description Bounded process-local request metadata. No arguments, result body, token or user identity is recorded. Tasks creation measures its request, not final task completion. */
+        ToolCallRecord: {
+            /**
+             * Format: int64
+             * @description Completion time as UTC Unix epoch milliseconds.
+             */
+            timestamp: number;
+            serverId: string;
+            tool: string;
+            /** @enum {string} */
+            status: "success" | "error";
+            durationMs: number;
+        };
+        ToolMetricCall: components["schemas"]["ToolCallRecord"] & {
+            nodeId: string;
+        };
+        ToolMetricNode: {
+            id: string;
+            /** @enum {string} */
+            status: "ok" | "error";
+            /** @description Internal tool statistics collection, independent of public Prometheus export. */
+            enabled?: boolean;
+            prometheusEnabled?: boolean;
+            error?: string;
+            series: components["schemas"]["ToolMetricSeries"][];
+            /** @description Null or missing means the node cannot provide minute buckets; an empty array means no recent calls. */
+            recent?: components["schemas"]["ToolMetricMinute"][] | null;
+            /** @description At most 500 most recent completed requests per node, retained for at most 60 minutes. */
+            calls?: components["schemas"]["ToolCallRecord"][] | null;
+        };
+        ToolMetricsView: {
+            nodes: components["schemas"]["ToolMetricNode"][];
+            /** Format: int64 */
+            generatedAt: number;
+            /** @enum {integer} */
+            windowMinutes: 15 | 30 | 60;
+            /**
+             * Format: int64
+             * @description Start of the first included minute, as Unix epoch milliseconds.
+             */
+            from: number;
+            /**
+             * Format: int64
+             * @description Snapshot generation time; the latest minute is partial.
+             */
+            to: number;
+            summary: components["schemas"]["ToolMetricSummary"];
+            cumulative: components["schemas"]["ToolMetricSummary"];
+            series: components["schemas"]["ToolMetricAggregate"][];
+            recent: components["schemas"]["ToolMetricMinute"][];
+            calls: components["schemas"]["ToolMetricCall"][];
+            /** @description Matching records available from node buffers before the global 200-record limit; not a complete audit count. */
+            sampledCallsCount: number;
+            coverage: {
+                total: number;
+                available: number;
+                disabled: number;
+                failed: number;
+                legacy: number;
+                /** @description All selected available nodes support recent request records. */
+                callsAvailable: boolean;
+                /** @description Matching buffered records exceed the global 200-record response limit. Individual node buffers may also have lost older records. */
+                callsTruncated: boolean;
+            };
+            options: {
+                nodes: string[];
+                servers: string[];
+                tools: string[];
+            };
+        };
         Identifier: string;
         JsonObject: {
             [key: string]: unknown;
@@ -2030,14 +2131,32 @@ export interface operations {
     };
     getToolMetrics: {
         parameters: {
-            query?: never;
+            query?: {
+                windowMinutes?: 15 | 30 | 60;
+                serverId?: string;
+                tool?: string;
+                nodeId?: string;
+                /** @description Filters recent call records only; summaries retain all outcomes. */
+                status?: "all" | "success" | "error";
+                /** @description Filters recent call records only. */
+                minDurationMs?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
+            /** @description Process-local counters and recent request buffers; node failures are retained as partial coverage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolMetricsView"];
+                };
+            };
+            400: components["responses"]["Error"];
         };
     };
     getSshPublicKey: {

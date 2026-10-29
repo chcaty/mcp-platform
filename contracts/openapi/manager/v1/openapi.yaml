@@ -214,6 +214,22 @@ components:
           schema:
             $ref: "#/components/schemas/Error"
   schemas:
+    ToolMetricSummary:
+      $ref: ./schemas/observability.yaml#/ToolMetricSummary
+    ToolMetricSeries:
+      $ref: ./schemas/observability.yaml#/ToolMetricSeries
+    ToolMetricAggregate:
+      $ref: ./schemas/observability.yaml#/ToolMetricAggregate
+    ToolMetricMinute:
+      $ref: ./schemas/observability.yaml#/ToolMetricMinute
+    ToolCallRecord:
+      $ref: ./schemas/observability.yaml#/ToolCallRecord
+    ToolMetricCall:
+      $ref: ./schemas/observability.yaml#/ToolMetricCall
+    ToolMetricNode:
+      $ref: ./schemas/observability.yaml#/ToolMetricNode
+    ToolMetricsView:
+      $ref: ./schemas/observability.yaml#/ToolMetricsView
     Identifier:
       $ref: ./schemas/common.yaml#/Identifier
     JsonObject:
