@@ -268,10 +268,10 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       {audit.issues.length > 0 && <ul className="mt-1.5 space-y-1 pl-6 text-xs leading-[18px] text-copy">{audit.issues.map((issue, index) => <li key={`${issue.message}-${index}`} className={issue.severity === "error" ? "text-danger" : "text-warning"}>{issue.message}</li>)}</ul>}
     </div>;
 
-  return <><section className={`flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface p-0 shadow-card ${launched ? "min-h-[520px]" : ""}`}>
-    <div className="flex min-h-14 items-center justify-between gap-4 border-b border-border-subtle px-4 py-2.5 max-sm:flex-col max-sm:items-stretch">
+  return <><section className={`flex min-w-0 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface p-0 shadow-card ${launched ? "min-h-[520px]" : ""}`}>
+    <div className="flex min-h-14 items-center justify-between gap-4 border-b border-border-subtle bg-surface-subtle px-4 py-2.5 max-sm:flex-col max-sm:items-stretch">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="flex-none font-mono text-[10px] uppercase tracking-[0.08em] text-muted">MCP App</span>
+        <span className="flex-none rounded bg-accent-soft px-2 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-accent">MCP App</span>
         {tools.length > 1 ? <SelectBox value={selectedTool} options={tools} onChange={onSelect} placeholder="选择 MCP App" /> : <h2 className="truncate text-sm font-semibold">{selectedTool?.title ?? selectedTool?.name ?? "交互界面"}</h2>}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 max-sm:w-full max-sm:justify-start">
@@ -294,7 +294,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
         {displayMode === "fullscreen" && <button className="secondary-button absolute right-4 top-4 z-[var(--ui-z-base)]" onClick={() => { setDisplayMode("inline"); bridgeRef.current?.setHostContext(hostContext(selectedTool!, "inline", frameRef.current)); }}>退出全屏</button>}
         <iframe ref={frameRef} className="w-full border-0 bg-surface" style={{ height: displayMode === "fullscreen" ? "100%" : frameHeight }} title={`${server.config.displayName} MCP App`} srcDoc={documentReady ? securedHtml : undefined} sandbox="allow-scripts allow-downloads allow-forms" allow={allow || undefined} />
       </div>
-      <div className="border-t border-border">
+      <div className="border-t border-border-subtle bg-surface-subtle">
         <div className="flex min-h-12 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5">
           <span className={`inline-flex items-center gap-2 text-xs font-medium ${auditColor}`}><ShieldCheck size={15} />声明{audit.status === "complete" ? "完整" : audit.status === "warning" ? `有 ${audit.issues.length} 项建议` : `有 ${audit.issues.length} 项问题`}</span>
           <span className="inline-flex min-w-0 flex-1 items-center gap-2 text-xs text-copy"><Sparkles size={15} className="flex-none" /><span className="flex-none">Host 事件 {events.length}</span>{events.length > 0 && <span className="truncate text-muted">· {events.at(-1)?.label}{events.at(-1)?.detail ? ` · ${events.at(-1)?.detail}` : ""}</span>}</span>

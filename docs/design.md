@@ -42,7 +42,9 @@
 | 列表对象和摘要 | `EntityCard`、`MetricStrip` |
 | 日志 | `LogDialog`及仓库任务日志组件 |
 
-公共外观样式位于 [styles.css](../apps/console/src/styles.css) 的组件层；Tailwind utility 用于业务布局和局部状态，避免基础 CSS 压过调用方布局。主题颜色、字体栈、圆角、阴影和层级使用 `--ui-*` 及语义 utility；不要另建一套近似色值。
+Headless UI 负责交互行为、键盘操作和无障碍状态；Tailwind CSS utility 与 `data-*` 状态负责组件视觉，公共组件封装重复的按钮、表单控件与布局模式。少量共用默认值可放在 [styles.css](../apps/console/src/styles.css) 的 Tailwind components layer，并保证 utilities 可以覆盖；避免用高优先级全局 CSS 压过调用方样式。主题颜色、字体栈、圆角、阴影和层级使用 `--ui-*` 及语义 utility；不要另建一套近似色值。
+
+Console 使用清爽的冷调中性色作为底色，以白色工作面建立层次；品牌蓝只强调主操作、当前导航和焦点，状态色只表达运行状态。视觉区分优先依靠留白、排版和表面层级，不靠堆叠卡片或装饰。
 
 系统字体栈由 token 声明；仓库没有字体二进制，不声明已经交付自托管字体，也不增加运行时远程字体请求。普通区域用文字、间距和分隔线建立层次；卡片用于独立对象或明确分组，避免反复嵌套。成功、警告和危险颜色表达语义，状态同时提供可读文字。
 

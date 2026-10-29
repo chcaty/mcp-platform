@@ -5,7 +5,6 @@ import { cx } from "../../components/common";
 import { matchesServiceQuery, matchesServiceSource, serviceItems, serviceSourceOptions, type ServiceItem } from "./service-discovery";
 import { ServiceSourceFilter } from "./service-source-filter";
 import {
-  selectedSidebarItemClass,
   ServiceCapabilityIcon,
   serviceOriginLabel,
   serviceStatusLabel,
@@ -46,14 +45,14 @@ function ServiceFilters({ value, counts, onChange }: {
         aria-pressed={active}
         className={cx(
           "flex min-h-8 min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-ui border-0 bg-transparent px-1 text-xs font-medium text-copy outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/30",
-          active && "bg-surface text-ink shadow-sm",
+          active && "bg-surface text-accent shadow-sm",
         )}
         onClick={() => onChange(key)}
       >
         <span>{key === "all" ? "全部" : key === "online" ? "在线" : "异常"}</span>
         <span className={cx(
           "min-w-4 flex-none rounded-full px-1 text-center tabular-nums",
-          "bg-transparent text-muted",
+          active ? "bg-accent-soft text-accent" : "bg-transparent text-muted",
         )}>{counts[key]}</span>
       </button>;
     })}
@@ -71,19 +70,22 @@ function ServiceRow({ item, selected, collapsed, onSelect }: {
     ? observed : item.live?.status ?? observed ?? "disabled";
   const origin = item.catalog?.origins[0]?.type;
   const conflict = Boolean(item.catalog?.conflicts.length);
+  const statusTextClass = conflict || status === "error" ? "text-danger"
+    : status === "connected" ? "text-success"
+      : status === "starting" || status === "degraded" ? "text-warning" : "text-muted";
 
   return <button
     className={cx(
       sidebarItemClass,
       collapsed && "mx-auto mb-0 !min-h-10 !w-10 justify-center p-1",
-      selected && selectedSidebarItemClass,
+      selected && "service-sidebar-item--selected text-ink shadow-sm",
       conflict && "border-warning-border",
     )}
     onClick={() => onSelect(item.id)}
     aria-current={selected ? "true" : undefined}
     title={collapsed ? `${item.displayName} · ${serviceStatusLabel(status, conflict)}` : item.catalog?.conflicts[0]}
   >
-    <span className={cx(sidebarIconClass, "relative", selected && "bg-accent-soft text-accent")}>
+    <span className={cx(sidebarIconClass, "service-sidebar-item__icon relative", selected && "text-accent")}>
       <ServiceCapabilityIcon
         id={item.id}
         displayName={item.displayName}
@@ -95,14 +97,19 @@ function ServiceRow({ item, selected, collapsed, onSelect }: {
       {collapsed && <span className={cx("absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-surface", statusDotClass(status, conflict))} />}
     </span>
     {!collapsed && <>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <strong className="truncate text-[13px] font-medium leading-5">{item.displayName}</strong>
-        <small className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 items-center justify-between gap-2">
+          <strong className="truncate text-[13px] font-medium leading-5">{item.displayName}</strong>
+          <span className={cx("inline-flex flex-none items-center gap-1 text-[10px] leading-4", statusTextClass)}>
+            <span className={cx("size-1.5 rounded-full", statusDotClass(status, conflict))} />
+            {serviceStatusLabel(status, conflict)}
+          </span>
+        </span>
+        <small className="flex min-w-0 items-center gap-1.5 text-[11px] leading-4 text-muted">
           <span className="truncate font-mono">{item.id}</span>
           {origin && <em className="flex-none rounded bg-surface-muted px-1 py-0.5 text-xs not-italic leading-none">{serviceOriginLabel[origin]}</em>}
         </small>
       </span>
-      <span className={cx("size-2 flex-none rounded-full", statusDotClass(status, conflict))} title={serviceStatusLabel(status, conflict)} aria-label={serviceStatusLabel(status, conflict)} />
     </>}
   </button>;
 }
@@ -160,12 +167,19 @@ export function ServicesSidebarSection({
 
   return <>
     {!collapsed && <>
+      <div className="mb-3 flex min-w-0 items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold leading-5 tracking-[-0.01em] text-ink">MCP 服务</h2>
+          <p className="text-xs leading-5 text-muted">{items.length} 个服务</p>
+        </div>
+        {canManage && <button className="grid size-8 flex-none place-items-center rounded-control border border-border bg-transparent text-copy hover:border-border-strong hover:bg-surface-muted hover:text-ink" onClick={onManage} aria-label="服务接入设置" title={platformMode?.capabilities.repositories ? "管理 Git 源码部署与外部接入" : "管理本地托管与外部接入"}><Settings2 aria-hidden="true" size={15} /></button>}
+      </div>
       <div className="mb-2 flex items-center gap-2">
-        <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-control border border-border bg-transparent px-2.5 text-muted focus-within:border-border-strong focus-within:ring-2 focus-within:ring-accent/30">
+        <div role="search" className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control border border-border bg-surface-subtle px-3 text-muted transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/20">
           <Search size={15} />
           <input className="min-w-0 flex-1 border-0 bg-transparent text-xs outline-none" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="搜索服务或工具…" aria-label="搜索 MCP 服务和能力" />
-        </label>
-        {canManage && <button className="grid size-9 flex-none place-items-center rounded-control border border-border bg-transparent text-copy hover:border-border-strong hover:bg-surface-muted hover:text-ink" onClick={onManage} aria-label="服务接入设置" title={platformMode?.capabilities.repositories ? "管理 Git 源码部署与外部接入" : "管理本地托管与外部接入"}><Settings2 aria-hidden="true" size={15} /></button>}
+          {query && <button type="button" className="grid size-6 flex-none place-items-center rounded text-muted hover:bg-surface-muted hover:text-ink" onClick={() => onQueryChange("")} aria-label="清除服务搜索" title="清除搜索"><X aria-hidden="true" size={14} /></button>}
+        </div>
       </div>
       <ServiceFilters value={filter} counts={counts} onChange={setFilter} />
       <div className="mb-2"><ServiceSourceFilter value={source} options={sourceOptionsWithCounts} onChange={setSource} /></div>

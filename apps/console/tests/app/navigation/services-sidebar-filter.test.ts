@@ -95,3 +95,21 @@ it("clears the search, status and source together after no results match", async
   expect(visibleServices()).toContain("weather");
   expect(onSelect).not.toHaveBeenCalled();
 });
+
+it("clears only the service search from its inline clear button", async () => {
+  const catalogEntries = [entry("invoice-ready", "business"), entry("weather", "other-repo")];
+  function Sidebar() {
+    const [query, setQuery] = React.useState("invoice");
+    return React.createElement(ServicesSidebarSection, {
+      servers: [], catalogEntries, query, collapsed: false, onSelect: () => {},
+      onQueryChange: setQuery, onManage: () => {}, canManage: false,
+    });
+  }
+  await act(async () => root.render(React.createElement(Sidebar)));
+  expect(visibleServices()).toContain("invoice-ready");
+  expect(visibleServices()).not.toContain("weather");
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="清除服务搜索"]')!.click());
+  expect(host.querySelector<HTMLInputElement>('[aria-label="搜索 MCP 服务和能力"]')?.value).toBe("");
+  expect(visibleServices()).toContain("invoice-ready");
+  expect(visibleServices()).toContain("weather");
+});

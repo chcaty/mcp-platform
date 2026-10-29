@@ -22,7 +22,7 @@ export function ServiceSourceFilter({ value, options, onChange }: {
         aria-label={`按来源筛选服务，当前：${selected?.label ?? "全部来源"}`}
         title={`按来源筛选服务，当前：${selected?.label ?? "全部来源"}`}
         onClick={() => { if (!open) setQuery(""); }}
-        className={buttonClass({ size: "sm" }, cx("w-full min-w-0 !justify-start data-open:bg-surface-muted", value !== "all" && "border-border-strong"))}
+        className={buttonClass({ size: "sm" }, cx("w-full min-w-0 !justify-start data-open:bg-surface-muted", value !== "all" && "border-accent/30 bg-accent-soft text-accent"))}
     >
       <ListFilter aria-hidden="true" size={15} />
       <span className="min-w-0 flex-1 truncate text-left">{selected?.label ?? "全部来源"}</span>

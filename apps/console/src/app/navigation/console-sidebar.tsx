@@ -52,10 +52,11 @@ function SidebarHeader({ collapsed, mobile, onToggle }: { collapsed: boolean; mo
     </div>;
   }
 
-  return <div className="flex h-[var(--topbar-h)] flex-none items-center gap-2.5 px-3">
+  return <div className="flex h-[var(--topbar-h)] flex-none items-center gap-3 px-4">
     <PlatformLogo className="size-7" />
     <div className="flex min-w-0 flex-1 flex-col">
-      <strong className="truncate text-[13px] font-semibold tracking-[-0.01em]" translate="no">MCP Platform</strong>
+      <strong className="truncate text-[13px] font-semibold tracking-[-0.01em] text-ink" translate="no">MCP Platform</strong>
+      <small className="text-[11px] leading-4 text-muted">管理控制台</small>
     </div>
     {onToggle && <button className="grid size-8 flex-none place-items-center rounded-ui border-0 bg-transparent text-muted hover:bg-surface-muted hover:text-ink" onClick={onToggle} aria-label={mobile ? "关闭主导航" : "收起侧边栏"} title={mobile ? "关闭" : "收起侧边栏"}>
       {mobile ? <X aria-hidden="true" size={17} /> : <PanelLeftClose aria-hidden="true" size={17} />}
@@ -72,19 +73,20 @@ function WorkspaceNavigation({ section, gitMode, collapsed, isAdmin, onChange }:
 }) {
   const items = WORKSPACE_ITEMS.filter(([key]) => (key !== "repositories" || gitMode) && (isAdmin || !["publications", "observability", "settings"].includes(key)));
 
-  return <nav className={cx("mb-3 flex flex-col gap-0.5 border-b border-border-subtle pb-3", collapsed && "items-center")} aria-label="主导航">
+  return <nav className={cx("mb-4 flex flex-col gap-1 border-b border-border-subtle pb-4", collapsed && "items-center")} aria-label="主导航">
+    {!collapsed && <span className="mb-1 px-2.5 text-[10px] font-semibold tracking-[0.08em] text-muted">工作区</span>}
     {items.map(([key, Icon, label]) => <button
       key={key}
       title={collapsed ? label : undefined}
       className={cx(
-        "relative flex min-h-9 items-center rounded-ui border-0 bg-transparent text-left text-xs text-copy hover:bg-surface-muted hover:text-ink",
-        collapsed ? "w-9 justify-center px-0" : "w-full gap-2.5 px-2.5",
-        section === key && "bg-surface-muted font-medium text-ink",
+        "console-nav-item relative flex min-h-10 items-center rounded-control border-0 bg-transparent text-left text-[13px] text-copy transition-colors hover:bg-surface-muted hover:text-ink",
+        collapsed ? "w-9 justify-center px-0" : "w-full gap-3 px-2.5",
+        section === key && "bg-accent-soft font-medium text-accent before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-accent hover:bg-accent-soft hover:text-accent",
       )}
       onClick={() => onChange(key)}
       aria-current={section === key ? "page" : undefined}
     >
-      <Icon aria-hidden="true" size={16} />
+      <Icon aria-hidden="true" size={17} />
       {!collapsed && <span>{label}</span>}
     </button>)}
   </nav>;
@@ -115,9 +117,9 @@ export function ConsoleSidebar({
   platformRole,
   onLogout,
 }: ConsoleSidebarProps) {
-  return <div className="flex h-full flex-col bg-surface-subtle">
+  return <div className="flex h-full flex-col bg-surface">
     <SidebarHeader collapsed={collapsed} mobile={mobile} onToggle={onToggle} />
-    <div className={cx("flex min-h-0 flex-1 flex-col", collapsed ? "p-2.5" : "px-3 pb-3 pt-2")}>
+    <div className={cx("flex min-h-0 flex-1 flex-col", collapsed ? "p-2.5" : "px-4 pb-4 pt-3")}>
       <WorkspaceNavigation section={section} gitMode={platformMode?.capabilities.repositories === true} collapsed={collapsed} isAdmin={isAdmin} onChange={onSectionChange} />
       {section === "servers" && <ServicesSidebarSection
         platformMode={platformMode}
@@ -142,8 +144,11 @@ export function ConsoleSidebar({
         onManage={onManageRepositories}
         canManage={isAdmin}
       />}
-      <div className={cx("mt-auto flex flex-none items-center border-t border-border-subtle pt-3", collapsed ? "justify-center" : "gap-2 px-2")}>
-        {!collapsed && <span className="min-w-0 flex-1"><small className="block text-xs text-muted">{platformRole === "admin" ? "平台管理员" : "项目账号"}</small><strong className="block truncate text-[13px] font-medium text-ink">{platformUsername}</strong></span>}
+      <div className={cx("mt-auto flex flex-none items-center border-t border-border-subtle pt-4", collapsed ? "justify-center" : "gap-3 px-1")}>
+        {!collapsed && <>
+          <span aria-hidden="true" className="grid size-9 flex-none place-items-center rounded-full border border-[var(--ui-avatar-border)] bg-[var(--ui-avatar-bg)] text-sm font-semibold text-[var(--ui-avatar-text)]">{platformUsername.slice(0, 1).toUpperCase() || "?"}</span>
+          <span className="min-w-0 flex-1"><small className="block text-xs text-muted">{platformRole === "admin" ? "平台管理员" : "项目账号"}</small><strong className="block truncate text-[13px] font-medium text-ink">{platformUsername}</strong></span>
+        </>}
         <button className="grid size-8 flex-none place-items-center rounded-ui border-0 bg-transparent text-muted hover:bg-surface-muted hover:text-ink" onClick={onLogout} aria-label={`退出平台账号 ${platformUsername}`} title="退出平台账号"><LogOut aria-hidden="true" size={15} /></button>
       </div>
     </div>

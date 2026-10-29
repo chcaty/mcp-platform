@@ -52,31 +52,30 @@
   /* -----------------------------------------------------------------
    * Console UI 唯一 token 值源(design.md 的代码入口)。
    * 下方旧 token 均为本层的别名,值只在这里定义一处。
-   * 颜色克制:主题蓝只用于链接、焦点与真实进度，状态色只表达状态；其余界面使用中性色。
+   * 颜色克制:品牌蓝突出主操作、当前导航与焦点，状态色只表达状态；其余界面使用冷调中性色。
    */
-  /* 小云雀参考页使用明显的灰色画布，而不是“白色后台 + 浅灰内容区”。 */
-  --ui-canvas: #e9e9e9;
-  --ui-surface-1: #f2f2f2;
-  --ui-surface-2: #e5e5e5;
-  --ui-surface-3: #dcdcdc;
-  --ui-surface-hover: #e6e6e6;
-  --ui-surface-card: #f7f7f7;
-  --ui-surface-overlay: #f7f7f7;
+  --ui-canvas: #f4f6fa;
+  --ui-surface-1: #f8f9fc;
+  --ui-surface-2: #eef1f6;
+  --ui-surface-3: #e5eaf2;
+  --ui-surface-hover: #f0f3f8;
+  --ui-surface-card: #ffffff;
+  --ui-surface-overlay: #ffffff;
 
-  --ui-border-subtle: #e0e0e0;
-  --ui-border-default: #d8d8d8;
-  --ui-border-strong: #bdbdbd;
+  --ui-border-subtle: #e8ebf1;
+  --ui-border-default: #dce2eb;
+  --ui-border-strong: #bcc7d6;
 
-  --ui-text-primary: #080808;
-  --ui-text-secondary: #606060;
-  --ui-text-muted: #929292;
-  --ui-text-disabled: #b8b8b8;
+  --ui-text-primary: #182338;
+  --ui-text-secondary: #536176;
+  --ui-text-muted: #7e8a9d;
+  --ui-text-disabled: #aab4c2;
   --ui-text-inverse: #ffffff;
 
-  --ui-accent: #171717;
-  --ui-accent-hover: #000000;
-  --ui-accent-soft: rgba(0, 0, 0, 0.055);
-  --ui-focus-ring: rgba(0, 0, 0, 0.2);
+  --ui-accent: #465fd5;
+  --ui-accent-hover: #354fc5;
+  --ui-accent-soft: #edf1ff;
+  --ui-focus-ring: rgba(70, 95, 213, 0.22);
 
   --ui-success: #16a34a;
   --ui-success-soft: #f0fdf4;
@@ -88,11 +87,11 @@
   --ui-danger-solid: #dc2626;
   --ui-danger-soft: #fef2f2;
   --ui-danger-border: #fecaca;
-  --ui-info: #525252;
-  --ui-info-soft: #f5f5f5;
-  --ui-info-border: #dedede;
-  --ui-neutral-status: #6b6b6b;
-  --ui-accent-soft-strong: rgba(0, 0, 0, 0.1);
+  --ui-info: #52617a;
+  --ui-info-soft: #f0f3f8;
+  --ui-info-border: #dce3ee;
+  --ui-neutral-status: #65738a;
+  --ui-accent-soft-strong: rgba(70, 95, 213, 0.14);
 
   /* 功能图标色：只给承担分类/能力识别的 Lucide 描边，不用于底座、文字或装饰。 */
   --ui-icon-resource: var(--ui-text-secondary);
@@ -103,19 +102,19 @@
   --ui-icon-organization: var(--ui-text-secondary);
 
   /* 字母头像：统一雾蓝字块；不可用态由组件单独降回中性灰。 */
-  --ui-avatar-bg: #f0f0f0;
-  --ui-avatar-border: #e3e3e3;
-  --ui-avatar-text: var(--ui-text-primary);
+  --ui-avatar-bg: #edf1ff;
+  --ui-avatar-border: #dce4ff;
+  --ui-avatar-text: #354fc5;
 
-  --ui-action-primary: #e3e3e3;
-  --ui-action-primary-hover: #d5d5d5;
-  --ui-action-primary-pressed: #c7c7c7;
-  --ui-action-primary-text: #212121;
+  --ui-action-primary: #465fd5;
+  --ui-action-primary-hover: #354fc5;
+  --ui-action-primary-pressed: #2f46b2;
+  --ui-action-primary-text: #ffffff;
 
   --ui-radius-element: 8px;
-  --ui-radius-control: 9px;
-  --ui-radius-card: 12px;
-  --ui-radius-overlay: 12px;
+  --ui-radius-control: 10px;
+  --ui-radius-card: 14px;
+  --ui-radius-overlay: 14px;
   --ui-radius-conversation: 24px;
 
   /* 阴影:业务卡无阴影(design.md §6.2),阴影只给浮层/Composer */
@@ -328,28 +327,28 @@
   color-scheme: dark;
 
   /* Console UI vNext 暗色映射：语义与亮色一致，只替换材料值。 */
-  --ui-canvas: #212121;
-  --ui-surface-1: #171717;
-  --ui-surface-2: #2f2f2f;
-  --ui-surface-3: #424242;
-  --ui-surface-hover: #2f2f2f;
-  --ui-surface-card: #272727;
-  --ui-surface-overlay: #171717;
+  --ui-canvas: #111827;
+  --ui-surface-1: #172033;
+  --ui-surface-2: #202c41;
+  --ui-surface-3: #2a3850;
+  --ui-surface-hover: #222f45;
+  --ui-surface-card: #1a2538;
+  --ui-surface-overlay: #172033;
 
-  --ui-border-subtle: #2f2f2f;
-  --ui-border-default: #424242;
-  --ui-border-strong: #525252;
+  --ui-border-subtle: #253149;
+  --ui-border-default: #34425a;
+  --ui-border-strong: #4a5a75;
 
-  --ui-text-primary: #ececec;
-  --ui-text-secondary: #b4b4b4;
-  --ui-text-muted: #8f8f8f;
-  --ui-text-disabled: #6b6b6b;
-  --ui-text-inverse: #212121;
+  --ui-text-primary: #f1f5fb;
+  --ui-text-secondary: #c0cbda;
+  --ui-text-muted: #91a0b6;
+  --ui-text-disabled: #65738a;
+  --ui-text-inverse: #111827;
 
-  --ui-accent: #eeeeee;
-  --ui-accent-hover: #ffffff;
-  --ui-accent-soft: rgba(255, 255, 255, 0.08);
-  --ui-focus-ring: rgba(255, 255, 255, 0.28);
+  --ui-accent: #a5b4fc;
+  --ui-accent-hover: #c7d2fe;
+  --ui-accent-soft: rgba(129, 140, 248, 0.14);
+  --ui-focus-ring: rgba(165, 180, 252, 0.3);
 
   --ui-success: #59d6a3;
   --ui-success-soft: rgba(15, 154, 103, 0.16);
@@ -361,11 +360,11 @@
   --ui-danger-solid: #ff668f;
   --ui-danger-soft: rgba(215, 61, 100, 0.18);
   --ui-danger-border: rgba(255, 125, 159, 0.34);
-  --ui-info: #d4d4d4;
-  --ui-info-soft: rgba(255, 255, 255, 0.08);
-  --ui-info-border: rgba(255, 255, 255, 0.18);
-  --ui-neutral-status: #b4b4b4;
-  --ui-accent-soft-strong: rgba(255, 255, 255, 0.14);
+  --ui-info: #c0cbda;
+  --ui-info-soft: rgba(192, 203, 218, 0.1);
+  --ui-info-border: rgba(192, 203, 218, 0.18);
+  --ui-neutral-status: #c0cbda;
+  --ui-accent-soft-strong: rgba(165, 180, 252, 0.2);
 
   --ui-icon-resource: var(--ui-text-secondary);
   --ui-icon-runtime: var(--ui-text-secondary);
@@ -374,14 +373,14 @@
   --ui-icon-domain: var(--ui-text-secondary);
   --ui-icon-organization: var(--ui-text-secondary);
 
-  --ui-avatar-bg: #2f2f2f;
-  --ui-avatar-border: #424242;
+  --ui-avatar-bg: #273450;
+  --ui-avatar-border: #384968;
   --ui-avatar-text: var(--ui-text-primary);
 
-  --ui-action-primary: #424242;
-  --ui-action-primary-hover: #525252;
-  --ui-action-primary-pressed: #626262;
-  --ui-action-primary-text: #ececec;
+  --ui-action-primary: #8293f5;
+  --ui-action-primary-hover: #a5b4fc;
+  --ui-action-primary-pressed: #7181e4;
+  --ui-action-primary-text: #111827;
 
   --ui-shadow-card: none;
   --ui-shadow-card-hover: none;
