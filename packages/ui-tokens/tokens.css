@@ -3,9 +3,8 @@
  * added; do not add remote runtime font dependencies. */
 
 /*
- * AI4C 设计 token(Spec 09 §1)。
- * 唯一权威来源:docs/design.md。--ui-* 是唯一值源,下方旧 token 是其别名层
- * (2026-08-12 收敛,消除新旧两套值漂移;按页迁完旧名字即删别名层)。
+ * MCP Platform Console tokens; usage conventions are in docs/design.md.
+ * --ui-* owns concrete values. Legacy names below are aliases for compatibility.
  * 主题切换:<html data-theme="light|dark">。
  */
 

@@ -11,7 +11,7 @@
 
 # ---------------------------------------------------------------------------
 # Required values — everything else has a working default. Full failure modes:
-# docs/k8s-postgres-deployment.md §0.1.
+# docs/operations.md#kubernetes.
 #   image.repository / image.tag              Manager image you pushed
 #   gatewayImage.repository / .tag            Gateway image, same tag
 #   imageNamespace                            MCP build-artifact registry namespace
@@ -356,7 +356,7 @@ gateway:
   # publishes them, choosing the least loaded replica per call, instead of
   # sending every one through the first connection — which is what left replicas
   # an HPA had just added with no traffic. Set false for an MCP that keeps
-  # per-MCP-session state across calls (see docs/mcp-horizontal-scaling.md §4,
+  # per-MCP-session state across calls (see docs/operations.md#多副本与任务,
   # "同步调用的副本分摊").
   spreadStatelessCalls: true
   # Admission control: seconds-scale protection for a replica that is already

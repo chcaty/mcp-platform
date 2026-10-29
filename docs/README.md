@@ -1,28 +1,20 @@
 # MCP Platform 文档导航
 
-按使用场景选择入口。现行需求、实现和操作步骤在以下文档中；旧方案只作历史参考。
+当前文档按职责分为五份正文。内容应以代码、接口契约和可复现验证交叉核对；需求目标不等于已通过验收。
 
-## 需求与架构
+| 文档 | 回答的问题 |
+|---|---|
+| [需求与验收](requirements.md) | 产品范围、工程目标、尚缺哪些部署验收证据？ |
+| [架构与代码结构](architecture.md) | 模块如何分工、状态归谁、如何恢复和关闭、源码和测试放哪里？ |
+| [部署与运维](operations.md) | 如何用 Compose / Helm 部署，管理配置、凭据、备份、任务和扩缩容？ |
+| [MCP 接入](mcp-integration-guide.md) | 如何编写清单、注册仓库、接入身份、Tasks 和 MCP Apps？ |
+| [Console 界面约定](design.md) | 页面骨架、操作位置、状态反馈和公共组件如何保持一致？ |
 
-- [需求与发布验收](requirements.md)：功能范围、初始服务目标、待补充场景和发布记录模板。
-- [系统架构](architecture.md)：Console、Manager、Gateway 的职责、数据流、状态与密钥边界。
-- [项目代码结构](code-structure.md)：目录层级、源码与测试归属、脚本分类和技术方案选型。
+根 [README](../README.md)提供开发启动和检查入口。以下资料保留各自职责，不重复维护完整部署步骤：
 
-## MCP 接入
+- [跨服务契约](../contracts/README.md)：OpenAPI、JSON Schema 与生成规则。
+- [Helm 参数](../deploy/helm/mcp-platform/README.md)：Chart 参数入口与渲染限制。
+- [接入示例](../examples/)与[用户身份 helper](../examples/platform-user/README.md)：可运行代码和清单。
+- `packages/go-mcp-*/README.md`：各共享协议模块的 API 和使用边界。
 
-- [接入指南](mcp-integration-guide.md)：选择接入方式并完成部署验证。
-- [目录与仓库规范](mcp-directory-spec.md)：mcp.yaml、Dockerfile、声明式仓库配置与同步。
-- [下游用户身份](mcp-user-identity-guide.md)：读取平台注入的用户上下文。
-- [用户身份代码示例](../examples/platform-user/README.md)：Python 与 TypeScript 可复制的服务端 helper。
-- [Tasks V2 编写者指南](mcp-tasks-v2-guide.md)：异步任务接口及实现要求。
-- [横向扩展](mcp-horizontal-scaling.md)：副本、任务亲和、排空和 HPA。
-
-## 部署与界面
-
-- [Docker Compose 部署](../README.md#docker-compose)：生产镜像、环境变量和启动方式。
-- [Kubernetes + PostgreSQL 部署](k8s-postgres-deployment.md)：生产配置、安装和故障定位。
-- [Helm Chart 参数](../deploy/helm/mcp-platform/README.md)：Chart 的配置与部署拓扑。
-- [Console UI 设计](design.md)：组件、布局和交互约定。
-- [跨服务契约](../contracts/README.md)：OpenAPI 与 JSON Schema。
-
-固定版本的 [MCP 官方 SDK 审查快照](changes/mcp-sdk-review-2026-10-10.md)记录对照结果及当时的未完成项。历史迁移方案见 [archive/](archive/)，性能测量见 [benchmarks/](benchmarks/)，其他审计变更记录见 [changes/](changes/)。这些记录不代表当前需求或发布验收结果。
+[changes/](changes/)、[archive/](archive/)、[benchmarks/](benchmarks/)分别存放有日期的审查记录、旧设计和性能测量。仅作为历史证据；更新当前行为时改对应正文，不继续添加平行的操作手册。

@@ -116,7 +116,7 @@ export function RepositorySpecDialog({ onClose }: { onClose: () => void }) {
                 <li>不写 mcp.yaml 也能被识别：默认 id=目录名、port 8080、healthPath=/health、mcpPath=/mcp；需要改默认值或注入环境变量时再写。</li>
                 <li><strong>runtime.env 声明非敏感默认值</strong>；部署弹窗可新增、覆盖或移除变量。口令不要提交到仓库，请在部署时选择 Secret 引用。</li>
                 <li>runtime.port 必填（1–65535）；healthPath 的 GET 必须返回 2xx；mcpPath 是 Streamable HTTP 的 MCP 端点。build.buildArgs 只是“构建期”变量。</li>
-                <li>需要 <strong>多副本 / 自动伸缩</strong>时声明 <code>runtime.replicas</code> 或 <code>runtime.autoscaling</code>：<strong>仅 Kubernetes 生效</strong>（Docker/Compose 下不会多起容器，字段被忽略）。HPA 由平台生成，按活跃任务数（外部指标 <code>mcp_active_tasks</code>）扩缩，因此 MCP 侧要无状态并返回 Tasks V2 任务对象。原理与前置条件见 <code>docs/mcp-directory-spec.md</code> §2「多副本与自动伸缩」。</li>
+                <li>需要 <strong>多副本 / 自动伸缩</strong>时声明 <code>runtime.replicas</code> 或 <code>runtime.autoscaling</code>：<strong>仅 Kubernetes 生效</strong>。HPA 默认使用活跃任务指标 <code>mcp_active_tasks</code>，同步调用可补充 CPU 指标；多副本还需确认业务状态共享、任务存储和亲和策略。前置条件见 <code>docs/operations.md</code>「多副本与任务」及「自动伸缩」。</li>
                 <li>同一进程挂多个 MCP 端点（/mcp1、/mcp2…）时用 <code>runtime.endpoints</code> 声明：仍只构建一个镜像、部署一个工作负载，但每个端点注册为<strong>独立网关服务</strong>（<code>/mcp/&lt;serverId&gt;</code>，聚合 <code>/mcp</code> 里也各自出现）。端点 serverId 默认 = &lt;mcpId&gt;-&lt;路径段&gt;（如 weather + /mcp1 → weather-mcp1），可在端点里用 id 覆盖。</li>
                 <li>endpoints 至少声明 2 个，路径必须唯一且以 / 开头；声明 endpoints 后不能再写 mcpPath（单个端点继续用 mcpPath）。id 与仓库内其它 MCP/端点冲突或非法会报“扫描提示”，该 MCP 不入库。</li>
                 <li>「构建 / 部署 / 一键部署 / 回滚」仍按整个 MCP 操作一次（一个镜像、一个工作负载；Docker 下恒为一个容器），部署成功后按端点展开注册；多端点 MCP 不能使用“自定义部署实例 id”（Console 的 MCP ID 覆盖会被禁用）。访问控制（accessGrants）按端点 serverId 授权；删除该服务会级联移除全部端点。</li>
@@ -145,7 +145,7 @@ export function RepositorySpecDialog({ onClose }: { onClose: () => void }) {
                 <li>含 mcp.yaml 但缺 Dockerfile / 清单解析失败 / id 非法或重复 → 报“扫描提示”，不生成条目；.git、.venv 等点开头目录跳过。</li>
                 <li>id 只能由字母/数字开头，可含 - _；子目录名与 id 尽量保持稳定，便于回滚与版本对照。</li>
                 <li>镜像默认命名 &lt;IMAGE_NAMESPACE&gt;/&lt;id&gt;；tag = 构建时刻的时间戳（每条构建可直接部署）+ mcp.yaml 声明的 tags，不再自动打 git 短 commit 与 latest。</li>
-                <li>写好两个文件后 commit &amp; push → 本页“同步” → 无扫描提示 → 在“服务”页选择 MCP 发布；也可以先构建，再到“构建”页部署。完整说明见 docs/mcp-directory-spec.md。</li>
+                <li>写好两个文件后 commit &amp; push → 本页“同步” → 处理扫描提示 → 在本仓库的“服务”页签选择 MCP 发布；也可以先构建，再从“构建”页签部署成功的记录。完整说明见 docs/mcp-integration-guide.md。</li>
               </ul>
             </section>
   </FormDialog>;

@@ -243,7 +243,7 @@ const (
 	// TaskStatusLegacyCanceled.
 	TaskStatusCancelled = string(mcptasks.StatusCancelled)
 	// TaskStatusLegacyCanceled is the pre-alignment spelling this platform wrote
-	// and taught in docs/mcp-tasks-v2-guide.md. It is still accepted *from* a peer
+	// and documented in the old Tasks guide. It is still accepted *from* a peer
 	// and normalized to TaskStatusCancelled before it reaches the store or a
 	// response, so an integration built against the older guide keeps working.
 	// The platform never emits it.

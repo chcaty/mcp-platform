@@ -9,7 +9,7 @@
 weather/   Python(FastMCP) HTTP MCP 最小可运行示例（含 Dockerfile + mcp.yaml）
 ```
 
-## 本机自测（提交流程见 docs/mcp-directory-spec.md）
+## 本机自测
 
 ```bash
 cd weather
@@ -25,9 +25,9 @@ curl -s -X POST http://127.0.0.1:8080/mcp \
 ## 如何新增一个 MCP
 
 1. `mkdir <mcp-id>`，放入你的实现 + `Dockerfile`；
-2. 需要自定义端口/探针/构建参数/tag，或声明副本与自动伸缩时写 `<mcp-id>/mcp.yaml`（字段见 docs/mcp-directory-spec.md）；
+2. 需要自定义端口/探针/构建参数/tag，或声明副本与自动伸缩时写 `<mcp-id>/mcp.yaml`（字段见 [清单与目录](../../docs/mcp-integration-guide.md#清单与目录)）；
    不写 mcp.yaml 也能被识别：默认 id=目录名、端口 8080、healthPath=/health、mcpPath=/mcp；
-3. commit & push 到仓库；在平台「仓库」页同步 → 若无扫描提示，在「MCP 列表」页签点“构建”，构建完成后在「构建」页签的成功记录上点“部署”。
+3. commit & push 到仓库；在平台「仓库」页同步 → 处理扫描提示后，在「服务」页签选择 MCP 发布，或先构建，再从「构建」页签部署成功的记录。
 
 ## 注意事项
 
