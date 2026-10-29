@@ -54,10 +54,10 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
     {runtimeError && <InlineNotice className="mb-4" tone="danger">读取任务状态失败：{runtimeError}{runtimeLoaded && "。当前显示上次成功读取的数据。"}<button type="button" className="secondary-button compact ml-3" onClick={() => void loadRuntime()} disabled={runtimeBusy}>重新读取</button></InlineNotice>}
     {!selected ? <><PageIntro className="mb-4" title="仓库列表" description="从 Git 仓库同步 MCP 源码，检查版本、构建和部署状态。" /><EmptyState icon={BookOpen} title="还没有可访问的仓库" text={isAdmin ? repositoriesManaged ? "仓库由配置文件管理。配置并重启 Manager 后，在这里同步仓库。" : "先在平台设置中注册 Git 仓库，之后这里会列出扫描到的 MCP。" : "请让平台管理员为当前账号分配仓库中的 MCP。"} action={<>{isAdmin && <button className="primary-button" onClick={onOpenSettings}>{repositoriesManaged ? "查看仓库配置" : "注册仓库"}</button>}<button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button></>} /></> : <>
       <PageIntro
-        className="border-b border-border-subtle pb-4"
+        className="pb-1"
         eyebrow={<>{selected.spec.auth === "ssh-key" ? "SSH Key" : "HTTPS Token"} · {selected.spec.ref}</>}
         title={selected.spec.displayName ?? selected.spec.id}
-        description={<p className="mono truncate">{[selected.spec.url, selected.spec.username && `@${selected.spec.username}`].filter(Boolean).join("")}</p>}
+        description={<p className="mono truncate" title={selected.spec.url}>{[selected.spec.url, selected.spec.username && `@${selected.spec.username}`].filter(Boolean).join("")}</p>}
         actions={isAdmin ? <button className="secondary-button" onClick={() => void sync(selected.spec.id)} disabled={busy || !selected.spec.enabled}><RefreshCw aria-hidden="true" className={syncing ? "animate-spin" : undefined} size={15} />{syncing ? "检查中…" : "检查更新"}</button> : undefined}
       />
 
@@ -74,7 +74,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
           <span className="sm:ml-auto">{selected.checkout?.syncedAt ? `同步于 ${new Date(selected.checkout.syncedAt).toLocaleString()}` : `跟踪 ${selected.spec.ref}`}</span>
         </div>
       </section>
-      <p className="mt-2 text-xs text-muted">{!runtimeLoaded ? runtimeError ? "任务状态暂不可用，重新读取后查看版本概览。" : "正在读取版本与运行状态…" : overview ? "概览由 Manager 汇总当前账号可访问的完整记录；历史可在下方分页查看。" : `概览基于最近 ${BUILD_PAGE_SIZE} 条构建和 ${DEPLOYMENT_PAGE_SIZE} 条部署记录；未出现在这些记录中的服务状态待确认。历史可在下方分页查看。`}</p>
+      {(!runtimeLoaded || !overview) && <p className="mt-2 text-xs text-muted">{!runtimeLoaded ? runtimeError ? "任务状态暂不可用，重新读取后查看版本概览。" : "正在读取版本与运行状态…" : `概览基于最近 ${BUILD_PAGE_SIZE} 条构建和 ${DEPLOYMENT_PAGE_SIZE} 条部署记录；未出现在这些记录中的服务状态待确认。历史可在下方分页查看。`}</p>}
       {syncNotice && <InlineNotice className="mt-3" tone={syncNotice.tone} onDismiss={dismissSyncNotice} autoDismissMs={syncNotice.tone === "success" ? 4_000 : undefined}>{syncNotice.text}</InlineNotice>}
 
       <PageTabGroup>

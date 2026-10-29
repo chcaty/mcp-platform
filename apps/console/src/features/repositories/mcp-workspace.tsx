@@ -1,4 +1,4 @@
-import { Gamepad2, Rocket } from "lucide-react";
+import { Boxes, Rocket } from "lucide-react";
 import type { BuildJob, CatalogMcp, Deployment, RepositoryServiceRuntime } from "../../model";
 import { cx } from "../../components/common";
 import { EmptyState } from "../../components/empty-state";
@@ -40,12 +40,12 @@ export function McpWorkspace({ repoMcps, builds, deployments, runtime, selectedM
   if (!repoMcps.length) return <EmptyState title="还没有扫描到 MCP" text={canManage ? "点击顶部“检查更新”拉取仓库并扫描子目录。" : "请联系平台管理员检查仓库同步与 mcp.yaml。"} />;
 
   return <div className="flex min-h-0 flex-col gap-4">
-    <section className="rounded-card border border-border bg-surface shadow-card">
-      <header className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-4 max-sm:px-4">
-        <SectionHeading eyebrow="仓库服务" title="仓库中的 MCP" />
+    <section className="flex flex-col gap-3">
+      <header className="flex items-center justify-between gap-3">
+        <SectionHeading title="仓库服务" />
         <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">{repoMcps.length}</span>
       </header>
-      <div className="grid grid-cols-2 gap-3 p-4 max-[860px]:grid-cols-1">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,360px),1fr))] gap-3">
         {repoMcps.map((mcp) => {
           const service = serviceById.get(mcp.id);
           const state = service ? { build: service.latestBuild, deployment: service.deployment, sourceState: service.buildSourceState } : serviceState(mcp, builds, deployments);
@@ -55,10 +55,10 @@ export function McpWorkspace({ repoMcps, builds, deployments, runtime, selectedM
           const buildLabel = !mcp.dockerfilePresent ? "缺少 Dockerfile" : state.build?.phase === "failed" ? "构建失败" : buildProgressLabel ?? (state.sourceState === "current" ? "当前源码已构建" : state.sourceState === "outdated" ? "源码有更新" : state.build?.phase === "done" ? "版本待确认" : buildsComplete ? "等待构建" : "构建状态待确认");
           const deployTone = state.deployment?.state === "healthy" ? "success" : state.deployment?.state === "error" ? "danger" : state.deployment && state.deployment.state !== "stopped" ? "warning" : "neutral";
           const deployLabel = state.deployment?.state === "healthy" ? "运行中" : state.deployment?.state === "starting" ? "部署中" : state.deployment?.state === "unhealthy" ? "运行异常" : state.deployment?.state === "error" ? "部署失败" : deploymentsComplete ? "未部署" : "部署状态待确认";
-          return <article key={mcp.id} className={cx("flex min-w-0 items-start gap-3 rounded-ui border bg-surface px-4 py-3 text-left transition-colors hover:border-border-strong [content-visibility:auto] [contain-intrinsic-size:auto_92px]", selected?.id === mcp.id ? "border-accent/50 bg-accent-soft shadow-sm" : "border-border-subtle")}>
-            <span className={cx("mt-0.5 grid size-9 flex-none place-items-center rounded-ui", selected?.id === mcp.id ? "bg-surface-strong text-ink" : "bg-surface-muted text-copy")}><Gamepad2 size={17} /></span>
+          return <article key={mcp.id} className={cx("flex min-w-0 flex-wrap items-start gap-3 rounded-card border bg-surface px-4 py-4 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_100px]", selected?.id === mcp.id ? "border-accent/50 bg-accent-soft shadow-sm" : "border-border")}>
+            <span aria-hidden="true" className={cx("mt-0.5 grid size-9 flex-none place-items-center rounded-ui", selected?.id === mcp.id ? "bg-surface-strong text-ink" : "bg-surface-muted text-copy")}><Boxes size={17} /></span>
             <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-ink">{mcp.displayName}</span><span className="mt-0.5 block truncate font-mono text-xs text-muted">{mcp.id} · {mcp.subdir || "仓库根目录"}</span><span className="mt-2 flex flex-wrap gap-1.5"><StatePill tone={buildTone}>{buildLabel}</StatePill><StatePill tone={deployTone}>{deployLabel}</StatePill>{mcp.endpoints?.length ? <StatePill tone="neutral">{mcp.endpoints.length} 个端点</StatePill> : null}</span></span>
-            {canManage && <button className="secondary-button compact flex-none" onClick={() => onSelect(mcp)} disabled={loadingMcpId === mcp.id}><Rocket size={14} />{loadingMcpId === mcp.id ? "读取配置…" : "发布"}</button>}
+            {canManage && <button className="secondary-button compact flex-none max-sm:ml-12" onClick={() => onSelect(mcp)} disabled={loadingMcpId === mcp.id}><Rocket aria-hidden="true" size={14} />{loadingMcpId === mcp.id ? "读取配置…" : "发布"}</button>}
           </article>;
         })}
       </div>

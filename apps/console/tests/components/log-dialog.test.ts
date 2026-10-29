@@ -65,6 +65,13 @@ describe("repository log popup", () => {
     expect(html).toContain("关闭");
   });
 
+  it("keeps diagnostic details visible while refreshing", () => {
+    const html = render({ busy: true, footer: "读取失败：connection reset · 仅显示最近 2000 行" });
+    expect(html).toContain("读取中…");
+    expect(html).toContain("读取失败：connection reset");
+    expect(html).toContain("仅显示最近 2000 行");
+  });
+
   it("keeps repository activity logs in their designated surfaces", () => {
     const builds = source("../../src/features/repositories/builds-panel.tsx");
     expect(builds).toContain('from "../../components/log-dialog"');

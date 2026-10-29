@@ -5,7 +5,7 @@ import { cx } from "./common";
 import { LogPane } from "./log-pane";
 
 /**
- * One size for every log popup: 880×620, clamped only when the viewport is
+ * One size for every log popup: 840×600, clamped only when the viewport is
  * smaller than that (a truly fixed box would overflow a laptop-height window).
  * The log pane fills the remaining height and scrolls inside the panel, so a
  * 20-line log and a 5000-line log open the same box instead of stretching the
@@ -43,10 +43,10 @@ export function LogDialogBody({ kicker, title, subtitle, status, lines, busy, pl
   const text = lines.length ? lines.join("\n") : placeholder;
 
   return <>
-    <header className="flex items-start gap-3 border-b border-border-subtle px-5 py-3.5 max-sm:px-4">
+    <header className="flex flex-none items-start gap-3 border-b border-border-subtle px-5 py-3.5 max-sm:px-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1 [&>p]:m-0 [&>p]:text-xs [&>p]:leading-[18px] [&>p]:text-copy">
         <span className="section-kicker">{kicker}</span>
-        <div className="flex min-w-0 items-center gap-2 [&>h2]:truncate [&>h2]:text-[15px] [&>h2]:font-semibold">{title}{status}</div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2 [&>h2]:min-w-0 [&>h2]:truncate [&>h2]:text-[15px] [&>h2]:font-semibold">{title}{status}</div>
         {subtitle && <p className="mono truncate" title={subtitle}>{subtitle}</p>}
       </div>
       <button className="icon-button compact" onClick={onClose} aria-label={`关闭${kicker}`} title="关闭"><X size={16} /></button>
@@ -54,13 +54,17 @@ export function LogDialogBody({ kicker, title, subtitle, status, lines, busy, pl
     <LogPane
       testId="log-dialog-pane"
       text={text}
-      className="m-0 min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-all bg-surface-muted px-5 py-4 font-mono text-xs leading-5 text-ink [tab-size:2] max-sm:px-4"
+      className="m-0 min-h-0 flex-1 overflow-auto bg-surface-muted px-5 py-4 font-mono text-xs leading-5 text-ink [tab-size:2] max-sm:px-4"
     />
-    <div className="flex flex-wrap items-center gap-3 border-t border-border-subtle bg-surface-subtle px-5 py-2.5 max-sm:px-4">
-      <span className="min-w-0 flex-1 truncate text-xs text-muted">{busy ? "读取中…" : footer}</span>
-      {controls}
-      <button className="secondary-button" onClick={onClose}>关闭</button>
-    </div>
+    <footer className="flex flex-none flex-col gap-2 border-t border-border-subtle bg-surface-subtle px-5 py-2.5 max-sm:px-4">
+      {(busy || footer) && <div className="max-h-16 overflow-auto break-words text-xs leading-5 text-muted">
+        {busy && <span role="status" className="mr-2">读取中…</span>}{footer}
+      </div>}
+      <div className="flex flex-wrap items-center gap-2">
+        {controls}
+        <button className="secondary-button ml-auto" onClick={onClose}>关闭</button>
+      </div>
+    </footer>
   </>;
 }
 

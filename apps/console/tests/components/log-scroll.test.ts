@@ -81,4 +81,33 @@ describe.each(["public", "task"] as const)("%s log scrolling", (surface) => {
     await render(["first", "second", "third"]);
     expect(pane.scrollTop).toBe(976);
   });
+
+  it("can pause explicitly and jump to the latest output", async () => {
+    const pane = await render(["first"]);
+    const button = () => [...document.querySelectorAll("button")].find((item) => item.textContent?.includes("暂停跟随") || item.textContent?.includes("跳到最新"))!;
+    await act(async () => button().click());
+    expect(button().textContent).toContain("跳到最新");
+    height = 1_400;
+    await render(["first", "next"]);
+    expect(pane.scrollTop).toBe(800);
+    await act(async () => button().click());
+    expect(pane.scrollTop).toBe(1_200);
+    expect(button().textContent).toContain("暂停跟随");
+  });
+
+  it("switches line wrapping without resuming paused scrolling", async () => {
+    const pane = await render(["a very long line"]);
+    await scroll(pane, 120);
+    const wrap = [...document.querySelectorAll("button")].find((item) => item.textContent?.includes("自动换行"))!;
+    expect(wrap.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => wrap.click());
+    expect(wrap.getAttribute("aria-pressed")).toBe("false");
+    expect(pane.classList.contains("whitespace-pre")).toBe(true);
+    expect(pane.classList.contains("whitespace-pre-wrap")).toBe(false);
+    expect(pane.scrollTop).toBe(120);
+    expect(pane.tabIndex).toBe(0);
+    height = 1_400;
+    await render(["a very long line", "next"]);
+    expect(pane.scrollTop).toBe(120);
+  });
 });
