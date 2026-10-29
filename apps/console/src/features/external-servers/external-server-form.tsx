@@ -67,6 +67,7 @@ export function ExternalServerForm({ api, id, entry, onCancel, onSaved, onError,
     const config: HttpServerConfig = {
       displayName: displayName.trim(), transport: "http", url: url.trim(),
       headers, authentication, enabled, expose,
+      ...(entry?.config.metadata ? { metadata: entry.config.metadata } : {}),
     };
     setBusy(true); onError(undefined); notify(undefined);
     try {

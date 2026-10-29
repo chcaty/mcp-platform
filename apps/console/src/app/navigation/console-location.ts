@@ -1,4 +1,4 @@
-export type ConsoleSection = "servers" | "publications" | "repositories" | "observability" | "settings";
+export type ConsoleSection = "servers" | "marketplace" | "publications" | "repositories" | "observability" | "settings";
 export type ServiceTab = "app" | "tools" | "resources" | "prompts" | "declarations" | "connection";
 
 export interface ConsoleLocation {
@@ -6,9 +6,10 @@ export interface ConsoleLocation {
   serviceId?: string;
   tab?: ServiceTab;
   repoId?: string;
+  mcpId?: string;
 }
 
-const sections: readonly string[] = ["servers", "publications", "repositories", "observability", "settings"];
+const sections: readonly string[] = ["servers", "marketplace", "publications", "repositories", "observability", "settings"];
 const serviceTabs: readonly string[] = ["app", "tools", "resources", "prompts", "declarations", "connection"];
 
 export function parseConsoleLocation(search: string): ConsoleLocation {
@@ -22,10 +23,11 @@ export function parseConsoleLocation(search: string): ConsoleLocation {
     serviceId,
     tab: serviceId && tab && serviceTabs.includes(tab) ? tab as ServiceTab : undefined,
     repoId: section === "repositories" ? params.get("repo") || undefined : undefined,
+    ...(section === "marketplace" && params.get("mcp") ? { mcpId: params.get("mcp")! } : {}),
   };
 }
 
-export function formatConsoleLocation({ section, serviceId, tab, repoId }: ConsoleLocation): string {
+export function formatConsoleLocation({ section, serviceId, tab, repoId, mcpId }: ConsoleLocation): string {
   const params = new URLSearchParams();
   if (section !== "servers") params.set("section", section);
   if (section === "servers" && serviceId) {
@@ -33,6 +35,7 @@ export function formatConsoleLocation({ section, serviceId, tab, repoId }: Conso
     if (tab) params.set("tab", tab);
   }
   if (section === "repositories" && repoId) params.set("repo", repoId);
+  if (section === "marketplace" && mcpId) params.set("mcp", mcpId);
   const search = params.toString();
   return search ? `?${search}` : "";
 }
@@ -40,6 +43,7 @@ export function formatConsoleLocation({ section, serviceId, tab, repoId }: Conso
 /** Defaults and tab changes replace the entry; explicit section/selection changes can be revisited. */
 export function shouldReplaceHistory(current: ConsoleLocation, next: ConsoleLocation): boolean {
   if (current.section !== next.section) return false;
+  if (current.section === "marketplace") return current.mcpId === next.mcpId;
   const selection = (location: ConsoleLocation) => location.section === "servers" ? location.serviceId
     : location.section === "repositories" ? location.repoId : undefined;
   return !selection(current) || !selection(next) || selection(current) === selection(next);

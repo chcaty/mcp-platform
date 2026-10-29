@@ -18,7 +18,8 @@ export function useRepositoryWorkspace({ repos, repoId, live = false, onReposCha
   onReposChanged: () => Promise<void>;
 }) {
   const api = useApi();
-  const { overview, repoBuilds, repoDeployments, visibleBuilds, visibleDeployments, buildsComplete, deploymentsComplete, buildPage, deploymentPage, setBuildPage, setDeploymentPage, runtimeBusy, runtimeLoaded, buildsLoaded, deploymentsLoaded, runtimeError, loadRuntime } = useRepositoryRuntime(api, repoId, live);
+  const selected = repos.find((entry) => entry.spec.id === repoId);
+  const { overview, repoBuilds, repoDeployments, visibleBuilds, visibleDeployments, buildsComplete, deploymentsComplete, buildPage, deploymentPage, setBuildPage, setDeploymentPage, runtimeBusy, runtimeLoaded, buildsLoaded, deploymentsLoaded, runtimeError, loadRuntime } = useRepositoryRuntime(api, selected?.spec.id, live);
 
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -30,8 +31,6 @@ export function useRepositoryWorkspace({ repos, repoId, live = false, onReposCha
   const [taskSeq, setTaskSeq] = useState(0);
   const operationVersion = useRef(0);
   const deploymentRequest = useRef(0);
-
-  const selected = repos.find((entry) => entry.spec.id === repoId);
 
   const repoMcps: CatalogMcp[] = useMemo(() => selected?.checkout?.mcps ?? [], [selected]);
   const currentCommit = overview?.sourceCommit ?? selected?.checkout?.commit;

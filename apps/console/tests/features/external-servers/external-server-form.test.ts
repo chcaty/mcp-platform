@@ -18,6 +18,7 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi
 const entry: ExternalServerEntry = { id: "external", config: {
   displayName: "Existing service", transport: "http", url: "https://example.com/mcp", enabled: true, expose: false,
   headers: { "X-Credential": "secret:env:TOKEN" }, authentication: { type: "bearer", secretRef: "env:AUTH" },
+  metadata: { description: "External catalog description", categories: ["Business"], documentationUrl: "https://docs.example.com/mcp" },
 } };
 async function renderForm(config?: ExternalServerEntry) {
   const api = vi.fn(async (_path: string, _options?: RequestInit) => ({ status: "connected", tools: [] }));
@@ -29,7 +30,7 @@ async function renderForm(config?: ExternalServerEntry) {
 }
 
 describe("external server editing", () => {
-  it("opens with the listed configuration and retains credentials on save", async () => {
+  it("opens with the listed configuration and retains credentials and market metadata on save", async () => {
     const api = await renderForm(entry);
     expect(Array.from(document.querySelectorAll("input")).map((input) => input.value)).toContain("Existing service");
     expect(api).not.toHaveBeenCalled();

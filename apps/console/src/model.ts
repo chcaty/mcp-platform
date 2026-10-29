@@ -108,6 +108,9 @@ export type ServiceCatalogOrigin = components["schemas"]["McpServiceOrigin"];
 
 export type ServiceCatalogEntry = components["schemas"]["ServiceCatalogEntry"];
 
+export type MarketEntry = components["schemas"]["MarketEntry"];
+export type MarketplaceList = components["schemas"]["MarketList"];
+
 export type PlatformMode = {
   mode: "local" | "git";
   detectedBy: "auto" | "explicit";

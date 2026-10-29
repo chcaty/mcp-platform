@@ -11,6 +11,8 @@ type Options = {
   requestServiceTab: (tab: ServiceTab, id: string) => void;
   repoId?: string;
   setRepoId: (id?: string) => void;
+  mcpId?: string;
+  setMcpId?: (id?: string) => void;
   platformMode?: PlatformMode;
   stopApp: () => Promise<void>;
   refreshServices: () => Promise<void>;
@@ -20,13 +22,13 @@ type Options = {
 
 /** Keep service/App ownership changes ordered, including asynchronous Back/Forward replay. */
 export function useConsoleNavigation(options: Options) {
-  const { section, serviceId, serviceTab, repoId, platformMode, setSection } = options;
+  const { section, serviceId, serviceTab, repoId, mcpId, platformMode, setSection } = options;
   const ticket = useRef(0);
   const pendingReplay = useRef(false);
   const access = useRef({ platformMode });
-  const visible = useRef({ section, serviceId, tab: serviceTab, repoId });
+  const visible = useRef({ section, serviceId, tab: serviceTab, repoId, mcpId });
   useLayoutEffect(() => { access.current = { platformMode }; }, [platformMode]);
-  useLayoutEffect(() => { visible.current = { section, serviceId, tab: serviceTab, repoId }; }, [section, serviceId, serviceTab, repoId]);
+  useLayoutEffect(() => { visible.current = { section, serviceId, tab: serviceTab, repoId, mcpId }; }, [section, serviceId, serviceTab, repoId, mcpId]);
   const [revision, settled] = useReducer((value: number) => value + 1, 0);
   const navigate = useCallback(async (next: ConsoleLocation, replay = false) => {
     const current = ++ticket.current;
@@ -47,6 +49,7 @@ export function useConsoleNavigation(options: Options) {
         if (section !== "servers") void options.refreshServices();
       }
       if (next.section === "repositories") options.setRepoId(next.repoId);
+      if (next.section === "marketplace") options.setMcpId?.(next.mcpId);
       options.onNavigated();
       settled();
     } catch (reason) {
@@ -58,10 +61,10 @@ export function useConsoleNavigation(options: Options) {
       options.onError(reason instanceof Error ? reason.message : String(reason));
       settled();
     }
-  }, [section, serviceId, serviceTab, repoId, options.stopApp, options.setSection, options.setServiceId,
-    options.requestServiceTab, options.refreshServices, options.setRepoId, options.onNavigated, options.onError]);
+  }, [section, serviceId, serviceTab, repoId, mcpId, options.stopApp, options.setSection, options.setServiceId,
+    options.requestServiceTab, options.refreshServices, options.setRepoId, options.setMcpId, options.onNavigated, options.onError]);
 
-  const search = formatConsoleLocation({ section, serviceId, tab: serviceTab, repoId });
+  const search = formatConsoleLocation({ section, serviceId, tab: serviceTab, repoId, mcpId });
   useEffect(() => {
     if (pendingReplay.current) return;
     if (search === window.location.search) return;
@@ -90,8 +93,9 @@ export function useConsoleNavigation(options: Options) {
     setSection("servers");
   }, [platformMode, section, serviceId, setSection]);
 
-  const selectSection = useCallback((next: ConsoleSection) => navigate({ section: next, serviceId, repoId, tab: serviceTab }), [navigate, serviceId, repoId, serviceTab]);
+  const selectSection = useCallback((next: ConsoleSection) => navigate({ section: next, serviceId, repoId, mcpId, tab: serviceTab }), [navigate, serviceId, repoId, mcpId, serviceTab]);
   const selectService = useCallback((id: string) => navigate({ section: "servers", serviceId: id }), [navigate]);
   const selectRepository = useCallback((id: string) => navigate({ section: "repositories", repoId: id }), [navigate]);
-  return { selectSection, selectService, selectRepository };
+  const selectMarketEntry = useCallback((id?: string) => navigate({ section: "marketplace", mcpId: id }), [navigate]);
+  return { selectSection, selectService, selectRepository, selectMarketEntry };
 }

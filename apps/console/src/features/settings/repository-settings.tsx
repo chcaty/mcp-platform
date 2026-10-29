@@ -16,10 +16,11 @@ const emptySpec = (): RepositorySpec => ({
   id: "", url: "", auth: "ssh-key", ref: "main", enabled: true,
 });
 
-export function RepositorySettings({ api, repositoriesManaged, onRepositoriesChanged }: {
+export function RepositorySettings({ api, repositoriesManaged, onRepositoriesChanged, onRepositoryRemoved }: {
   api: ApiClient;
   repositoriesManaged: boolean;
   onRepositoriesChanged: () => void | Promise<void>;
+  onRepositoryRemoved?: (id: string) => void | Promise<void>;
 }) {
   const [entries, setEntries] = useState<RepositoryView[]>([]);
   const [draft, setDraft] = useState<RepositorySpec>(emptySpec());
@@ -125,6 +126,7 @@ export function RepositorySettings({ api, repositoriesManaged, onRepositoriesCha
     setBusy(true); setError(undefined);
     try {
       await api(`/api/repositories/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await onRepositoryRemoved?.(id);
       if (editingId === id) reset();
       setPendingDelete(undefined);
       await refreshRepositories();

@@ -1,5 +1,11 @@
 id: weather
 displayName: Weather MCP
+metadata:
+  description: 查询城市天气的内部 MCP 示例。
+  categories: [数据查询]
+  tags: [天气, 示例]
+  maintainer: 平台团队
+  setupInstructions: 部署后在服务页调用天气工具验证连接。
 build:
   context: .
   dockerfile: Dockerfile

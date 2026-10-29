@@ -74,6 +74,7 @@ runtime:
 |---|---|
 | `id` | 字母或数字开头，后续可含字母、数字、`-`、`_`；需避免与其他服务和多端点 ID 冲突 |
 | `displayName` | Console 显示名称，不改变路由身份 |
+| `metadata` | 可选的市场介绍资料，包含用途、分类、标签、维护者、文档链接和接入说明；不包含凭据 |
 | `build.context` | 相对 MCP 根目录的构建上下文，默认 `.` |
 | `build.dockerfile` | 相对构建上下文的 Dockerfile 路径，默认 `Dockerfile` |
 | `build.buildArgs` | 字符串构建参数；不用于提交敏感凭据 |
@@ -101,6 +102,22 @@ runtime:
     volumes:
       reports: { path: /srv/data, size: 1Gi }
 ```
+
+市场资料可按下面的格式追加到清单，旧清单无需迁移：
+
+```yaml
+metadata:
+  description: 查询城市天气，供内部应用调用。
+  categories: [数据查询]
+  tags: [天气, 示例]
+  maintainer: 平台团队
+  documentationUrl: https://example.com/docs/weather
+  setupInstructions: 由管理员配置天气提供方凭据，再通过服务页验证连接。
+```
+
+这些字段是可展示的纯文本，`documentationUrl` 仅接受不含用户名和密码的 HTTP/HTTPS 地址。说明中只描述所需配置，不写入真实 Token、密码或环境变量值。外部 HTTP 服务可在现有登记配置中提供同结构的 `metadata`。未提供资料的服务仍可进入市场，能力尚未探测时显示未知。
+
+市场按来源识别条目：仓库使用仓库 ID 与 MCP ID，本地使用来源标识与 MCP ID，外部使用登记 ID。跨来源同名项分别展示；一个 MCP 的多个端点和部署实例关联到对应来源。目录标识用于浏览，不替代 Gateway 服务 ID 或模型授权码中的 MCP ID。
 
 ### 2.3 一个 MCP 暴露多个端点
 

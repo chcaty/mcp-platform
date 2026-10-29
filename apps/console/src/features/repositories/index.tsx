@@ -26,13 +26,14 @@ import { useRepositoryWorkspace } from "./use-repository-workspace";
  * in the left sidebar (managed by the shell); this component renders the
  * selected repository's MCP list, builds and deployments.
  */
-export function RepositoriesView({ repos, repoId, repositoriesManaged = false, live = false, onReposChanged, onOpenSettings }: {
+export function RepositoriesView({ repos, repoId, repositoriesManaged = false, live = false, onReposChanged, onOpenSettings, onChooseRepository }: {
   repos: RepositoryView[];
   repoId?: string;
   repositoriesManaged?: boolean;
   live?: boolean;
   onReposChanged: () => Promise<void>;
   onOpenSettings: () => void;
+  onChooseRepository?: () => void;
 }) {
   const workspace = useRepositoryWorkspace({ repos, repoId, live, onReposChanged });
   const [specOpen, setSpecOpen] = useState(false);
@@ -51,7 +52,11 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
   return <PageBody className="overflow-hidden max-lg:overflow-visible">
     {error && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
     {runtimeError && <InlineNotice className="mb-4" tone="danger">读取任务状态失败：{runtimeError}{runtimeLoaded && "。当前显示上次成功读取的数据。"}<button type="button" className="secondary-button compact ml-3" onClick={() => void loadRuntime()} disabled={runtimeBusy}>重新读取</button></InlineNotice>}
-    {!selected ? <><PageIntro className="mb-4" title="仓库列表" description="从 Git 仓库同步 MCP 源码，检查版本、构建和部署状态。" /><EmptyState icon={BookOpen} title="还没有仓库" text={repositoriesManaged ? "仓库由配置文件管理。配置并重启 Manager 后，在这里同步仓库。" : "先在平台设置中注册 Git 仓库，之后这里会列出扫描到的 MCP。"} action={<><button className="primary-button" onClick={onOpenSettings}>{repositoriesManaged ? "查看仓库配置" : "注册仓库"}</button><button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button></>} /></> : <>
+    {!selected ? <><PageIntro className="mb-4" title="仓库列表" description="从 Git 仓库同步 MCP 源码，检查版本、构建和部署状态。" />
+      {repoId ? <EmptyState icon={BookOpen} title="仓库不存在" text={`找不到仓库 ${repoId}，它可能已被移除。请从侧栏选择其他仓库，或查看仓库配置。`}
+        action={<>{onChooseRepository && repos.length > 0 && <button className="primary-button" onClick={onChooseRepository}>选择其他仓库</button>}<button className="secondary-button" onClick={onOpenSettings}>{repositoriesManaged ? "查看仓库配置" : "管理仓库"}</button></>} />
+        : <EmptyState icon={BookOpen} title="还没有仓库" text={repositoriesManaged ? "仓库由配置文件管理。配置并重启 Manager 后，在这里同步仓库。" : "先在平台设置中注册 Git 仓库，之后这里会列出扫描到的 MCP。"} action={<><button className="primary-button" onClick={onOpenSettings}>{repositoriesManaged ? "查看仓库配置" : "注册仓库"}</button><button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button></>} />}
+    </> : <>
       <PageIntro
         className="pb-1"
         eyebrow={<>{selected.spec.auth === "ssh-key" ? "SSH Key" : "HTTPS Token"} · {selected.spec.ref}</>}

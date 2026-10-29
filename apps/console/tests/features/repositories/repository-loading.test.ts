@@ -51,3 +51,15 @@ it("keeps a failed initial read distinct from empty history and offers a retry",
   expect(host.textContent).toContain("还没有构建任务");
   expect(host.textContent).not.toContain("read unavailable");
 });
+
+it("shows a missing explicit repository without loading another repository's runtime", async () => {
+  const choose = vi.fn();
+  await act(async () => root.render(managementQueries(React.createElement(RepositoriesView, {
+    repos: [repo], repoId: "removed", onReposChanged: vi.fn(), onOpenSettings: vi.fn(), onChooseRepository: choose,
+  }))));
+  expect(host.textContent).toContain("仓库不存在");
+  expect(host.textContent).toContain("找不到仓库 removed");
+  expect(api).not.toHaveBeenCalled();
+  await click([...host.querySelectorAll("button")].find((item) => item.textContent === "选择其他仓库"));
+  expect(choose).toHaveBeenCalledOnce();
+});

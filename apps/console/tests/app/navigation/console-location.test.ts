@@ -14,11 +14,19 @@ describe("Console deep links", () => {
     expect(formatConsoleLocation({ section: "repositories", repoId, serviceId: "hidden", tab: "tools" })).not.toContain("service=");
   });
 
+  it("round-trips a source-qualified market key independently from the MCP service ID", () => {
+    const mcpId = "repository:财务/invoice?source=one&version=#1";
+    const location: ConsoleLocation = { section: "marketplace", mcpId };
+    expect(parseConsoleLocation(formatConsoleLocation(location))).toMatchObject(location);
+    expect(formatConsoleLocation({ ...location, serviceId: "invoice", repoId: "finance" })).not.toMatch(/service=|repo=/);
+    expect(parseConsoleLocation("?section=settings&mcp=private").mcpId).toBeUndefined();
+  });
+
   it.each(["app", "tools", "resources", "prompts", "declarations", "connection"])("accepts the %s service tab", (tab) => {
     expect(parseConsoleLocation(`?service=weather&tab=${tab}`).tab).toBe(tab);
   });
 
-  it.each(["servers", "publications", "repositories", "observability", "settings"])("accepts the %s section", (section) => {
+  it.each(["servers", "marketplace", "publications", "repositories", "observability", "settings"])("accepts the %s section", (section) => {
     expect(parseConsoleLocation(`?section=${section}`).section).toBe(section);
   });
 
@@ -40,6 +48,9 @@ describe("Console browser history policy", () => {
     [{ section: "repositories", repoId: "one" }, { section: "repositories", repoId: "two" }, false],
     [{ section: "servers", serviceId: "one" }, { section: "repositories", repoId: "one" }, false],
     [{ section: "settings" }, { section: "settings" }, true],
+    [{ section: "marketplace" }, { section: "marketplace", mcpId: "repo:one:invoice" }, false],
+    [{ section: "marketplace", mcpId: "repo:one:invoice" }, { section: "marketplace" }, false],
+    [{ section: "marketplace", mcpId: "repo:one:invoice" }, { section: "marketplace", mcpId: "external:invoice" }, false],
   ] satisfies [ConsoleLocation, ConsoleLocation, boolean][])("chooses replacement for %j → %j: %s", (current, next, replace) => {
     expect(shouldReplaceHistory(current, next)).toBe(replace);
   });

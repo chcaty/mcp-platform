@@ -25,12 +25,13 @@ function Harness({ start = initial, platformMode }: { start?: ConsoleLocation; p
   const setSection = useCallback((section: ConsoleSection) => setLocation((value) => ({ ...value, section })), []);
   const setServiceId = useCallback((serviceId?: string) => setLocation((value) => ({ ...value, serviceId, tab: value.serviceId === serviceId ? value.tab : undefined })), []);
   const setRepoId = useCallback((repoId?: string) => setLocation((value) => ({ ...value, repoId })), []);
+  const setMcpId = useCallback((mcpId?: string) => setLocation((value) => ({ ...value, mcpId })), []);
   const requestTab = useCallback((tab: ServiceTab, id: string) => {
     callbacks.requestTab(tab, id);
     setLocation((value) => ({ ...value, tab }));
   }, []);
   const actions = useConsoleNavigation({ section: location.section, serviceId: location.serviceId, serviceTab: location.tab,
-    repoId: location.repoId, setSection, setServiceId, setRepoId, requestServiceTab: requestTab,
+    repoId: location.repoId, mcpId: location.mcpId, setSection, setServiceId, setRepoId, setMcpId, requestServiceTab: requestTab,
     platformMode, stopApp: callbacks.stopApp, refreshServices: callbacks.refresh,
     onNavigated: callbacks.navigated, onError: callbacks.error });
   current = { ...actions, location, setService: setServiceId, setTab: (tab) => setLocation((value) => ({ ...value, tab })) };
@@ -96,9 +97,31 @@ describe("Console explicit and default navigation", () => {
     expect(callbacks.navigated).toHaveBeenCalledTimes(1);
     await act(async () => refresh.resolve());
   });
+
+  it("keeps market list and source detail choices as separate history entries", async () => {
+    await render(); push.mockClear();
+    await act(async () => current.selectSection("marketplace"));
+    await act(async () => current.selectMarketEntry("repository:one:invoice"));
+    expect(current.location.mcpId).toBe("repository:one:invoice");
+    expect(new URLSearchParams(window.location.search).get("mcp")).toBe("repository:one:invoice");
+    await act(async () => current.selectMarketEntry());
+    expect(current.location.mcpId).toBeUndefined();
+    expect(window.location.search).toBe("?section=marketplace");
+    expect(push).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("Console asynchronous browser-history replay", () => {
+  it("restores market detail and list selection during Back/Forward replay", async () => {
+    await render();
+    await replay("?section=marketplace&mcp=repository%3Aone%3Ainvoice");
+    expect(current.location.section).toBe("marketplace");
+    expect(current.location.mcpId).toBe("repository:one:invoice");
+    await replay("?section=marketplace");
+    expect(current.location.mcpId).toBeUndefined();
+    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
   it("keeps the browser URL while App shutdown and unrelated tab updates are pending", async () => {
     const stop = deferred(); callbacks.stopApp.mockReturnValue(stop.promise);
     await render();
@@ -175,7 +198,7 @@ describe("Console navigation hosting boundaries", () => {
     expect(push).not.toHaveBeenCalled();
     expect(replace).toHaveBeenCalledTimes(1);
   });
-  it.each(["publications", "observability", "settings"] as const)("opens %s without an account role", async (section) => {
+  it.each(["marketplace", "publications", "observability", "settings"] as const)("opens %s without an account role", async (section) => {
     await render(); push.mockClear();
     await act(async () => current.selectSection(section));
     expect(current.location.section).toBe(section);

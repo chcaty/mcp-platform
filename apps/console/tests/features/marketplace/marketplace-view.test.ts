@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+import React, { act, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ApiError, type ApiClient } from "../../../src/api";
+import type { MarketEntry, MarketplaceList } from "../../../src/model";
+import { MarketplaceView } from "../../../src/features/marketplace";
+import { defaultMarketplaceFilters, type MarketplaceFilters } from "../../../src/features/marketplace/model";
+import { managementQueries } from "../../helpers/management-queries";
+import { gitMode, marketEntry, marketList } from "./fixtures";
+
+let host: HTMLDivElement;
+let root: Root;
+let changeFilters: (filters: MarketplaceFilters) => void;
+let changeSelection: (id?: string) => void;
+let currentFilters: MarketplaceFilters;
+const openService = vi.fn();
+const openRepository = vi.fn();
+beforeEach(() => {
+  (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
+  vi.clearAllMocks();
+});
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+function Harness({ api, selectedId }: { api: ApiClient; selectedId?: string }) {
+  const [filters, setFilters] = useState(defaultMarketplaceFilters);
+  const [selection, setSelection] = useState(selectedId);
+  changeFilters = setFilters; changeSelection = setSelection; currentFilters = filters;
+  return React.createElement(MarketplaceView, { api, platformMode: gitMode, filters, selectedId: selection,
+    onFiltersChange: setFilters, onSelect: setSelection, onOpenService: openService, onOpenRepository: openRepository });
+}
+async function render(api: ApiClient, selectedId?: string) {
+  await act(async () => root.render(managementQueries(React.createElement(Harness, { api, selectedId }))));
+}
+async function click(text: string) {
+  const button = [...host.querySelectorAll("button")].find((item) => item.textContent === text);
+  expect(button).toBeDefined();
+  await act(async () => button!.click());
+}
+async function choose(label: string, text: string) {
+  const trigger = host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
+  expect(trigger).toBeDefined();
+  await act(async () => trigger!.click());
+  const option = [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent === text);
+  expect(option).toBeDefined();
+  await act(async () => (option as HTMLElement).click());
+}
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+it("uses server-side facets, search and pagination and keeps filters when returning from a detail", async () => {
+  const entry = marketEntry();
+  const api = vi.fn(async (path: string) => {
+    if (!path.includes("?")) return entry;
+    const params = new URL(path, "https://manager.test").searchParams;
+    return marketList([entry], { total: 49, offset: Number(params.get("offset") ?? 0) });
+  });
+  await render(api as ApiClient);
+  await click("下一页");
+  expect(new URL(api.mock.calls.at(-1)![0], "https://manager.test").searchParams.get("offset")).toBe("24");
+  await choose("筛选 MCP 来源", "Git 仓库");
+  expect(currentFilters.page).toBe(0);
+  await choose("筛选 MCP 分类", "财务");
+  await act(async () => changeFilters({ ...currentFilters, query: "server search" }));
+  const requested = new URL(api.mock.calls.at(-1)![0], "https://manager.test");
+  expect(requested.searchParams.get("q")).toBe("server search");
+  expect(requested.searchParams.get("category")).toBe("财务");
+  expect(requested.searchParams.get("source")).toBe("repository");
+  // The displayed item deliberately does not contain the query: the Manager owns filtering.
+  expect(host.textContent).toContain("发票查询");
+  await click("查看详情");
+  expect(api.mock.calls.at(-1)![0]).toBe(`/api/marketplace/${encodeURIComponent(entry.id)}`);
+  await click("返回市场");
+  expect(host.querySelector<HTMLInputElement>('[aria-label="搜索 MCP 市场"]')?.value).toBe("server search");
+  expect(host.querySelector('[aria-label="筛选 MCP 分类"]')?.textContent).toContain("财务");
+  expect(host.querySelector('[aria-label="筛选 MCP 来源"]')?.textContent).toContain("Git 仓库");
+});
+
+it("ignores late responses from an earlier search", async () => {
+  const old = deferred<MarketplaceList>();
+  const latest = deferred<MarketplaceList>();
+  const api = vi.fn(async (path: string) => {
+    const q = new URL(path, "https://manager.test").searchParams.get("q");
+    return q === "old" ? old.promise : q === "latest" ? latest.promise : marketList();
+  });
+  await render(api as ApiClient);
+  await act(async () => changeFilters({ ...defaultMarketplaceFilters, query: "old" }));
+  await act(async () => changeFilters({ ...defaultMarketplaceFilters, query: "latest" }));
+  await act(async () => latest.resolve(marketList([marketEntry({ displayName: "Latest result" })])));
+  expect(host.textContent).toContain("Latest result");
+  await act(async () => old.resolve(marketList([marketEntry({ displayName: "Old result" })])));
+  expect(host.textContent).toContain("Latest result");
+  expect(host.textContent).not.toContain("Old result");
+});
+
+it("does not replace a newly selected source with an old detail response", async () => {
+  const old = deferred<MarketEntry>();
+  const next = marketEntry({ id: "external:invoice", origins: [{ type: "external" }], displayName: "External invoice" });
+  const api = vi.fn(async (path: string) => path === `/api/marketplace/${encodeURIComponent(next.id)}` ? next : old.promise);
+  await render(api as ApiClient, "repository:finance:invoice");
+  await act(async () => changeSelection(next.id));
+  expect(host.textContent).toContain("External invoice");
+  await act(async () => old.resolve(marketEntry({ displayName: "Old source" })));
+  expect(host.textContent).toContain("External invoice");
+  expect(host.textContent).not.toContain("Old source");
+});
+
+it("retains a list during temporary refresh failure but hides it after access is denied", async () => {
+  let status = 200;
+  const api = vi.fn(async () => { if (status !== 200) throw new ApiError("Unavailable", status); return marketList(); });
+  await render(api as ApiClient);
+  status = 500; await click("刷新目录");
+  expect(host.textContent).toContain("保留上次成功读取的数据");
+  expect(host.textContent).toContain("发票查询");
+  status = 403; await click("刷新目录");
+  expect(host.textContent).not.toContain("发票查询");
+  expect(host.textContent).toContain("HTTP 403");
+});
+
+it("offers a path back to the market after a source entry was removed", async () => {
+  await render(vi.fn(async () => { throw new ApiError("Unknown MCP", 404); }) as ApiClient, "repository:gone:invoice");
+  expect(host.textContent).toContain("该 MCP 目录条目已不存在");
+  expect([...host.querySelectorAll("button")].some((button) => button.textContent === "返回市场")).toBe(true);
+});

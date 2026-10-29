@@ -1,4 +1,4 @@
-import { Activity, Boxes, GitBranch, PanelLeftClose, PanelLeftOpen, Server, Settings, X } from "lucide-react";
+import { Activity, Boxes, GitBranch, PanelLeftClose, PanelLeftOpen, Server, Settings, Store, X } from "lucide-react";
 import type { PlatformMode, RepositoryView, ServerSnapshot, ServiceCatalogEntry } from "../../model";
 import { cx } from "../../components/common";
 import { PlatformLogo } from "./platform-logo";
@@ -31,6 +31,7 @@ type ConsoleSidebarProps = {
 };
 
 const WORKSPACE_ITEMS = [
+  ["marketplace", Store, "市场"],
   ["servers", Server, "服务"],
   ["publications", Boxes, "发布集"],
   ["repositories", GitBranch, "仓库"],
