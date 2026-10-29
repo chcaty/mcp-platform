@@ -327,6 +327,9 @@ services:
     volumes:
       - state:/app/state
       - git-ssh-key:/app/ssh-keys
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-999}"
     ports:
       - ${CONSOLE_PORT:-8081}:8080
     healthcheck:
