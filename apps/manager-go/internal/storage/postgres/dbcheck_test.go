@@ -28,6 +28,7 @@ func TestExpectedSchemaDerivesFromTheMigrationPlan(t *testing.T) {
 		"mcp_platform.deployments",
 		"mcp_platform.pipelines",
 		"mcp_platform.tool_publications",
+		"mcp_platform.release_versions",
 		"mcp_platform.ssh_deploy_key",
 		"mcp_platform.local_runtime_config",
 	} {

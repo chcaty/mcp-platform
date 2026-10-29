@@ -14,6 +14,7 @@ import (
 	mcpregistry "github.com/mcp-platform/manager/internal/mcp/registry"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/release"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
 	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 	"github.com/mcp-platform/manager/internal/source/sshkeys"
@@ -38,6 +39,7 @@ type Options struct {
 	LocalSources   *localhosting.Host
 	SSHKeys        *sshkeys.Store
 	Publications   *toolpublication.Store
+	Releases       *release.Store
 	ServiceCatalog *servicecatalog.Catalog
 	Conformance    *mcpchecks.ConformanceRunner
 	LocalRuntime   *localprocess.ConfigStore
@@ -106,6 +108,9 @@ func (p *Plane) SSHKeys() *sshkeys.Store { return p.options.SSHKeys }
 func (p *Plane) Publications() *toolpublication.Store {
 	return p.options.Publications
 }
+
+// Releases retains source-qualified software versions, independent of tool publications.
+func (p *Plane) Releases() *release.Store { return p.options.Releases }
 
 // ServiceCatalog returns the unified service catalog, or nil.
 func (p *Plane) ServiceCatalog() *servicecatalog.Catalog {

@@ -40,6 +40,8 @@ type platformFixture struct {
 var goOnlyStatements = []string{
 	// Scoped model-client credentials replace personal management accounts.
 	"CREATE TABLE IF NOT EXISTS mcp_platform.authorization_codes ( id text PRIMARY KEY, payload jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now() )",
+	// Source-qualified software releases retain immutable artifact evidence.
+	"CREATE TABLE IF NOT EXISTS mcp_platform.release_versions ( id text PRIMARY KEY, payload jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now() )",
 	// The Node.js Manager keeps local runtime config overrides in a JSON file;
 	// the Go port persists them in the shared database instead.
 	"CREATE TABLE IF NOT EXISTS mcp_platform.local_runtime_config ( id text PRIMARY KEY, payload jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now() )",
