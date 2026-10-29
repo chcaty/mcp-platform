@@ -41,9 +41,11 @@ function visibleServices() {
 it.each(["local", "business"])("keeps source selection discoverable with only the %s source", async (source) => {
   await render([entry("only-service", source)]);
   const trigger = host.querySelector<HTMLButtonElement>('[aria-label^="按来源筛选服务"]');
-  expect(trigger?.textContent).toBe("全部来源");
+  expect(trigger?.getAttribute("aria-label")).toBe("按来源筛选服务，当前：全部来源");
+  expect(host.querySelector('[role="search"]')?.contains(trigger)).toBe(true);
   await chooseSource(source === "local" ? "本地源码" : "仓库 · business");
-  expect(trigger?.textContent).toContain(source === "local" ? "本地源码" : "仓库 · business");
+  expect(trigger?.getAttribute("aria-label")).toContain(source === "local" ? "本地源码" : "仓库 · business");
+  expect(host.querySelector('[aria-label="清除来源筛选"]')).not.toBeNull();
   expect(visibleServices()).toContain("only-service");
 });
 
@@ -70,7 +72,7 @@ it("falls back to all sources when the selected repository disappears", async ()
   await render([entry("invoice-ready", "business"), entry("weather", "other-repo")]);
   await chooseSource("仓库 · business");
   await render([entry("weather", "other-repo")]);
-  expect(host.querySelector('[aria-label^="按来源筛选服务"]')?.textContent).toBe("全部来源");
+  expect(host.querySelector('[aria-label^="按来源筛选服务"]')?.getAttribute("aria-label")).toBe("按来源筛选服务，当前：全部来源");
   expect(visibleServices()).toContain("weather");
 });
 
@@ -89,7 +91,7 @@ it("clears the search, status and source together after no results match", async
   await act(async () => button("异常").click());
   await act(async () => button("清除筛选").click());
   expect(host.querySelector<HTMLInputElement>('[aria-label="搜索 MCP 服务和能力"]')?.value).toBe("");
-  expect(host.querySelector('[aria-label^="按来源筛选服务"]')?.textContent).toBe("全部来源");
+  expect(host.querySelector('[aria-label^="按来源筛选服务"]')?.getAttribute("aria-label")).toBe("按来源筛选服务，当前：全部来源");
   expect(host.querySelector('[aria-label="服务筛选"] [aria-pressed="true"]')?.textContent).toContain("全部");
   expect(visibleServices()).toContain("invoice-ready");
   expect(visibleServices()).toContain("weather");

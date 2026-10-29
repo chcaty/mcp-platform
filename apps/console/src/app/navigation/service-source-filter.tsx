@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
-import { Check, ChevronDown, ListFilter, Search } from "lucide-react";
+import { Check, ListFilter, Search } from "lucide-react";
 import { cx } from "../../components/common";
-import { buttonClass } from "../../components/button";
 
 export type ServiceSourceOption = { value: string; label: string; count: number };
 
@@ -17,18 +16,17 @@ export function ServiceSourceFilter({ value, options, onChange }: {
   const otherSources = options.filter((option) => option.value !== "all" && !option.value.startsWith("repo:"));
   const matchingRepositories = repositories.filter((option) => option.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
 
-  return <Popover className="relative">{({ close, open }) => <>
+  return <Popover className="relative flex-none border-l border-border-subtle pl-1">{({ close, open }) => <>
     <PopoverButton
         aria-label={`按来源筛选服务，当前：${selected?.label ?? "全部来源"}`}
         title={`按来源筛选服务，当前：${selected?.label ?? "全部来源"}`}
         onClick={() => { if (!open) setQuery(""); }}
-        className={buttonClass({ size: "sm" }, cx("w-full min-w-0 !justify-start data-open:bg-surface-muted", value !== "all" && "border-accent/30 bg-accent-soft text-accent"))}
+        className={cx("relative grid size-8 place-items-center rounded-ui border-0 bg-transparent text-muted hover:bg-surface-muted hover:text-ink data-open:bg-surface-muted", value !== "all" && "bg-accent-soft text-accent")}
     >
       <ListFilter aria-hidden="true" size={15} />
-      <span className="min-w-0 flex-1 truncate text-left">{selected?.label ?? "全部来源"}</span>
-      <ChevronDown aria-hidden="true" size={14} />
+      {value !== "all" && <span aria-hidden="true" className="absolute right-1 top-1 size-1.5 rounded-full bg-accent" />}
     </PopoverButton>
-    <PopoverPanel anchor="bottom end" className="z-[var(--ui-z-popover)] mt-1 flex max-h-80 w-[min(280px,calc(100vw-24px))] flex-col rounded-overlay border border-border bg-[var(--ui-surface-overlay)] p-1 shadow-float outline-none">
+    <PopoverPanel anchor="bottom end" className="z-[var(--ui-z-popover)] flex max-h-80 w-[min(280px,calc(100vw-24px))] flex-col rounded-overlay border border-border bg-[var(--ui-surface-overlay)] p-1 shadow-float outline-none [--anchor-gap:8px] [--anchor-padding:12px]">
         <div className="px-2 py-1.5 text-xs font-medium text-ink">按来源筛选</div>
         {repositories.length >= 6 && <label className="mx-1 mb-1 flex h-8 items-center gap-2 rounded-control border border-border bg-surface px-2 text-muted focus-within:border-border-strong focus-within:ring-2 focus-within:ring-accent/30">
           <Search aria-hidden="true" size={13} />

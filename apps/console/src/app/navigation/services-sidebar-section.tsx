@@ -161,21 +161,15 @@ export function ServicesSidebarSection({
 
   return <>
     {!collapsed && <>
-      <div className="mb-3 flex min-w-0 items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold leading-5 tracking-[-0.01em] text-ink">MCP 服务</h2>
-          <p className="text-xs leading-5 text-muted">{items.length} 个服务</p>
-        </div>
-      </div>
       <div className="mb-2 flex items-center gap-2">
-        <div role="search" className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control border border-border bg-surface-subtle px-3 text-muted transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/20">
-          <Search size={15} />
+        <div role="search" className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control border border-border bg-surface-subtle pl-3 pr-1 text-muted transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/20">
+          <Search aria-hidden="true" size={15} className="flex-none" />
           <input className="min-w-0 flex-1 border-0 bg-transparent text-xs outline-none" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="搜索服务或工具…" aria-label="搜索 MCP 服务和能力" />
           {query && <button type="button" className="grid size-6 flex-none place-items-center rounded text-muted hover:bg-surface-muted hover:text-ink" onClick={() => onQueryChange("")} aria-label="清除服务搜索" title="清除搜索"><X aria-hidden="true" size={14} /></button>}
+          <ServiceSourceFilter value={source} options={sourceOptionsWithCounts} onChange={setSource} />
         </div>
       </div>
       <ServiceFilters value={filter} counts={counts} onChange={setFilter} />
-      <div className="mb-2"><ServiceSourceFilter value={source} options={sourceOptionsWithCounts} onChange={setSource} /></div>
       {source !== "all" && <div className="mb-2 flex h-7 min-w-0 items-center gap-1 rounded-ui bg-accent-soft px-2 text-[11px] text-accent">
         <span className="min-w-0 flex-1 truncate" title={selectedSourceLabel}>来源：{selectedSourceLabel}</span>
         <span className="flex-none tabular-nums">{filteredServices.length}</span>
