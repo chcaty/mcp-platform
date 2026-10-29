@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing"
@@ -55,6 +56,11 @@ func writeTree(repository *git.Repository, commit plumbing.Hash, target string, 
 // directory, everything below it belongs to the checkout.
 func writeSubtree(repository *git.Repository, tree *object.Tree, target, root string, allowed map[string]bool, written map[string]bool) error {
 	for _, entry := range tree.Entries {
+		// A decoded object is not necessarily a valid Git worktree. Entry names
+		// are single components, and Git metadata is never repository content.
+		if entry.Name == "." || !filepath.IsLocal(entry.Name) || filepath.Base(entry.Name) != entry.Name || strings.EqualFold(entry.Name, ".git") {
+			return fmt.Errorf("invalid Git tree entry %q", entry.Name)
+		}
 		path := filepath.Join(target, entry.Name)
 		switch entry.Mode {
 		case filemode.Dir:
@@ -65,7 +71,7 @@ func writeSubtree(repository *git.Repository, tree *object.Tree, target, root st
 			if err != nil {
 				return err
 			}
-			if err := os.MkdirAll(path, 0o755); err != nil {
+			if err := prepareDirectory(path); err != nil {
 				return err
 			}
 			if err := writeSubtree(repository, child, path, root, nil, written); err != nil {
@@ -78,7 +84,7 @@ func writeSubtree(repository *git.Repository, tree *object.Tree, target, root st
 			// removeEmptyDirectories would delete it again in this same pass and
 			// the layout this comment promises would not survive. `git checkout`
 			// leaves the directory in place too.
-			if err := os.MkdirAll(path, 0o755); err != nil {
+			if err := prepareDirectory(path); err != nil {
 				return err
 			}
 			written[relativePath(root, path)] = true
@@ -97,6 +103,21 @@ func writeSubtree(repository *git.Repository, tree *object.Tree, target, root st
 	return nil
 }
 
+// prepareDirectory replaces an old file or symlink before descending into a
+// tree. MkdirAll alone follows a symlink, potentially writing outside checkout.
+func prepareDirectory(path string) error {
+	if info, err := os.Lstat(path); err == nil {
+		if !info.IsDir() {
+			if err := os.Remove(path); err != nil {
+				return err
+			}
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return os.MkdirAll(path, 0o755)
+}
+
 // writeSymlink materialises a symlink entry, leaving an identical one alone.
 func writeSymlink(repository *git.Repository, entry object.TreeEntry, path string) error {
 	blob, err := repository.BlobObject(entry.Hash)
@@ -113,7 +134,9 @@ func writeSymlink(repository *git.Repository, entry object.TreeEntry, path strin
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	// RemoveAll removes a directory entry without following a symlink, and also
+	// handles a non-empty tree that this commit replaces with a link.
+	if err := os.RemoveAll(path); err != nil {
 		return err
 	}
 	return os.Symlink(string(link), path)
