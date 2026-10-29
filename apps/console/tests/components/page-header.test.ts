@@ -18,7 +18,7 @@ describe("console navigation chrome", () => {
     const html = renderHeader();
     expect(html).toContain("Excel Template Export");
     expect(html).toContain("已连接");
-    expect(html).toContain("text-[15px]");
+    expect(html).toContain("h-[var(--topbar-h)]");
     expect(html).not.toContain("MCP 服务");
     expect(html).not.toContain("同步能力");
   });

@@ -77,6 +77,8 @@ go vet ./...
 
 源码分组、测试归属和共享模块依赖见[代码结构](docs/architecture.md#代码结构)。示例见 [examples/](examples/)，接口定义见 [contracts/README.md](contracts/README.md)。
 
+真实本地托管及 Git/BuildKit/Docker 链路可运行[隔离验收脚本](docs/operations.md#隔离链路验收)，报告另存于 `tmp-verify/acceptance`；单元测试通过不能代替部署验收。
+
 生产镜像使用仓库根目录作为构建上下文，Manager 镜像的独立构建阶段会编译并嵌入 Console，运行镜像不需要 Node：
 
 ```bash

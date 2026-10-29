@@ -543,4 +543,34 @@ kubectl -n <runtime-namespace> get deployment,service,pvc,hpa
 
 Manager 健康可用 `/manager healthcheck`，数据库结构可用 `/manager db-check`。Gateway `/health/live` 与 `/health/ready` 用于不同探针；不要因某个 MCP 暂时离线就直接重启全部 Gateway。平台镜像默认没有 `sh`、curl、psql 等工具，需要网络/SQL 调试时在有相应工具的管理环境或专用调试 Pod 执行。
 
+### 隔离链路验收
+
+在 Linux / WSL 的仓库根目录运行下列用例。需要 Go、Python 3；镜像用例另需 Docker Engine 和 Compose（支持 `!override` / `!reset`）。源码构建 Manager/Gateway，夹具复用 Gateway 的官方 MCP Go SDK，不另装 SDK 或业务 MCP。所有端口动态分配，状态、账号及测试仓库独立创建，不读取开发 `.env`。
+
+```bash
+REPO_ROOT="$PWD"
+ACCEPTANCE_DIR=$(mktemp -d)
+mkdir -p "$ACCEPTANCE_DIR/bin"
+(cd apps/manager-go && CGO_ENABLED=0 go build -o "$ACCEPTANCE_DIR/bin/manager" ./cmd/manager)
+(cd apps/gateway-go && CGO_ENABLED=0 go build -o "$ACCEPTANCE_DIR/bin/gateway" ./cmd/gateway)
+(cd apps/gateway-go && CGO_ENABLED=0 GOOS=linux go build -o "$ACCEPTANCE_DIR/bin/fixture" "$REPO_ROOT/scripts/acceptance/fixture/main.go")
+python3 -B scripts/acceptance/local.py --repo-root "$REPO_ROOT" \
+  --run-root "$ACCEPTANCE_DIR/local" --bin-dir "$ACCEPTANCE_DIR/bin" \
+  --report "$REPO_ROOT/tmp-verify/acceptance/native-local.json"
+
+ACCEPTANCE_TAG="acceptance-$(date +%Y%m%d%H%M%S)"
+docker build -f deploy/docker/Dockerfile.manager-go -t "mcp-acceptance/manager-go:$ACCEPTANCE_TAG" .
+docker build -f deploy/docker/Dockerfile.gateway-go -t "mcp-acceptance/gateway-go:$ACCEPTANCE_TAG" .
+python3 -B scripts/acceptance/docker.py --repo-root "$REPO_ROOT" \
+  --run-root "$REPO_ROOT/tmp-verify/acceptance/$ACCEPTANCE_TAG/docker" \
+  --bin-dir "$ACCEPTANCE_DIR/bin" --image-tag "$ACCEPTANCE_TAG" \
+  --report "$REPO_ROOT/tmp-verify/acceptance/$ACCEPTANCE_TAG/docker-git.json"
+```
+
+`local.py` 验证逐个上线、源码重载、坏清单恢复、发布集、观测、权限和进程重启；`docker.py` 使用真实生产 Dockerfile、Git 提交、BuildKit 和私有测试 registry，验证构建、部署、升级/回滚、重试/取消、发布及重启恢复。构建/部署操作日志按字节游标续读并与完整输出对比，容器日志另外检查 `since`。报告须同时满足 `passed: true`、`details.completed: true` 和清理步骤通过，不能用执行中的部分结果判定通过。
+
+Docker 用例仅发布回环端口，让 BuildKit 与测试 registry 共享网络命名空间，避免修改宿主 daemon 的 registry 配置。它清理本次容器、网络、卷和业务夹具镜像；保留平台镜像、报告和运行目录供定位。临时凭据位于该目录的 `compose.env`，不提交；确认不再排查后清理本次目录和临时二进制。WSL 没有 Linux Docker socket 时，验收工具可通过 PATH 中的 Docker Desktop `docker.exe` 控制同一个 Engine；这不意味着原生 WSL Manager 已获得 socket。
+
+2026-10-29 已完成 WSL 原生本地进程链路与 Docker Compose Git/JSON 单 Gateway 链路；仓库日志页面另有浏览器检查。该记录不覆盖 PostgreSQL 备份恢复、Kubernetes、多 Gateway、Tasks 推送、MCP Apps 或长期负载目标。完整开发启动器及真实业务 MCP 的依赖安装仍应在目标开发环境验收。
+
 完成修复后验证原来失败的链路：既检查错误是否消失，也确认版本、访问范围、任务归属和持久化结果正确。本文说明当前实现和操作步骤，不替代目标环境的安装、恢复、伸缩与终止行为验收。

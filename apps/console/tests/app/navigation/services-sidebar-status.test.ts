@@ -21,14 +21,16 @@ it("shows a local configuration failure while its old MCP connection remains usa
   try {
     await render();
     const service = host.querySelector('[aria-current="true"]');
-    expect(service?.querySelector('[aria-label="异常"]')).not.toBeNull();
+    expect(service?.textContent).toContain("异常");
+    expect(service?.textContent).not.toContain("在线");
     const filters = host.querySelector('[aria-label="服务筛选"]');
     expect(filters?.textContent).toContain("在线0");
     expect(filters?.textContent).toContain("异常1");
     catalog.observedState = "connected";
     catalog.error = undefined;
     await render();
-    expect(host.querySelector('[aria-current="true"] [aria-label="在线"]')).not.toBeNull();
+    expect(host.querySelector('[aria-current="true"]')?.textContent).toContain("在线");
+    expect(host.querySelector('[aria-current="true"]')?.textContent).not.toContain("异常");
     expect(host.querySelector('[aria-label="服务筛选"]')?.textContent).toContain("异常0");
     expect(server.status).toBe("connected");
   } finally {

@@ -8,6 +8,7 @@ data/
 .go-sdk/
 .go-sdk.tar.gz
 .goenv.sh
+__pycache__/
 
 # Local MCP sources and scratch work are not repository inputs.
 /mcp-services

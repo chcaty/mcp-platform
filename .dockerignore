@@ -33,5 +33,6 @@ scripts
 # 恢复它是为了防止这种回归。
 tests
 tmp-review
+tmp-verify
 deploy/helm
 README.md
