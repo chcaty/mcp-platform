@@ -37,10 +37,12 @@ type toolMetricCounters struct {
 // ToolCallMetrics keeps bounded, process-local counters for calls through one
 // Gateway replica. Its methods may be called by concurrent HTTP requests.
 type ToolCallMetrics struct {
-	mu     sync.Mutex
-	now    func() time.Time
-	series map[string]*toolMetricCounters
-	recent map[int64]map[string]*ToolMetricMinute
+	mu       sync.Mutex
+	now      func() time.Time
+	series   map[string]*toolMetricCounters
+	recent   map[int64]map[string]*ToolMetricMinute
+	calls    []ToolCallRecord
+	nextCall int
 }
 
 func NewToolCallMetrics() *ToolCallMetrics {
@@ -55,6 +57,9 @@ func (m *ToolCallMetrics) Observe(serverID, tool, status string, duration time.D
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	now := m.now()
+	seconds := math.Max(0, duration.Seconds())
+	m.recordToolCall(serverID, tool, status, seconds*1000, now.UnixMilli())
 	key := toolMetricKey(serverID, tool)
 	if _, exists := m.series[key]; !exists && len(m.series) >= maxToolSeries {
 		serverID, tool = "__other__", "__other__"
@@ -65,7 +70,6 @@ func (m *ToolCallMetrics) Observe(serverID, tool, status string, duration time.D
 		item = &toolMetricCounters{ToolMetricSeries: ToolMetricSeries{ServerID: serverID, Tool: tool}}
 		m.series[key] = item
 	}
-	seconds := math.Max(0, duration.Seconds())
 	if status == "error" {
 		item.Error++
 	} else {
@@ -78,7 +82,7 @@ func (m *ToolCallMetrics) Observe(serverID, tool, status string, duration time.D
 			item.Buckets[index]++
 		}
 	}
-	minuteStart := m.now().UnixMilli() / 60_000 * 60_000
+	minuteStart := now.UnixMilli() / 60_000 * 60_000
 	m.prune(minuteStart)
 	minute := m.recent[minuteStart]
 	if minute == nil {

@@ -102,10 +102,6 @@ func databaseConnectTimeout(cfg *config.Config) time.Duration {
 // lack the options production passes, which is how the tasks write path stayed
 // invisible to the suite.
 func (n *Node) buildGatewayHandler() *gateway.Handler {
-	var observeToolCall func(string, string, string, time.Duration)
-	if n.cfg.MetricsEnabled {
-		observeToolCall = n.root().toolMetrics.Observe
-	}
 	return gateway.New(n.reg, n.auditWriter, n.getGrants, gateway.WithTasks(gateway.TaskOptions{
 		Tokens:               n.taskTokens,
 		OnChange:             n.signalTaskChange,
@@ -123,7 +119,7 @@ func (n *Node) buildGatewayHandler() *gateway.Handler {
 		gateway.WithLearnedResources(n.learned),
 		gateway.WithDownloadProxy(n.downloadProxy),
 		gateway.WithPublicBaseURL(n.cfg.PublicBaseURL),
-		gateway.WithToolCallObserver(observeToolCall),
+		gateway.WithToolCallObserver(n.root().toolMetrics.Observe),
 		gateway.WithTaskHandler(n.handleTaskRequest),
 	)
 }

@@ -76,12 +76,19 @@ func (n *Node) serveControlStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (n *Node) serveToolMetrics(w http.ResponseWriter, r *http.Request) {
-	if n.cfg.ManagerToken != "" && r.Header.Get("Authorization") != "Bearer "+n.cfg.ManagerToken {
+	if n.cfg.ManagerToken == "" {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Gateway control credential is not configured"})
+		return
+	}
+	if r.Header.Get("Authorization") != "Bearer "+n.cfg.ManagerToken {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid control-plane credential"})
 		return
 	}
 	series, recent := n.root().toolMetrics.Snapshot()
-	writeJSON(w, http.StatusOK, map[string]any{"enabled": n.cfg.MetricsEnabled, "series": series, "recent": recent})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"enabled": true, "prometheusEnabled": n.cfg.MetricsEnabled,
+		"series": series, "recent": recent, "calls": n.root().toolMetrics.RecentCalls(),
+	})
 }
 
 // serveMetricsEndpoint serves the Prometheus exposition, but only when metrics
