@@ -94,8 +94,8 @@ function SchemaArgumentField({ name, source, required, value, fileInput, hostMan
   } else {
     control = <input className={inputClass} id={id} name={id} autoComplete="off" required={required} type={schema.format === "password" ? "password" : "text"} value={typeof value === "string" ? value : ""} placeholder={String(placeholder)} onChange={(event) => onChange(event.target.value || undefined)} />;
   }
-  return <div className="rounded-ui border border-border-subtle bg-surface-subtle p-3">
-    <label className="flex items-center gap-2 text-[13px] font-medium" htmlFor={id}><span>{schema.title ?? name}</span>{required && <em className="px-1 text-xs not-italic text-danger">必填</em>}<code className="ml-auto font-mono text-xs font-normal text-muted">{name}</code></label>
+  return <div className="min-w-0">
+    <label className="flex flex-wrap items-center gap-2 text-[13px] font-medium" htmlFor={id}><span className="break-all">{schema.title ?? name}</span>{required && <em className="px-1 text-xs not-italic text-danger">必填</em>}{schema.title && schema.title !== name && <code className="ml-auto break-all font-mono text-xs font-normal text-muted">{name}</code>}</label>
     {schema.description && <p className="mb-2 mt-1 text-xs text-copy">{schema.description}</p>}
     {control}
     {hostManagedFile && !fileInput && <small className="mt-1 block text-xs text-muted">该参数声明了 openai/fileParams，需要兼容的 OpenAI Host 填充；Platform 未擅自转换文件内容。</small>}
@@ -107,7 +107,7 @@ export function SchemaArgumentsForm({ tool, fileInputs, value, onChange }: {
   onChange: (value: Record<string, unknown>) => void;
 }) {
   const { properties, required } = schemaProperties(tool);
-  return <div className="max-h-[480px] space-y-3 overflow-y-auto pr-1">{Object.entries(properties).map(([name, schema]) => <SchemaArgumentField key={name} name={name} source={schema} required={required.has(name)} value={value[name]} fileInput={fileInputs?.[name]} hostManagedFile={isOpenAiFileParameter(tool, name)} onChange={(nextValue, filename) => {
+  return <div className="space-y-5">{Object.entries(properties).map(([name, schema]) => <SchemaArgumentField key={name} name={name} source={schema} required={required.has(name)} value={value[name]} fileInput={fileInputs?.[name]} hostManagedFile={isOpenAiFileParameter(tool, name)} onChange={(nextValue, filename) => {
     const next = { ...value };
     if (nextValue === undefined) delete next[name]; else next[name] = nextValue;
     const filenameArgument = fileInputs?.[name]?.filenameArgument;
