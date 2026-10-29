@@ -8,27 +8,12 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-// The fallback management actor is used only when the standalone account
-// subsystem is intentionally disabled (mainly compatibility tests and reduced
-// local deployments). It is not an MCP UserContext and is never forwarded to
-// the Gateway.
+// Console audit uses a stable operator label; model actions carry the code ID.
+// Neither is a downstream MCP UserContext.
 const (
 	apiConsoleSubject  = "platform-console"
 	apiConsoleUsername = "platform-console"
 )
-
-// apiManagementIdentityView is the `/api/me` body. Deliberately keep this
-// separate from contracts.UserContext: a Console login controls Manager
-// administration, while an MCP user is supplied independently by the
-// Playground credential and authenticated by the Gateway.
-type apiManagementIdentityView struct {
-	ID          string   `json:"id"`
-	Username    string   `json:"username"`
-	DisplayName string   `json:"displayName,omitempty"`
-	Role        string   `json:"role"`
-	MCPIDs      []string `json:"mcpIds"`
-	CanManage   bool     `json:"canManage"`
-}
 
 // apiAuditEntry is one control-plane action to record.
 type apiAuditEntry struct {
@@ -56,8 +41,8 @@ func (api *API) apiAuditWrite(ctx context.Context, r *http.Request, entry apiAud
 		return
 	}
 	subject, username := apiConsoleSubject, apiConsoleUsername
-	if account := api.currentAccount(r); account != nil {
-		subject, username = account.ID, account.Username
+	if grant := managementGrant(r); grant != nil {
+		subject, username = grant.ID, grant.Name
 	}
 	event := &contracts.AuditEvent{
 		Timestamp:      time.Now().UTC().Format(time.RFC3339),
@@ -69,7 +54,7 @@ func (api *API) apiAuditWrite(ctx context.Context, r *http.Request, entry apiAud
 		Target:         entry.Target,
 		Detail:         entry.Detail,
 		Allowed:        entry.Failure == nil,
-		Authentication: apiManagementAuthentication(api.currentAccount(r) != nil),
+		Authentication: apiManagementAuthentication(managementGrant(r) != nil),
 	}
 	if entry.Failure != nil {
 		event.Error = entry.Failure.Error()
@@ -79,17 +64,18 @@ func (api *API) apiAuditWrite(ctx context.Context, r *http.Request, entry apiAud
 	}
 }
 
-// apiManagementAuthentication records Manager session authentication. This is
+// apiManagementAuthentication distinguishes model credentials from the trusted
+// Console entrypoint. This is
 // intentionally unrelated to the Playground's simulated MCP bearer token.
 func apiManagementAuthentication(authenticated bool) *contracts.AuthenticationAudit {
-	mode := "manager-disabled"
+	mode := "console-entrypoint"
 	if authenticated {
-		mode = "manager-session"
+		mode = "management-authorization-code"
 	}
 	return &contracts.AuthenticationAudit{
 		Mode:                        mode,
-		AuthorizationPresent:        false,
-		BearerTokenPresent:          false,
+		AuthorizationPresent:        authenticated,
+		BearerTokenPresent:          authenticated,
 		Result:                      "accepted",
 		SignatureVerifiedByPlatform: false,
 	}

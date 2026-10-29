@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/pipeline"
@@ -15,7 +14,6 @@ import (
 
 func TestTaskCancellationRoutesRespectScopeAndPhase(t *testing.T) {
 	f := newAPIFixture(t, false)
-	f.api.accounts = &accounts.Service{}
 	buildStore := docstore.NewFile("", func() build.Document {
 		return build.Document{Jobs: map[string]contracts.BuildJob{
 			"queued":  {ID: "queued", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.BuildQueued},
@@ -46,7 +44,7 @@ func TestTaskCancellationRoutesRespectScopeAndPhase(t *testing.T) {
 		{"/api/builds/queued/cancel", 200}, {"/api/pipelines/queued/cancel", 200},
 		{"/api/builds/queued/cancel", 200}, {"/api/pipelines/queued/cancel", 200},
 	} {
-		w := scopedSecretRequest(f.api, accounts.RoleProject, http.MethodPost, test.path, "")
+		w := scopedSecretRequest(f.api, scopedTestGrant(), http.MethodPost, test.path, "")
 		if w.Code != test.status {
 			t.Fatalf("%s: %d %s", test.path, w.Code, w.Body.String())
 		}
@@ -71,10 +69,10 @@ func TestTaskCancellationRoutesRespectScopeAndPhase(t *testing.T) {
 		t.Fatal("deployment boundary changed")
 	}
 	for _, path := range []string{"/api/builds/queued/cancel", "/api/pipelines/queued/cancel"} {
-		if w := do(t, f.api, http.MethodPost, path, ""); w.Code != 401 {
-			t.Fatalf("unauthenticated cancellation: %d", w.Code)
+		if w := do(t, f.api, http.MethodPost, path, ""); w.Code != http.StatusOK {
+			t.Fatalf("Console cancellation without an account: %d", w.Code)
 		}
-		w := scopedSecretRequest(f.api, accounts.RoleProject, http.MethodGet, path, "")
+		w := scopedSecretRequest(f.api, scopedTestGrant(), http.MethodGet, path, "")
 		if w.Code != 405 || w.Header().Get("Allow") != "POST" {
 			t.Fatalf("wrong cancellation method: %d", w.Code)
 		}
@@ -82,7 +80,7 @@ func TestTaskCancellationRoutesRespectScopeAndPhase(t *testing.T) {
 	f.configure(func(options *control.Options) { options.Hosting.Capabilities.Builds = false })
 	f.configure(func(options *control.Options) { options.Hosting.Capabilities.Pipelines = false })
 	for _, path := range []string{"/api/builds/queued/cancel", "/api/pipelines/queued/cancel"} {
-		if w := scopedSecretRequest(f.api, accounts.RoleProject, http.MethodPost, path, ""); w.Code != 409 {
+		if w := scopedSecretRequest(f.api, scopedTestGrant(), http.MethodPost, path, ""); w.Code != 409 {
 			t.Fatalf("disabled capability: %d", w.Code)
 		}
 	}

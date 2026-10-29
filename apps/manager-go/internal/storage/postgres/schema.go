@@ -36,6 +36,7 @@ type EntityTable struct {
 // that document in a JSON file); the contract test records it as an explicit
 // allowlisted extra so a future accidental divergence still fails.
 var entityTables = []EntityTable{
+	{Table: "mcp_platform.authorization_codes"},
 	{Table: "mcp_platform.catalog_repositories"},
 	{Table: "mcp_platform.catalog_checkouts", Indexes: []string{
 		"CREATE INDEX IF NOT EXISTS catalog_checkouts_repo_idx ON mcp_platform.catalog_checkouts ((payload->>'repoId'))",

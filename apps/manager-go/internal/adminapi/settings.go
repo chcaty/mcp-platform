@@ -13,35 +13,16 @@ import (
 	"github.com/mcp-platform/manager/internal/source/sshkeys"
 )
 
-// --- Session, settings and inventory -------------------------------------
+// --- Console capabilities, settings and inventory -------------------------------------
 
-// apiMe answers GET /api/me with the current management account. It does not
+// apiMe answers GET /api/me with the trusted Console capabilities. It does not
 // expose an MCP UserContext; the Playground resolves that independently via
 // platform_get_current_user.
 func (api *API) apiMe(w http.ResponseWriter, r *http.Request) {
 	if !api.methods(w, r, http.MethodGet) {
 		return // wrong method: the 405 and its Allow header are written
 	}
-	view := apiManagementIdentityView{
-		ID:        apiConsoleSubject,
-		Username:  apiConsoleUsername,
-		Role:      "admin",
-		MCPIDs:    []string{},
-		CanManage: true,
-	}
-	if account := api.currentAccount(r); account != nil {
-		view.ID = account.ID
-		view.Username = account.Username
-		view.DisplayName = account.DisplayName
-		view.Role = string(account.Role)
-		// make+copy, not append([]string(nil), ...): appending zero elements onto a
-		// nil slice returns nil, which encodes as null. The Console dereferences
-		// mcpIds directly (`account.mcpIds.join(", ")`), so it must stay an array.
-		view.MCPIDs = make([]string, len(account.MCPIDs))
-		copy(view.MCPIDs, account.MCPIDs)
-		view.CanManage = account.IsAdmin()
-	}
-	apiWriteJSON(w, http.StatusOK, view)
+	apiWriteJSON(w, http.StatusOK, map[string]any{"canManage": true, "authentication": "trusted-entrypoint"})
 }
 
 // apiModeView is the /api/settings/mode body: the resolved hosting mode plus

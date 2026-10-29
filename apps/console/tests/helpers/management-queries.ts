@@ -6,6 +6,6 @@ import { ManagementQueryProvider } from "../../src/app/management-queries";
 // including suites that use fake timers for long-running operations.
 notifyManager.setScheduler((callback) => queueMicrotask(callback));
 
-export function managementQueries(children: ReactNode, scope = "test-platform-admin") {
+export function managementQueries(children: ReactNode, scope = "test-console") {
   return React.createElement(ManagementQueryProvider, { scope, children });
 }

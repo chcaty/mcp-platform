@@ -35,7 +35,6 @@ export function useToolPublications(api: ApiClient, platformMode?: PlatformMode)
     if (!accessError) return;
     setSelectedId(undefined); setForm(blankForm()); setCreating(false); setEditorOpen(false);
     setMessage(undefined); setError(undefined); setCopiedId(undefined); clearTimeout(copyTimer.current);
-    window.dispatchEvent(new Event("mcp-platform-auth-changed"));
   }, [accessError]);
 
   const { refetch } = list;

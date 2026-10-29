@@ -11,12 +11,12 @@ import (
 	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 )
 
-func TestRepositoryEventsScopeAndResourceInvalidation(t *testing.T) {
+func TestConsoleRepositoryEventsScopeAndResourceInvalidation(t *testing.T) {
 	f := newEventFixture(t)
-	stream := openEventReader(t, f.api, f.projectCookie, "repo", "")
+	stream := openEventReader(t, f.api, "repo", "")
 	first := stream.next(t, "ready")
 	if _, err := f.builds.Mutate(t.Context(), func(d *build.Document) error {
-		d.Jobs["hidden"] = contracts.BuildJob{ID: "hidden", RepoID: "repo", McpID: "private", Phase: contracts.BuildBuilding}
+		d.Jobs["hidden"] = contracts.BuildJob{ID: "hidden", RepoID: "hidden", McpID: "other", Phase: contracts.BuildBuilding}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -51,32 +51,26 @@ func TestRepositoryEventsScopeAndResourceInvalidation(t *testing.T) {
 	stream.quiet(t)
 }
 
-func TestRepositoryEventsFilterCatalogProjection(t *testing.T) {
+func TestConsoleRepositoryEventsTrackCatalogProjection(t *testing.T) {
 	f := newEventFixture(t)
-	stream := openEventReader(t, f.api, f.projectCookie, "repo", "")
+	stream := openEventReader(t, f.api, "repo", "")
 	stream.next(t, "ready")
 	if _, err := f.catalog.Mutate(t.Context(), func(d *sourcecatalog.Document) error {
 		spec := d.Repositories["hidden"]
 		spec.DisplayName = "private repository change"
 		d.Repositories["hidden"] = spec
-		spec = d.Repositories["repo"]
-		spec.SecretRef = "env:PRIVATE_KEY"
-		d.Repositories["repo"] = spec
-		entry := d.Checkouts["repo"]
-		mcp := entry.Mcps["private"]
-		mcp.DisplayName = "private MCP change"
-		entry.Mcps["private"] = mcp
-		d.Checkouts["repo"] = entry
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	stream.quiet(t)
+	if next := stream.next(t, "changed"); !reflect.DeepEqual(next.Resources, []string{"repositories"}) {
+		t.Fatalf("other repository change: %+v", next)
+	}
 	if _, err := f.catalog.Mutate(t.Context(), func(d *sourcecatalog.Document) error {
 		entry := d.Checkouts["repo"]
-		mcp := entry.Mcps["visible"]
-		mcp.DisplayName = "visible change"
-		entry.Mcps["visible"] = mcp
+		mcp := entry.Mcps["private"]
+		mcp.DisplayName = "Console can see every MCP"
+		entry.Mcps["private"] = mcp
 		d.Checkouts["repo"] = entry
 		return nil
 	}); err != nil {
@@ -85,11 +79,15 @@ func TestRepositoryEventsFilterCatalogProjection(t *testing.T) {
 	if next := stream.next(t, "changed"); !reflect.DeepEqual(next.Resources, []string{"repositories", "runtime"}) {
 		t.Fatalf("%+v", next)
 	}
+	if _, err := f.catalog.Mutate(t.Context(), func(*sourcecatalog.Document) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	stream.quiet(t)
 }
 
 func TestRepositoryEventsReconnectAlwaysResynchronizes(t *testing.T) {
 	f := newEventFixture(t)
-	stream := openEventReader(t, f.api, f.projectCookie, "repo", "")
+	stream := openEventReader(t, f.api, "repo", "")
 	first := stream.next(t, "ready")
 	stream.close()
 	if _, err := f.builds.Mutate(context.Background(), func(d *build.Document) error {
@@ -100,7 +98,7 @@ func TestRepositoryEventsReconnectAlwaysResynchronizes(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	second := openEventReader(t, f.api, f.projectCookie, "repo", first.Revision).next(t, "ready")
+	second := openEventReader(t, f.api, "repo", first.Revision).next(t, "ready")
 	if first.Revision == second.Revision || len(second.Resources) != 4 {
 		t.Fatalf("reconnect skipped resync: %+v", second)
 	}

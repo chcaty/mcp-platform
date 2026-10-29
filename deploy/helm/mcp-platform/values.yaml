@@ -124,6 +124,10 @@ imageBuilder: mcp-builder
 # with automountServiceAccountToken, or workloads are silently never created
 # while the management API keeps answering normally.
 manager:
+  # Console has no personal accounts; protect its entrypoint in the deployment.
+  managementMcp:
+    enabled: false
+    writeEnabled: false
   # Must stay 1: Manager owns desired state and runs the execution plane.
   replicas: 1
   port: 8080

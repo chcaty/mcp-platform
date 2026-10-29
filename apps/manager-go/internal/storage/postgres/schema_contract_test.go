@@ -38,6 +38,8 @@ type platformFixture struct {
 // Every entry is a deliberate, documented addition rather than an oversight:
 // adding a table here is a decision, and this test exists to force it to be one.
 var goOnlyStatements = []string{
+	// Scoped model-client credentials replace personal management accounts.
+	"CREATE TABLE IF NOT EXISTS mcp_platform.authorization_codes ( id text PRIMARY KEY, payload jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now() )",
 	// The Node.js Manager keeps local runtime config overrides in a JSON file;
 	// the Go port persists them in the shared database instead.
 	"CREATE TABLE IF NOT EXISTS mcp_platform.local_runtime_config ( id text PRIMARY KEY, payload jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now() )",

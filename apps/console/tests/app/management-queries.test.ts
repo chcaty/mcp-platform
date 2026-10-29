@@ -4,8 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { focusManager, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient } from "../../src/api";
-import { managementScope } from "../../src/app/management-queries";
-import type { PlatformAccount } from "../../src/app/platform-auth";
+import { useManagementScope } from "../../src/app/management-queries";
 import type { RepositoryRuntime } from "../../src/model";
 import { useRepositoryRuntime } from "../../src/features/repositories/use-repository-runtime";
 import { managementQueries } from "../helpers/management-queries";
@@ -15,7 +14,6 @@ function deferred<T>() {
   const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 }
-const account: PlatformAccount = { id: "admin-1", username: "admin", role: "admin", enabled: true, mcpIds: [], createdAt: "2026-10-10T00:00:00Z", updatedAt: "2026-10-10T00:00:00Z" };
 const overview = (commit: string): RepositoryRuntime => ({ repoId: "repo", sourceCommit: commit, buildCount: 0, deploymentCount: 0, hasActiveJobs: false, services: [], summary: { currentBuilds: 0, currentDeployments: 0, outdatedDeployments: 0, unknownDeployments: 0 } });
 let root: Root; let host: HTMLDivElement; let client: QueryClient;
 let snapshot: ReturnType<typeof useRepositoryRuntime>;
@@ -25,7 +23,7 @@ function Probe() {
   snapshot = useRepositoryRuntime(api as ApiClient, "repo");
   return React.createElement("output", null, snapshot.overview?.sourceCommit ?? "loading");
 }
-const render = async (scope = managementScope(account), children = React.createElement(Probe)) => {
+const render = async (scope = "console", children = React.createElement(Probe)) => {
   await act(async () => { root.render(managementQueries(children, scope)); });
 };
 beforeEach(() => {
@@ -34,10 +32,8 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); focusManager.setFocused(undefined); vi.useRealTimers(); });
 
-it.each([
-  { label: "another account", next: { ...account, id: "admin-2" } },
-  { label: "changed permissions", next: { ...account, role: "project" as const, mcpIds: ["assigned"] } },
-])("aborts and clears cached data for $label", async ({ next }) => {
+it("aborts and clears cached data when the Console query provider is replaced", async () => {
+  const nextScope = "replacement-console";
   const pending = deferred<RepositoryRuntime>(); let signal: AbortSignal | undefined;
   let first = true;
   api.mockImplementation(async (path: string, options: RequestInit) => {
@@ -46,14 +42,14 @@ it.each([
     return overview("new-account");
   });
   await render(); const previous = client;
-  await render(managementScope(next));
+  await render(nextScope);
   expect(signal?.aborted).toBe(true);
   expect(previous.getQueryCache().getAll()).toHaveLength(0);
   expect(client).not.toBe(previous);
   expect(host.textContent).toBe("new-account");
   await act(async () => pending.resolve(overview("private-old-result")));
   expect(host.textContent).toBe("new-account");
-  expect(JSON.stringify(client.getQueryData(["management", managementScope(next), "repository", "repo", "runtime"]))).not.toContain("private-old-result");
+  expect(JSON.stringify(client.getQueryData(["management", nextScope, "repository", "repo", "runtime"]))).not.toContain("private-old-result");
 });
 
 it("deduplicates concurrent observers and shares equal background results", async () => {
@@ -86,7 +82,7 @@ it("keeps the last good data and controls stable while a background refresh fail
   expect(host.textContent).toBe("retained");
 });
 
-it.each([403, 404])("hides previously cached data and refreshes the account after HTTP %i", async (status) => {
+it.each([403, 404])("hides previously cached data after HTTP %i", async (status) => {
   let denied = false;
   api.mockImplementation(async (path: string) => {
     if (!path.endsWith("/runtime")) return [];
@@ -95,20 +91,17 @@ it.each([403, 404])("hides previously cached data and refreshes the account afte
   });
   await render();
   expect(host.textContent).toBe("private-source");
-  const changed = vi.fn(); window.addEventListener("mcp-platform-auth-changed", changed);
-  try {
-    denied = true;
-    await act(async () => snapshot.loadRuntime());
-    expect(host.textContent).not.toContain("private-source");
-    expect(snapshot.overview).toBeUndefined();
-    expect(snapshot.visibleBuilds).toHaveLength(0);
-    expect(changed).toHaveBeenCalled();
-  } finally { window.removeEventListener("mcp-platform-auth-changed", changed); }
+  denied = true;
+  await act(async () => snapshot.loadRuntime());
+  expect(host.textContent).not.toContain("private-source");
+  expect(snapshot.overview).toBeUndefined();
+  expect(snapshot.visibleBuilds).toHaveLength(0);
 });
 
-it("does not partition the same permission set by MCP ordering or profile edits", () => {
-  const project = { ...account, role: "project" as const, mcpIds: ["one", "two"] };
-  expect(managementScope(project)).toBe(managementScope({ ...project, mcpIds: ["two", "one"], displayName: "Renamed", updatedAt: "later" }));
+it("uses the Console namespace without requiring an account", async () => {
+  function Scope() { return React.createElement("output", null, useManagementScope()); }
+  await render("console", React.createElement(Scope));
+  expect(host.textContent).toBe("console");
 });
 
 it("polls a legacy cloning build at the active interval without overlapping reads", async () => {

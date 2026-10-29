@@ -9,8 +9,8 @@ const gitMode: PlatformMode = {
   capabilities: { localSupervisor: false, sourceDiscovery: false, repositories: true, builds: true, deployments: true, pipelines: true, runtimeInfrastructure: true },
 };
 
-describe("management and Playground identities", () => {
-  it("keeps the platform account in global navigation and the simulated identity in the Playground context", () => {
+describe("Console navigation and Playground identity", () => {
+  it("opens management without an account and keeps simulated identity out of global navigation", () => {
     const html = renderToStaticMarkup(React.createElement(ConsoleSidebar, {
       section: "servers",
       servers: [],
@@ -25,21 +25,20 @@ describe("management and Playground identities", () => {
       onSelectRepo: () => undefined,
       onRepoQueryChange: () => undefined,
       onManageRepositories: () => undefined,
-      isAdmin: true,
-      platformUsername: "platform-admin",
-      platformRole: "admin",
-      onLogout: () => undefined,
     }));
 
-    expect(html).toContain("平台管理员");
-    expect(html).toContain("platform-admin");
+    expect(html).not.toContain("平台管理员");
+    expect(html).not.toContain("项目账号");
+    expect(html).not.toContain("退出平台账号");
     expect(html).not.toContain("模拟用户");
     const navigation = html.match(/<nav\b[^>]*>(.*?)<\/nav>/)?.[1];
     expect(navigation).toContain("设置");
+    expect(navigation).toContain("发布集");
+    expect(navigation).toContain("调用观测");
     expect(navigation).not.toContain("账号");
   });
 
-  it("shows repository settings only to platform administrators in Git mode", () => {
+  it("shows repository settings in Git mode", () => {
     const props = {
       section: "repositories" as const,
       platformMode: gitMode,
@@ -50,18 +49,8 @@ describe("management and Playground identities", () => {
       onSelectRepo: () => undefined,
       onRepoQueryChange: () => undefined,
       onManageRepositories: () => undefined,
-      platformUsername: "user",
-      platformRole: "project" as const,
-      onLogout: () => undefined,
     };
-    const project = renderToStaticMarkup(React.createElement(ConsoleSidebar, { ...props, isAdmin: false }));
-    const admin = renderToStaticMarkup(React.createElement(ConsoleSidebar, { ...props, isAdmin: true }));
-    expect(project).not.toContain("仓库接入设置");
-    expect(admin).toContain("仓库接入设置");
-
-    const projectServices = renderToStaticMarkup(React.createElement(ConsoleSidebar, { ...props, section: "servers", isAdmin: false }));
-    const adminServices = renderToStaticMarkup(React.createElement(ConsoleSidebar, { ...props, section: "servers", isAdmin: true }));
-    expect(projectServices).not.toContain("服务接入设置");
-    expect(adminServices).toContain("服务接入设置");
+    const html = renderToStaticMarkup(React.createElement(ConsoleSidebar, props));
+    expect(html).toContain("仓库接入设置");
   });
 });

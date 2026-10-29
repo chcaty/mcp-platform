@@ -174,7 +174,7 @@ export function useTaskProgress(api: ApiClient, task: WatchTask) {
     try {
       const prefix = task.kind === "build" ? "builds" : "pipelines";
       // The explicit command survives closing the dialog; only its UI result
-      // is discarded on task/account changes or unmount.
+      // is discarded on task changes or unmount.
       const result = await api<BuildJob | Pipeline>(`/api/${prefix}/${encodeURIComponent(task.id)}/cancel`, { method: "POST" });
       if (epoch.current === currentEpoch) { setStatus(jobStatus(result, task.kind)); setErrorText(result.error); }
     } catch (reason) {

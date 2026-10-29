@@ -28,7 +28,10 @@ func TestManagementActionsUseTheInjectedAuditStore(t *testing.T) {
 	if err := json.Unmarshal(data, &event); err != nil {
 		t.Fatal(err)
 	}
-	if event.ServerID != "demo" || !event.Allowed || event.Subject != "platform-console" || event.Authentication == nil || event.Authentication.Mode != "manager-disabled" {
+	if event.ServerID != "demo" || !event.Allowed || event.Subject != "platform-console" || event.Authentication == nil || event.Authentication.Mode != "console-entrypoint" {
 		t.Fatalf("management audit lost its actor or outcome: %+v", event)
+	}
+	if event.Authentication.AuthorizationPresent || event.Authentication.BearerTokenPresent {
+		t.Fatal("Console audit claimed an account or model bearer credential")
 	}
 }

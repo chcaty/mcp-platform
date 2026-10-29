@@ -6,7 +6,7 @@ import type { ApiClient, RepositoryView } from "../../model";
 import { repositoryKeys } from "./repository-queries";
 import { useRepositoryEvents, type RepositoryEventConnection } from "./use-repository-events";
 
-/** The sidebar and detail page share an account-scoped catalog query. */
+/** The sidebar and detail page share the Console catalog query. */
 export function useRepositoryList(api: ApiClient, enabled: boolean, active: boolean, onError: (message?: string) => void, initialRepoId?: string) {
   const scope = useManagementScope();
   const client = useQueryClient();

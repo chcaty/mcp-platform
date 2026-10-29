@@ -43,7 +43,7 @@ export function SimulatedUserDialog({ open, draft, identityError, onDraftChange,
     onClose={onClose}
     icon={KeyRound}
     title={<span className="flex flex-wrap items-center gap-2">Playground 模拟用户<span className={hasToken ? "rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent" : "rounded-full bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-muted"}>{hasToken ? "JWT 模拟" : "匿名用户"}</span></span>}
-    description="仅用于模拟 MCP 最终调用者。它与当前登录的平台账号相互独立，不改变 Console 管理权限和 MCP 分配范围。"
+    description="仅用于模拟 MCP 最终调用者，与模型部署、发布所使用的授权码相互独立。"
     closeLabel="关闭模拟用户设置"
     panelClassName="max-w-[600px]"
     footer={<>

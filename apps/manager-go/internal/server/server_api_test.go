@@ -85,7 +85,7 @@ func TestConsoleServesEmbeddedShell(t *testing.T) {
 	server, _, _, _ := newTestServer(t, nil)
 
 	for _, target := range []string{"/", "/settings/servers"} {
-		response := do(t, server, http.MethodGet, target, "", nil)
+		response := do(t, server, http.MethodGet, target, "", map[string]string{consoleTokenHeader: testConsoleToken})
 		if response.Code != http.StatusOK {
 			t.Fatalf("GET %s status = %d, want 200", target, response.Code)
 		}
@@ -98,7 +98,7 @@ func TestConsoleServesEmbeddedShell(t *testing.T) {
 func TestUnknownAssetIs404(t *testing.T) {
 	server, _, _, _ := newTestServer(t, nil)
 
-	response := do(t, server, http.MethodGet, "/assets/missing.js", "", nil)
+	response := do(t, server, http.MethodGet, "/assets/missing.js", "", map[string]string{consoleTokenHeader: testConsoleToken})
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", response.Code)
 	}
@@ -110,7 +110,7 @@ func TestUnknownAssetIs404(t *testing.T) {
 func TestNonGetUnroutedIs404(t *testing.T) {
 	server, _, _, _ := newTestServer(t, nil)
 
-	response := do(t, server, http.MethodPost, "/nothing-here", "", nil)
+	response := do(t, server, http.MethodPost, "/nothing-here", "", map[string]string{consoleTokenHeader: testConsoleToken})
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", response.Code)
 	}

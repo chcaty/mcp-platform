@@ -68,6 +68,8 @@ type Options struct {
 	Plane *control.Plane
 	// API serves /api/* and /health.
 	API APIHandler
+	// ManagementMCP is the separately authenticated model management endpoint.
+	ManagementMCP http.Handler
 	// RuntimeControl serves /internal/runtime-control/*.
 	RuntimeControl http.Handler
 	// Gateway is the in-process snapshot store behind /internal/snapshot.
@@ -83,6 +85,7 @@ type Server struct {
 	config         *bootstrap.Config
 	plane          *control.Plane
 	api            APIHandler
+	managementMCP  http.Handler
 	runtimeControl http.Handler
 	gateway        SnapshotSource
 	learned        LearnedResourceStore
@@ -109,6 +112,7 @@ func New(options Options) *Server {
 		config:         config,
 		plane:          options.Plane,
 		api:            options.API,
+		managementMCP:  options.ManagementMCP,
 		runtimeControl: options.RuntimeControl,
 		gateway:        options.Gateway,
 		learned:        options.Learned,

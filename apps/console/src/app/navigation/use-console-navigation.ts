@@ -12,7 +12,6 @@ type Options = {
   repoId?: string;
   setRepoId: (id?: string) => void;
   platformMode?: PlatformMode;
-  isAdmin: boolean;
   stopApp: () => Promise<void>;
   refreshServices: () => Promise<void>;
   onNavigated: () => void;
@@ -21,12 +20,12 @@ type Options = {
 
 /** Keep service/App ownership changes ordered, including asynchronous Back/Forward replay. */
 export function useConsoleNavigation(options: Options) {
-  const { section, serviceId, serviceTab, repoId, platformMode, isAdmin, setSection } = options;
+  const { section, serviceId, serviceTab, repoId, platformMode, setSection } = options;
   const ticket = useRef(0);
   const pendingReplay = useRef(false);
-  const access = useRef({ isAdmin, platformMode });
+  const access = useRef({ platformMode });
   const visible = useRef({ section, serviceId, tab: serviceTab, repoId });
-  useLayoutEffect(() => { access.current = { isAdmin, platformMode }; }, [isAdmin, platformMode]);
+  useLayoutEffect(() => { access.current = { platformMode }; }, [platformMode]);
   useLayoutEffect(() => { visible.current = { section, serviceId, tab: serviceTab, repoId }; }, [section, serviceId, serviceTab, repoId]);
   const [revision, settled] = useReducer((value: number) => value + 1, 0);
   const navigate = useCallback(async (next: ConsoleLocation, replay = false) => {
@@ -36,9 +35,8 @@ export function useConsoleNavigation(options: Options) {
       await options.stopApp();
       if (current !== ticket.current) return;
       pendingReplay.current = false;
-      const denied = !access.current.isAdmin && ["publications", "observability", "settings"].includes(next.section);
       const unavailable = next.section === "repositories" && access.current.platformMode?.capabilities.repositories === false;
-      if (denied || unavailable) {
+      if (unavailable) {
         next = { section: "servers", serviceId };
         window.history.replaceState(window.history.state, "", `${window.location.pathname}${formatConsoleLocation(next)}${window.location.hash}`);
       }
@@ -69,14 +67,13 @@ export function useConsoleNavigation(options: Options) {
     if (search === window.location.search) return;
     const url = `${window.location.pathname}${search}${window.location.hash}`;
     const previous = parseConsoleLocation(window.location.search);
-    const inaccessible = !isAdmin && ["publications", "observability", "settings"].includes(previous.section)
-      || previous.section === "repositories" && platformMode?.capabilities.repositories === false;
+    const inaccessible = previous.section === "repositories" && platformMode?.capabilities.repositories === false;
     if (inaccessible || shouldReplaceHistory(previous, parseConsoleLocation(search))) {
       window.history.replaceState(window.history.state, "", url);
     } else {
       window.history.pushState(null, "", url);
     }
-  }, [search, revision, isAdmin, platformMode?.capabilities.repositories]);
+  }, [search, revision, platformMode?.capabilities.repositories]);
 
   const replay = useEffectEvent(() => { void navigate(parseConsoleLocation(window.location.search), true); });
   useEffect(() => {
@@ -85,14 +82,13 @@ export function useConsoleNavigation(options: Options) {
   }, []);
 
   useEffect(() => {
-    const denied = !isAdmin && ["publications", "observability", "settings"].includes(section);
-    if (!denied && !(platformMode && !platformMode.capabilities.repositories && section === "repositories")) return;
+    if (!(platformMode && !platformMode.capabilities.repositories && section === "repositories")) return;
     ticket.current++;
     pendingReplay.current = false;
     const search = formatConsoleLocation({ section: "servers", serviceId });
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}${window.location.hash}`);
     setSection("servers");
-  }, [isAdmin, platformMode, section, serviceId, setSection]);
+  }, [platformMode, section, serviceId, setSection]);
 
   const selectSection = useCallback((next: ConsoleSection) => navigate({ section: next, serviceId, repoId, tab: serviceTab }), [navigate, serviceId, repoId, serviceTab]);
   const selectService = useCallback((id: string) => navigate({ section: "servers", serviceId: id }), [navigate]);

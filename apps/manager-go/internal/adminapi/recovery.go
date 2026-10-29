@@ -14,8 +14,8 @@ func (api *API) apiRecoveryGuard(next http.Handler) http.Handler {
 			return
 		}
 		_, pattern := api.route.Handler(r)
-		if pattern == "/api" || pattern == "/api/" || pattern == "" || api.routeAccess[pattern] == apiPublic ||
-			pattern == "/api/auth/logout" || strings.HasPrefix(pattern, "/api/playground/") || strings.HasPrefix(pattern, "/api/platform/tools/") {
+		if pattern == "/api" || pattern == "/api/" || pattern == "" ||
+			strings.HasPrefix(pattern, "/api/playground/") || strings.HasPrefix(pattern, "/api/platform/tools/") {
 			next.ServeHTTP(w, r)
 			return
 		}

@@ -2,24 +2,19 @@ openapi: 3.1.0
 info:
   title: MCP Platform Manager API
   version: 1.0.0
-  description: Public management-plane contract. MCP traffic is intentionally excluded.
+  description: Management-plane contract for the trusted Console entrypoint, with management reachability controlled by the deployment environment. An optional Console admission header can be configured; no personal account session is used. Model authorization codes apply only to the separate Manager MCP endpoint. MCP traffic is intentionally excluded.
 servers:
   - url: /api
 security:
-  - sessionCookie: []
+  - ConsoleToken: []
+  - {}
 paths:
-  /auth/status:
-    $ref: ./paths/accounts.yaml#/~1auth~1status
-  /auth/setup:
-    $ref: ./paths/accounts.yaml#/~1auth~1setup
-  /auth/login:
-    $ref: ./paths/accounts.yaml#/~1auth~1login
-  /auth/logout:
-    $ref: ./paths/accounts.yaml#/~1auth~1logout
-  /accounts:
-    $ref: ./paths/accounts.yaml#/~1accounts
-  /accounts/{accountId}:
-    $ref: ./paths/accounts.yaml#/~1accounts~1{accountId}
+  /authorization-codes/status:
+    $ref: ./paths/authorization-codes.yaml#/~1authorization-codes~1status
+  /authorization-codes:
+    $ref: ./paths/authorization-codes.yaml#/~1authorization-codes
+  /authorization-codes/{id}:
+    $ref: ./paths/authorization-codes.yaml#/~1authorization-codes~1{id}
   /me:
     $ref: ./paths/platform.yaml#/~1me
   /platform/tools/platform_get_current_user/call:
@@ -116,10 +111,11 @@ paths:
     $ref: ./paths/playground.yaml#/~1playground~1{serverId}~1prompts~1{promptName}~1get
 components:
   securitySchemes:
-    sessionCookie:
+    ConsoleToken:
       type: apiKey
-      in: cookie
-      name: mcp_platform_session
+      in: header
+      name: X-MCP-Console-Token
+      description: Console admission credential supplied by a trusted reverse proxy. When MANAGER_CONSOLE_TOKEN is configured, the correct header is required; when empty, the application adds no source network check. Deployment proxies, firewalls, or network policies control management reachability. No personal account session is used. This is independent of model authorization codes and Playground caller credentials.
   parameters:
     ServerId:
       name: serverId
@@ -159,8 +155,8 @@ components:
       required: true
       schema:
         $ref: "#/components/schemas/Identifier"
-    AccountId:
-      name: accountId
+    AuthorizationCodeId:
+      name: id
       in: path
       required: true
       schema:
@@ -170,7 +166,7 @@ components:
       name: x-mcp-playground-authorization
       in: header
       required: false
-      description: Bearer credential for the simulated MCP caller. It is independent from the Manager session cookie and never grants Console permissions.
+      description: Bearer credential for the simulated MCP caller. It is independent from Console admission and model authorization codes, and never grants Console permissions.
       schema:
         type: string
   requestBodies:
@@ -238,20 +234,20 @@ components:
       $ref: ./schemas/common.yaml#/JsonArray
     Error:
       $ref: ./schemas/common.yaml#/Error
-    PlatformAccountRole:
-      $ref: ./schemas/accounts.yaml#/PlatformAccountRole
-    PlatformManagementIdentity:
-      $ref: ./schemas/accounts.yaml#/PlatformManagementIdentity
-    PlatformAccount:
-      $ref: ./schemas/accounts.yaml#/PlatformAccount
-    PlatformAuthStatus:
-      $ref: ./schemas/accounts.yaml#/PlatformAuthStatus
-    PlatformAuthInput:
-      $ref: ./schemas/accounts.yaml#/PlatformAuthInput
-    PlatformAccountCreate:
-      $ref: ./schemas/accounts.yaml#/PlatformAccountCreate
-    PlatformAccountUpdate:
-      $ref: ./schemas/accounts.yaml#/PlatformAccountUpdate
+    ConsoleCapabilities:
+      $ref: ./schemas/authorization-codes.yaml#/ConsoleCapabilities
+    AuthorizationCodePermission:
+      $ref: ./schemas/authorization-codes.yaml#/AuthorizationCodePermission
+    AuthorizationCodeRecord:
+      $ref: ./schemas/authorization-codes.yaml#/AuthorizationCodeRecord
+    AuthorizationCodeCreate:
+      $ref: ./schemas/authorization-codes.yaml#/AuthorizationCodeCreate
+    AuthorizationCodeCreated:
+      $ref: ./schemas/authorization-codes.yaml#/AuthorizationCodeCreated
+    AuthorizationCodeUpdate:
+      $ref: ./schemas/authorization-codes.yaml#/AuthorizationCodeUpdate
+    AuthorizationCodeStatus:
+      $ref: ./schemas/authorization-codes.yaml#/AuthorizationCodeStatus
     ToolDescriptor:
       $ref: ./schemas/mcp.yaml#/ToolDescriptor
     ResourceDescriptor:

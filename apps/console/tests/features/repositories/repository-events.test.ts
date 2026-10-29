@@ -134,23 +134,20 @@ it("closes on visibility changes and requests fresh data when reopened", async (
   await ready("visible-again"); expect(list.eventsLive).toBe(true);
 });
 
-it("ignores closed-account stream callbacks after the permission scope changes", async () => {
-  await render("old-account"); const previous = await ready();
-  await render("new-account"); expect(previous.close).toHaveBeenCalled();
-  await ready("new-account-ready"); api.mockClear();
-  await act(async () => previous.send("changed", frame("private-old-account")));
+it("ignores old stream callbacks after the Console provider is replaced", async () => {
+  await render("old-console"); const previous = await ready();
+  await render("new-console"); expect(previous.close).toHaveBeenCalled();
+  await ready("new-console-ready"); api.mockClear();
+  await act(async () => previous.send("changed", frame("old-console")));
   await advance(); expect(api).not.toHaveBeenCalled();
 });
 
-it("clears protected reads and refreshes the account after access changes", async () => {
+it("clears unavailable reads after a stream access change", async () => {
   await render(); const source = await ready();
-  const changed = vi.fn(); window.addEventListener("mcp-platform-auth-changed", changed);
-  try {
-    api.mockImplementation(async () => { throw new ApiError("Authentication required", 401); });
-    await act(async () => source.send("access-changed", {}));
-    expect(source.close).toHaveBeenCalled(); expect(list.eventsLive).toBe(false);
-    expect(runtime.overview).toBeUndefined(); expect(changed).toHaveBeenCalled();
-  } finally { window.removeEventListener("mcp-platform-auth-changed", changed); }
+  api.mockImplementation(async () => { throw new ApiError("Unavailable", 401); });
+  await act(async () => source.send("access-changed", {}));
+  expect(source.close).toHaveBeenCalled(); expect(list.eventsLive).toBe(false);
+  expect(runtime.overview).toBeUndefined();
 });
 
 it("keeps compatibility polling when an older Manager permanently rejects SSE", async () => {

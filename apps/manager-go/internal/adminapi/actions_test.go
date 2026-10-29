@@ -1,7 +1,6 @@
 package adminapi
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/accounts"
+	"github.com/mcp-platform/manager/internal/authorization"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
@@ -63,14 +62,13 @@ func TestActionViewsAcrossHistoryAndDetails(t *testing.T) {
 	}
 }
 
-func TestActionsRespectAccountScopeAndCapabilities(t *testing.T) {
+func TestActionsRespectModelScopeAndCapabilities(t *testing.T) {
 	f := newAPIFixture(t, false)
-	f.api.accounts = &accounts.Service{}
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	r = r.WithContext(context.WithValue(r.Context(), accountContextKey{}, &accounts.Account{Role: accounts.RoleProject, MCPIDs: []string{"svc-1"}}))
+	r = r.WithContext(withManagementGrant(r.Context(), scopedTestGrant("svc-1")))
 	job := testfixture.BuildJob()
 	if !f.api.buildView(r, job).Actions.Deploy.Allowed {
-		t.Fatal("assigned project operator lost existing API permission")
+		t.Fatal("authorized model lost deploy availability")
 	}
 	job.McpID = "other-project"
 	if action := f.api.buildView(r, job).Actions.Deploy; action.Allowed || action.Reason != "mcp_not_assigned" {
@@ -88,18 +86,17 @@ func TestActionsRespectAccountScopeAndCapabilities(t *testing.T) {
 
 func TestRollbackActionsRespectSecretBindings(t *testing.T) {
 	f := newAPIFixture(t, false)
-	f.api.accounts = &accounts.Service{}
 	deployment := testfixture.Deployment()
 	deployment.PreviousRevision = &contracts.DeploymentRevision{
 		RepoID: deployment.RepoID, McpID: deployment.McpID, Image: "mcp:v1", Runtime: &contracts.McpRuntimeSpec{},
 		EnvOverrides: contracts.DeploymentEnvOverrides{"TOKEN": {Kind: "secret", SecretRef: "env:OLD_TOKEN"}},
 	}
-	for _, role := range []accounts.Role{accounts.RoleProject, accounts.RoleAdmin} {
+	for _, grant := range []*authorization.Grant{scopedTestGrant("svc-1"), nil} {
 		r := httptest.NewRequest(http.MethodGet, "/", nil)
-		r = r.WithContext(context.WithValue(r.Context(), accountContextKey{}, &accounts.Account{Role: role, MCPIDs: []string{"svc-1"}}))
+		r = r.WithContext(withManagementGrant(r.Context(), grant))
 		action := f.api.deploymentView(r, deployment).Actions.Rollback
-		if action.Allowed != (role == accounts.RoleAdmin) {
-			t.Errorf("%s: %+v", role, action)
+		if action.Allowed != (grant == nil) {
+			t.Errorf("grant=%+v: %+v", grant, action)
 		}
 		data, err := json.Marshal(deployment)
 		if err != nil {

@@ -76,7 +76,6 @@ export function useRepositoryEvents(active: boolean, repoId: string | undefined,
         revoked = true; current.close(); source = undefined; setConnection(undefined);
         if (timer) { clearTimeout(timer); timer = undefined; } pending.clear();
         void client.resetQueries({ queryKey: ["management", scope] });
-        window.dispatchEvent(new Event("mcp-platform-auth-changed"));
       });
       current.onerror = () => {
         if (!isCurrent()) return;

@@ -10,7 +10,7 @@ import type { WatchTask } from "./task-dialog";
 import { useRepositoryRuntime } from "./use-repository-runtime";
 import { usePublishDraft } from "./use-publish-draft";
 
-/** Composes account-scoped runtime state, publication drafts and task operations. */
+/** Composes runtime state, publication drafts and task operations. */
 export function useRepositoryWorkspace({ repos, repoId, live = false, onReposChanged }: {
   repos: RepositoryView[];
   repoId?: string;

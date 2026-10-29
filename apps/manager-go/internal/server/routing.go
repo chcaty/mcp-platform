@@ -25,6 +25,12 @@ func (s *Server) buildHandler() http.Handler {
 func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	switch {
+	case path == "/mcp/management":
+		if s.managementMCP == nil {
+			httpx.WriteJSON(w, http.StatusNotFound, map[string]any{"error": "Not found"})
+			return
+		}
+		s.managementMCP.ServeHTTP(w, r)
 	case path == "/health" || strings.HasPrefix(path, "/health/"):
 		s.delegateAPI(w, r)
 	case strings.HasPrefix(path, runtimeControlPrefix+"/") || path == runtimeControlPrefix:
@@ -52,19 +58,22 @@ func (s *Server) delegateAPI(w http.ResponseWriter, r *http.Request) {
 // The management API is reachable only through the Console reverse proxy when a
 // console access token is configured; the token comparison is constant-time.
 func (s *Server) routeAPI(w http.ResponseWriter, r *http.Request) {
-	if token := strings.TrimSpace(s.config.ConsoleAccessToken); token != "" {
-		if !httpx.ValidHeaderToken(r, consoleTokenHeader, token) {
-			httpx.WriteJSON(w, http.StatusForbidden, map[string]any{
-				"error": "Manager API is only available through the Console entrypoint",
-			})
-			return
-		}
+	if !s.allowConsoleRequest(r) {
+		httpx.WriteJSON(w, http.StatusForbidden, map[string]any{"error": "Management API requires the configured Console entrypoint credential"})
+		return
+	}
+	if !allowConsoleMutation(w, r) {
+		return
 	}
 	s.delegateAPI(w, r)
 }
 
 // routeConsole serves the Console bundle, falling back to a 404.
 func (s *Server) routeConsole(w http.ResponseWriter, r *http.Request) {
+	if !s.allowConsoleRequest(r) {
+		httpx.WriteJSON(w, http.StatusForbidden, map[string]any{"error": "Console requires the configured management entrypoint credential"})
+		return
+	}
 	handled, err := ServeWebApp(w, r, WebAppOptions{Root: s.config.WebAppRoot})
 	if err != nil {
 		s.logger.Error("console asset could not be served", "path", r.URL.Path, "error", err)

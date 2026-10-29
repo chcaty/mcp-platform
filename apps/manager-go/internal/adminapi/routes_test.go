@@ -34,7 +34,7 @@ func TestControlAPIRoutingTable(t *testing.T) {
 		stdioBody = `{"displayName":"Stdio Demo","enabled":true,"expose":false,"transport":"stdio","command":"node","args":["server.js"]}`
 	)
 	routes := []routeCase{
-		// Session and settings.
+		// Console capabilities and settings.
 		{name: "me", method: http.MethodGet, path: "/api/me", status: 200, wantKey: "canManage", allow: "GET"},
 		{name: "settings-mode", method: http.MethodGet, path: "/api/settings/mode", status: 200, wantKey: "capabilities", allow: "GET"},
 		{name: "settings-infra-status", method: http.MethodGet, path: "/api/settings/infra-status", status: 200, wantKey: "buildkit", allow: "GET"},

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Tab } from "@headlessui/react";
-import { ArrowRight, Cloud, FolderCog, GitBranch, RefreshCw, UsersRound } from "lucide-react";
+import { ArrowRight, Cloud, FolderCog, GitBranch, KeyRound, RefreshCw } from "lucide-react";
 import { useApi } from "../../api";
 import { primaryTabClass } from "../../components/common";
 import { PageBody } from "../../components/page-shell";
@@ -12,11 +12,11 @@ import { useInfrastructureStatus } from "./infrastructure-status";
 
 import { RepositorySettings } from "./repository-settings";
 
-const AccountsView = lazy(() => import("../accounts").then((module) => ({ default: module.AccountsView })));
+const AuthorizationCodesView = lazy(() => import("../authorization-codes").then((module) => ({ default: module.AuthorizationCodesView })));
 
 export function SettingsView({ platformMode, initialTab = "services", onOpenServices, onExternalServersChanged, onRepositoriesChanged }: {
   platformMode?: PlatformMode;
-  initialTab?: "services" | "repositories" | "accounts";
+  initialTab?: "services" | "repositories" | "authorization-codes";
   onOpenServices: () => void;
   /**
    * Refresh the console's service overview after an external service is saved or
@@ -41,7 +41,7 @@ export function SettingsView({ platformMode, initialTab = "services", onOpenServ
   const runtimeInfrastructureEnabled = platformMode?.capabilities.runtimeInfrastructure === true;
   const { infra, infraBusy, infraError, loadInfra } = useInfrastructureStatus(api, runtimeInfrastructureEnabled);
   useEffect(() => setActiveTab(initialTab), [initialTab]);
-  const tabs = repositoryEnabled ? ["services", "repositories", "accounts"] as const : ["services", "accounts"] as const;
+  const tabs = repositoryEnabled ? ["services", "repositories", "authorization-codes"] as const : ["services", "authorization-codes"] as const;
   return <PageBody>
     {!platformMode && <div className="flex min-w-0 items-center gap-2 rounded-card border border-border bg-surface p-6 text-copy shadow-card"><RefreshCw size={17} className="spin" /><span>正在识别平台部署模式…</span></div>}
 
@@ -60,7 +60,7 @@ export function SettingsView({ platformMode, initialTab = "services", onOpenServ
         <PageTabBar className="!mb-0 min-w-0 flex-1" label="平台设置分类">
           <Tab className={primaryTabClass}><Cloud size={15} />服务接入</Tab>
           {repositoryEnabled && <Tab className={primaryTabClass}><GitBranch size={15} />Git 仓库</Tab>}
-          <Tab className={primaryTabClass}><UsersRound size={15} />账号与权限</Tab>
+          <Tab className={primaryTabClass}><KeyRound size={15} />模型授权码</Tab>
         </PageTabBar>
         <span className="inline-flex min-h-9 flex-none items-center self-center rounded-control border border-border bg-surface px-3 text-xs font-medium text-accent shadow-sm max-sm:hidden">{platformMode.mode === "git" ? "镜像部署模式" : "本地托管模式"}</span>
       </div>
@@ -83,8 +83,8 @@ export function SettingsView({ platformMode, initialTab = "services", onOpenServ
     <RepositorySettings api={api} repositoriesManaged={repositoriesManaged} onRepositoriesChanged={onRepositoriesChanged} />
     </PageTabPanel></>}
     <PageTabPanel className="pb-1">
-      <Suspense fallback={<div className="grid min-h-52 place-items-center rounded-card border border-border bg-surface text-sm text-muted">正在加载账号管理…</div>}>
-        <AccountsView api={api} />
+      <Suspense fallback={<div className="grid min-h-52 place-items-center rounded-card border border-border bg-surface text-sm text-muted">正在加载模型授权码…</div>}>
+        <AuthorizationCodesView api={api} repositoriesEnabled={repositoryEnabled} />
       </Suspense>
     </PageTabPanel>
     </PageTabPanels>

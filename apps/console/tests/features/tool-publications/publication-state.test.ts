@@ -68,31 +68,26 @@ describe("publication operations", () => {
       if (denied) throw new ApiError("access unavailable", status);
       return [saved];
     });
-    const changed = vi.fn();
-    window.addEventListener("mcp-platform-auth-changed", changed);
-    try {
-      await mount(api as ApiClient);
-      await act(async () => state.setForm((draft) => ({ ...draft, displayName: "Unsaved private draft" })));
-      denied = true;
-      await act(async () => state.refresh().catch(() => undefined));
-      expect(state.publications).toEqual([]);
-      expect(state.selected).toBeUndefined();
-      expect(state.editorOpen).toBe(false);
-      expect(state.form).toMatchObject({ id: "", displayName: "", draft: [] });
-      expect(host.textContent).not.toContain("Unsaved private draft");
-      const deniedFrames = frames.filter((frame) => frame.error === "access unavailable");
-      expect(deniedFrames.length).toBeGreaterThan(0);
-      expect(deniedFrames.every((frame) => frame.visible === 0 && !frame.editorOpen && frame.draft === "")).toBe(true);
-      expect(changed).toHaveBeenCalledTimes(1);
-      await act(async () => { state.selectPublication(saved); state.startCreate(); await state.perform("save"); });
-      expect(state.editorOpen).toBe(false);
-      expect(state.form.displayName).toBe("");
-      denied = false;
-      await act(async () => state.refresh());
-      expect(state.publications).toHaveLength(1);
-      expect(state.editorOpen).toBe(false);
-      expect(state.form.displayName).toBe("");
-    } finally { window.removeEventListener("mcp-platform-auth-changed", changed); }
+    await mount(api as ApiClient);
+    await act(async () => state.setForm((draft) => ({ ...draft, displayName: "Unsaved private draft" })));
+    denied = true;
+    await act(async () => state.refresh().catch(() => undefined));
+    expect(state.publications).toEqual([]);
+    expect(state.selected).toBeUndefined();
+    expect(state.editorOpen).toBe(false);
+    expect(state.form).toMatchObject({ id: "", displayName: "", draft: [] });
+    expect(host.textContent).not.toContain("Unsaved private draft");
+    const deniedFrames = frames.filter((frame) => frame.error === "access unavailable");
+    expect(deniedFrames.length).toBeGreaterThan(0);
+    expect(deniedFrames.every((frame) => frame.visible === 0 && !frame.editorOpen && frame.draft === "")).toBe(true);
+    await act(async () => { state.selectPublication(saved); state.startCreate(); await state.perform("save"); });
+    expect(state.editorOpen).toBe(false);
+    expect(state.form.displayName).toBe("");
+    denied = false;
+    await act(async () => state.refresh());
+    expect(state.publications).toHaveLength(1);
+    expect(state.editorOpen).toBe(false);
+    expect(state.form.displayName).toBe("");
   });
 
   it("keeps the editor and draft after a rejected delete", async () => {

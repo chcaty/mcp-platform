@@ -84,6 +84,9 @@ x-manager-env: &manager-env
   # this header; leave it empty unless a separate trusted reverse proxy does.
   # Management accounts and sessions still authenticate users.
   MANAGER_CONSOLE_TOKEN: ${MANAGER_CONSOLE_TOKEN:-}
+  # Console uses the trusted management network/proxy, not personal accounts.
+  MANAGER_MCP_ENABLED: ${MANAGER_MCP_ENABLED:-false}
+  MANAGER_MCP_WRITE_ENABLED: ${MANAGER_MCP_WRITE_ENABLED:-false}
   INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
   # 镜像仓库命名空间。用内置 registry 服务时，必须填宿主可达的 LAN IP:端口
   # （容器内不能用 127.0.0.1/localhost），如 192.0.2.50:${REGISTRY_PORT:-5000}/mcp，

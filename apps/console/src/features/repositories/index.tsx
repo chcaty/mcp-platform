@@ -26,10 +26,9 @@ import { useRepositoryWorkspace } from "./use-repository-workspace";
  * in the left sidebar (managed by the shell); this component renders the
  * selected repository's MCP list, builds and deployments.
  */
-export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged = false, live = false, onReposChanged, onOpenSettings }: {
+export function RepositoriesView({ repos, repoId, repositoriesManaged = false, live = false, onReposChanged, onOpenSettings }: {
   repos: RepositoryView[];
   repoId?: string;
-  isAdmin: boolean;
   repositoriesManaged?: boolean;
   live?: boolean;
   onReposChanged: () => Promise<void>;
@@ -52,13 +51,13 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
   return <PageBody className="overflow-hidden max-lg:overflow-visible">
     {error && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
     {runtimeError && <InlineNotice className="mb-4" tone="danger">读取任务状态失败：{runtimeError}{runtimeLoaded && "。当前显示上次成功读取的数据。"}<button type="button" className="secondary-button compact ml-3" onClick={() => void loadRuntime()} disabled={runtimeBusy}>重新读取</button></InlineNotice>}
-    {!selected ? <><PageIntro className="mb-4" title="仓库列表" description="从 Git 仓库同步 MCP 源码，检查版本、构建和部署状态。" /><EmptyState icon={BookOpen} title="还没有可访问的仓库" text={isAdmin ? repositoriesManaged ? "仓库由配置文件管理。配置并重启 Manager 后，在这里同步仓库。" : "先在平台设置中注册 Git 仓库，之后这里会列出扫描到的 MCP。" : "请让平台管理员为当前账号分配仓库中的 MCP。"} action={<>{isAdmin && <button className="primary-button" onClick={onOpenSettings}>{repositoriesManaged ? "查看仓库配置" : "注册仓库"}</button>}<button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button></>} /></> : <>
+    {!selected ? <><PageIntro className="mb-4" title="仓库列表" description="从 Git 仓库同步 MCP 源码，检查版本、构建和部署状态。" /><EmptyState icon={BookOpen} title="还没有仓库" text={repositoriesManaged ? "仓库由配置文件管理。配置并重启 Manager 后，在这里同步仓库。" : "先在平台设置中注册 Git 仓库，之后这里会列出扫描到的 MCP。"} action={<><button className="primary-button" onClick={onOpenSettings}>{repositoriesManaged ? "查看仓库配置" : "注册仓库"}</button><button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button></>} /></> : <>
       <PageIntro
         className="pb-1"
         eyebrow={<>{selected.spec.auth === "ssh-key" ? "SSH Key" : "HTTPS Token"} · {selected.spec.ref}</>}
         title={selected.spec.displayName ?? selected.spec.id}
         description={<p className="mono truncate" title={selected.spec.url}>{[selected.spec.url, selected.spec.username && `@${selected.spec.username}`].filter(Boolean).join("")}</p>}
-        actions={isAdmin ? <button className="secondary-button" onClick={() => void sync(selected.spec.id)} disabled={busy || !selected.spec.enabled}><RefreshCw aria-hidden="true" className={syncing ? "animate-spin" : undefined} size={15} />{syncing ? "检查中…" : "检查更新"}</button> : undefined}
+        actions={<button className="secondary-button" onClick={() => void sync(selected.spec.id)} disabled={busy || !selected.spec.enabled}><RefreshCw aria-hidden="true" className={syncing ? "animate-spin" : undefined} size={15} />{syncing ? "检查中…" : "检查更新"}</button>}
       />
 
       <section className="mt-4" aria-label="仓库版本概览">
@@ -86,14 +85,14 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
         </PageTabBar>
 
         <PageTabPanels>
-          <PageTabPanel><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} runtime={overview?.services} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} canManage={isAdmin} /></PageTabPanel>
+          <PageTabPanel><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} runtime={overview?.services} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} /></PageTabPanel>
           <PageTabPanel>
-            <section>{!buildsLoaded ? <RuntimePlaceholder label="构建记录" error={runtimeError} /> : <><SectionHeading className="mb-3" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} onCancel={cancelBuild} readLog={readBuildLog} canManage={isAdmin} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></>}</section>
+            <section>{!buildsLoaded ? <RuntimePlaceholder label="构建记录" error={runtimeError} /> : <><SectionHeading className="mb-3" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} onCancel={cancelBuild} readLog={readBuildLog} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></>}</section>
           </PageTabPanel>
-          <PageTabPanel>{!deploymentsLoaded ? <RuntimePlaceholder label="部署记录" error={runtimeError} /> : <><DeploymentsPanel deployments={visibleDeployments} builds={repoBuilds} mcps={repoMcps} busy={busy} act={act} onRetry={retryDeployment} canManage={isAdmin} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={setDeploymentPage} /></>}</PageTabPanel>
+          <PageTabPanel>{!deploymentsLoaded ? <RuntimePlaceholder label="部署记录" error={runtimeError} /> : <><DeploymentsPanel deployments={visibleDeployments} builds={repoBuilds} mcps={repoMcps} busy={busy} act={act} onRetry={retryDeployment} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={setDeploymentPage} /></>}</PageTabPanel>
           <PageTabPanel>
             <section className="rounded-card border border-border bg-surface shadow-card">
-              <div className="border-b border-border-subtle px-5 py-4 max-sm:px-4"><h2 className="text-sm font-semibold text-ink">仓库连接与同步</h2><p className="mt-1 text-xs text-muted">{isAdmin ? `当前连接信息只读，修改请前往${repositoriesManaged ? "仓库配置" : "管理仓库"}。` : "当前连接信息只读，如需修改请联系平台管理员。"}</p></div>
+              <div className="border-b border-border-subtle px-5 py-4 max-sm:px-4"><h2 className="text-sm font-semibold text-ink">仓库连接与同步</h2><p className="mt-1 text-xs text-muted">{`当前连接信息只读，修改请前往${repositoriesManaged ? "仓库配置" : "管理仓库"}。`}</p></div>
               <dl className="space-y-4 px-5 py-5 text-[13px] max-sm:px-4">
                 {([
                   ["仓库 ID", selected.spec.id, true],
@@ -103,7 +102,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
                   ["自动同步", selected.spec.enabled ? "已启用" : "已停用", false],
                 ] as const).map(([label, value, mono]) => <div key={label} className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-5 gap-y-1 max-sm:grid-cols-1"><dt className="text-muted">{label}</dt><dd className={`min-w-0 break-all text-ink${mono ? " font-mono" : ""}`}>{value}</dd></div>)}
               </dl>
-              <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle px-6 py-4 max-sm:px-4"><button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button>{isAdmin && <button className="primary-button" onClick={onOpenSettings}><Settings2 size={15} />{repositoriesManaged ? "查看仓库配置" : "管理仓库"}</button>}</div>
+              <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle px-6 py-4 max-sm:px-4"><button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button><button className="primary-button" onClick={onOpenSettings}><Settings2 size={15} />{repositoriesManaged ? "查看仓库配置" : "管理仓库"}</button></div>
             </section>
           </PageTabPanel>
         </PageTabPanels>
@@ -112,7 +111,7 @@ export function RepositoriesView({ repos, repoId, isAdmin, repositoriesManaged =
 
     {specOpen && <RepositorySpecDialog onClose={() => setSpecOpen(false)} />}
     {publishOpen && publishMcp && <McpPublishDialog mcp={publishMcp} pipIndexPreset={pipIndexPreset} setPipIndexPreset={setPipIndexPreset} mcpIdDraft={mcpIdDraft} setMcpIdDraft={setMcpIdDraft} deployTag={deployTag} setDeployTag={setDeployTag} deployCpus={deployCpus} setDeployCpus={setDeployCpus} deployMemory={deployMemory} setDeployMemory={setDeployMemory} deployVolumeSizes={deployVolumeSizes} setDeployVolumeSizes={setDeployVolumeSizes} invalidVolumeSizeNames={invalidVolumeSizes(deployVolumeSizes)} envOverrides={deployEnvOverrides} setEnvOverrides={setDeployEnvOverrides} build={buildMcp} deploy={deployMcp} oneClick={pipelineMcp} busy={busy} syncedAt={selected?.checkout?.syncedAt} onClose={() => setPublishOpen(false)} />}
-    {task && <TaskDialog key={`${task.kind}:${task.kind === "deploy" ? task.operation.id : task.id}:${taskSeq}`} api={api} task={task} onClose={() => { setTask(undefined); void loadRuntime(); }} onRetry={retryTask} canManage={isAdmin} />}
+    {task && <TaskDialog key={`${task.kind}:${task.kind === "deploy" ? task.operation.id : task.id}:${taskSeq}`} api={api} task={task} onClose={() => { setTask(undefined); void loadRuntime(); }} onRetry={retryTask} />}
   </PageBody>;
 }
 

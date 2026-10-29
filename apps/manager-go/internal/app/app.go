@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/adminapi"
+	"github.com/mcp-platform/manager/internal/authorization"
 	"github.com/mcp-platform/manager/internal/bootstrap"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/build/buildkit"
@@ -21,6 +21,7 @@ import (
 	gatewaypublish "github.com/mcp-platform/manager/internal/gateway/publish"
 	localhosting "github.com/mcp-platform/manager/internal/hosting/local"
 	localprocess "github.com/mcp-platform/manager/internal/hosting/local/process"
+	"github.com/mcp-platform/manager/internal/managementmcp"
 	mcpchecks "github.com/mcp-platform/manager/internal/mcp/checks"
 	mcpregistry "github.com/mcp-platform/manager/internal/mcp/registry"
 	"github.com/mcp-platform/manager/internal/ownership"
@@ -139,15 +140,11 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	localRuntime := localprocess.NewConfigStore(bootstrap.Store(backend, "local-runtime-configs.json",
 		[]docstore.Table{{Table: "mcp_platform.local_runtime_config", MapKey: "Services"}},
 		localprocess.DefaultConfig, localprocess.NormalizeConfig))
-	var accountRepository accounts.Repository
-	if backend.Pool != nil {
-		accountRepository = accounts.NewPostgresRepository(backend.Pool)
-	} else {
-		accountRepository = accounts.NewFileRepository(bootstrap.DocumentPath(backend, "platform-accounts.json"))
-	}
-	accountService := accounts.New(accountRepository)
-	if err := accountService.Load(ctx); err != nil {
-		return fmt.Errorf("load platform accounts: %w", err)
+	authorizations := authorization.New(bootstrap.Store(backend, "authorization-codes.json",
+		[]docstore.Table{{Table: "mcp_platform.authorization_codes", MapKey: "Codes"}},
+		authorization.CreateDefault, authorization.NormalizeDocument))
+	if err := authorizations.Load(ctx); err != nil {
+		return fmt.Errorf("load model authorization codes: %w", err)
 	}
 
 	// Local source hosting: the supervisor, the discovery that feeds it and the
@@ -320,7 +317,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	if err := plane.Prepare(ctx); err != nil {
 		return fmt.Errorf("initialize the control plane: %w", err)
 	}
-	api := adminapi.New(adminapi.Options{Plane: plane, Accounts: accountService, Audit: state.AuditStore, Logger: logger, Version: version})
+	api := adminapi.New(adminapi.Options{Plane: plane, Authorization: authorizations, ManagementMCPEnabled: config.ManagementMCPEnabled, ManagementMCPWriteEnabled: config.ManagementMCPWriteEnabled, Audit: state.AuditStore, Logger: logger, Version: version})
 
 	runtimeControl := runtimeagent.New(runtimeControlOptions)
 
@@ -335,6 +332,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		Config:         config,
 		Plane:          plane,
 		API:            api,
+		ManagementMCP:  managementmcp.New(managementmcp.Options{Enabled: config.ManagementMCPEnabled, WriteEnabled: config.ManagementMCPWriteEnabled, Authorization: authorizations, Executor: api}),
 		RuntimeControl: runtimeControl,
 		Gateway:        gateway,
 		Learned:        learned,

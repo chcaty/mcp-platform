@@ -1,0 +1,101 @@
+/authorization-codes/status:
+  get:
+    summary: Get Manager MCP status and model client endpoint
+    operationId: getAuthorizationCodeStatus
+    responses:
+      "200":
+        description: Configuration of the separate Manager MCP endpoint.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/AuthorizationCodeStatus
+
+/authorization-codes:
+  get:
+    summary: List model authorization code metadata
+    operationId: listAuthorizationCodes
+    responses:
+      "200":
+        description: Authorization records without raw codes or credential hashes.
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../openapi.yaml#/components/schemas/AuthorizationCodeRecord
+      "503":
+        $ref: ../openapi.yaml#/components/responses/Error
+  post:
+    summary: Create a scoped model authorization code
+    operationId: createAuthorizationCode
+    description: Creates a credential for the separate Manager MCP endpoint. This does not change Console admission, Playground identities, or running MCP services.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/AuthorizationCodeCreate
+    responses:
+      "201":
+        description: Created metadata and one-time disclosure of the raw authorization code.
+        headers:
+          Cache-Control:
+            description: The raw creation response must not be cached.
+            schema:
+              type: string
+              const: no-store
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/AuthorizationCodeCreated
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "503":
+        $ref: ../openapi.yaml#/components/responses/Error
+
+/authorization-codes/{id}:
+  parameters:
+    - $ref: ../openapi.yaml#/components/parameters/AuthorizationCodeId
+  put:
+    summary: Enable or disable a model authorization code
+    operationId: updateAuthorizationCode
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/AuthorizationCodeUpdate
+    responses:
+      "200":
+        description: Updated metadata, without the raw authorization code.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/AuthorizationCodeRecord
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "404":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "503":
+        $ref: ../openapi.yaml#/components/responses/Error
+  delete:
+    summary: Delete a model authorization code
+    operationId: deleteAuthorizationCode
+    responses:
+      "200":
+        description: The authorization code has been deleted.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - ok
+              properties:
+                ok:
+                  type: boolean
+                  const: true
+      "404":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "503":
+        $ref: ../openapi.yaml#/components/responses/Error

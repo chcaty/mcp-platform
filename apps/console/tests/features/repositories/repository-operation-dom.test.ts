@@ -70,12 +70,11 @@ describe("deployment operation lifecycle in the real DOM", () => {
     await render(taskElement(createDeploymentWatch("weather", "部署 weather", post.promise)));
     await advance(3_600);
     expect(body()).toContain("部署请求处理中");
-    expect(body()).not.toContain("本次部署已结束");
+    expect(body()).not.toContain("本次部署已完成");
     expect(body()).not.toContain("old failure");
     expect(apiMock.mock.calls.some(([path]) => String(path).includes("/log?"))).toBe(false);
     await act(async () => post.resolve(deployment()));
-    expect(body()).toContain("✓ 已完成");
-    expect(body()).toContain("本次部署已结束");
+    expect(body()).toContain("本次部署已完成");
     const reads = apiMock.mock.calls.length;
     await advance(5_000);
     expect(apiMock).toHaveBeenCalledTimes(reads);
@@ -94,7 +93,7 @@ describe("deployment operation lifecycle in the real DOM", () => {
     await act(async () => post.resolve(deployment()));
     expect(getSignal?.aborted).toBe(true);
     await act(async () => oldGet.resolve(deployment("error", { error: "stale GET", image: "weather:old" })));
-    expect(body()).toContain("✓ 已完成");
+    expect(body()).toContain("本次部署已完成");
     expect(body()).not.toContain("stale GET");
   });
 
@@ -102,15 +101,15 @@ describe("deployment operation lifecycle in the real DOM", () => {
     apiMock.mockImplementation(async (path: string) => path.includes("/log?") ? emptyLog : deployment());
     const first = createDeploymentWatch("weather", "部署 weather", Promise.resolve(deployment()));
     await render(taskElement(first));
-    expect(body()).toContain("✓ 已完成");
+    expect(body()).toContain("本次部署已完成");
     const secondPost = deferred<Deployment>();
     const second = createDeploymentWatch("weather", "回滚 weather", secondPost.promise);
     expect(second.operation.id).not.toBe(first.operation.id);
     await render(taskElement(second));
     expect(body()).toContain("回滚 weather");
-    expect(body()).not.toContain("✓ 已完成");
+    expect(body()).not.toContain("本次部署已完成");
     await act(async () => secondPost.resolve(deployment("error", { error: "rollback failed" })));
-    expect(body()).toContain("✗ 执行失败");
+    expect(body()).toContain("执行失败，请查看日志与错误详情。");
     expect(body()).toContain("rollback failed");
   });
 
@@ -121,11 +120,11 @@ describe("deployment operation lifecycle in the real DOM", () => {
       : deployment("healthy", { updatedAt: "2026-10-10T10:00:00Z" }));
     await render(taskElement(createDeploymentWatch("weather", "部署 weather", Promise.resolve(deployment("starting")))));
     await advance(1_200);
-    expect(body()).not.toContain("✓ 已完成");
+    expect(body()).not.toContain("本次部署已完成");
     expect(body()).toContain("等待本次部署状态");
     fresh = true;
     await advance(1_200);
-    expect(body()).toContain("✓ 已完成");
+    expect(body()).toContain("本次部署已完成");
   });
 
   it("does not reopen after close; reopening follows the same accepted result", async () => {
@@ -137,7 +136,7 @@ describe("deployment operation lifecycle in the real DOM", () => {
     await act(async () => post.resolve(deployment()));
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     await render(taskElement(task));
-    expect(body()).toContain("✓ 已完成");
+    expect(body()).toContain("本次部署已完成");
   });
 
   it.each([403, 500])("shows HTTP %i GET failures rather than a missing-record status", async (status) => {
@@ -155,7 +154,7 @@ describe("deployment operation lifecycle in the real DOM", () => {
     apiMock.mockResolvedValue(deployment());
     await render(taskElement(createDeploymentWatch("weather", "部署 weather", post.promise)));
     await act(async () => post.reject(new ApiError("deploy denied", status, "deploy_error", "post-123")));
-    expect(body()).toContain("✗ 执行失败");
+    expect(body()).toContain("执行失败，请查看日志与错误详情。");
     expect(body()).toContain(`HTTP ${status}`);
     expect(body()).toContain("post-123");
   });
@@ -263,7 +262,7 @@ const historyBuild = (id: string, mcpId = "weather", repoId = "repo"): BuildJob 
   id, repoId, mcpId, ref: "main", commit: "commit", phase: "done", imageRepository: "weather", tag: "new", createdAt: "2026-10-10T11:00:00Z",
 });
 const repositoryElement = (repoId = "repo") => React.createElement(RepositoriesView, {
-  repos: [repository("repo"), repository("other")], repoId, isAdmin: true, onReposChanged: async () => undefined, onOpenSettings: () => undefined,
+  repos: [repository("repo"), repository("other")], repoId, onReposChanged: async () => undefined, onOpenSettings: () => undefined,
 });
 const tab = (name: string) => [...document.querySelectorAll('[role="tab"]')].find((item) => item.textContent?.startsWith(name));
 
@@ -402,10 +401,10 @@ it("resolves only the latest selected service's existing deployment configuratio
     })]);
     return Promise.resolve([]);
   });
-  await render(React.createElement(RepositoriesView, { repos: [repo], repoId: "repo", isAdmin: true, onReposChanged: async () => undefined, onOpenSettings: () => undefined }));
+  await render(React.createElement(RepositoriesView, { repos: [repo], repoId: "repo", onReposChanged: async () => undefined, onOpenSettings: () => undefined }));
   await click(document.querySelectorAll("article button")[0]);
   expect(document.querySelector('[role="dialog"]')).toBeNull();
-  expect(body()).toContain("读取配置");
+  expect(body()).toContain("读取中…");
   await click(document.querySelectorAll("article button")[1]);
   expect(firstSignal?.aborted).toBe(true);
   const dialog = document.querySelector('[role="dialog"]');
@@ -448,7 +447,7 @@ it("does not prefill a removed service's data into its replacement during a cata
   await click(document.querySelector("article button"));
   const nextRepo = repository();
   nextRepo.checkout!.mcps[0] = { ...nextRepo.checkout!.mcps[0]!, id: "replacement", displayName: "Replacement Service" };
-  await render(React.createElement(RepositoriesView, { repos: [nextRepo], repoId: "repo", isAdmin: true, onReposChanged: async () => undefined, onOpenSettings: () => undefined }));
+  await render(React.createElement(RepositoriesView, { repos: [nextRepo], repoId: "repo", onReposChanged: async () => undefined, onOpenSettings: () => undefined }));
   await act(async () => lookup.resolve([deployment()]));
   expect(body()).toContain("Replacement Service");
   expect(document.querySelector('[role="dialog"]')).toBeNull();

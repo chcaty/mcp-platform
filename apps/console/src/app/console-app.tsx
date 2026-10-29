@@ -18,7 +18,6 @@ import { useConsoleNavigation } from "./navigation/use-console-navigation";
 import { ConsoleLayout, useConsoleLayout } from "./console-layout";
 import { PlatformConnectionState } from "./platform-connection-state";
 import { useApi } from "../api";
-import { usePlatformAuth } from "./platform-auth";
 import "../styles.css";
 
 const sections = {
@@ -35,13 +34,11 @@ const sectionTitles: Record<ConsoleSection, string> = {
 
 /** Compose navigation and workspaces; forms and requests belong to their feature. */
 export default function App() {
-  const { account, logout } = usePlatformAuth();
-  const canManage = account.role === "admin";
   const [initialLocation] = useState(() => parseConsoleLocation(window.location.search));
-  const [section, setSection] = useState<ConsoleSection>(() => !canManage && ["publications", "observability", "settings"].includes(initialLocation.section) ? "servers" : initialLocation.section);
+  const [section, setSection] = useState<ConsoleSection>(initialLocation.section);
   const [query, setQuery] = useState("");
   const [externalOpen, setExternalOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<"services" | "repositories" | "accounts">("services");
+  const [settingsTab, setSettingsTab] = useState<"services" | "repositories" | "authorization-codes">("services");
   const [repositoryError, setRepositoryError] = useState<string>();
   const layout = useConsoleLayout();
   const toast = useToast();
@@ -53,7 +50,7 @@ export default function App() {
   const { stopApp } = workspace;
   const { repos, selectedRepoId, setSelectedRepoId, repoQuery, setRepoQuery, filteredRepos, loadRepos, eventsLive } = useRepositoryList(api, Boolean(platformMode?.capabilities.repositories), section === "repositories", setRepositoryError, initialLocation.repoId);
   const onNavigated = useCallback(() => layout.setMobileOpen(false), [layout.setMobileOpen]);
-  const { selectSection, selectService, selectRepository } = useConsoleNavigation({ section, setSection, platformMode, isAdmin: canManage,
+  const { selectSection, selectService, selectRepository } = useConsoleNavigation({ section, setSection, platformMode,
     serviceId: selectedId, setServiceId: setSelectedId, serviceTab: workspace.urlTab, requestServiceTab: workspace.requestTab,
     repoId: selectedRepoId, setRepoId: setSelectedRepoId, stopApp, refreshServices: connect, onNavigated, onError: reportError });
 
@@ -71,7 +68,6 @@ export default function App() {
     await stopApp(); setSelectedId((current) => current === id ? undefined : current); await connect();
   }, [stopApp, setSelectedId, connect]);
   const openSettings = (tab: typeof settingsTab = "services") => {
-    if (!canManage) return;
     setSettingsTab(tab); void selectSection("settings");
   };
   const changeIdentity = (change: () => void) => { void stopApp().then(change).catch((reason) => reportError(String(reason))); };
@@ -81,8 +77,6 @@ export default function App() {
   const sidebar = (collapsed: boolean, onToggle?: () => void, mobile = false) => <ConsoleSidebar
     section={section} platformMode={platformMode} servers={servers} catalogEntries={catalogEntries} selectedId={selectedId} query={query}
     repos={repos} filteredRepos={filteredRepos} selectedRepoId={selectedRepoId} repoQuery={repoQuery} collapsed={collapsed} onToggle={onToggle} mobile={mobile}
-    isAdmin={canManage} platformUsername={account.username} platformRole={account.role}
-    onLogout={() => { void logout().catch((reason) => reportError(String(reason))); }}
     onSectionChange={(next) => { if (next === "settings") openSettings(); else void selectSection(next); }}
     onSelectServer={(id) => { void selectService(id); }} onQueryChange={setQuery}
     onSelectRepo={(id) => { void selectRepository(id); }} onRepoQueryChange={setRepoQuery} onManageRepositories={() => openSettings("repositories")} />;
@@ -100,12 +94,12 @@ export default function App() {
         <PlatformConnectionState connecting={connecting} error={connectionError} hasContent={hasCatalog} onRetry={() => void connect()} />
         {section === "repositories" && repositoryError && <InlineNotice className="mb-4" tone="danger">刷新仓库失败：{repositoryError}<Button size="sm" className="ml-3" onClick={() => void loadRepos()}>重试</Button></InlineNotice>}
         {showContent && <Suspense fallback={<ContentLoading />}>
-          {section === "servers" && <ServiceWorkspaceView workspace={workspace} selectedCatalog={selectedCatalog} api={api} playgroundApi={identity.api} platformMode={platformMode} canManage={canManage}
+          {section === "servers" && <ServiceWorkspaceView workspace={workspace} selectedCatalog={selectedCatalog} api={api} playgroundApi={identity.api} platformMode={platformMode} canManage
             onServicesChanged={connect} onServiceRemoved={serviceRemoved} onOpenRepository={(id) => { void selectRepository(id); }}
             onOpenSettings={() => openSettings("services")} onManageRepositories={() => openSettings("repositories")} onOpenExternal={() => setExternalOpen(true)} />}
           {section === "publications" && <ToolPublicationsView api={api} servers={servers} platformMode={platformMode} onServersChanged={connect}
             onOpenServices={() => { void selectSection("servers"); }} onOpenRepositories={() => { void selectSection("repositories"); }} />}
-          {section === "repositories" && <RepositoriesView key={selectedRepoId} repos={repos} repoId={selectedRepoId} live={eventsLive} isAdmin={canManage} repositoriesManaged={platformMode?.repositoriesManaged} onReposChanged={loadRepos} onOpenSettings={() => openSettings("repositories")} />}
+          {section === "repositories" && <RepositoriesView key={selectedRepoId} repos={repos} repoId={selectedRepoId} live={eventsLive} repositoriesManaged={platformMode?.repositoriesManaged} onReposChanged={loadRepos} onOpenSettings={() => openSettings("repositories")} />}
           {section === "observability" && <ObservabilityView api={api} servers={servers} />}
           {section === "settings" && <SettingsView platformMode={platformMode} initialTab={settingsTab} onOpenServices={() => { void selectSection("servers"); }} onExternalServersChanged={refreshServices} onRepositoriesChanged={loadRepos} />}
         </Suspense>}

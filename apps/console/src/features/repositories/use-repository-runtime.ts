@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiErrorMessage, type ApiClient } from "../../api";
 import { useManagementScope } from "../../app/management-queries";
@@ -8,7 +8,7 @@ import { ACTIVE_RUNTIME_POLL_MS, IDLE_RUNTIME_POLL_MS, BUILD_PAGE_SIZE, DEPLOYME
 
 export { BUILD_PAGE_SIZE, DEPLOYMENT_PAGE_SIZE } from "./repository-queries";
 
-/** The overview and each history page have independent, account-scoped queries. */
+/** The overview and each history page have independent Console queries. */
 export function useRepositoryRuntime(api: ApiClient, repoId = "", live = false) {
   const scope = useManagementScope();
   const client = useQueryClient();
@@ -32,9 +32,6 @@ export function useRepositoryRuntime(api: ApiClient, repoId = "", live = false) 
     legacy && buildPage > 0 ? latestBuilds.error : null, legacy && deploymentPage > 0 ? latestDeployments.error : null]
     .find((reason) => reason instanceof ApiError && [401, 403, 404].includes(reason.status));
   const blocked = Boolean(accessError);
-  useEffect(() => {
-    if (accessError) window.dispatchEvent(new Event("mcp-platform-auth-changed"));
-  }, [accessError]);
 
   const repoBuilds = useMemo(() => blocked ? [] : overview
     ? [...new Map(overview.services.flatMap((service) => [service.latestBuild, service.currentBuild, service.deployedBuild])

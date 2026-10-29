@@ -57,15 +57,8 @@ func ExpectedSchema() (SchemaExpectation, error) {
 			expectation.Indexes[match[1]] = match[2]
 		}
 	}
-	// Versioned Go-only migrations are not part of PlatformStatements, but they
-	// are just as required for a working Manager installation.
-	expectation.Tables = append(expectation.Tables,
-		"mcp_platform.management_accounts",
-		"mcp_platform.management_account_mcps",
-		"mcp_platform.management_sessions",
-	)
-	expectation.Indexes["management_sessions_account_idx"] = "mcp_platform.management_sessions"
-	expectation.Indexes["management_sessions_expiry_idx"] = "mcp_platform.management_sessions"
+	// Retired account/session tables may remain from historical migrations, but
+	// active operation only requires the current document-backed schema.
 	sort.Strings(expectation.Tables)
 	return expectation, nil
 }

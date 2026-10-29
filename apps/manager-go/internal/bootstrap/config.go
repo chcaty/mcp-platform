@@ -2,7 +2,9 @@
 // shared platform state and validates the tools the selected hosting mode needs.
 package bootstrap
 
-import "time"
+import (
+	"time"
+)
 
 // developmentControlToken is the control credential used when none is
 // configured outside production. It mirrors DEVELOPMENT_CONTROL_TOKEN in
@@ -19,7 +21,7 @@ const DataBackendPostgres = "postgres"
 
 // Config is the fully resolved Manager bootstrap configuration.
 //
-// Platform management accounts are handled by internal/accounts. Gateway MCP
+// Model management authorization is separate from Gateway MCP
 // user identity (including Playground simulated users) is a separate concern;
 // its Keycloak settings do not belong in this configuration.
 type Config struct {
@@ -35,6 +37,9 @@ type Config struct {
 	ControlToken string
 	// ConsoleAccessToken, when set, gates the management API behind the Console.
 	ConsoleAccessToken string
+	// Management MCP tools require separately issued authorization codes.
+	ManagementMCPEnabled      bool
+	ManagementMCPWriteEnabled bool
 	// PlatformConfigPath is the platform configuration document.
 	PlatformConfigPath string
 	// AuditLogPath is the JSON audit log path used by the file backend.

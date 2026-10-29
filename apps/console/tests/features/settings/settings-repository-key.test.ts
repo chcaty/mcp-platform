@@ -60,13 +60,13 @@ describe("Settings repository page", () => {
     })));
 
     expect(text).toContain("Git 仓库");
-    expect(text).toContain("账号与权限");
+    expect(text).toContain("模型授权码");
     // The platform-wide key page is gone; the per-repository key replaces it.
     expect(text).not.toContain("拉取仓库使用的公钥");
     expect(text).not.toContain("按指定私钥查看");
   });
 
-  it("shows account management in local mode without a Git repository tab", () => {
+  it("shows model authorization codes in local mode without a Git repository tab", () => {
     const html = renderToStaticMarkup(React.createElement(SettingsView, {
       platformMode: { ...platformMode, mode: "local", capabilities: { ...platformMode.capabilities, repositories: false } },
       onOpenServices: () => undefined,
@@ -75,7 +75,7 @@ describe("Settings repository page", () => {
     }));
     const tabs = html.match(/<div[^>]*aria-label="平台设置分类"[^>]*>(.*?)<\/div>/)?.[1] ?? "";
     expect(tabs).toContain("服务接入");
-    expect(tabs).toContain("账号与权限");
+    expect(tabs).toContain("模型授权码");
     expect(tabs).not.toContain("Git 仓库");
     expect(html).toContain("本地托管模式");
   });

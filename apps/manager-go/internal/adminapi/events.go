@@ -1,18 +1,17 @@
 package adminapi
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"time"
-
-	"github.com/mcp-platform/manager/internal/accounts"
 )
 
 func (api *API) apiRepositoryEvents(w http.ResponseWriter, r *http.Request) {
+	if !api.requireAdmin(w, r) {
+		return
+	}
 	if !api.methods(w, r, http.MethodGet) || api.apiGate(w, capabilityRepositories) {
 		return
 	}
@@ -31,18 +30,8 @@ func (api *API) apiRepositoryEvents(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	valid, err := api.eventSessionValid(r)
-	if err != nil {
-		apiError(w, http.StatusServiceUnavailable, "Account service is unavailable")
-		return
-	}
-	if !valid {
-		apiError(w, http.StatusUnauthorized, "Authentication required")
-		return
-	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "private, no-cache, no-transform")
-	w.Header().Set("Vary", "Cookie")
 	w.Header().Set("X-Accel-Buffering", "no")
 	// Reconnect always resynchronizes, including with Last-Event-ID. This stream
 	// invalidates authorized reads; it is not a durable replay log.
@@ -87,17 +76,6 @@ func (api *API) apiRepositoryEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		resources := next.resources(&current, repoID)
-		if heartbeat || len(resources) > 0 {
-			valid, err := api.eventSessionValid(r)
-			if err != nil {
-				_ = writeRepositoryEvent(w, "unavailable", struct{}{})
-				return
-			}
-			if !valid {
-				_ = writeRepositoryEvent(w, "access-changed", struct{}{})
-				return
-			}
-		}
 		if len(resources) > 0 {
 			if err := writeRepositoryEvent(w, "changed", apiRepositoryEvent{Revision: next.revision, RepoID: repoID, Resources: resources}); err != nil {
 				return
@@ -109,33 +87,6 @@ func (api *API) apiRepositoryEvents(w http.ResponseWriter, r *http.Request) {
 		}
 		current = next
 	}
-}
-
-func (api *API) eventSessionValid(r *http.Request) (bool, error) {
-	if api.accounts == nil {
-		return true, nil
-	}
-	cookie, err := r.Cookie(apiSessionCookie)
-	if err != nil {
-		return false, nil
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
-	current, err := api.accounts.Authenticate(ctx, cookie.Value)
-	if err != nil {
-		return false, err
-	}
-	return sameEventPermissions(api.currentAccount(r), current), nil
-}
-
-func sameEventPermissions(previous, current *accounts.Account) bool {
-	if previous == nil || current == nil || previous.ID != current.ID || previous.Role != current.Role || !current.Enabled {
-		return false
-	}
-	oldIDs, newIDs := slices.Clone(previous.MCPIDs), slices.Clone(current.MCPIDs)
-	slices.Sort(oldIDs)
-	slices.Sort(newIDs)
-	return slices.Equal(oldIDs, newIDs)
 }
 
 func writeRepositoryEvent(w http.ResponseWriter, kind string, payload any) error {

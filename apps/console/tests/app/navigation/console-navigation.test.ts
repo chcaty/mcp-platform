@@ -20,7 +20,7 @@ let current: ReturnType<typeof useConsoleNavigation> & {
   setService: (id?: string) => void;
   setTab: (tab: ServiceTab) => void;
 };
-function Harness({ start = initial, isAdmin = true, platformMode }: { start?: ConsoleLocation; isAdmin?: boolean; platformMode?: PlatformMode }) {
+function Harness({ start = initial, platformMode }: { start?: ConsoleLocation; platformMode?: PlatformMode }) {
   const [location, setLocation] = useState(start);
   const setSection = useCallback((section: ConsoleSection) => setLocation((value) => ({ ...value, section })), []);
   const setServiceId = useCallback((serviceId?: string) => setLocation((value) => ({ ...value, serviceId, tab: value.serviceId === serviceId ? value.tab : undefined })), []);
@@ -31,7 +31,7 @@ function Harness({ start = initial, isAdmin = true, platformMode }: { start?: Co
   }, []);
   const actions = useConsoleNavigation({ section: location.section, serviceId: location.serviceId, serviceTab: location.tab,
     repoId: location.repoId, setSection, setServiceId, setRepoId, requestServiceTab: requestTab,
-    platformMode, isAdmin, stopApp: callbacks.stopApp, refreshServices: callbacks.refresh,
+    platformMode, stopApp: callbacks.stopApp, refreshServices: callbacks.refresh,
     onNavigated: callbacks.navigated, onError: callbacks.error });
   current = { ...actions, location, setService: setServiceId, setTab: (tab) => setLocation((value) => ({ ...value, tab })) };
   return React.createElement("output", null, `${location.section}:${location.serviceId ?? ""}:${location.repoId ?? ""}:${location.tab ?? ""}`);
@@ -165,24 +165,21 @@ describe("Console asynchronous browser-history replay", () => {
   });
 });
 
-describe("Console navigation access boundaries", () => {
+describe("Console navigation hosting boundaries", () => {
   const noRepositories = { capabilities: { repositories: false } } as PlatformMode;
-  it.each([
-    { search: "?section=settings", isAdmin: false, platformMode: undefined },
-    { search: "?section=repositories&repo=private", isAdmin: true, platformMode: noRepositories },
-  ])("replaces an inaccessible initial deep link $search", async ({ search, isAdmin, platformMode }) => {
-    window.history.replaceState(null, "", `/console${search}`);
+  it("replaces a repository deep link when repository hosting is unavailable", async () => {
+    window.history.replaceState(null, "", "/console?section=repositories&repo=private");
     push.mockClear(); replace.mockClear();
-    await render({ isAdmin, platformMode });
+    await render({ platformMode: noRepositories });
     expect(window.location.search).toBe("?service=cached&tab=tools");
     expect(push).not.toHaveBeenCalled();
     expect(replace).toHaveBeenCalledTimes(1);
   });
-  it.each(["publications", "observability", "settings"] as const)("prevents a project account from opening %s", async (section) => {
-    await render({ isAdmin: false }); push.mockClear();
+  it.each(["publications", "observability", "settings"] as const)("opens %s without an account role", async (section) => {
+    await render(); push.mockClear();
     await act(async () => current.selectSection(section));
-    expect(current.location.section).toBe("servers");
-    expect(push.mock.calls.some(([, , url]) => String(url).includes(`section=${section}`))).toBe(false);
+    expect(current.location.section).toBe(section);
+    expect(push.mock.calls.some(([, , url]) => String(url).includes(`section=${section}`))).toBe(true);
   });
 
   it("rejects repository navigation in a mode without repository hosting", async () => {
@@ -192,15 +189,15 @@ describe("Console navigation access boundaries", () => {
     expect(push.mock.calls.some(([, , url]) => String(url).includes("section=repositories"))).toBe(false);
   });
 
-  it("does not apply an old authorized destination after the role changes during shutdown", async () => {
+  it("opens settings after an asynchronous App shutdown without account state", async () => {
     const stop = deferred(); callbacks.stopApp.mockReturnValue(stop.promise);
     await render();
     let navigation!: Promise<void>;
     await act(async () => { navigation = current.selectSection("settings"); });
-    await render({ isAdmin: false }); push.mockClear();
+    await render(); push.mockClear();
     await act(async () => stop.resolve()); await navigation;
-    expect(current.location.section).toBe("servers");
-    expect(push.mock.calls.some(([, , url]) => String(url).includes("section=settings"))).toBe(false);
+    expect(current.location.section).toBe("settings");
+    expect(push.mock.calls.some(([, , url]) => String(url).includes("section=settings"))).toBe(true);
   });
 
   it("does not apply an old repository destination after hosting mode changes during shutdown", async () => {

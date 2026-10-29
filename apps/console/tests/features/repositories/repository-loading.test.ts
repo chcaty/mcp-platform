@@ -12,7 +12,7 @@ vi.mock("../../../src/api", async (original) => ({ ...await original<typeof impo
 let root: Root;
 let host: HTMLDivElement;
 const repo: RepositoryView = { spec: { id: "repo", url: "https://example.test/repo.git", auth: "https-token", ref: "main", enabled: true }, checkout: { repoId: "repo", ref: "main", syncedAt: "2026-10-28T00:00:00Z", issues: [], commit: "commit", mcps: [] } };
-const render = async () => { await act(async () => root.render(managementQueries(React.createElement(RepositoriesView, { repos: [repo], repoId: "repo", isAdmin: true, onReposChanged: vi.fn(), onOpenSettings: vi.fn() })))); };
+const render = async () => { await act(async () => root.render(managementQueries(React.createElement(RepositoriesView, { repos: [repo], repoId: "repo", onReposChanged: vi.fn(), onOpenSettings: vi.fn() })))); };
 const click = async (element?: Element) => { expect(element).toBeTruthy(); await act(async () => { (element as HTMLElement).click(); }); };
 beforeEach(() => {
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

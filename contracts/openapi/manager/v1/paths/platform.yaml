@@ -1,14 +1,14 @@
 /me:
   get:
-    summary: Get the current Console management account
-    operationId: getCurrentUser
+    summary: Get Console capabilities at the trusted management entrypoint
+    operationId: getConsoleCapabilities
     responses:
       "200":
-        description: The management identity associated with the session cookie. It is not the simulated MCP user.
+        description: Console management capabilities. This endpoint does not return a personal account or the Playground simulated MCP user.
         content:
           application/json:
             schema:
-              $ref: ../openapi.yaml#/components/schemas/PlatformManagementIdentity
+              $ref: ../openapi.yaml#/components/schemas/ConsoleCapabilities
 /platform/tools/platform_get_current_user/call:
   post:
     summary: Resolve the Playground simulated MCP user

@@ -37,9 +37,6 @@ export function createApiClient(token = "", fetchImpl: typeof fetch = fetch, bas
       ...(options.signal ? { signal: options.signal } : {}),
     } as never);
     if (!result.response.ok) {
-      if (result.response.status === 401 && typeof window !== "undefined") {
-        window.dispatchEvent(new Event("mcp-platform-auth-changed"));
-      }
       const rawError: unknown = result.error;
       const error = rawError && typeof rawError === "object" && !Array.isArray(rawError)
         ? rawError as Record<string, unknown> : undefined;

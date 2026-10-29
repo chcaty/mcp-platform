@@ -225,9 +225,9 @@ func TestResponseJSONShapes(t *testing.T) {
 
 	t.Run("me", func(t *testing.T) {
 		body := decodeObject(t, do(t, fixture.api, http.MethodGet, "/api/me", ""))
-		requireKeys(t, body, "id", "username", "role", "mcpIds", "canManage")
-		if body["id"] != "platform-console" || body["canManage"] != true {
-			t.Fatalf("me = %#v, want the fallback management identity with canManage", body)
+		requireKeys(t, body, "authentication", "canManage")
+		if body["authentication"] != "trusted-entrypoint" || body["canManage"] != true {
+			t.Fatalf("me = %#v, want Console entrypoint capabilities", body)
 		}
 		if _, leaked := body["issuer"]; leaked {
 			t.Fatalf("management /me leaked MCP UserContext fields: %#v", body)

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/deploy"
@@ -21,15 +20,12 @@ import (
 )
 
 type eventFixture struct {
-	api                        *API
-	fixture                    *apiFixture
-	accounts                   *accounts.Service
-	project                    *accounts.Account
-	adminCookie, projectCookie *http.Cookie
-	builds                     *docstore.Store[build.Document]
-	deployments                *docstore.Store[deploy.Document]
-	pipelines                  *docstore.Store[pipeline.Document]
-	catalog                    *docstore.Store[sourcecatalog.Document]
+	api         *API
+	fixture     *apiFixture
+	builds      *docstore.Store[build.Document]
+	deployments *docstore.Store[deploy.Document]
+	pipelines   *docstore.Store[pipeline.Document]
+	catalog     *docstore.Store[sourcecatalog.Document]
 }
 
 func newEventFixture(t *testing.T) *eventFixture {
@@ -75,29 +71,7 @@ func newEventFixture(t *testing.T) *eventFixture {
 	if _, err := x.pipelines.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	x.accounts = accounts.New(accounts.NewFileRepository(""))
-	if err := x.accounts.Load(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := x.accounts.Setup(ctx, accounts.CreateInput{Username: "admin", Password: "test-password"}); err != nil {
-		t.Fatal(err)
-	}
-	var err error
-	x.project, err = x.accounts.Create(ctx, accounts.CreateInput{Username: "project", Password: "test-password", Enabled: true, Role: accounts.RoleProject, MCPIDs: []string{"visible"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, adminToken, err := x.accounts.Login(ctx, "admin", "test-password")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, projectToken, err := x.accounts.Login(ctx, "project", "test-password")
-	if err != nil {
-		t.Fatal(err)
-	}
-	x.adminCookie = &http.Cookie{Name: apiSessionCookie, Value: adminToken}
-	x.projectCookie = &http.Cookie{Name: apiSessionCookie, Value: projectToken}
-	x.api = New(Options{Plane: f.plane, Accounts: x.accounts})
+	x.api = New(Options{Plane: f.plane})
 	f.api = x.api
 	x.api.eventHeartbeat = 25 * time.Millisecond
 	return x
@@ -110,16 +84,13 @@ type eventReader struct {
 	close  func()
 }
 
-func openEventReader(t *testing.T, api *API, cookie *http.Cookie, repoID, lastID string) *eventReader {
+func openEventReader(t *testing.T, api *API, repoID, lastID string) *eventReader {
 	t.Helper()
 	server := httptest.NewServer(api.Handler())
 	ctx, cancel := context.WithCancel(t.Context())
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/api/events/repositories?repoId="+repoID, nil)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if cookie != nil {
-		request.AddCookie(cookie)
 	}
 	request.Header.Set("Last-Event-ID", lastID)
 	response, err := (&http.Client{Timeout: 4 * time.Second}).Do(request)

@@ -95,6 +95,10 @@ spec:
             # Compose has always set it; the chart did not.
             - name: MANAGER_HOST
               value: "0.0.0.0"
+            - name: MANAGER_MCP_ENABLED
+              value: {{ .Values.manager.managementMcp.enabled | quote }}
+            - name: MANAGER_MCP_WRITE_ENABLED
+              value: {{ .Values.manager.managementMcp.writeEnabled | quote }}
             - name: BASE_URL
               value: "http://{{ include "mcp-platform.fullname" . }}-manager:{{ .Values.manager.port }}"
             - name: RUNTIME_ENVIRONMENT_ID

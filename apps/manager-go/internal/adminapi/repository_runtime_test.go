@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/accounts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/deploy"
@@ -92,10 +91,9 @@ func TestRepositoryRuntimeUsesCompleteHistoryAndImmutableSource(t *testing.T) {
 	}
 }
 
-func TestRepositoryRuntimeDoesNotLeakProjectHistory(t *testing.T) {
+func TestRepositoryRuntimeDoesNotLeakUnassignedMCPHistory(t *testing.T) {
 	f := repositoryRuntimeFixture(t)
-	f.api.accounts = &accounts.Service{}
-	w := scopedSecretRequest(f.api, accounts.RoleProject, http.MethodGet, "/api/repositories/repo-1/runtime", "")
+	w := scopedSecretRequest(f.api, scopedTestGrant(), http.MethodGet, "/api/repositories/repo-1/runtime", "")
 	var result apiRepositoryRuntime
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
@@ -107,7 +105,7 @@ func TestRepositoryRuntimeDoesNotLeakProjectHistory(t *testing.T) {
 		t.Fatal("foreign service exposed in summary")
 	}
 	f.configure(func(options *control.Options) { options.Hosting.Capabilities.Repositories = false })
-	if w := scopedSecretRequest(f.api, accounts.RoleProject, http.MethodGet, "/api/repositories/repo-1/runtime", ""); w.Code != http.StatusConflict {
+	if w := scopedSecretRequest(f.api, scopedTestGrant(), http.MethodGet, "/api/repositories/repo-1/runtime", ""); w.Code != http.StatusConflict {
 		t.Fatalf("disabled hosting: %d %s", w.Code, w.Body.String())
 	}
 }

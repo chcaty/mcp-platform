@@ -126,6 +126,10 @@ func do(t *testing.T, server *Server, method, target string, body string, header
 		reader = strings.NewReader(body)
 	}
 	request := httptest.NewRequest(method, target, reader)
+	request.RemoteAddr = "127.0.0.1:12345"
+	if body != "" {
+		request.Header.Set("Content-Type", "application/json")
+	}
 	for name, value := range headers {
 		request.Header.Set(name, value)
 	}

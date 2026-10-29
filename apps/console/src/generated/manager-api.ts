@@ -4,15 +4,15 @@
  */
 
 export interface paths {
-    "/auth/status": {
+    "/authorization-codes/status": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Read platform account session status */
-        get: operations["getPlatformAuthStatus"];
+        /** Get Manager MCP status and model client endpoint */
+        get: operations["getAuthorizationCodeStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21,90 +21,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/setup": {
+    "/authorization-codes": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List model authorization code metadata */
+        get: operations["listAuthorizationCodes"];
         put?: never;
-        /** Create the first platform administrator */
-        post: operations["setupPlatformAdministrator"];
+        /**
+         * Create a scoped model authorization code
+         * @description Creates a credential for the separate Manager MCP endpoint. This does not change Console admission, Playground identities, or running MCP services.
+         */
+        post: operations["createAuthorizationCode"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sign in to the management console */
-        post: operations["loginPlatformAccount"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Sign out of the management console */
-        post: operations["logoutPlatformAccount"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/accounts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List platform accounts */
-        get: operations["listPlatformAccounts"];
-        put?: never;
-        /** Create a platform account */
-        post: operations["createPlatformAccount"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/accounts/{accountId}": {
+    "/authorization-codes/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                accountId: components["parameters"]["AccountId"];
+                id: components["parameters"]["AuthorizationCodeId"];
             };
             cookie?: never;
         };
         get?: never;
-        /** Update a platform account */
-        put: operations["updatePlatformAccount"];
+        /** Enable or disable a model authorization code */
+        put: operations["updateAuthorizationCode"];
         post?: never;
-        /** Delete a platform account */
-        delete: operations["deletePlatformAccount"];
+        /** Delete a model authorization code */
+        delete: operations["deleteAuthorizationCode"];
         options?: never;
         head?: never;
         patch?: never;
@@ -117,8 +69,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the current Console management account */
-        get: operations["getCurrentUser"];
+        /** Get Console capabilities at the trusted management entrypoint */
+        get: operations["getConsoleCapabilities"];
         put?: never;
         post?: never;
         delete?: never;
@@ -560,8 +512,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Watch authorized repository and runtime invalidations
-         * @description Cookie-authenticated SSE. Ready always requests a fresh read, including reconnects with Last-Event-ID. Changed events contain RepositoryChangeEvent JSON; access-changed requires refreshing the account. The stream sends no business records or private Gateway snapshot. An omitted repoId watches the directory only.
+         * Watch repository and runtime invalidations
+         * @description SSE from the trusted Console entrypoint. Ready always requests a fresh read, including reconnects with Last-Event-ID. Changed events contain RepositoryChangeEvent JSON. The stream sends no business records or private Gateway snapshot. An omitted repoId watches the directory only.
          */
         get: operations["watchRepositories"];
         put?: never;
@@ -962,7 +914,7 @@ export interface paths {
         parameters: {
             query?: never;
             header?: {
-                /** @description Bearer credential for the simulated MCP caller. It is independent from the Manager session cookie and never grants Console permissions. */
+                /** @description Bearer credential for the simulated MCP caller. It is independent from Console admission and model authorization codes, and never grants Console permissions. */
                 "x-mcp-playground-authorization"?: components["parameters"]["SimulatedUserAuthorization"];
             };
             path: {
@@ -985,7 +937,7 @@ export interface paths {
         parameters: {
             query?: never;
             header?: {
-                /** @description Bearer credential for the simulated MCP caller. It is independent from the Manager session cookie and never grants Console permissions. */
+                /** @description Bearer credential for the simulated MCP caller. It is independent from Console admission and model authorization codes, and never grants Console permissions. */
                 "x-mcp-playground-authorization"?: components["parameters"]["SimulatedUserAuthorization"];
             };
             path: {
@@ -1007,7 +959,7 @@ export interface paths {
         parameters: {
             query?: never;
             header?: {
-                /** @description Bearer credential for the simulated MCP caller. It is independent from the Manager session cookie and never grants Console permissions. */
+                /** @description Bearer credential for the simulated MCP caller. It is independent from Console admission and model authorization codes, and never grants Console permissions. */
                 "x-mcp-playground-authorization"?: components["parameters"]["SimulatedUserAuthorization"];
             };
             path: {
@@ -1139,56 +1091,61 @@ export interface components {
         Error: {
             error: string;
         };
-        /** @enum {string} */
-        PlatformAccountRole: "admin" | "project";
-        /** @description Current Console management identity. This is not an MCP UserContext and is never forwarded to MCP servers. */
-        PlatformManagementIdentity: {
-            id: string;
-            username: string;
-            displayName?: string;
-            role: components["schemas"]["PlatformAccountRole"];
-            mcpIds: components["schemas"]["Identifier"][];
-            canManage: boolean;
+        /** @description Capabilities of the trusted Console entrypoint, independent of model and Playground credentials. */
+        ConsoleCapabilities: {
+            /** @constant */
+            canManage: true;
+            /** @constant */
+            authentication: "trusted-entrypoint";
         };
-        PlatformAccount: {
+        /** @enum {string} */
+        AuthorizationCodePermission: "deploy" | "publish";
+        /** @description Public metadata of a model authorization code. Raw credentials and stored credential hashes are never included. */
+        AuthorizationCodeRecord: {
             /** Format: uuid */
             id: string;
-            username: string;
-            displayName?: string;
-            role: components["schemas"]["PlatformAccountRole"];
-            enabled: boolean;
+            name: string;
+            /** @description Exact MCP identifiers. Wildcards and prefixes do not grant access. */
             mcpIds: components["schemas"]["Identifier"][];
+            permissions: components["schemas"]["AuthorizationCodePermission"][];
+            enabled: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
-            updatedAt: string;
+            expiresAt?: string;
         };
-        PlatformAuthStatus: {
-            initialized: boolean;
-            authenticated: boolean;
-            account?: components["schemas"]["PlatformAccount"] | null;
+        AuthorizationCodeCreate: {
+            /** @description Display name without control characters. */
+            name: string;
+            /** @description Exact MCP identifiers which the model may manage. */
+            mcpIds: components["schemas"]["Identifier"][];
+            permissions: components["schemas"]["AuthorizationCodePermission"][];
+            /**
+             * Format: date-time
+             * @description Optional future expiration time. Omit for no expiration.
+             */
+            expiresAt?: string;
         };
-        PlatformAuthInput: {
-            username: string;
-            password: string;
-            displayName?: string;
+        /** @description The raw code is disclosed only in this creation response. It cannot be retrieved later. */
+        AuthorizationCodeCreated: {
+            authorization: components["schemas"]["AuthorizationCodeRecord"];
+            /** @description One-time disclosure of the Bearer credential for the separate Manager MCP endpoint. Never put it in a URL. */
+            code: string;
         };
-        PlatformAccountCreate: {
-            username: string;
-            displayName?: string;
-            password: string;
-            role: components["schemas"]["PlatformAccountRole"];
-            /** @default true */
+        AuthorizationCodeUpdate: {
             enabled: boolean;
-            mcpIds?: components["schemas"]["Identifier"][];
         };
-        PlatformAccountUpdate: {
-            username?: string;
-            displayName?: string;
-            password?: string;
-            role?: components["schemas"]["PlatformAccountRole"];
-            enabled?: boolean;
-            mcpIds?: components["schemas"]["Identifier"][];
+        /** @description Manager MCP configuration. Authorization codes can be created even when this endpoint is disabled. */
+        AuthorizationCodeStatus: {
+            /** @description Effective MANAGER_MCP_ENABLED setting. */
+            enabled: boolean;
+            /** @description Effective MANAGER_MCP_WRITE_ENABLED setting. */
+            writeEnabled: boolean;
+            /**
+             * Format: uri
+             * @description Full Manager base URL followed by /mcp/management. Models send their code in the Authorization Bearer header.
+             */
+            endpoint: string;
         };
         ToolDescriptor: {
             name: string;
@@ -1864,8 +1821,8 @@ export interface components {
         DeploymentId: components["schemas"]["Identifier"];
         PipelineId: string;
         PublicationId: components["schemas"]["Identifier"];
-        AccountId: string;
-        /** @description Bearer credential for the simulated MCP caller. It is independent from the Manager session cookie and never grants Console permissions. */
+        AuthorizationCodeId: string;
+        /** @description Bearer credential for the simulated MCP caller. It is independent from Console admission and model authorization codes, and never grants Console permissions. */
         SimulatedUserAuthorization: string;
     };
     requestBodies: {
@@ -1890,7 +1847,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getPlatformAuthStatus: {
+    getAuthorizationCodeStatus: {
         parameters: {
             query?: never;
             header?: never;
@@ -1899,18 +1856,39 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Account initialization and current session state. */
+            /** @description Configuration of the separate Manager MCP endpoint. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlatformAuthStatus"];
+                    "application/json": components["schemas"]["AuthorizationCodeStatus"];
                 };
             };
         };
     };
-    setupPlatformAdministrator: {
+    listAuthorizationCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorization records without raw codes or credential hashes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorizationCodeRecord"][];
+                };
+            };
+            503: components["responses"]["Error"];
+        };
+    };
+    createAuthorizationCode: {
         parameters: {
             query?: never;
             header?: never;
@@ -1919,157 +1897,82 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PlatformAuthInput"];
+                "application/json": components["schemas"]["AuthorizationCodeCreate"];
             };
         };
         responses: {
-            /** @description The first administrator was created and signed in. */
+            /** @description Created metadata and one-time disclosure of the raw authorization code. */
             201: {
                 headers: {
+                    /** @description The raw creation response must not be cached. */
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlatformAccount"];
+                    "application/json": components["schemas"]["AuthorizationCodeCreated"];
                 };
             };
             400: components["responses"]["Error"];
-            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
-    loginPlatformAccount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlatformAuthInput"];
-            };
-        };
-        responses: {
-            /** @description Signed-in platform account. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformAccount"];
-                };
-            };
-            401: components["responses"]["Error"];
-        };
-    };
-    logoutPlatformAccount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["JsonObject"];
-            401: components["responses"]["Error"];
-        };
-    };
-    listPlatformAccounts: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description All standalone Manager accounts. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformAccount"][];
-                };
-            };
-            403: components["responses"]["Error"];
-        };
-    };
-    createPlatformAccount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PlatformAccountCreate"];
-            };
-        };
-        responses: {
-            /** @description Account created. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlatformAccount"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    updatePlatformAccount: {
+    updateAuthorizationCode: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                accountId: components["parameters"]["AccountId"];
+                id: components["parameters"]["AuthorizationCodeId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PlatformAccountUpdate"];
+                "application/json": components["schemas"]["AuthorizationCodeUpdate"];
             };
         };
         responses: {
-            /** @description Account updated. */
+            /** @description Updated metadata, without the raw authorization code. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlatformAccount"];
+                    "application/json": components["schemas"]["AuthorizationCodeRecord"];
                 };
             };
             400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
-    deletePlatformAccount: {
+    deleteAuthorizationCode: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                accountId: components["parameters"]["AccountId"];
+                id: components["parameters"]["AuthorizationCodeId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            200: components["responses"]["JsonObject"];
-            403: components["responses"]["Error"];
+            /** @description The authorization code has been deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        ok: true;
+                    };
+                };
+            };
             404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
-    getCurrentUser: {
+    getConsoleCapabilities: {
         parameters: {
             query?: never;
             header?: never;
@@ -2078,13 +1981,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The management identity associated with the session cookie. It is not the simulated MCP user. */
+            /** @description Console management capabilities. This endpoint does not return a personal account or the Playground simulated MCP user. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlatformManagementIdentity"];
+                    "application/json": components["schemas"]["ConsoleCapabilities"];
                 };
             };
         };
@@ -2093,7 +1996,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Bearer credential for the simulated MCP caller. It is independent from the Manager session cookie and never grants Console permissions. */
+                /** @description Bearer credential for the simulated MCP caller. It is independent from Console admission and model authorization codes, and never grants Console permissions. */
                 "x-mcp-playground-authorization"?: components["parameters"]["SimulatedUserAuthorization"];
             };
             path?: never;
@@ -3230,7 +3133,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Bearer credential for the simulated MCP caller. It is independent from the Manager session cookie and never grants Console permissions. */
+                /** @description Bearer credential for the simulated MCP caller. It is independent from Console admission and model authorization codes, and never grants Console permissions. */
                 "x-mcp-playground-authorization"?: components["parameters"]["SimulatedUserAuthorization"];
             };
             path: {
@@ -3248,7 +3151,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Bearer credential for the simulated MCP caller. It is independent from the Manager session cookie and never grants Console permissions. */
+                /** @description Bearer credential for the simulated MCP caller. It is independent from Console admission and model authorization codes, and never grants Console permissions. */
                 "x-mcp-playground-authorization"?: components["parameters"]["SimulatedUserAuthorization"];
             };
             path: {
@@ -3265,7 +3168,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Bearer credential for the simulated MCP caller. It is independent from the Manager session cookie and never grants Console permissions. */
+                /** @description Bearer credential for the simulated MCP caller. It is independent from Console admission and model authorization codes, and never grants Console permissions. */
                 "x-mcp-playground-authorization"?: components["parameters"]["SimulatedUserAuthorization"];
             };
             path: {

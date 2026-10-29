@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
-	"github.com/mcp-platform/manager/internal/accounts"
+	"github.com/mcp-platform/manager/internal/authorization"
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/pipeline"
@@ -19,18 +19,26 @@ import (
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
-func scopedSecretRequest(api *API, role accounts.Role, method, path, body string) *httptest.ResponseRecorder {
+func scopedTestGrant(ids ...string) *authorization.Grant {
+	if len(ids) == 0 {
+		ids = []string{"demo", "local-1", "svc-1"}
+	}
+	return &authorization.Grant{Record: authorization.Record{
+		ID: "test-model", Name: "Test model", Enabled: true, MCPIDs: ids,
+		Permissions: []string{authorization.PermissionDeploy, authorization.PermissionPublish},
+	}}
+}
+
+func scopedSecretRequest(api *API, grant *authorization.Grant, method, path, body string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
-	account := &accounts.Account{ID: "test-operator", Role: role, Enabled: true, MCPIDs: []string{"demo", "local-1", "svc-1"}}
-	r = r.WithContext(context.WithValue(r.Context(), accountContextKey{}, account))
+	r = r.WithContext(withManagementGrant(r.Context(), grant))
 	w := httptest.NewRecorder()
 	api.route.ServeHTTP(w, r)
 	return w
 }
 
-func TestProjectSecretReferencesRejectedBeforeSideEffects(t *testing.T) {
+func TestModelSecretReferencesRejectedBeforeSideEffects(t *testing.T) {
 	f := newAPIFixture(t, true)
-	f.api.accounts = &accounts.Service{}
 	store := configstore.NewFile(filepath.Join(t.TempDir(), "config.json"))
 	if _, err := store.Load(context.Background()); err != nil {
 		t.Fatal(err)
@@ -46,7 +54,7 @@ func TestProjectSecretReferencesRejectedBeforeSideEffects(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.path, func(t *testing.T) {
 			before := len(f.gateway.Calls())
-			w := scopedSecretRequest(f.api, accounts.RoleProject, c.method, c.path, c.body)
+			w := scopedSecretRequest(f.api, scopedTestGrant(), c.method, c.path, c.body)
 			if w.Code != http.StatusForbidden {
 				t.Fatalf("got %d: %s", w.Code, w.Body.String())
 			}
@@ -60,11 +68,10 @@ func TestProjectSecretReferencesRejectedBeforeSideEffects(t *testing.T) {
 	}
 }
 
-func TestProjectCannotRetargetApprovedAuthentication(t *testing.T) {
+func TestModelCannotRetargetApprovedAuthentication(t *testing.T) {
 	for _, overlay := range []bool{false, true} {
 		t.Run(map[bool]string{false: "inline", true: "overlay"}[overlay], func(t *testing.T) {
 			f := newAPIFixture(t, false)
-			f.api.accounts = &accounts.Service{}
 			store := configstore.NewFile(filepath.Join(t.TempDir(), "config.json"))
 			if _, err := store.Load(context.Background()); err != nil {
 				t.Fatal(err)
@@ -85,7 +92,7 @@ func TestProjectCannotRetargetApprovedAuthentication(t *testing.T) {
 			}
 			cfg.URL = "http://untrusted/mcp"
 			data, _ := json.Marshal(cfg)
-			w := scopedSecretRequest(f.api, accounts.RoleProject, "PUT", "/api/servers/demo", string(data))
+			w := scopedSecretRequest(f.api, scopedTestGrant(), "PUT", "/api/servers/demo", string(data))
 			if w.Code != 403 {
 				t.Fatalf("retarget got %d: %s", w.Code, w.Body.String())
 			}
@@ -95,21 +102,22 @@ func TestProjectCannotRetargetApprovedAuthentication(t *testing.T) {
 			cfg.URL = "http://demo.internal/mcp"
 			cfg.DisplayName = "Renamed"
 			data, _ = json.Marshal(cfg)
-			w = scopedSecretRequest(f.api, accounts.RoleProject, "PUT", "/api/servers/demo", string(data))
+			w = scopedSecretRequest(f.api, scopedTestGrant(), "PUT", "/api/servers/demo", string(data))
 			if w.Code != 200 {
 				t.Fatalf("same binding edit got %d: %s", w.Code, w.Body.String())
 			}
-			w = scopedSecretRequest(f.api, accounts.RoleAdmin, "PUT", "/api/servers/demo/authentication", `{"type":"bearer","secretRef":"file:/run/secrets/new-approved"}`)
+			w = scopedSecretRequest(f.api, nil, "PUT", "/api/servers/demo/authentication", `{"type":"bearer","secretRef":"file:/run/secrets/new-approved"}`)
 			if w.Code != 200 {
-				t.Fatalf("admin legacy reference got %d: %s", w.Code, w.Body.String())
+				t.Fatalf("Console legacy reference got %d: %s", w.Code, w.Body.String())
 			}
 		})
 	}
 }
 
-func TestProjectEnvironmentBindingsRemainServiceAndNameScoped(t *testing.T) {
-	api := &API{accounts: &accounts.Service{}}
-	r := httptest.NewRequest("PUT", "/", nil).WithContext(context.WithValue(context.Background(), accountContextKey{}, &accounts.Account{Role: accounts.RoleProject}))
+func TestModelEnvironmentBindingsRemainServiceAndNameScoped(t *testing.T) {
+	api := &API{}
+	r := httptest.NewRequest("PUT", "/", nil)
+	r = r.WithContext(withManagementGrant(r.Context(), scopedTestGrant()))
 	approved := contracts.DeploymentEnvOverrides{"TOKEN": {Kind: "secret", SecretRef: "env:PROJECT_TOKEN"}}
 	if !api.allowEnvSecrets(r, approved, approved) {
 		t.Fatal("approved binding reuse rejected")
@@ -129,7 +137,6 @@ func TestPipelineRetryRevalidatesTargetAndHistoricalSecrets(t *testing.T) {
 	for _, foreign := range []bool{false, true} {
 		t.Run(map[bool]string{false: "removed secret", true: "reused target"}[foreign], func(t *testing.T) {
 			f := newAPIFixture(t, false)
-			f.api.accounts = &accounts.Service{}
 			manager := f.plane.Pipelines()
 			if _, err := f.pipelineStore.Load(context.Background()); err != nil {
 				t.Fatal(err)
@@ -154,7 +161,7 @@ func TestPipelineRetryRevalidatesTargetAndHistoricalSecrets(t *testing.T) {
 				t.Fatal(err)
 			}
 			r := httptest.NewRequest("POST", "/api/pipelines/pipe-1/retry", nil)
-			r = r.WithContext(context.WithValue(r.Context(), accountContextKey{}, &accounts.Account{Role: accounts.RoleProject, MCPIDs: []string{mcp}}))
+			r = r.WithContext(withManagementGrant(r.Context(), scopedTestGrant(mcp)))
 			w := httptest.NewRecorder()
 			f.api.route.ServeHTTP(w, r)
 			if w.Code != http.StatusForbidden {
@@ -173,7 +180,6 @@ func TestPipelineRetryRevalidatesTargetAndHistoricalSecrets(t *testing.T) {
 
 func TestCrossServiceRevisionIsPrivateAcrossHTTPViews(t *testing.T) {
 	f := newAPIFixture(t, false)
-	f.api.accounts = &accounts.Service{}
 	record := testfixture.Deployment()
 	record.PreviousImage = "private-project-a:old"
 	record.PreviousRevision = &contracts.DeploymentRevision{RepoID: "private-project-a", McpID: "other-service", Image: record.PreviousImage, EnvOverrides: contracts.DeploymentEnvOverrides{"TOKEN": {Kind: "secret", SecretRef: "env:OTHER_PROJECT"}}}
@@ -183,7 +189,7 @@ func TestCrossServiceRevisionIsPrivateAcrossHTTPViews(t *testing.T) {
 		options.Deployments = deploy.New(deploy.Options{Store: docstore.NewFile(path, deploy.DefaultDocument, deploy.NormalizeDocument), Driver: fakeDriver{}, Catalog: testfixture.Catalog{}, LogDirectory: t.TempDir()})
 	})
 	for _, path := range []string{"/api/deployments/dep-1", "/api/deployments", "/api/deployments?repoId=repo-1&limit=1", "/api/deployments?repoId=repo-1&mcpId=svc-1&current=true"} {
-		w := scopedSecretRequest(f.api, accounts.RoleProject, "GET", path, "")
+		w := scopedSecretRequest(f.api, scopedTestGrant(), "GET", path, "")
 		if w.Code != 200 || !strings.Contains(w.Body.String(), "dep-1") {
 			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
 		}
@@ -195,9 +201,8 @@ func TestCrossServiceRevisionIsPrivateAcrossHTTPViews(t *testing.T) {
 	}
 }
 
-func TestProjectRollbackCannotReviveRemovedSecretBinding(t *testing.T) {
+func TestModelRollbackCannotReviveRemovedSecretBinding(t *testing.T) {
 	f := newAPIFixture(t, false)
-	f.api.accounts = &accounts.Service{}
 	record := testfixture.Deployment()
 	record.PreviousRevision = &contracts.DeploymentRevision{RepoID: record.RepoID, McpID: record.McpID, Image: record.PreviousImage, EnvOverrides: contracts.DeploymentEnvOverrides{"TOKEN": {Kind: "secret", SecretRef: "env:REVOKED"}}}
 	path := filepath.Join(t.TempDir(), "deployments.json")
@@ -205,7 +210,7 @@ func TestProjectRollbackCannotReviveRemovedSecretBinding(t *testing.T) {
 	f.configure(func(options *control.Options) {
 		options.Deployments = deploy.New(deploy.Options{Store: docstore.NewFile(path, deploy.DefaultDocument, deploy.NormalizeDocument), Driver: fakeDriver{}, Catalog: testfixture.Catalog{}, LogDirectory: t.TempDir()})
 	})
-	w := scopedSecretRequest(f.api, accounts.RoleProject, "POST", "/api/deployments/dep-1/rollback", "")
+	w := scopedSecretRequest(f.api, scopedTestGrant(), "POST", "/api/deployments/dep-1/rollback", "")
 	if w.Code != 403 {
 		t.Fatalf("rollback: %d %s", w.Code, w.Body.String())
 	}

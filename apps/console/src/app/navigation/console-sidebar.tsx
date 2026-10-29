@@ -1,4 +1,4 @@
-import { Activity, Boxes, GitBranch, LogOut, PanelLeftClose, PanelLeftOpen, Server, Settings, X } from "lucide-react";
+import { Activity, Boxes, GitBranch, PanelLeftClose, PanelLeftOpen, Server, Settings, X } from "lucide-react";
 import type { PlatformMode, RepositoryView, ServerSnapshot, ServiceCatalogEntry } from "../../model";
 import { cx } from "../../components/common";
 import { PlatformLogo } from "./platform-logo";
@@ -28,10 +28,6 @@ type ConsoleSidebarProps = {
   onRepoQueryChange: (value: string) => void;
   onManageRepositories: () => void;
   mobile?: boolean;
-  isAdmin: boolean;
-  platformUsername: string;
-  platformRole: "admin" | "project";
-  onLogout: () => void;
 };
 
 const WORKSPACE_ITEMS = [
@@ -64,14 +60,13 @@ function SidebarHeader({ collapsed, mobile, onToggle }: { collapsed: boolean; mo
   </div>;
 }
 
-function WorkspaceNavigation({ section, gitMode, collapsed, isAdmin, onChange }: {
+function WorkspaceNavigation({ section, gitMode, collapsed, onChange }: {
   section: ConsoleSection;
   gitMode: boolean;
   collapsed: boolean;
-  isAdmin: boolean;
   onChange: (section: ConsoleSection) => void;
 }) {
-  const items = WORKSPACE_ITEMS.filter(([key]) => (key !== "repositories" || gitMode) && (isAdmin || !["publications", "observability", "settings"].includes(key)));
+  const items = WORKSPACE_ITEMS.filter(([key]) => key !== "repositories" || gitMode);
 
   return <nav className={cx("mb-4 flex flex-col gap-1 border-b border-border-subtle pb-4", collapsed && "items-center")} aria-label="主导航">
     {!collapsed && <span className="mb-1 px-2.5 text-[10px] font-semibold tracking-[0.08em] text-muted">工作区</span>}
@@ -112,15 +107,11 @@ export function ConsoleSidebar({
   onRepoQueryChange,
   onManageRepositories,
   mobile = false,
-  isAdmin,
-  platformUsername,
-  platformRole,
-  onLogout,
 }: ConsoleSidebarProps) {
   return <div className="flex h-full flex-col bg-surface">
     <SidebarHeader collapsed={collapsed} mobile={mobile} onToggle={onToggle} />
     <div className={cx("flex min-h-0 flex-1 flex-col", collapsed ? "p-2.5" : "px-4 pb-4 pt-3")}>
-      <WorkspaceNavigation section={section} gitMode={platformMode?.capabilities.repositories === true} collapsed={collapsed} isAdmin={isAdmin} onChange={onSectionChange} />
+      <WorkspaceNavigation section={section} gitMode={platformMode?.capabilities.repositories === true} collapsed={collapsed} onChange={onSectionChange} />
       {section === "servers" && <ServicesSidebarSection
         servers={servers}
         catalogEntries={catalogEntries}
@@ -139,15 +130,8 @@ export function ConsoleSidebar({
         onSelect={onSelectRepo}
         onQueryChange={onRepoQueryChange}
         onManage={onManageRepositories}
-        canManage={isAdmin}
+        canManage
       />}
-      <div className={cx("mt-auto flex flex-none items-center border-t border-border-subtle pt-4", collapsed ? "justify-center" : "gap-3 px-1")}>
-        {!collapsed && <>
-          <span aria-hidden="true" className="grid size-9 flex-none place-items-center rounded-full border border-[var(--ui-avatar-border)] bg-[var(--ui-avatar-bg)] text-sm font-semibold text-[var(--ui-avatar-text)]">{platformUsername.slice(0, 1).toUpperCase() || "?"}</span>
-          <span className="min-w-0 flex-1"><small className="block text-xs text-muted">{platformRole === "admin" ? "平台管理员" : "项目账号"}</small><strong className="block truncate text-[13px] font-medium text-ink">{platformUsername}</strong></span>
-        </>}
-        <button className="grid size-8 flex-none place-items-center rounded-ui border-0 bg-transparent text-muted hover:bg-surface-muted hover:text-ink" onClick={onLogout} aria-label={`退出平台账号 ${platformUsername}`} title="退出平台账号"><LogOut aria-hidden="true" size={15} /></button>
-      </div>
     </div>
   </div>;
 }
