@@ -1,0 +1,150 @@
+/marketplace/{id}/release-check:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema: {type: string}
+  post:
+    summary: Check an existing repository installation as a release candidate
+    description: Trusted Console operation. Matches a healthy installation to an immutable successful build and runs fresh bounded native read-only MCP checks. It does not create a release or modify running instances.
+    operationId: checkMarketRelease
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [deploymentId]
+            properties:
+              deploymentId: {type: string, minLength: 1}
+    responses:
+      '200':
+        description: Candidate and fresh quality evidence, including failed or unavailable checks for review.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/MarketReleaseCandidate
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error
+/marketplace/{id}/releases:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema: {type: string}
+  get:
+    summary: List immutable release history for a source-qualified marketplace entry
+    description: History remains readable after repository, build or deployment records are removed.
+    operationId: listMarketReleases
+    parameters:
+      - name: offset
+        in: query
+        schema: {type: integer, minimum: 0, maximum: 100000, default: 0}
+      - name: limit
+        in: query
+        schema: {type: integer, minimum: 1, maximum: 100, default: 24}
+    responses:
+      '200':
+        description: Source-qualified release history, newest publication first.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/MarketReleaseList
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error
+  post:
+    summary: Publish a checked immutable MCP release
+    description: Rechecks the healthy instance and build using fresh native read-only probes. The supplied fingerprint must still match; warnings require explicit acknowledgement. Publishing does not deploy or change Gateway routes. Versions are unique within repository and MCP, including withdrawn versions.
+    operationId: publishMarketRelease
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [deploymentId, version, fingerprint]
+            properties:
+              deploymentId: {type: string, minLength: 1}
+              version: {type: string, minLength: 1, maxLength: 80, pattern: '^[A-Za-z0-9][A-Za-z0-9._+-]{0,79}$'}
+              notes: {type: string, maxLength: 4000}
+              fingerprint: {type: string, pattern: '^[0-9a-f]{64}$'}
+              acknowledgeWarnings: {type: boolean, default: false}
+    responses:
+      '201':
+        description: Immutable release and saved public quality evidence.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/MarketRelease
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '409':
+        description: Candidate changed, checks did not pass, warnings lack acknowledgement, or the version already exists. Recheck before submitting again.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Error
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error
+/marketplace/{id}/releases/{releaseId}/withdraw:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema: {type: string}
+    - name: releaseId
+      in: path
+      required: true
+      schema: {type: string}
+  post:
+    summary: Withdraw a release using its expected revision
+    description: Retains immutable artifact history and blocks later releaseId deployments. Running instances and already accepted deployment requests continue. Raw tag, pipeline, retry and rollback operations retain their existing behavior.
+    operationId: withdrawMarketRelease
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [expectedRevision, reason]
+            properties:
+              expectedRevision: {type: integer, minimum: 1, maximum: 1000000}
+              reason: {type: string, minLength: 1, maxLength: 1000}
+    responses:
+      '200':
+        description: Withdrawn release with incremented revision.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/MarketRelease
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error

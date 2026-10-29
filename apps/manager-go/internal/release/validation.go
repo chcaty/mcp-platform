@@ -34,11 +34,7 @@ func prepareRecord(input Record, now time.Time) (Record, error) {
 	if err != nil {
 		return Record{}, fmt.Errorf("%w: artifact snapshot cannot be copied", ErrValidation)
 	}
-	record.Version = strings.TrimSpace(record.Version)
-	if !versionPattern.MatchString(record.Version) {
-		return Record{}, fmt.Errorf("%w: version must contain 1 to 80 safe label characters", ErrValidation)
-	}
-	record.Notes, err = releaseText(record.Notes, "notes", 4000, true)
+	record.Version, record.Notes, err = normalizePublicationInput(record.Version, record.Notes)
 	if err != nil {
 		return Record{}, err
 	}

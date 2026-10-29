@@ -120,6 +120,9 @@ func (api *API) register() {
 	api.route.HandleFunc("/api/service-catalog", api.apiServiceCatalog)
 	api.route.HandleFunc("/api/marketplace", api.apiMarketplace)
 	api.route.HandleFunc("/api/marketplace/{id}", api.apiMarketplaceEntry)
+	api.route.HandleFunc("/api/marketplace/{id}/release-check", api.apiReleaseCheck)
+	api.route.HandleFunc("/api/marketplace/{id}/releases", api.apiReleases)
+	api.route.HandleFunc("/api/marketplace/{id}/releases/{releaseId}/withdraw", api.apiReleaseWithdraw)
 
 	// Servers.
 	api.route.HandleFunc("/api/servers", api.apiServers)

@@ -39,6 +39,12 @@ paths:
     $ref: ./paths/marketplace.yaml#/~1marketplace
   /marketplace/{id}:
     $ref: ./paths/marketplace.yaml#/~1marketplace~1{id}
+  /marketplace/{id}/release-check:
+    $ref: ./paths/releases.yaml#/~1marketplace~1{id}~1release-check
+  /marketplace/{id}/releases:
+    $ref: ./paths/releases.yaml#/~1marketplace~1{id}~1releases
+  /marketplace/{id}/releases/{releaseId}/withdraw:
+    $ref: ./paths/releases.yaml#/~1marketplace~1{id}~1releases~1{releaseId}~1withdraw
   /servers:
     $ref: ./paths/servers.yaml#/~1servers
   /servers/{serverId}:
@@ -226,6 +232,16 @@ components:
       $ref: ./schemas/marketplace.yaml#/MarketInstance
     MarketCapabilities:
       $ref: ./schemas/marketplace.yaml#/MarketCapabilities
+    MarketRelease:
+      $ref: ./schemas/releases.yaml#/MarketRelease
+    MarketReleaseQuality:
+      $ref: ./schemas/releases.yaml#/MarketReleaseQuality
+    MarketReleaseCheck:
+      $ref: ./schemas/releases.yaml#/MarketReleaseCheck
+    MarketReleaseCandidate:
+      $ref: ./schemas/releases.yaml#/MarketReleaseCandidate
+    MarketReleaseList:
+      $ref: ./schemas/releases.yaml#/MarketReleaseList
     ToolMetricSummary:
       $ref: ./schemas/observability.yaml#/ToolMetricSummary
     ToolMetricSeries:

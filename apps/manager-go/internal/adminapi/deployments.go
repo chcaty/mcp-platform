@@ -6,6 +6,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/deploy"
+	"github.com/mcp-platform/manager/internal/market"
 	"github.com/mcp-platform/manager/internal/platform/envoverrides"
 	mcpmanifest "github.com/mcp-platform/manager/internal/source/manifest"
 )
@@ -38,7 +39,14 @@ func (api *API) apiDeployments(w http.ResponseWriter, r *http.Request) {
 	repoID, repoOK := apiStringField(object, "repoId")
 	mcpID, mcpOK := apiStringField(object, "mcpId")
 	tag, tagOK := apiStringField(object, "tag")
-	if !repoOK || !mcpOK || !tagOK || strings.TrimSpace(tag) == "" {
+	releaseID, releaseOK := apiStringField(object, "releaseId")
+	_, hasRelease := object["releaseId"]
+	_, hasTag := object["tag"]
+	if hasRelease && (!releaseOK || strings.TrimSpace(releaseID) == "" || hasTag) {
+		apiError(w, http.StatusBadRequest, "releaseId must be nonempty and cannot be combined with tag")
+		return
+	}
+	if !repoOK || !mcpOK || (!hasRelease && (!tagOK || strings.TrimSpace(tag) == "")) {
 		apiError(w, http.StatusBadRequest, "repoId, mcpId and tag are required")
 		return
 	}
@@ -80,27 +88,49 @@ func (api *API) apiDeployments(w http.ResponseWriter, r *http.Request) {
 	if !api.requireDeploymentSecretScope(w, r, repoID, mcpID, targetID, envOverrides) {
 		return
 	}
-	builds := api.plane.Builds()
-	if builds == nil {
-		api.apiSubsystemUnavailable(w, "Build manager")
-		return
-	}
-	jobs, err := builds.List(ctx)
-	if err != nil {
-		apiError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	artifact, err := deploymentBuildForTag(jobs, repoID, mcpID, tag)
-	if err != nil {
-		apiError(w, http.StatusBadRequest, err.Error())
-		return
+	var manifest *contracts.CatalogMcp
+	digest := ""
+	if hasRelease {
+		if api.plane.Releases() == nil {
+			apiError(w, http.StatusServiceUnavailable, "Release history is not configured")
+			return
+		}
+		// ResolvePublished is the acceptance point: withdrawal blocks later
+		// requests without canceling operations already accepted with a snapshot.
+		record, resolveErr := api.plane.Releases().ResolvePublished(ctx, market.Key("repository", repoID, mcpID), releaseID)
+		if resolveErr != nil {
+			api.releaseError(w, resolveErr)
+			return
+		}
+		if record.RepoID != repoID || record.McpID != mcpID || record.Manifest == nil {
+			apiError(w, http.StatusBadRequest, "Release does not belong to this repository MCP")
+			return
+		}
+		manifest, digest, tag = record.Manifest, record.Digest, record.Tag
+	} else {
+		builds := api.plane.Builds()
+		if builds == nil {
+			api.apiSubsystemUnavailable(w, "Build manager")
+			return
+		}
+		jobs, listErr := builds.List(ctx)
+		if listErr != nil {
+			apiError(w, http.StatusInternalServerError, listErr.Error())
+			return
+		}
+		artifact, artifactErr := deploymentBuildForTag(jobs, repoID, mcpID, tag)
+		if artifactErr != nil {
+			apiError(w, http.StatusBadRequest, artifactErr.Error())
+			return
+		}
+		manifest, digest = artifact.Manifest, artifact.Digest
 	}
 	deployment, err := manager.Deploy(ctx, deploy.Request{
 		RepoID:       repoID,
 		McpID:        mcpID,
 		Tag:          tag,
-		Digest:       artifact.Digest,
-		Manifest:     artifact.Manifest,
+		Digest:       digest,
+		Manifest:     manifest,
 		DeployID:     deployID,
 		Resources:    resources,
 		EnvOverrides: envOverrides,
@@ -115,6 +145,9 @@ func (api *API) apiDeployments(w http.ResponseWriter, r *http.Request) {
 		failure = apiErrorMessage(deployment.Error)
 	}
 	auditTarget := targetID + ":" + tag
+	if hasRelease {
+		auditTarget += " release:" + releaseID
+	}
 	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "deployment.deploy", ServerID: deployment.ID, Target: auditTarget, Failure: failure})
 	if err := api.apiPublish(ctx); err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())

@@ -89,5 +89,14 @@ func (api *API) marketEntries(ctx context.Context) ([]contracts.MarketEntry, err
 		}
 	}
 	api.confirmMarketCatalogRoutes(sources)
+	if versions := api.plane.Releases(); versions != nil {
+		records, err := versions.ListAll(ctx)
+		if err != nil {
+			return nil, errors.New("release directory unavailable")
+		}
+		for _, record := range records {
+			sources = append(sources, market.Source{ID: record.McpID, Owner: record.RepoID, DisplayName: record.McpID, Metadata: record.Metadata, Origin: contracts.MarketOrigin{Type: "release", RepoID: record.RepoID, McpID: record.McpID}})
+		}
+	}
 	return market.Build(sources, api.marketObservations()), nil
 }

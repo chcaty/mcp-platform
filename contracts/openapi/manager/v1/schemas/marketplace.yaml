@@ -5,7 +5,7 @@ MarketOrigin:
   properties:
     type:
       type: string
-      enum: [repository, local, external, deployment, unknown]
+      enum: [repository, local, external, deployment, release, unknown]
     repoId:
       type: string
     mcpId:
@@ -126,4 +126,4 @@ MarketList:
       description: All origin types from the unfiltered current directory.
       items:
         type: string
-        enum: [repository, local, external, deployment, unknown]
+        enum: [repository, local, external, deployment, release, unknown]
