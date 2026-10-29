@@ -139,13 +139,13 @@ export function ObservabilityView({ api, servers }: { api: ApiClient; servers: S
     </InlineNotice>}
 
     {!snapshot && !error && <div className="rounded-card border border-border bg-surface px-4 py-12 text-center text-sm text-muted">正在读取 Gateway 调用指标…</div>}
-    {snapshot && <><div className="grid gap-3 sm:grid-cols-3">
+    {snapshot && <><div className="grid grid-cols-3 gap-2 sm:gap-3">
       {[
         ["启动以来调用", number.format(calls)],
         ["启动以来错误", number.format(errors)],
         ["启动以来错误率", calls ? `${(errors / calls * 100).toFixed(1)}%` : "—"],
-      ].map(([label, value]) => <div key={label} className="rounded-card border border-border bg-surface p-4 shadow-card">
-        <div className="text-xs text-muted">{label}</div><div className="mt-2 text-2xl font-semibold tabular-nums text-ink">{value}</div>
+      ].map(([label, value]) => <div key={label} className="min-w-0 rounded-card border border-border bg-surface p-3 shadow-card sm:p-4">
+        <div className="text-[11px] leading-4 text-muted sm:text-xs">{label}</div><div className="mt-1.5 truncate text-xl font-semibold tabular-nums text-ink sm:mt-2 sm:text-2xl">{value}</div>
       </div>)}
     </div>
 
