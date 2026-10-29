@@ -165,7 +165,7 @@ func (e *buildkitExecutor) Build(ctx context.Context, input Input) (Result, erro
 	}
 
 	log := logSink(input.OnLog)
-	log("[build] buildkit solve " + strings.Join(buildTags(input.Image, input.Tags), " ") + " on " + e.endpoint())
+	log("[build] buildkit solve " + strings.Join(buildTags(input.Image, input.Tags), " ") + " on " + e.endpoint() + "\n")
 
 	pump := newBuildLogPump(input.OnLog)
 	status := make(chan *bkclient.SolveStatus)

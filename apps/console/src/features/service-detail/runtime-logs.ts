@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiClient } from "../../model";
 import { retainUnchangedValue } from "../../lib/polling-state";
+import { appendLogWindow } from "../repositories/log-tailing";
 
 type RuntimeLogResponse = {
   available: boolean;
@@ -30,7 +31,7 @@ export function useRuntimeLogs(api: ApiClient, serverId: string, deploymentState
     try {
       const result = await api<RuntimeLogResponse>(`/api/servers/${encodeURIComponent(serverId)}/runtime-log?lines=${lineLimit}`);
       if (activeRequest.current !== request) return;
-      setLogLines((previous) => retainUnchangedValue(previous, result.lines ?? []));
+      setLogLines((previous) => retainUnchangedValue(previous, appendLogWindow([], result.lines ?? [])));
       setLogMissing(Boolean(result.missing));
       setLogError(result.available ? undefined : result.reason === "local-process"
         ? "该服务由本地进程托管，不提供容器日志。" : "该服务不由平台容器运行时托管。");

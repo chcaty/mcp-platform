@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import { RefreshCw, Square, X } from "lucide-react";
 import type { ApiClient } from "../../model";
 import { cx } from "../../components/common";
 import { LOG_DIALOG_PANEL_CLASS } from "../../components/log-dialog";
+import { LogPane } from "../../components/log-pane";
 import { LOG_WINDOW_NOTICE } from "./log-tailing";
 import { statusPillClass } from "./repository-status";
 import { useTaskProgress, type WatchTask } from "./use-task-progress";
@@ -21,11 +22,6 @@ export function TaskDialog({ api, task, onClose, onRetry, canManage = true }: {
 }) {
   const { phase, statusText, phaseState, lines, errorText, retryAllowed, cancelAllowed, cancelingRequest, cancelTask } = useTaskProgress(api, task);
   const [retrying, setRetrying] = useState(false);
-  const logRef = useRef<HTMLPreElement>(null);
-  useEffect(() => {
-    const pane = logRef.current;
-    if (pane) pane.scrollTop = pane.scrollHeight;
-  }, [lines]);
   const running = phaseState === "run";
   const failed = phaseState === "bad" || phaseState === "canceled";
   const logContent = lines.length ? lines.join("\n") : running ? "等待日志输出…" : errorText || (phaseState === "canceled" ? "本次任务已取消。" : "（本次执行没有产生日志）");
@@ -48,7 +44,7 @@ export function TaskDialog({ api, task, onClose, onRetry, canManage = true }: {
         </div>
         <button className="icon-button compact" onClick={onClose} aria-label="关闭任务日志" title="关闭（任务继续在后台运行）"><X size={16} /></button>
       </div>
-      <pre ref={logRef} data-testid="task-log-pane" className="m-0 min-h-[200px] flex-1 overflow-auto whitespace-pre-wrap break-all border-0 bg-surface-muted px-4 py-3 font-mono text-xs leading-5 text-ink [tab-size:2] max-sm:min-h-40">{logContent}</pre>
+      <LogPane testId="task-log-pane" text={logContent} className="m-0 min-h-[200px] flex-1 overflow-auto whitespace-pre-wrap break-all border-0 bg-surface-muted px-4 py-3 font-mono text-xs leading-5 text-ink [tab-size:2] max-sm:min-h-40" />
       <div className="flex flex-wrap items-center gap-3 border-t border-border-subtle bg-surface-subtle px-5 py-2.5 max-sm:p-3">
         <span className="flex-none text-xs text-muted" title={LOG_WINDOW_NOTICE}>{running ? "任务进行中…" : phaseState === "ok" ? "✓ 已完成" : phaseState === "canceled" ? "已取消" : "✗ 执行失败"}</span>
         <span className="text-xs text-muted">{LOG_WINDOW_NOTICE}</span>

@@ -28,6 +28,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, 
   const [logJob, setLogJob] = useState<BuildJob>();
   const [logLines, setLogLines] = useState<string[]>([]);
   const [logBusy, setLogBusy] = useState(false);
+  const [logError, setLogError] = useState<string>();
   const offsetRef = useRef(0);
   const cursorRef = useRef<ByteLogCursor | undefined>(undefined);
   // Latest reader, so the polling effect below does not restart whenever the
@@ -46,6 +47,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, 
     setLogJob(job);
     setLogLines([]);
     setLogBusy(true);
+    setLogError(undefined);
   };
 
   /**
@@ -68,13 +70,12 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, 
           offsetRef.current = cursor.offset;
           cursorRef.current = cursor.cursor;
           setLogLines((previous) => appendLogWindow(cursor.replaced ? [] : previous, slice.lines, slice.continued, slice.trimPreviousCR));
+          setLogError(undefined);
         }, () => cancelled, { cursor: cursorRef.current });
         return progress.complete;
       } catch (reason) {
         if (cancelled) return true;
-        setLogLines((previous) => previous.length
-          ? previous
-          : [`（读取构建日志失败：${reason instanceof Error ? reason.message : String(reason)}）`]);
+        setLogError(reason instanceof Error ? reason.message : String(reason));
         return false;
       } finally {
         if (!cancelled) setLogBusy(false);
@@ -142,8 +143,8 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, 
       status={liveJob && <span className={statusPillClass(liveJob.phase)}>{PHASE_LABELS[liveJob.phase] ?? liveJob.phase}</span>}
       lines={logLines}
       busy={logBusy}
-      placeholder={logBusy ? "读取日志…" : running ? "等待输出…" : "暂无日志输出。"}
-      footer={`${LOG_WINDOW_NOTICE}${liveJob?.finishedAt ? ` · 结束于 ${new Date(liveJob.finishedAt).toLocaleString()}` : ""}`}
+      placeholder={logError ? `读取构建日志失败：${logError}` : logBusy ? "读取日志…" : running ? "等待输出…" : "暂无日志输出。"}
+      footer={`${logError ? `读取失败：${logError} · ` : ""}${LOG_WINDOW_NOTICE}${liveJob?.finishedAt ? ` · 结束于 ${new Date(liveJob.finishedAt).toLocaleString()}` : ""}`}
     />
   </div>;
 }
