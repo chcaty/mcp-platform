@@ -20,6 +20,7 @@ button, [role="button"], a { touch-action: manipulation; }
 .primary-tab-list::-webkit-scrollbar { display: none; }
 .primary-tab-list :focus-visible { outline-offset: -2px; }
 .secondary-button > svg, .primary-button > svg, .icon-button > svg { flex-shrink: 0; }
+svg.lucide { stroke-width: 1.8; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="file"]), select, textarea {
   @apply min-h-10 min-w-0 rounded-control border border-border bg-surface px-3 font-ui text-[13px] font-normal text-ink;
 }

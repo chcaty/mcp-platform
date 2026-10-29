@@ -54,28 +54,28 @@
    * 下方旧 token 均为本层的别名,值只在这里定义一处。
    * 颜色克制:品牌蓝突出主操作、当前导航与焦点，状态色只表达状态；其余界面使用冷调中性色。
    */
-  --ui-canvas: #f4f6fa;
-  --ui-surface-1: #f8f9fc;
-  --ui-surface-2: #eef1f6;
-  --ui-surface-3: #e5eaf2;
-  --ui-surface-hover: #f0f3f8;
+  --ui-canvas: #f5f7fa;
+  --ui-surface-1: #fafbfd;
+  --ui-surface-2: #eef2f7;
+  --ui-surface-3: #e6ecf4;
+  --ui-surface-hover: #f0f4f9;
   --ui-surface-card: #ffffff;
   --ui-surface-overlay: #ffffff;
 
-  --ui-border-subtle: #e8ebf1;
-  --ui-border-default: #dce2eb;
-  --ui-border-strong: #bcc7d6;
+  --ui-border-subtle: #e7ebf1;
+  --ui-border-default: #d9e1eb;
+  --ui-border-strong: #b8c5d7;
 
-  --ui-text-primary: #182338;
-  --ui-text-secondary: #536176;
-  --ui-text-muted: #7e8a9d;
-  --ui-text-disabled: #aab4c2;
+  --ui-text-primary: #192638;
+  --ui-text-secondary: #536276;
+  --ui-text-muted: #7c899b;
+  --ui-text-disabled: #a8b2c0;
   --ui-text-inverse: #ffffff;
 
-  --ui-accent: #465fd5;
-  --ui-accent-hover: #354fc5;
-  --ui-accent-soft: #edf1ff;
-  --ui-focus-ring: rgba(70, 95, 213, 0.22);
+  --ui-accent: #4263a8;
+  --ui-accent-hover: #36558f;
+  --ui-accent-soft: #edf2fb;
+  --ui-focus-ring: rgba(66, 99, 168, 0.2);
 
   --ui-success: #16a34a;
   --ui-success-soft: #f0fdf4;
@@ -87,11 +87,11 @@
   --ui-danger-solid: #dc2626;
   --ui-danger-soft: #fef2f2;
   --ui-danger-border: #fecaca;
-  --ui-info: #52617a;
-  --ui-info-soft: #f0f3f8;
-  --ui-info-border: #dce3ee;
+  --ui-info: #526276;
+  --ui-info-soft: #f0f4f8;
+  --ui-info-border: #dce4ee;
   --ui-neutral-status: #65738a;
-  --ui-accent-soft-strong: rgba(70, 95, 213, 0.14);
+  --ui-accent-soft-strong: rgba(66, 99, 168, 0.14);
 
   /* 功能图标色：只给承担分类/能力识别的 Lucide 描边，不用于底座、文字或装饰。 */
   --ui-icon-resource: var(--ui-text-secondary);
@@ -102,13 +102,13 @@
   --ui-icon-organization: var(--ui-text-secondary);
 
   /* 字母头像：统一雾蓝字块；不可用态由组件单独降回中性灰。 */
-  --ui-avatar-bg: #edf1ff;
-  --ui-avatar-border: #dce4ff;
-  --ui-avatar-text: #354fc5;
+  --ui-avatar-bg: #edf2fb;
+  --ui-avatar-border: #d9e3f5;
+  --ui-avatar-text: #36558f;
 
-  --ui-action-primary: #465fd5;
-  --ui-action-primary-hover: #354fc5;
-  --ui-action-primary-pressed: #2f46b2;
+  --ui-action-primary: #4263a8;
+  --ui-action-primary-hover: #36558f;
+  --ui-action-primary-pressed: #304c80;
   --ui-action-primary-text: #ffffff;
 
   --ui-radius-element: 8px;
@@ -345,10 +345,10 @@
   --ui-text-disabled: #65738a;
   --ui-text-inverse: #111827;
 
-  --ui-accent: #a5b4fc;
-  --ui-accent-hover: #c7d2fe;
-  --ui-accent-soft: rgba(129, 140, 248, 0.14);
-  --ui-focus-ring: rgba(165, 180, 252, 0.3);
+  --ui-accent: #b0c1e3;
+  --ui-accent-hover: #c5d2ec;
+  --ui-accent-soft: rgba(130, 157, 205, 0.16);
+  --ui-focus-ring: rgba(176, 193, 227, 0.3);
 
   --ui-success: #59d6a3;
   --ui-success-soft: rgba(15, 154, 103, 0.16);
@@ -364,7 +364,7 @@
   --ui-info-soft: rgba(192, 203, 218, 0.1);
   --ui-info-border: rgba(192, 203, 218, 0.18);
   --ui-neutral-status: #c0cbda;
-  --ui-accent-soft-strong: rgba(165, 180, 252, 0.2);
+  --ui-accent-soft-strong: rgba(176, 193, 227, 0.2);
 
   --ui-icon-resource: var(--ui-text-secondary);
   --ui-icon-runtime: var(--ui-text-secondary);
@@ -377,9 +377,9 @@
   --ui-avatar-border: #384968;
   --ui-avatar-text: var(--ui-text-primary);
 
-  --ui-action-primary: #8293f5;
-  --ui-action-primary-hover: #a5b4fc;
-  --ui-action-primary-pressed: #7181e4;
+  --ui-action-primary: #91a8d7;
+  --ui-action-primary-hover: #a8b9df;
+  --ui-action-primary-pressed: #7c95c9;
   --ui-action-primary-text: #111827;
 
   --ui-shadow-card: none;
