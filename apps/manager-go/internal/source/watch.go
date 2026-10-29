@@ -27,6 +27,8 @@ type WatchOptions struct {
 	Root string
 	// Interval is the polling cadence; values <= 0 use one second.
 	Interval time.Duration
+	// Selection is shared with local content fingerprinting.
+	Selection LocalWatchOptions
 	// RetryInterval is the delay after discovery or reconciliation fails;
 	// values <= 0 use ten seconds.
 	RetryInterval time.Duration
@@ -53,7 +55,7 @@ func Watch(ctx context.Context, options WatchOptions) (*Watcher, error) {
 		return nil, err
 	}
 	manifests := make(sourceManifestCache)
-	baseline, err := manifests.signature(options.Root)
+	baseline, err := manifests.signatureWithOptions(options.Root, options.Selection)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +84,7 @@ func (w *Watcher) run(ctx context.Context, options WatchOptions, manifests sourc
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			signature, err := manifests.signature(options.Root)
+			signature, err := manifests.signatureWithOptions(options.Root, options.Selection)
 			if err != nil {
 				slog.Warn("source discovery poll failed", "error", err)
 				continue
@@ -103,7 +105,7 @@ func (w *Watcher) run(ctx context.Context, options WatchOptions, manifests sourc
 				}
 				continue
 			}
-			sources, err := DiscoverLocalContext(ctx, options.Root)
+			sources, err := DiscoverLocalWithOptions(ctx, options.Root, options.Selection)
 			if err != nil {
 				slog.Warn("source discovery failed", "error", err)
 				reconcileAt = time.Now().Add(retryInterval)

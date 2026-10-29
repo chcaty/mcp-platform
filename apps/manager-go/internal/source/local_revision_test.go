@@ -55,6 +55,43 @@ func TestDiscoverLocalSourceRevisionTracksContentPerService(t *testing.T) {
 	}
 }
 
+func TestDiscoverLocalWithOptionsSelectsChanges(t *testing.T) {
+	for _, test := range []struct {
+		name, file, development string
+		options                 LocalWatchOptions
+		wantChange              bool
+	}{
+		{name: "custom file", file: "version.txt", options: LocalWatchOptions{Files: []string{"version.txt"}}, wantChange: true},
+		{name: "normalized extension", file: "config.CUSTOM", options: LocalWatchOptions{Extensions: []string{"CUSTOM"}}, wantChange: true},
+		{name: "extensions replace defaults", file: "main.go", options: LocalWatchOptions{Extensions: []string{".custom"}}},
+		{name: "files replace Dockerfile default", file: "Dockerfile", options: LocalWatchOptions{Files: []string{"version.txt"}, Extensions: []string{".custom"}}},
+		{name: "files replace env prefix default", file: ".env.local", options: LocalWatchOptions{Files: []string{"version.txt"}, Extensions: []string{".custom"}}},
+		{name: "ignored directories replace defaults", file: "node_modules/config.go", options: LocalWatchOptions{Ignore: []string{"scratch"}}, wantChange: true},
+		{name: "custom ignored directory", file: "scratch/config.go", options: LocalWatchOptions{Ignore: []string{"scratch"}}},
+		{name: "declared env bypasses selection", file: ".cache/settings.conf", development: "  envFile: .cache/settings.conf\n", options: LocalWatchOptions{Ignore: []string{".cache"}, Files: []string{"version.txt"}, Extensions: []string{".custom"}}, wantChange: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeReloadableService(t, root, "service", test.development)
+			// The Dockerfile remains valid so discovery still reaches fingerprinting.
+			testfiles.Write(t, root, "service/"+test.file, "FROM scratch\n# before\n")
+			revision := func() string {
+				t.Helper()
+				services, err := DiscoverLocalWithOptions(t.Context(), root, test.options)
+				if err != nil || len(services) != 1 {
+					t.Fatalf("discovery = %+v, error = %v", services, err)
+				}
+				return services[0].SourceRevision
+			}
+			before := revision()
+			testfiles.Write(t, root, "service/"+test.file, "FROM scratch\n# changed\n")
+			if changed := revision() != before; changed != test.wantChange {
+				t.Fatalf("revision changed = %v, want %v", changed, test.wantChange)
+			}
+		})
+	}
+}
+
 func TestDiscoverLocalSourceRevisionIgnoresGeneratedFiles(t *testing.T) {
 	root := t.TempDir()
 	writeReloadableService(t, root, "service", "")

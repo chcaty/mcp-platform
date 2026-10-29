@@ -72,13 +72,24 @@ func DiscoverLocal(root string) ([]LocalService, error) {
 // DiscoverLocalContext cancels local content fingerprinting between files and
 // streaming reads. The shared manifest scanner completes its current scan.
 func DiscoverLocalContext(ctx context.Context, root string) ([]LocalService, error) {
-	result, err := DiscoverLocalResult(ctx, root)
+	return DiscoverLocalWithOptions(ctx, root, LocalWatchOptions{})
+}
+
+// DiscoverLocalWithOptions applies the same source selection as Watch.
+func DiscoverLocalWithOptions(ctx context.Context, root string, options LocalWatchOptions) ([]LocalService, error) {
+	result, err := DiscoverLocalResultWithOptions(ctx, root, options)
 	return result.Services, err
 }
 
 // DiscoverLocalResult discovers valid local services and reports per-directory
 // failures independently. A global scan failure or cancellation returns an error.
 func DiscoverLocalResult(ctx context.Context, root string) (LocalDiscovery, error) {
+	return DiscoverLocalResultWithOptions(ctx, root, LocalWatchOptions{})
+}
+
+// DiscoverLocalResultWithOptions preserves per-directory failures with a custom
+// source selection, including explicitly selected environment files.
+func DiscoverLocalResultWithOptions(ctx context.Context, root string, options LocalWatchOptions) (LocalDiscovery, error) {
 	if err := ctx.Err(); err != nil {
 		return LocalDiscovery{}, err
 	}
@@ -142,7 +153,7 @@ func DiscoverLocalResult(ctx context.Context, root string) (LocalDiscovery, erro
 		autoRestart := mcp.Development.AutoRestart == nil || *mcp.Development.AutoRestart
 		revision := ""
 		if autoRestart {
-			revision, err = localSourceRevision(ctx, directory, envFile)
+			revision, err = localSourceRevision(ctx, directory, envFile, options)
 			if err != nil {
 				if ctx.Err() != nil {
 					return LocalDiscovery{}, ctx.Err()

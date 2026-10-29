@@ -29,6 +29,7 @@ import (
 	kuberuntime "github.com/mcp-platform/manager/internal/runtime/kubernetes"
 	"github.com/mcp-platform/manager/internal/server"
 	"github.com/mcp-platform/manager/internal/servicecatalog"
+	mcpsource "github.com/mcp-platform/manager/internal/source"
 	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 	"github.com/mcp-platform/manager/internal/source/sshkeys"
 	docstore "github.com/mcp-platform/manager/internal/storage/document"
@@ -159,7 +160,11 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 			StartTimeout: config.LocalProcessStartTimeout,
 		})
 		localSources = localhosting.New(localhosting.Options{
-			Directory:      config.McpSourcesDir,
+			Directory:     config.McpSourcesDir,
+			WatchInterval: config.LocalWatchPollInterval,
+			Watch: mcpsource.LocalWatchOptions{
+				Ignore: config.LocalWatchIgnore, Extensions: config.LocalWatchExtensions, Files: config.LocalWatchFiles,
+			},
 			Supervisor:     supervisor,
 			Registry:       registry,
 			Config:         state.ConfigStore,

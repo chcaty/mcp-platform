@@ -86,3 +86,32 @@ func TestWatchSourcesRetriesFailedReconcileWithoutAnotherChange(t *testing.T) {
 		}
 	}
 }
+
+func TestWatchSelectedFileUsesSelectedContentRevision(t *testing.T) {
+	root := t.TempDir()
+	writeReloadableService(t, root, "service", "")
+	testfiles.Write(t, root, "service/version.txt", "before")
+	selection := LocalWatchOptions{Files: []string{"version.txt"}}
+	before, err := DiscoverLocalWithOptions(t.Context(), root, selection)
+	if err != nil || len(before) != 1 {
+		t.Fatalf("initial discovery = %+v, error = %v", before, err)
+	}
+	changes := make(chan []LocalService, 1)
+	watcher, err := Watch(t.Context(), WatchOptions{
+		Root: root, Interval: 20 * time.Millisecond, Selection: selection,
+		OnChange: func(sources []LocalService) { changes <- sources },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = watcher.Close() })
+	testfiles.Write(t, root, "service/version.txt", "changed")
+	select {
+	case services := <-changes:
+		if len(services) != 1 || services[0].SourceRevision == before[0].SourceRevision {
+			t.Fatalf("selected file did not change the observed revision: %+v", services)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("configured version.txt was not observed")
+	}
+}

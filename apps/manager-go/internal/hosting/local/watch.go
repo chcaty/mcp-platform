@@ -35,7 +35,7 @@ func (h *Host) StartReconcileLoop(ctx context.Context) *mcpsource.Watcher {
 	// Establish the baseline before discovery. A write between an initial scan
 	// and a later baseline could otherwise disappear into the baseline forever.
 	watcher, err := mcpsource.Watch(ctx, mcpsource.WatchOptions{
-		Root: h.directory,
+		Root: h.directory, Interval: h.watchInterval, Selection: h.watch,
 		// Discover under the host's gate, once, so an API reconcile cannot
 		// overtake a scan and then be overwritten by its stale desired set.
 		OnDirty: func(context.Context) error { queue.Add(sourceKey); return nil },

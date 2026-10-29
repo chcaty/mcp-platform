@@ -8,6 +8,16 @@ import (
 	"strings"
 )
 
+// LocalWatchOptions selects the source files that trigger a local restart.
+// Nonempty lists replace their respective defaults; zero values retain them.
+// Manifests and their explicit envFile always participate. Dockerfile and the
+// .env.* prefix are ordinary defaults and can be excluded by custom Files.
+type LocalWatchOptions struct {
+	Ignore     []string
+	Extensions []string
+	Files      []string
+}
+
 // Local change detection and content revisions share the same file selection.
 var sourceWatchIgnoredDirectories = map[string]bool{
 	".git": true, ".venv": true, ".pnpm-store": true, "node_modules": true,
@@ -31,14 +41,48 @@ var sourceWatchIncludeFiles = map[string]bool{
 	"uv.lock": true, "poetry.lock": true, "yarn.lock": true,
 }
 
-func tracksSourceFile(name string) bool {
-	return sourceWatchIncludeFiles[name] || strings.HasPrefix(name, ".env.") ||
-		sourceWatchIncludeExtensions[strings.ToLower(filepath.Ext(name))]
+type localFileSelection struct {
+	ignored, extensions, files map[string]bool
+	envPrefix                  bool
+}
+
+func newLocalFileSelection(options LocalWatchOptions) localFileSelection {
+	return localFileSelection{
+		ignored:    localWatchSet(options.Ignore, sourceWatchIgnoredDirectories, false),
+		extensions: localWatchSet(options.Extensions, sourceWatchIncludeExtensions, true),
+		files:      localWatchSet(options.Files, sourceWatchIncludeFiles, false),
+		envPrefix:  len(options.Files) == 0,
+	}
+}
+
+func localWatchSet(values []string, defaults map[string]bool, extensions bool) map[string]bool {
+	if len(values) == 0 {
+		return defaults
+	}
+	selected := make(map[string]bool, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if extensions {
+			value = "." + strings.TrimPrefix(strings.ToLower(value), ".")
+		}
+		selected[value] = true
+	}
+	return selected
+}
+
+func (selection localFileSelection) tracks(name string) bool {
+	return name == "mcp.yaml" || name == "mcp.json" || selection.files[name] ||
+		(selection.envPrefix && strings.HasPrefix(name, ".env.")) ||
+		selection.extensions[strings.ToLower(filepath.Ext(name))]
 }
 
 // walkLocalSource visits selected files and directories in name order. Root
 // confines later reads even if a directory is replaced with a symlink mid-scan.
-func walkLocalSource(root *os.Root, visit func(string, fs.DirEntry) error) error {
+func walkLocalSource(root *os.Root, options LocalWatchOptions, visit func(string, fs.DirEntry) error) error {
+	selection := newLocalFileSelection(options)
 	return fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
@@ -49,13 +93,13 @@ func walkLocalSource(root *os.Root, visit func(string, fs.DirEntry) error) error
 		if name == "." {
 			return nil
 		}
-		if entry.Type()&fs.ModeSymlink != 0 || sourceWatchIgnoredDirectories[entry.Name()] {
+		if entry.Type()&fs.ModeSymlink != 0 || selection.ignored[entry.Name()] {
 			if entry.IsDir() {
 				return fs.SkipDir
 			}
 			return nil
 		}
-		if entry.IsDir() || (entry.Type().IsRegular() && tracksSourceFile(entry.Name())) {
+		if entry.IsDir() || (entry.Type().IsRegular() && selection.tracks(entry.Name())) {
 			return visit(name, entry)
 		}
 		return nil

@@ -24,7 +24,7 @@ type discoveryPlan struct {
 // Missing directories and valid manifests without development still withdraw
 // their services, while unrelated valid sources continue to be reconciled.
 func (h *Host) discover(ctx context.Context) (discoveryPlan, error) {
-	result, err := mcpsource.DiscoverLocalResult(ctx, h.directory)
+	result, err := mcpsource.DiscoverLocalResultWithOptions(ctx, h.directory, h.watch)
 	if err != nil {
 		return discoveryPlan{}, err
 	}

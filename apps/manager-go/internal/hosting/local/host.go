@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/mcp-platform/contracts"
 	localprocess "github.com/mcp-platform/manager/internal/hosting/local/process"
@@ -36,6 +37,9 @@ type Registry interface {
 type Options struct {
 	// Directory is the sources root (MCP_SOURCES_DIR).
 	Directory string
+	// Watch selects source changes; WatchInterval configures polling cadence.
+	Watch         mcpsource.LocalWatchOptions
+	WatchInterval time.Duration
 	// Supervisor reconciles the processes for discovered services.
 	Supervisor Supervisor
 	// Registry is the Manager's own runtime registry: it is what makes a local
@@ -64,15 +68,17 @@ type Options struct {
 // it nothing in the Manager ever started a local service, and `/api/capabilities`
 // promised a supervisor that did not exist.
 type Host struct {
-	directory  string
-	supervisor Supervisor
-	registry   Registry
-	config     *configstore.Store
-	overrides  *localprocess.ConfigStore
-	publishMu  sync.RWMutex
-	publish    func(ctx context.Context) error
-	refresh    func() error
-	onSynced   func(map[string]mcpsource.LocalService, map[string]contracts.McpServerConfig)
+	directory     string
+	watch         mcpsource.LocalWatchOptions
+	watchInterval time.Duration
+	supervisor    Supervisor
+	registry      Registry
+	config        *configstore.Store
+	overrides     *localprocess.ConfigStore
+	publishMu     sync.RWMutex
+	publish       func(ctx context.Context) error
+	refresh       func() error
+	onSynced      func(map[string]mcpsource.LocalService, map[string]contracts.McpServerConfig)
 
 	mu sync.RWMutex
 	// sources is the last discovered set, and configs the last reconciled ones.
@@ -113,6 +119,8 @@ func New(options Options) *Host {
 	lifetime, cancel := context.WithCancel(context.Background())
 	return &Host{
 		directory:     strings.TrimSpace(options.Directory),
+		watch:         options.Watch,
+		watchInterval: options.WatchInterval,
 		supervisor:    options.Supervisor,
 		registry:      options.Registry,
 		config:        options.Config,

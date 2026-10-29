@@ -14,7 +14,7 @@ import (
 
 // localSourceRevision identifies selected source content, independently of file
 // timestamps and other services. Generated files follow the watcher exclusions.
-func localSourceRevision(ctx context.Context, directory, envFile string) (string, error) {
+func localSourceRevision(ctx context.Context, directory, envFile string, options LocalWatchOptions) (string, error) {
 	root, err := os.OpenRoot(directory)
 	if err != nil {
 		return "", err
@@ -22,7 +22,7 @@ func localSourceRevision(ctx context.Context, directory, envFile string) (string
 	defer root.Close()
 	digest := sha256.New()
 	extraFile := localEnvFilePath(directory, envFile)
-	if err := walkLocalSource(root, func(name string, entry fs.DirEntry) error {
+	if err := walkLocalSource(root, options, func(name string, entry fs.DirEntry) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}

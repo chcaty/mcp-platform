@@ -30,6 +30,10 @@ func sourceTreeSignature(directory string) (string, error) {
 }
 
 func (manifests sourceManifestCache) signature(directory string) (string, error) {
+	return manifests.signatureWithOptions(directory, LocalWatchOptions{})
+}
+
+func (manifests sourceManifestCache) signatureWithOptions(directory string, options LocalWatchOptions) (string, error) {
 	directory, err := filepath.Abs(directory)
 	if err != nil {
 		return "", err
@@ -46,7 +50,7 @@ func (manifests sourceManifestCache) signature(directory string) (string, error)
 	defer root.Close()
 	digest := sha256.New()
 	seen := make(map[string]bool)
-	if err := walkLocalSource(root, func(name string, entry fs.DirEntry) error {
+	if err := walkLocalSource(root, options, func(name string, entry fs.DirEntry) error {
 		if entry.IsDir() {
 			// Only presence matters: ignored children can update directory mtime.
 			fmt.Fprintf(digest, "%s\x00d\x00", name)
