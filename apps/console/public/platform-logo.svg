@@ -2,14 +2,14 @@
   <title id="logo-title">MCP Platform</title>
   <desc id="logo-desc">Multiple MCP services converge through one managed gateway.</desc>
   <defs>
-    <linearGradient id="platform-neutral" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#333333"/>
-      <stop offset="1" stop-color="#111111"/>
+    <linearGradient id="platform-brand" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#647b9c"/>
+      <stop offset="1" stop-color="#405979"/>
     </linearGradient>
   </defs>
 
-  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#platform-neutral)"/>
-  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" fill="none" stroke="#000000" stroke-opacity=".35" stroke-width="1.5"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#platform-brand)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" fill="none" stroke="#283f60" stroke-opacity=".3" stroke-width="1.5"/>
 
   <!-- Git, external HTTP and local-source MCPs converge at the platform. -->
   <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
@@ -26,5 +26,5 @@
     <path d="M34 23.5 42.5 32 34 40.5 25.5 32Z"/>
     <circle cx="50" cy="32" r="5"/>
   </g>
-  <circle cx="34" cy="32" r="3.25" fill="#555555"/>
+  <circle cx="34" cy="32" r="3.25" fill="#dce4ee"/>
 </svg>
