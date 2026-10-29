@@ -62,7 +62,7 @@ export function SettingsView({ platformMode, initialTab = "services", onOpenServ
           {repositoryEnabled && <Tab className={primaryTabClass}><GitBranch size={15} />Git 仓库</Tab>}
           <Tab className={primaryTabClass}><KeyRound size={15} />模型授权码</Tab>
         </PageTabBar>
-        <span className="inline-flex min-h-9 flex-none items-center self-center rounded-control border border-border bg-surface px-3 text-xs font-medium text-accent shadow-sm max-sm:hidden">{platformMode.mode === "git" ? "镜像部署模式" : "本地托管模式"}</span>
+        <span aria-label="平台部署模式" className="flex-none self-center text-xs text-muted max-sm:hidden">{platformMode.mode === "git" ? "镜像部署模式" : "本地托管模式"}</span>
       </div>
       <PageTabPanels>
       <PageTabPanel className="pb-1">

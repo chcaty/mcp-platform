@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { Settings2, UserRound } from "lucide-react";
+import { ChevronDown, UserRound } from "lucide-react";
 import { ExternalServersDialog } from "../features/external-servers";
 import { SimulatedUserDialog } from "../features/service-playground/simulated-user-dialog";
 import { usePlaygroundIdentity } from "../features/service-playground/use-playground-identity";
@@ -86,10 +86,10 @@ export default function App() {
         title={section === "servers" ? workspace.selected?.config.displayName ?? selectedCatalog?.displayName ?? sectionTitles.servers : sectionTitles[section]}
         status={section === "servers" ? workspace.selected?.status : undefined} onOpenNavigation={() => layout.setMobileOpen(true)}
         actions={section === "servers" && workspace.selected && ["app", "tools", "resources", "prompts"].includes(workspace.serviceTab) ?
-          <Button size="sm" className="border-border-strong bg-surface max-sm:px-2" onClick={identity.openDialog} aria-label={`配置模拟用户，当前为 ${identity.label}`}
+          <Button size="sm" className="max-w-[min(320px,40vw)] border-0 bg-transparent shadow-none hover:bg-surface-muted max-sm:px-2" onClick={identity.openDialog} aria-label={`配置模拟用户，当前为 ${identity.label}`} aria-haspopup="dialog"
             title={identity.identity.status === "error" ? `身份查询失败：${identity.identity.message}` : "配置 Playground 模拟用户"}>
-            <UserRound aria-hidden="true" size={15} /><span className="max-sm:hidden">模拟用户：{identity.label}</span>
-            <span className="flex items-center gap-1 border-l border-border-subtle pl-2 text-copy max-sm:border-0 max-sm:pl-0"><Settings2 aria-hidden="true" size={14} /><span className="max-sm:hidden">配置</span></span>
+            <UserRound aria-hidden="true" size={15} className="flex-none text-muted" /><span className="flex-none text-xs text-muted max-sm:hidden">模拟用户</span><span className="min-w-0 truncate max-sm:hidden">{identity.label}</span>
+            <ChevronDown aria-hidden="true" size={14} className="flex-none text-muted" />
           </Button> : undefined}>
         <PlatformConnectionState connecting={connecting} error={connectionError} hasContent={hasCatalog} onRetry={() => void connect()} />
         {section === "repositories" && repositoryError && <InlineNotice className="mb-4" tone="danger">刷新仓库失败：{repositoryError}<Button size="sm" className="ml-3" onClick={() => void loadRepos()}>重试</Button></InlineNotice>}
@@ -105,7 +105,7 @@ export default function App() {
         </Suspense>}
       </PageShell>
     </ConsoleLayout>
-    <SimulatedUserDialog open={identity.open} draft={identity.draft} identityError={identity.draft.trim() === identity.token && identity.identity.status === "error" ? identity.identity.message : undefined}
+    <SimulatedUserDialog open={identity.open} draft={identity.draft} currentIdentityLabel={identity.label} identityError={identity.draft.trim() === identity.token && identity.identity.status === "error" ? identity.identity.message : undefined}
       onDraftChange={identity.setDraft} onClose={() => identity.setOpen(false)} onClear={() => changeIdentity(identity.clear)} onSave={() => changeIdentity(identity.save)} onTestCurrentUser={identity.testCurrentUser} />
     <ExternalServersDialog open={externalOpen} onClose={() => setExternalOpen(false)} api={api} onChanged={refreshServices} />
   </>;

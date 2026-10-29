@@ -138,19 +138,21 @@ export function AuthorizationCodesView({ api, repositoriesEnabled = false }: { a
     <PageIntro title="模型授权码" description="为模型创建授权码，限定可部署、发布的 MCP 范围和操作权限。" actions={<button className="primary-button" onClick={openCreate}><Plus aria-hidden="true" size={15} />创建授权码</button>} />
     {error && !editorOpen && <InlineNotice tone="danger">{error}</InlineNotice>}
     <section className="rounded-card border border-border bg-surface p-5">
-      <SectionHeading className="mb-3" title="模型管理 MCP" />
+      <SectionHeading className="mb-3" title="模型接入" aside={status && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-copy"><span>管理 MCP：<strong className="font-medium text-ink">{status.enabled ? "已启用" : "未启用"}</strong></span><span>写操作：<strong className="font-medium text-ink">{status.writeEnabled ? "已启用" : "已关闭"}</strong></span></div>} />
       {statusError ? <InlineNotice tone="danger">读取管理 MCP 状态失败：{statusError}</InlineNotice> : !status ? <p className="text-xs text-muted">正在读取调用地址…</p> : <>
-        <div className="mb-3 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-copy"><span>管理 MCP：<strong className="font-medium text-ink">{status.enabled ? "已启用" : "未启用"}</strong></span><span>写操作：<strong className="font-medium text-ink">{status.writeEnabled ? "已启用" : "已关闭"}</strong></span></div>
-        <div className="flex items-end gap-2"><TextField className="min-w-0 flex-1" label="模型调用地址" readOnly value={status.endpoint} inputClassName="font-mono text-xs" /><button className="secondary-button flex-none" onClick={() => void copyEndpoint()}><Copy aria-hidden="true" size={15} />{addressCopied ? "已复制" : "复制地址"}</button></div>
-        <p className="mb-2 mt-4 text-xs text-muted">将以下地址与请求头配置到模型的 MCP 客户端，并将占位符替换为创建时保存的授权码。</p>
+        <div className="flex flex-wrap items-end gap-2"><TextField className="min-w-0 flex-1 basis-48" label="模型调用地址" readOnly value={status.endpoint} inputClassName="font-mono text-xs" /><button className="secondary-button flex-none" onClick={() => void copyEndpoint()}><Copy aria-hidden="true" size={15} />{addressCopied ? "已复制" : "复制地址"}</button></div>
+        <details className="mt-3 border-t border-border-subtle pt-2">
+          <summary className="min-h-8 cursor-pointer rounded-ui py-1.5 text-xs text-copy marker:text-muted focus-visible:outline-2 focus-visible:outline-accent">客户端配置示例</summary>
+        <p className="mb-2 mt-2 text-xs leading-5 text-muted">将以下地址与请求头配置到模型的 MCP 客户端，并将占位符替换为创建时保存的授权码。</p>
         <pre className="overflow-x-auto rounded-ui border border-border-subtle bg-surface-subtle p-3 font-mono text-xs leading-5 text-copy">{JSON.stringify({ url: status.endpoint, headers: { Authorization: "Bearer <授权码>" } }, null, 2)}</pre>
+        </details>
         {!status.enabled || !status.writeEnabled ? <p className="mt-3 text-xs text-muted">可先创建授权码；管理 MCP 和写操作均启用后，模型即可执行授权范围内的部署与发布。</p> : null}
       </>}
     </section>
     <section>
       <SectionHeading className="mb-3" title="授权码列表" aside={<button className="secondary-button compact" disabled={loading || busy} onClick={() => { void load(); void loadStatus(); }}><RefreshCw aria-hidden="true" size={14} />刷新</button>} />
       {loading && !items.length ? <div role="status" className="rounded-card border border-border bg-surface p-6 text-sm text-muted">正在读取授权码…</div>
-        : !items.length ? <EmptyState icon={KeyRound} title="还没有授权码" text="创建授权码后，将它提供给需要管理 MCP 的模型。" />
+        : !items.length ? <EmptyState className="min-h-36 py-5" icon={KeyRound} title="还没有授权码" text="点击上方“创建授权码”，为模型分配管理 MCP 的范围和权限。" />
         : <div className="grid gap-3 xl:grid-cols-2">{items.map((item) => {
           const expired = Boolean(item.expiresAt && new Date(item.expiresAt).getTime() <= Date.now());
           return <EntityCard key={item.id} title={item.name} eyebrow={!item.enabled ? "已停用" : expired ? "已过期" : "已启用"}

@@ -21,6 +21,8 @@ describe("console navigation chrome", () => {
     expect(html).toContain("h-[var(--topbar-h)]");
     expect(html).not.toContain("MCP 服务");
     expect(html).not.toContain("同步能力");
+    expect(html).not.toContain("max-w-[var(--ui-content-max)]");
+    expect(html).not.toContain("mx-auto");
   });
 
   it("keeps global identity controls out of the page header", () => {

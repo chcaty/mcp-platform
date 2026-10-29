@@ -60,11 +60,28 @@ describe("model authorization codes", () => {
     expect(host.textContent).toContain("写操作：已关闭");
     expect(host.textContent).toContain("Bearer <授权码>");
     expect(document.querySelector<HTMLInputElement>('input[readonly]')?.value).toBe(status.endpoint);
+    expect(host.querySelector("details")?.open).toBe(false);
     expect(host.textContent).toContain("部署助手");
     expect(host.textContent).not.toContain(rawCode);
     await click("创建授权码");
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("创建模型授权码");
     expect(api.mock.calls.some(([path]) => String(path).includes("/auth/"))).toBe(false);
+  });
+
+  it("expands client configuration on demand and copies the endpoint without creating a code", async () => {
+    records = [];
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    await mount();
+    const details = host.querySelector("details")!;
+    await act(async () => details.querySelector("summary")!.click());
+    expect(details.open).toBe(true);
+    expect(details.querySelector("pre")?.textContent).toContain(status.endpoint);
+    await click("复制地址");
+    expect(writeText).toHaveBeenCalledWith(status.endpoint);
+    expect(host.textContent).toContain("已复制");
+    expect(host.querySelector(".empty-state")?.className).toContain("min-h-36");
+    expect(api.mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
   });
 
   it("creates an explicit scope and shows the raw code only until the creation result is closed", async () => {
