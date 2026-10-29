@@ -34,4 +34,33 @@ describe("tool declaration page layout", () => {
     expect(html).toContain("能力完整性检查");
     expect(html).toContain("没有可检查的工具");
   });
+
+  it("collapses optional suggestions without repeating the tool name or using warning colors", () => {
+    const audit = completeReport.tools[0]!;
+    const html = renderToStaticMarkup(React.createElement(ToolDeclarationsView, {
+      report: { ...completeReport, warningCount: 1, warningToolCount: 1, tools: [{
+        ...audit, tool: { name: "echo" }, status: "warning", warningCount: 1,
+        issues: [{ code: "title", severity: "warning", title: "缺少显示标题", detail: "建议提供 title" }],
+      }] },
+    }));
+    expect(html).toContain("1 项完善建议");
+    expect(html).toContain("<details");
+    expect(html).not.toContain('open=""');
+    expect(html).not.toContain("<code");
+    expect(html).not.toContain("text-warning");
+    expect(html).toContain("建议提供 title");
+    expect(html).toContain("不影响协议合规");
+  });
+
+  it("expands protocol errors by default", () => {
+    const html = renderToStaticMarkup(React.createElement(ToolDeclarationsView, {
+      report: { ...completeReport, errorCount: 1, tools: [{
+        ...completeReport.tools[0]!, status: "error", errorCount: 1,
+        issues: [{ code: "schema", severity: "error", title: "Schema 无效", detail: "必须提供对象 Schema" }],
+      }] },
+    }));
+    expect(html).toContain('open=""');
+    expect(html).toContain("1 项待修复");
+    expect(html).toContain("Schema 无效");
+  });
 });

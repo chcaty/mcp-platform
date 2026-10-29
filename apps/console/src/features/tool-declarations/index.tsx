@@ -19,21 +19,22 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
 const STATUS_LABEL = { error: "不合规", warning: "可完善", complete: "声明完整" } as const;
 const STATUS_STYLE: Record<DeclarationStatus, string> = {
   error: "text-danger",
-  warning: "text-warning",
+  warning: "text-copy",
   complete: "text-success",
 };
 
 function ToolAuditCard({ audit, onViewDeclaration }: { audit: ToolDeclarationAudit; onViewDeclaration: () => void }) {
   const { tool } = audit;
   const statusColor = STATUS_STYLE[audit.status];
+  const displayName = tool.title || tool.annotations?.title || tool.name || "未命名工具";
   return <article className="panel min-w-0">
     <header className="flex min-w-0 items-center gap-3">
-      <span className={`grid size-6 shrink-0 place-items-center ${statusColor}`}>
+      <span aria-hidden="true" className={`grid size-6 shrink-0 place-items-center ${statusColor}`}>
         {audit.status === "complete" ? <Check size={16} /> : audit.status === "error" ? <CircleAlert size={16} /> : <Info size={16} />}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <strong className="truncate text-sm font-semibold text-ink">{tool.title || tool.annotations?.title || tool.name || "未命名工具"}</strong>
-        <code className="truncate font-mono text-xs text-muted">{tool.name || "<empty>"}</code>
+        <h3 title={displayName} className="truncate text-sm font-semibold text-ink">{displayName}</h3>
+        {displayName !== tool.name && <code className="truncate font-mono text-xs text-muted">{tool.name || "<empty>"}</code>}
       </div>
       <span className={`shrink-0 text-xs font-medium ${statusColor}`}>{STATUS_LABEL[audit.status]}</span>
     </header>
@@ -45,16 +46,21 @@ function ToolAuditCard({ audit, onViewDeclaration }: { audit: ToolDeclarationAud
       <span>{audit.hasAnnotations ? "有行为注解" : "无行为注解"}</span>
     </div>
 
-    {audit.issues.length > 0 && <ul className="mt-3 flex list-none flex-col gap-2 pl-9">
-      {audit.issues.map((entry, index) => {
-        const issueColor = entry.severity === "error" ? "text-danger" : "text-warning";
-        return <li key={`${entry.code}-${index}`} className="flex items-start gap-2">
-          <span className={`mt-0.5 flex shrink-0 ${issueColor}`}>{entry.severity === "error" ? <CircleAlert size={14} /> : <Info size={14} />}</span>
-          <div className="min-w-0"><strong className={`text-[13px] font-medium ${issueColor}`}>{entry.title}</strong><p className="mt-0.5 text-xs leading-[18px] text-copy">{entry.detail}</p></div>
-        </li>;
-      })}
-    </ul>}
-    <div className="mt-3 border-t border-border-subtle pt-3 pl-9"><button type="button" className="secondary-button compact" onClick={onViewDeclaration}><Code2 aria-hidden="true" size={14} />查看完整声明</button></div>
+    <div className="mt-3 flex flex-wrap items-start gap-x-4 gap-y-2 border-t border-border-subtle pt-3">
+      {audit.issues.length > 0 && <details open={audit.errorCount > 0} className="min-w-0 flex-1 basis-48">
+        <summary className="min-h-8 cursor-pointer py-1.5 text-xs text-copy marker:text-muted">
+          {audit.errorCount > 0 && <span className="mr-3 font-medium text-danger">{audit.errorCount} 项待修复</span>}
+          {audit.warningCount > 0 && <span>{audit.warningCount} 项完善建议</span>}
+        </summary>
+        <ul className="mt-2 space-y-3 pb-1">
+          {audit.issues.map((entry, index) => <li key={`${entry.code}-${index}`} className="border-l border-border-subtle pl-3">
+            <strong className={`text-[13px] font-medium ${entry.severity === "error" ? "text-danger" : "text-ink"}`}>{entry.severity === "error" && <span className="mr-1.5">需修复 ·</span>}{entry.title}</strong>
+            <p className="mt-1 break-words text-xs leading-5 text-copy">{entry.detail}</p>
+          </li>)}
+        </ul>
+      </details>}
+      <button type="button" className="secondary-button compact ml-auto flex-none" onClick={onViewDeclaration}><Code2 aria-hidden="true" size={14} />查看声明</button>
+    </div>
   </article>;
 }
 
@@ -76,7 +82,7 @@ export function ToolDeclarationsView({ report, serviceCheck }: { report: ToolDec
 
   const callout = report.errorCount
     ? { style: "text-danger", icon: <CircleAlert size={17} />, title: `${report.errorCount} 个协议问题需要修复`, text: "这些声明可能导致 Host 无法发现、校验或正确调用工具。" }
-    : { style: "text-warning", icon: <Info size={17} />, title: "所有工具均通过协议检查", text: `仍有 ${report.warningCount} 项说明或可选元数据可以补充。` };
+    : { style: "text-copy", icon: <Check className="text-success" aria-hidden="true" size={17} />, title: "所有工具均通过协议检查", text: `另有 ${report.warningCount} 项可选完善建议，不影响协议合规。` };
 
   return <div className="flex w-full flex-col gap-4 pb-8">
     {serviceCheck}
@@ -87,7 +93,7 @@ export function ToolDeclarationsView({ report, serviceCheck }: { report: ToolDec
         { label: "工具总数", value: report.total },
         { label: "协议合规", value: report.compliantCount, valueClassName: report.errorToolCount ? "text-xl text-danger" : undefined },
         { label: "声明完整", value: report.completeCount },
-        { label: "检查项", value: report.errorCount + report.warningCount, valueClassName: report.errorCount ? "text-xl text-danger" : report.warningCount ? "text-xl text-warning" : undefined },
+        { label: "待处理项", value: report.errorCount + report.warningCount, valueClassName: report.errorCount ? "text-xl text-danger" : undefined },
       ]} />
     </section>
 
