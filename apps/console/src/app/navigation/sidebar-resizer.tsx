@@ -1,5 +1,4 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { GripVertical } from "lucide-react";
 
 export const DEFAULT_SIDEBAR_WIDTH = 260;
 export const MIN_SIDEBAR_WIDTH = 220;
@@ -82,7 +81,7 @@ export function SidebarResizer({ width, rootRef, onChange }: {
       onChange(clampSidebarWidth(nextWidth));
     }}
   >
-    <span aria-hidden="true" className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-colors group-hover:bg-accent group-focus-visible:bg-accent" />
-    <span aria-hidden="true" className="absolute left-1/2 top-1/2 grid h-9 w-4 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-border bg-surface text-muted shadow-sm transition-colors group-hover:border-accent group-hover:text-accent group-focus-visible:border-accent group-focus-visible:text-accent"><GripVertical size={12} /></span>
+    <span aria-hidden="true" className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-transparent transition-colors group-hover:bg-accent/40 group-focus-visible:bg-accent [[data-sidebar-resizing]_&]:bg-accent" />
+    <span aria-hidden="true" className="absolute left-1/2 top-1/2 h-8 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-transparent transition-colors group-hover:bg-accent group-focus-visible:bg-accent [[data-sidebar-resizing]_&]:bg-accent" />
   </div>;
 }

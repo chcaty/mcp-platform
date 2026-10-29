@@ -16,10 +16,11 @@ it("shows a local configuration failure while its old MCP connection remains usa
     observedState: "error", error: "Invalid manifest" } as unknown as ServiceCatalogEntry;
   const render = async () => act(async () => root.render(React.createElement(ServicesSidebarSection, {
     servers: [server], catalogEntries: [catalog], selectedId: "local", query: "", collapsed: false,
-    onSelect: () => {}, onQueryChange: () => {}, onManage: () => {}, canManage: true,
+    onSelect: () => {}, onQueryChange: () => {},
   })));
   try {
     await render();
+    expect(host.querySelector('[aria-label="服务接入设置"]')).toBeNull();
     const service = host.querySelector('[aria-current="true"]');
     expect(service?.textContent).toContain("异常");
     expect(service?.textContent).not.toContain("在线");

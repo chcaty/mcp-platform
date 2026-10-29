@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Search, Settings2, X } from "lucide-react";
-import type { PlatformMode, ServerSnapshot, ServiceCatalogEntry } from "../../model";
+import { Search, X } from "lucide-react";
+import type { ServerSnapshot, ServiceCatalogEntry } from "../../model";
 import { cx } from "../../components/common";
 import { matchesServiceQuery, matchesServiceSource, serviceItems, serviceSourceOptions, type ServiceItem } from "./service-discovery";
 import { ServiceSourceFilter } from "./service-source-filter";
@@ -115,7 +115,6 @@ function ServiceRow({ item, selected, collapsed, onSelect }: {
 }
 
 export function ServicesSidebarSection({
-  platformMode,
   servers,
   catalogEntries,
   selectedId,
@@ -123,10 +122,7 @@ export function ServicesSidebarSection({
   collapsed,
   onSelect,
   onQueryChange,
-  onManage,
-  canManage,
 }: {
-  platformMode?: PlatformMode;
   servers: ServerSnapshot[];
   catalogEntries: ServiceCatalogEntry[];
   selectedId?: string;
@@ -134,8 +130,6 @@ export function ServicesSidebarSection({
   collapsed: boolean;
   onSelect: (id: string) => void;
   onQueryChange: (value: string) => void;
-  onManage: () => void;
-  canManage: boolean;
 }) {
   const [filter, setFilter] = useState<ServiceFilter>("all");
   const [source, setSource] = useState("all");
@@ -172,7 +166,6 @@ export function ServicesSidebarSection({
           <h2 className="text-sm font-semibold leading-5 tracking-[-0.01em] text-ink">MCP 服务</h2>
           <p className="text-xs leading-5 text-muted">{items.length} 个服务</p>
         </div>
-        {canManage && <button className="grid size-8 flex-none place-items-center rounded-control border border-border bg-transparent text-copy hover:border-border-strong hover:bg-surface-muted hover:text-ink" onClick={onManage} aria-label="服务接入设置" title={platformMode?.capabilities.repositories ? "管理 Git 源码部署与外部接入" : "管理本地托管与外部接入"}><Settings2 aria-hidden="true" size={15} /></button>}
       </div>
       <div className="mb-2 flex items-center gap-2">
         <div role="search" className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control border border-border bg-surface-subtle px-3 text-muted transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/20">

@@ -122,7 +122,6 @@ export function ConsoleSidebar({
     <div className={cx("flex min-h-0 flex-1 flex-col", collapsed ? "p-2.5" : "px-4 pb-4 pt-3")}>
       <WorkspaceNavigation section={section} gitMode={platformMode?.capabilities.repositories === true} collapsed={collapsed} isAdmin={isAdmin} onChange={onSectionChange} />
       {section === "servers" && <ServicesSidebarSection
-        platformMode={platformMode}
         servers={servers}
         catalogEntries={catalogEntries}
         selectedId={selectedId}
@@ -130,8 +129,6 @@ export function ConsoleSidebar({
         collapsed={collapsed}
         onSelect={onSelectServer}
         onQueryChange={onQueryChange}
-        onManage={() => onSectionChange("settings")}
-        canManage={isAdmin}
       />}
       {section === "repositories" && <RepositoriesSidebarSection
         repos={repos}

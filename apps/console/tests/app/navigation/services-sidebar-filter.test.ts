@@ -21,7 +21,7 @@ function entry(id: string, source: string, observedState = "connected"): Service
 async function render(catalogEntries: ServiceCatalogEntry[], query = "", onSelect = vi.fn()) {
   await act(async () => root.render(React.createElement(ServicesSidebarSection, {
     servers: [], catalogEntries, query, selectedId: "invoice-ready", collapsed: false,
-    onSelect, onQueryChange: () => {}, onManage: () => {}, canManage: false,
+    onSelect, onQueryChange: () => {},
   })));
 }
 function button(text: string): HTMLButtonElement {
@@ -81,7 +81,7 @@ it("clears the search, status and source together after no results match", async
     const [query, setQuery] = React.useState("missing");
     return React.createElement(ServicesSidebarSection, {
       servers: [], catalogEntries, query, collapsed: false, selectedId: "invoice-ready",
-      onSelect, onQueryChange: setQuery, onManage: () => {}, canManage: false,
+      onSelect, onQueryChange: setQuery,
     });
   }
   await act(async () => root.render(React.createElement(Sidebar)));
@@ -102,7 +102,7 @@ it("clears only the service search from its inline clear button", async () => {
     const [query, setQuery] = React.useState("invoice");
     return React.createElement(ServicesSidebarSection, {
       servers: [], catalogEntries, query, collapsed: false, onSelect: () => {},
-      onQueryChange: setQuery, onManage: () => {}, canManage: false,
+      onQueryChange: setQuery,
     });
   }
   await act(async () => root.render(React.createElement(Sidebar)));
