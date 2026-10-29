@@ -11,7 +11,7 @@ button, [role="button"], a { touch-action: manipulation; }
 :where(input, textarea) { caret-color: var(--ui-text-primary); }
 :where(input, textarea)::placeholder { color: var(--ui-text-muted); opacity: 1; }
 [role="dialog"] { overscroll-behavior: contain; }
-:where(button, [role="button"], a, input, select, textarea):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+:where(button, [role="button"], a, input, select, textarea):focus-visible:not(.outline-none) { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
 @media (max-width: 639px) { :root { --topbar-h: 60px; } }
 
 /* Components sit below utilities so page-specific layout and state classes win. */
@@ -20,9 +20,6 @@ button, [role="button"], a { touch-action: manipulation; }
 .primary-tab-list::-webkit-scrollbar { display: none; }
 .primary-tab-list :focus-visible { outline-offset: -2px; }
 .secondary-button > svg, .primary-button > svg, .icon-button > svg { flex-shrink: 0; }
-.secondary-button > svg, .icon-button > svg, .console-nav-item > svg, svg.lucide:not(button svg) {
-  color: color-mix(in srgb, currentColor 82%, var(--ui-canvas));
-}
 svg.lucide { stroke-width: 1.8; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="file"]), select, textarea {
   @apply min-h-10 min-w-0 rounded-control border border-border bg-surface px-3 font-ui text-[13px] font-normal text-ink;
