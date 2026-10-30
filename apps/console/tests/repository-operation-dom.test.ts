@@ -34,6 +34,9 @@ async function click(button: Element | undefined | null) {
   expect(button).toBeTruthy();
   await act(async () => { (button as HTMLElement).click(); });
 }
+/** The publish action on a roster card; the card body itself only selects. */
+const publishButton = (index = 0): HTMLButtonElement | undefined =>
+  [...document.querySelectorAll<HTMLButtonElement>('article button[aria-label^="发布"]')][index];
 async function advance(ms: number) { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); }
 function taskElement(task: WatchTask, onClose: () => void = () => root.render(null)) {
   return React.createElement(TaskDialog, { task, api: apiMock as ApiClient, onClose });
@@ -292,7 +295,7 @@ describe("bounded repository history in the real DOM", () => {
     expect(card).toContain("部署状态待确认");
     expect(card).not.toContain("未部署");
     expect(card).not.toContain("等待构建");
-    await click(document.querySelector("article button"));
+    await click(publishButton());
     expect(apiMock.mock.calls.some(([path]) => path === "/api/deployments?repoId=repo&mcpId=weather&current=true")).toBe(true);
     expect(document.querySelector<HTMLInputElement>('[role="dialog"] input')?.value).toBe("weather");
     expect([...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((item) => item.textContent?.includes("构建并部署"))?.disabled).toBe(false);
@@ -393,10 +396,10 @@ it("resolves only the latest selected service's existing deployment configuratio
     return Promise.resolve([]);
   });
   await render(React.createElement(RepositoriesView, { repos: [repo], repoId: "repo", isAdmin: true, onReposChanged: async () => undefined, onOpenSettings: () => undefined }));
-  await click(document.querySelectorAll("article button")[0]);
+  await click(publishButton(0));
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(body()).toContain("读取配置");
-  await click(document.querySelectorAll("article button")[1]);
+  await click(publishButton(1));
   expect(firstSignal?.aborted).toBe(true);
   const dialog = document.querySelector('[role="dialog"]');
   expect(dialog?.textContent).toContain("Wind Service");
@@ -411,7 +414,7 @@ it("does not offer deployment defaults when loading the selected service configu
   apiMock.mockImplementation((path: string) => path.includes("mcpId=")
     ? Promise.reject(new ApiError("lookup denied", 403, "forbidden", "prefill-request")) : Promise.resolve([]));
   await render(repositoryElement());
-  await click(document.querySelector("article button"));
+  await click(publishButton());
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(body()).toContain("无法读取现有部署配置");
   expect(body()).toContain("HTTP 403");
@@ -435,7 +438,7 @@ it("does not prefill a removed service's data into its replacement during a cata
   const lookup = deferred<Deployment[]>();
   apiMock.mockImplementation((path: string) => path.includes("mcpId=") ? lookup.promise : Promise.resolve([]));
   await render(repositoryElement());
-  await click(document.querySelector("article button"));
+  await click(publishButton());
   const nextRepo = repository();
   nextRepo.checkout!.mcps[0] = { ...nextRepo.checkout!.mcps[0]!, id: "replacement", displayName: "Replacement Service" };
   await render(React.createElement(RepositoriesView, { repos: [nextRepo], repoId: "repo", isAdmin: true, onReposChanged: async () => undefined, onOpenSettings: () => undefined }));
