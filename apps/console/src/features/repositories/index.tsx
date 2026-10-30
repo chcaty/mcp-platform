@@ -41,7 +41,7 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
     visibleBuilds, visibleDeployments, buildsComplete, deploymentsComplete, buildPage, deploymentPage,
     setBuildPage, setDeploymentPage, runtimeBusy, runtimeLoaded, buildsLoaded, deploymentsLoaded, runtimeError, loadRuntime } = data;
   const { error, busy, syncing, syncNotice, dismissSyncNotice } = feedback;
-  const { selectedMcpId, openPublish, publishOpen, setPublishOpen, publishMcp, publishLoading,
+  const { selectedMcpId, setSelectedMcpId, openPublish, publishOpen, setPublishOpen, publishMcp, publishLoading,
     pipIndexPreset, setPipIndexPreset, mcpIdDraft, setMcpIdDraft, deployTag, setDeployTag,
     deployCpus, setDeployCpus, deployMemory, setDeployMemory, deployVolumeSizes, setDeployVolumeSizes,
     deployEnvOverrides, setDeployEnvOverrides } = publish;
@@ -85,7 +85,7 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
         </PageTabBar>
 
         <PageTabPanels>
-          <PageTabPanel><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} runtime={overview?.services} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} /></PageTabPanel>
+          <PageTabPanel><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} runtime={overview?.services} selectedMcpId={selectedMcpId} onSelect={(mcp) => setSelectedMcpId(mcp.id)} onPublish={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} /></PageTabPanel>
           <PageTabPanel>
             <section>{!buildsLoaded ? <RuntimePlaceholder label="构建记录" error={runtimeError} /> : <><SectionHeading className="mb-3" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} onCancel={cancelBuild} readLog={readBuildLog} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></>}</section>
           </PageTabPanel>

@@ -98,7 +98,7 @@ export function usePublishDraft({ api, repoId, repoMcps, repoBuilds, currentComm
     if (publishOpen && !repoMcps.some((mcp) => mcp.id === selectedMcpId)) setPublishOpen(false);
   }, [publishOpen, repoMcps, selectedMcpId]);
 
-  return { selectedMcpId: selectedMcp?.id, selectedMcp, openPublish, publishOpen, setPublishOpen, publishMcp, publishLoading,
+  return { selectedMcpId: selectedMcp?.id, setSelectedMcpId, selectedMcp, openPublish, publishOpen, setPublishOpen, publishMcp, publishLoading,
     pipIndexPreset, setPipIndexPreset, mcpIdDraft, setMcpIdDraft, activeDeployId,
     deployTag, setDeployTag, deployCpus, setDeployCpus, deployMemory, setDeployMemory,
     deployVolumeSizes, setDeployVolumeSizes, deployEnvOverrides, setDeployEnvOverrides };
