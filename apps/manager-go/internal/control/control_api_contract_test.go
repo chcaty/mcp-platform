@@ -174,7 +174,7 @@ func TestResponseJSONShapes(t *testing.T) {
 
 	t.Run("settings-infra-status", func(t *testing.T) {
 		body := decodeObject(t, do(t, fixture.api, http.MethodGet, "/api/settings/infra-status", ""))
-		requireKeys(t, body, "gateway", "buildkit")
+		requireKeys(t, body, "gateway", "buildkit", "registry")
 		nodes := body["gateway"].(map[string]any)["nodes"].([]any)
 		if len(nodes) != 1 {
 			t.Fatalf("nodes = %#v, want the one GATEWAY_NODES entry", nodes)
@@ -196,6 +196,18 @@ func TestResponseJSONShapes(t *testing.T) {
 		}
 		if buildkit["detail"] == "" {
 			t.Fatalf("buildkit detail must be reported: %#v", buildkit)
+		}
+		// The registry indicator answers for the namespace the build path pushes
+		// to. This fixture never sets IMAGE_NAMESPACE, so the derived registry is
+		// the unreachable default and the probe must say so instead of inventing
+		// a healthy registry.
+		registry := body["registry"].(map[string]any)
+		requireKeys(t, registry, "host", "url", "status", "latencyMs")
+		if registry["status"] != "error" {
+			t.Fatalf("registry = %#v, want error without a reachable IMAGE_NAMESPACE", registry)
+		}
+		if registry["error"] == nil || registry["error"] == "" {
+			t.Fatalf("registry = %#v, want an error reason", registry)
 		}
 	})
 
@@ -456,5 +468,39 @@ func TestCapabilityGateAndSubsystemErrors(t *testing.T) {
 	servers := do(t, api, http.MethodGet, "/api/servers", "")
 	if servers.Code != http.StatusOK || servers.Body.String() != "[]" {
 		t.Fatalf("GET /api/servers = %d %q, want 200 []", servers.Code, servers.Body.String())
+	}
+}
+
+// TestInfraStatusProbesTheImageRegistry checks the registry indicator against a
+// real registry endpoint: the address must come from the image namespace the
+// build path itself uses, so the Settings page cannot show a green dot for a
+// registry nothing pushes to.
+func TestInfraStatusProbesTheImageRegistry(t *testing.T) {
+	registry := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v2/" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(registry.Close)
+
+	host := strings.TrimPrefix(registry.URL, "http://")
+	t.Setenv("IMAGE_NAMESPACE", host+"/mcp")
+	fixture := newAPIFixture(t, false)
+
+	body := decodeObject(t, do(t, fixture.api, http.MethodGet, "/api/settings/infra-status", ""))
+	status := body["registry"].(map[string]any)
+	if status["status"] != "ok" {
+		t.Fatalf("registry = %#v, want status ok", status)
+	}
+	if status["host"] != host {
+		t.Fatalf("registry host = %#v, want %q", status["host"], host)
+	}
+	if status["url"] != "http://"+host+"/v2/" {
+		t.Fatalf("registry url = %#v, want the plain-HTTP endpoint", status["url"])
+	}
+	if detail, _ := status["detail"].(string); !strings.Contains(detail, "anonymous") {
+		t.Fatalf("registry detail = %#v, want an anonymous-access note", status["detail"])
 	}
 }

@@ -12,6 +12,13 @@ const infra: InfraStatus = {
     ],
   },
   buildkit: { builder: "mcp-builder", status: "ok", detail: "driver: remote · status: running" },
+  registry: {
+    host: "192.168.5.15:30500",
+    url: "http://192.168.5.15:30500/v2/",
+    status: "ok",
+    latencyMs: 3,
+    detail: "HTTP 200 · anonymous access",
+  },
 };
 
 const render = (props: Partial<React.ComponentProps<typeof RuntimeStatusStrip>> = {}) => renderToStaticMarkup(
@@ -71,5 +78,44 @@ describe("Settings runtime status strip", () => {
     expect(html).toContain("查看详情");
     expect(html).not.toContain("runtime-status-details\" class=");
     expect(html).toContain("1/1");
+  });
+
+  it("shows the image registry the platform pushes builds to", () => {
+    const html = render();
+    const text = visibleText(html);
+    // The badge says the registry is usable…
+    expect(text).toContain("镜像仓库 可用");
+    // …and the detail names the endpoint and what probing it returned, so an
+    // operator can tell "reachable without credentials" from "unreachable".
+    expect(text).toContain("192.168.5.15:30500");
+    expect(text).toContain("HTTP 200 · anonymous access");
+    expect(text).toContain("3ms");
+  });
+
+  it("turns the strip red when the image registry is unreachable", () => {
+    const html = render({
+      infra: {
+        ...infra,
+        registry: {
+          host: "192.168.5.15:30500",
+          url: "http://192.168.5.15:30500/v2/",
+          status: "error",
+          error: "unreachable: https: dial tcp: connection refused; http: connection refused",
+        },
+      },
+    });
+    const text = visibleText(html);
+    expect(text).toContain("镜像仓库 不可用");
+    expect(text).toContain("connection refused");
+    expect(html).toContain("bg-danger");
+  });
+
+  it("does not flag a Manager that predates the registry probe", () => {
+    // Older Managers omit `registry` entirely: unknown is not broken, so the
+    // badge says 未配置 and a healthy platform stays collapsed and calm.
+    const withoutRegistry: InfraStatus = { gateway: infra.gateway, buildkit: infra.buildkit };
+    const text = visibleText(render({ infra: withoutRegistry }));
+    expect(text).toContain("镜像仓库 未配置");
+    expect(text).not.toContain("镜像仓库 不可用");
   });
 });
