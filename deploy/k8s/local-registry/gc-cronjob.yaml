@@ -1,0 +1,69 @@
+# Nightly garbage collection for the local registry (see registry.yaml).
+#
+# `registry garbage-collect` deletes blobs that no manifest references, which is
+# how space from interrupted pushes and API-deleted manifests comes back. It
+# walks the blob directory directly, so it must not overlap a push: an upload
+# that lands mid-walk can leave a manifest pointing at a blob the collector just
+# removed. Hence the quiet-hour schedule plus `concurrencyPolicy: Forbid`. If you
+# need a stricter guarantee, flip the registry into maintenance read-only mode
+# around the run (README.md documents the flag).
+#
+# Flags:
+#   --delete-untagged=false  keep manifests that are not tagged; prune tags via
+#                            the registry API first if disk pressure demands it.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: registry-gc
+  namespace: mcp-registry
+spec:
+  schedule: "30 3 * * *"
+  timeZone: Asia/Shanghai
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # A collector that dies is not retried into a second concurrent walk.
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      ttlSecondsAfterFinished: 604800
+      template:
+        spec:
+          restartPolicy: Never
+          # The PVC lives on this node; the job reads the identical directory the
+          # registry serves from.
+          nodeSelector:
+            kubernetes.io/hostname: armbian-15
+          securityContext:
+            runAsUser: 0
+            fsGroup: 0
+          containers:
+            - name: garbage-collect
+              image: registry:2.8.3
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/registry
+                - garbage-collect
+                - --delete-untagged=false
+                - /etc/docker/registry/config.yml
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - name: data
+                  mountPath: /var/lib/registry
+                - name: config
+                  mountPath: /etc/docker/registry
+                  readOnly: true
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: registry-data
+            - name: config
+              configMap:
+                name: registry-config
