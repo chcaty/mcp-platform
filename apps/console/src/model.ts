@@ -191,7 +191,7 @@ export type RepositorySshKeyResult = {
   created?: boolean;
 };
 
-// ---- Settings-page runtime status (gateway nodes / BuildKit) ----
+// ---- Settings-page runtime status (gateway nodes / BuildKit / registry) ----
 
 export type InfraGatewayNode = {
   id: string;
@@ -208,9 +208,26 @@ export type InfraBuildkit = {
   error?: string;
 };
 
+/**
+ * The registry built MCP images are pushed to, probed at `<host>/v2/`.
+ *
+ * A registry that answers 401/403 counts as healthy: it is reachable and the
+ * push credentials are a separate concern, reported through `detail`.
+ */
+export type InfraRegistry = {
+  host: string;
+  url: string;
+  status: "ok" | "error";
+  latencyMs?: number;
+  detail?: string;
+  error?: string;
+};
+
 export type InfraStatus = {
   gateway: { nodes: InfraGatewayNode[] };
   buildkit: InfraBuildkit;
+  /** Absent from Managers that predate the registry probe. */
+  registry?: InfraRegistry;
 };
 
 export type RepositoryCheckout = components["schemas"]["RepositoryCheckout"];

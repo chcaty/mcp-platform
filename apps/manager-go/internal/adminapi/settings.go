@@ -1,6 +1,7 @@
 package adminapi
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"github.com/mcp-platform/contracts/secretref"
 	gatewaynodes "github.com/mcp-platform/manager/internal/gateway/nodes"
 	"github.com/mcp-platform/manager/internal/platform"
+	"github.com/mcp-platform/manager/internal/registryprobe"
 	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 	"github.com/mcp-platform/manager/internal/source/sshkeys"
 )
@@ -50,8 +52,9 @@ func (api *API) apiSettingsMode(w http.ResponseWriter, r *http.Request) {
 
 // apiInfraStatusView is the /api/settings/infra-status body.
 type apiInfraStatusView struct {
-	Gateway  apiInfraGatewayView `json:"gateway"`
-	Buildkit any                 `json:"buildkit"`
+	Gateway  apiInfraGatewayView  `json:"gateway"`
+	Buildkit any                  `json:"buildkit"`
+	Registry registryprobe.Status `json:"registry"`
 }
 
 // apiInfraGatewayView nests the probed Gateway nodes.
@@ -73,7 +76,11 @@ func (api *API) apiSettingsInfraStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	nodes := gatewaynodes.Probe(ctx, apiGatewayProbeInputs(ctx), 0)
+	// The registry probe runs beside the Gateway and BuildKit checks: a registry
+	// on the far side of a VPN must not delay the two local indicators.
+	registryDone := make(chan registryprobe.Status, 1)
+	go func() { registryDone <- api.apiImageRegistryStatus(ctx) }()
+	nodes := gatewaynodes.ProbeGatewayNodes(ctx, apiGatewayProbeInputs(ctx), 0)
 	status, err := builds.Status(ctx)
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())
@@ -82,7 +89,21 @@ func (api *API) apiSettingsInfraStatus(w http.ResponseWriter, r *http.Request) {
 	apiWriteJSON(w, http.StatusOK, apiInfraStatusView{
 		Gateway:  apiInfraGatewayView{Nodes: nodes},
 		Buildkit: status,
+		Registry: <-registryDone,
 	})
+}
+
+// apiImageRegistryStatus probes the registry built images are pushed to. The
+// address comes from the image namespace the build path already uses, so the
+// indicator cannot report a registry nothing publishes to.
+func (api *API) apiImageRegistryStatus(ctx context.Context) registryprobe.Status {
+	namespace := ""
+	if api.plane != nil {
+		if catalogService := api.plane.Catalog(); catalogService != nil {
+			namespace = catalogService.ImageNamespace()
+		}
+	}
+	return registryprobe.Probe(ctx, namespace, 0)
 }
 
 // apiSettingsSSHPublicKey answers GET and POST /api/settings/ssh-public-key.

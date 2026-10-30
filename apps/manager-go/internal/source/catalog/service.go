@@ -100,6 +100,17 @@ func New(options Options) *Service {
 // Declared reports whether repository definitions are file-managed.
 func (s *Service) Declared() bool { return s.declared }
 
+// ImageNamespace returns the registry namespace built images are pushed to,
+// e.g. `192.168.5.15:30500/mcp`. It is resolved from IMAGE_NAMESPACE when the
+// service is constructed, so this is the same value the build path prefixes to
+// derived image names.
+func (s *Service) ImageNamespace() string {
+	if s == nil {
+		return ""
+	}
+	return s.imageNamespace
+}
+
 // Load reads the persisted catalog.
 func (s *Service) Load(ctx context.Context) error {
 	_, err := s.document(ctx)
