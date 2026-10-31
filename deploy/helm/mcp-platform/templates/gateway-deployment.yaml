@@ -3,6 +3,11 @@
 {{- if and .Values.gateway.taskStore.enabled (not $gatewayDatabase) (or (gt (int .Values.gateway.replicas) 1) (and .Values.gateway.autoscaling.enabled (gt (int .Values.gateway.autoscaling.maxReplicas) 1))) }}
 {{- fail "gateway.taskStore.enabled with multiple Gateway replicas requires gateway.database.* or manager.database.* for shared task state" }}
 {{- end }}
+{{- /* The in-process drain must finish before the kubelet's SIGKILL, or the
+       replica is killed while it still claims readiness. */}}
+{{- if ge (int .Values.gateway.shutdownDrainMilliseconds) (mul (int .Values.gateway.terminationGracePeriodSeconds) 1000) }}
+{{- fail "gateway.shutdownDrainMilliseconds must stay below gateway.terminationGracePeriodSeconds * 1000, otherwise the kubelet kills the pod mid-drain" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
