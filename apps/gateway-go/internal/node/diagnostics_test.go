@@ -69,6 +69,48 @@ func TestServeHealthEndpoints(t *testing.T) {
 	}
 }
 
+// TestServeReadinessReportsDraining pins the drain contract: a terminating
+// replica keeps serving but must leave Endpoints, while liveness stays green so
+// the pod is not restarted before the drain finishes.
+func TestServeReadinessReportsDraining(t *testing.T) {
+	t.Parallel()
+	n := newTestNode(t, nil)
+	setDocument(n, nil)
+	if w := doServe(t, n, http.MethodGet, "/health/ready", "", nil); w.Code != http.StatusOK {
+		t.Fatalf("/health/ready before drain = %d", w.Code)
+	}
+	n.Drain(context.Background())
+	w := doServe(t, n, http.MethodGet, "/health/ready", "", nil)
+	if w.Code != http.StatusServiceUnavailable || decodeJSON(t, w)["status"] != "draining" {
+		t.Fatalf("/health/ready while draining = %d %s", w.Code, w.Body.String())
+	}
+	if w := doServe(t, n, http.MethodGet, "/health/live", "", nil); w.Code != http.StatusOK {
+		t.Fatalf("/health/live while draining = %d", w.Code)
+	}
+}
+
+func TestDrainWaitsForTheConfiguredDelay(t *testing.T) {
+	t.Parallel()
+	n := newTestNode(t, func(cfg *config.Config) { cfg.ShutdownDrain = 50 * time.Millisecond })
+	started := time.Now()
+	n.Drain(context.Background())
+	if elapsed := time.Since(started); elapsed < 50*time.Millisecond {
+		t.Fatalf("Drain returned after %v, want at least the configured 50ms", elapsed)
+	}
+}
+
+func TestDrainStopsWaitingWhenTheContextEnds(t *testing.T) {
+	t.Parallel()
+	n := newTestNode(t, func(cfg *config.Config) { cfg.ShutdownDrain = time.Hour })
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	started := time.Now()
+	n.Drain(ctx)
+	if elapsed := time.Since(started); elapsed > 5*time.Second {
+		t.Fatalf("Drain ignored the canceled context: %v", elapsed)
+	}
+}
+
 // TestRoutingTable pins which path reaches which surface, including the paths
 // that must NOT match. The standalone endpoints moved from a chain of
 // `if path == ...` inside the request pipeline onto ServeMux patterns, and the

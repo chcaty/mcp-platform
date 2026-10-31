@@ -282,12 +282,13 @@ gateway:
   # Seconds between SIGTERM and SIGKILL; must exceed the longest in-flight MCP
   # call / SSE stream so a terminating replica can drain.
   terminationGracePeriodSeconds: 60
-  # Seconds to stay in Endpoints after shutdown starts, so load balancers stop
-  # sending new requests before the process closes its listener. The Go Gateway
-  # image is distroless, so the default 0 omits the preStop hook entirely: the
-  # hook runs `sh`, which that image does not contain. Raise this only if you
-  # substitute an image that ships a shell.
-  preStopSleepSeconds: 0
+  # Milliseconds a terminating replica keeps serving after SIGTERM while it
+  # reports /health/ready 503, so Endpoint removal and load balancers stop
+  # sending new requests before the listener closes. The drain runs inside the
+  # Gateway process (GATEWAY_SHUTDOWN_DRAIN_MS), not in a preStop hook: the Go
+  # image is distroless and has no shell to run `sleep`. 0 disables it. Must
+  # stay well below terminationGracePeriodSeconds.
+  shutdownDrainMilliseconds: 5000
   # Spread replicas across nodes so a single node loss cannot take them all.
   topologySpread:
     enabled: true

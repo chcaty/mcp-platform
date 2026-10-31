@@ -24,7 +24,7 @@ func clearConfigEnv(t *testing.T) {
 		"GATEWAY_RATE_LIMIT_MAX", "GATEWAY_ADMISSION_MAX_INFLIGHT_PER_REPLICA",
 		"GATEWAY_ADMISSION_RETRY_AFTER_MS", "MCP_CONNECT_TIMEOUT_MS", "MCP_REQUEST_TIMEOUT_MS",
 		"GATEWAY_SPREAD_STATELESS_CALLS", "GATEWAY_METRICS_ENABLED", "NODE_ENV",
-		"GATEWAY_AUTHORIZATION_MAX_STALE_MS", "GATEWAY_RECONNECT_INTERVAL_MS", "GATEWAY_HOST_ROUTES", "GATEWAY_LEARNED_TABLE",
+		"GATEWAY_AUTHORIZATION_MAX_STALE_MS", "GATEWAY_RECONNECT_INTERVAL_MS", "GATEWAY_SHUTDOWN_DRAIN_MS", "GATEWAY_HOST_ROUTES", "GATEWAY_LEARNED_TABLE",
 		"GATEWAY_LEARNED_ENSURE_SCHEMA", "GATEWAY_TASK_TABLE", "GATEWAY_TASK_ENSURE_SCHEMA",
 		"GATEWAY_INSTANCE_ID", "GATEWAY_CONTROL_TOKEN", "CONTROL_PLANE_TOKEN",
 		"AUTH_MODE", "ANONYMOUS_SUBJECT", "ANONYMOUS_USERNAME", "ANONYMOUS_EMAIL",
@@ -83,6 +83,9 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if c.ReconnectInterval != 15*time.Second {
 		t.Fatalf("ReconnectInterval = %v", c.ReconnectInterval)
+	}
+	if c.ShutdownDrain != 5*time.Second {
+		t.Fatalf("ShutdownDrain = %v, want the GATEWAY_SHUTDOWN_DRAIN_MS default", c.ShutdownDrain)
 	}
 	if c.ManagerToken != "" || c.DatabaseURL != "" || c.DevAuth || c.MetricsEnabled {
 		t.Fatalf("unexpected non-defaults: %+v", c)
@@ -377,5 +380,26 @@ func TestEnvHelpers(t *testing.T) {
 	t.Setenv("TEST_ENV_TRIMMED", "   ")
 	if got := envTrimmed("TEST_ENV_TRIMMED", "fb"); got != "fb" {
 		t.Fatalf("envTrimmed fallback = %q", got)
+	}
+}
+func TestLoadShutdownDrain(t *testing.T) {
+	clearConfigEnv(t)
+	t.Setenv("GATEWAY_SHUTDOWN_DRAIN_MS", "2500")
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.ShutdownDrain != 2500*time.Millisecond {
+		t.Fatalf("ShutdownDrain = %v, want 2500ms", c.ShutdownDrain)
+	}
+
+	// A negative value must not turn the drain into an unbounded wait.
+	t.Setenv("GATEWAY_SHUTDOWN_DRAIN_MS", "-1")
+	c, err = Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.ShutdownDrain != 0 {
+		t.Fatalf("ShutdownDrain = %v, want 0 for a negative value", c.ShutdownDrain)
 	}
 }

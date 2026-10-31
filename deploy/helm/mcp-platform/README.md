@@ -162,7 +162,7 @@ helm install mcp deploy/helm/mcp-platform \
   `GRANT USAGE ON SCHEMA mcp_platform TO mcp_gateway;`、
   `GRANT SELECT, INSERT, UPDATE, DELETE ON mcp_platform.learned_resource TO mcp_gateway;` 与
   `GRANT INSERT ON mcp_platform.audit_event TO mcp_gateway;`。
-- `gateway.strategy.*` / `gateway.terminationGracePeriodSeconds` / `gateway.preStopSleepSeconds`：
+- `gateway.strategy.*` / `gateway.terminationGracePeriodSeconds` / `gateway.shutdownDrainMilliseconds`：
   滚动更新与优雅退出。默认 `maxUnavailable: 0`、`maxSurge: 1`，保持始终有副本在服务。
 - `gateway.topologySpread.enabled`：按节点打散副本，单节点故障不会带走全部副本。
 - `gateway.podDisruptionBudget.*`：默认 `minAvailable: 1`（仅在 `replicas > 1` 时渲染）。
@@ -296,7 +296,7 @@ gateway:
   runAsUser: 65532
   runAsGroup: 65532
   fsGroup: 65532
-  preStopSleepSeconds: 0   # Go 镜像没有 sh，preStop 的 `sh -c sleep` 无法执行
+  shutdownDrainMilliseconds: 5000   # 进程内 drain；distroless 没有 sh，preStop 跑不了
 ```
 
 三点需要注意：
@@ -306,8 +306,10 @@ gateway:
   catalog 同步走 go-git，所以没有 docker CLI/buildx、git、kubectl 需要装。Kubernetes 驱动需要在
   Pod 里挂到 service account token（`manager.serviceAccount`/`automountServiceAccountToken`），
   否则部署会失败——管理 API 照常应答，但一个工作负载都建不出来。
-- `gateway-go` 镜像仍是 distroless 静态镜像（它只转发流量），所以 `preStopSleepSeconds`
-  必须是 0：那个 hook 用 `sh -c sleep`，而 distroless 里没有 shell。
+- `gateway-go` 镜像仍是 distroless 静态镜像（它只转发流量），没有 shell，所以优雅退出
+  走**进程内 drain**：收到 SIGTERM 后 `/health/ready` 先返回 503，等
+  `gateway.shutdownDrainMilliseconds`（默认 5000ms）再关闭监听。窗口必须小于
+  `terminationGracePeriodSeconds`，否则 Pod 会在排空完成前被 SIGKILL。
 - `MANAGER_HOST=0.0.0.0` 由 chart 统一设置（见「注意事项」），用于把监听地址从默认的
   127.0.0.1 改成所有接口。
 

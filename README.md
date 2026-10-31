@@ -672,7 +672,8 @@ Helm 运行时为两个工作负载：单副本 Manager（控制面 + 执行面 
 
 多副本部署的三件事（Helm 默认已配好前两项）：
 
-1. **滚动更新不中断**：`maxUnavailable: 0` / `maxSurge: 1`、`preStop` 摘流 +
+1. **滚动更新不中断**：`maxUnavailable: 0` / `maxSurge: 1`、Gateway 进程内 SIGTERM drain
+   （`gateway.shutdownDrainMilliseconds`，先把 `/health/ready` 置 503、等端点摘除后再关监听）+
    `terminationGracePeriodSeconds`（默认 60s）。
 2. **调度容错**：`topologySpreadConstraints`（按节点打散）+ PodDisruptionBudget（`minAvailable: 1`），
    节点排空/升级时始终保留可用副本。需要时打开 `gateway.autoscaling.enabled`（须同时设置

@@ -54,6 +54,11 @@ func main() {
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30_000_000_000) // 30s
 	defer shutdownCancel()
 
+	// Stop advertising readiness first, then keep serving for the configured
+	// drain delay so kube-proxy removes this replica from Endpoints before
+	// the listener closes and in-flight requests finish.
+	n.Drain(shutdownCtx)
+
 	if err := n.Close(shutdownCtx); err != nil {
 		slog.Error("shutdown error", "error", err)
 		os.Exit(1)
