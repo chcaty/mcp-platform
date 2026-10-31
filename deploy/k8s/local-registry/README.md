@@ -34,8 +34,9 @@ kubectl apply -f deploy/k8s/local-registry/gc-cronjob.yaml
 `local-path` volumes live on one node, so the registry pod and the GC job both
 select `kubernetes.io/hostname: armbian-15`. If that node is replaced, edit both
 `nodeSelector` blocks together; the PVC itself cannot migrate, so the data has
-to be copied (`registry:2` supports `docker copy` / a plain `rsync` of
-`/var/lib/registry`) before the selector is repointed.
+to be copied (`skopeo copy --all` from the `:5000` port, or a `docker save` /
+`docker load` round trip, or a plain `rsync` of `/var/lib/registry` with the
+registry stopped) before the selector is repointed.
 
 ## Wiring the platform to it
 
