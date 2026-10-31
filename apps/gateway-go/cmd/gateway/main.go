@@ -15,6 +15,12 @@ import (
 	"github.com/mcp-platform/gateway/internal/node"
 )
 
+// shutdownBudget bounds the cleanup after the drain. It is deliberately separate
+// from the drain deadline: a drain sharing this budget would leave Close with an
+// expired context once the drain delay reached the budget, and Close would then
+// fail without stopping its subsystems.
+const shutdownBudget = 30 * time.Second
+
 func main() {
 	// Structured logging.
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{

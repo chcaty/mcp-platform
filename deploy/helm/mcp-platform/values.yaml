@@ -293,7 +293,8 @@ gateway:
   # sending new requests before the listener closes. The drain runs inside the
   # Gateway process (GATEWAY_SHUTDOWN_DRAIN_MS), not in a preStop hook: the Go
   # image is distroless and has no shell to run `sleep`. 0 disables it. Must
-  # stay well below terminationGracePeriodSeconds.
+  # stay below terminationGracePeriodSeconds; the Gateway template refuses to
+  # render a drain that the kubelet would kill mid-flight.
   shutdownDrainMilliseconds: 5000
   # Spread replicas across nodes so a single node loss cannot take them all.
   topologySpread:
