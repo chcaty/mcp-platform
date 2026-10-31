@@ -110,6 +110,29 @@ describe("Settings runtime status strip", () => {
     expect(html).toContain("bg-danger");
   });
 
+  it("reports a registry configuration error without a fake latency", () => {
+    // A namespace without a registry host is a configuration mistake, not a
+    // slow probe: the row must say 异常, and it must not render the 0ms round
+    // trip the Manager reports for a probe that never left the process.
+    const html = render({
+      infra: {
+        ...infra,
+        registry: {
+          host: "",
+          url: "",
+          status: "error",
+          latencyMs: 0,
+          error: "invalid image namespace \"mcp/team\": no registry host",
+        },
+      },
+    });
+    const text = visibleText(html);
+    expect(text).toContain("镜像仓库 不可用");
+    expect(text).toMatch(/no registry host\s+异常/);
+    expect(text).not.toContain("0ms");
+    expect(text).not.toContain("undefined");
+  });
+
   it("does not flag a Manager that predates the registry probe", () => {
     // Older Managers omit `registry` entirely: unknown is not broken, so the
     // badge says 未配置 and a healthy platform stays collapsed and calm.
