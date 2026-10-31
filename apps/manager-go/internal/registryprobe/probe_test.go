@@ -21,8 +21,10 @@ func TestRegistryHost(t *testing.T) {
 		{name: "trailing slash", namespace: "harbor.internal:443/", want: "harbor.internal:443"},
 		{name: "surrounding space", namespace: "  registry.local/mcp  ", want: "registry.local"},
 		{name: "empty", namespace: "", wantErr: true},
-		{name: "bare namespace", namespace: "mcp", want: "mcp"},
-		{name: "bare nested namespace", namespace: "mcp/team", want: "mcp"},
+		{name: "local registry on the default port", namespace: "localhost/mcp", want: "localhost"},
+		{name: "bare namespace", namespace: "mcp", wantErr: true},
+		{name: "bare nested namespace", namespace: "mcp/team", wantErr: true},
+		{name: "single label service is not a registry", namespace: "registry/mcp", wantErr: true},
 		{name: "whitespace only", namespace: "   ", wantErr: true},
 		{name: "userinfo is not a registry", namespace: "user:pass@host/mcp", wantErr: true},
 	}
@@ -100,12 +102,10 @@ func TestProbeTLSRegistry(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	previous := probeClient
-	probeClient = server.Client()
-	t.Cleanup(func() { probeClient = previous })
-
 	host := strings.TrimPrefix(server.URL, "https://")
-	status := Probe(context.Background(), host+"/mcp", 0)
+	// The client is injected rather than swapped into probeClient, so this test
+	// cannot leak a self-signed trust decision into another probe.
+	status := probeWithClient(context.Background(), host+"/mcp", 0, server.Client())
 	if status.Status != StatusOK {
 		t.Fatalf("status = %#v, want ok", status)
 	}
@@ -141,6 +141,45 @@ func TestProbeReportsUnreachableRegistry(t *testing.T) {
 	}
 	if !strings.Contains(status.Error, "https:") || !strings.Contains(status.Error, "http:") {
 		t.Fatalf("error = %q, want both attempts reported", status.Error)
+	}
+	// Nothing answered, so there is no endpoint to name: a URL here would claim
+	// one scheme was reachable.
+	if status.URL != "" {
+		t.Fatalf("url = %q, want no URL when nothing answered", status.URL)
+	}
+}
+
+// TestProbeReportsForeignServerOnThePort pins the documented rule: a server that
+// answers but is not a registry is reported, not retried on the other scheme.
+func TestProbeReportsForeignServerOnThePort(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(server.Close)
+
+	host := strings.TrimPrefix(server.URL, "https://")
+	status := probeWithClient(context.Background(), host+"/mcp", 0, server.Client())
+	if status.Status != StatusError {
+		t.Fatalf("status = %#v, want error for a foreign server", status)
+	}
+	if status.Error != "HTTP 404" {
+		t.Fatalf("error = %q, want the HTTP status", status.Error)
+	}
+	if status.URL != "https://"+host+"/v2/" {
+		t.Fatalf("url = %q, want the endpoint that answered", status.URL)
+	}
+}
+
+func TestProbeRejectsABareNamespace(t *testing.T) {
+	status := Probe(context.Background(), "mcp/team", 0)
+	if status.Status != StatusError {
+		t.Fatalf("status = %#v, want error", status)
+	}
+	if !strings.Contains(status.Error, "no registry host") {
+		t.Fatalf("error = %q, want the missing-host reason", status.Error)
+	}
+	if status.URL != "" {
+		t.Fatalf("url = %q, want no URL for a namespace without a host", status.URL)
 	}
 }
 

@@ -71,6 +71,16 @@ var probeClient = &http.Client{}
 //
 // timeoutMs <= 0 uses 3000ms total, split across the two attempts.
 func Probe(ctx context.Context, imageNamespace string, timeoutMs int) Status {
+	return probeWithClient(ctx, imageNamespace, timeoutMs, probeClient)
+}
+
+// probeWithClient is Probe against an explicit client. Tests that need a
+// self-signed certificate use it instead of swapping the package-level client,
+// which would race with every other probe the package runs.
+func probeWithClient(ctx context.Context, imageNamespace string, timeoutMs int, client *http.Client) Status {
+	if client == nil {
+		client = probeClient
+	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -86,7 +96,7 @@ func Probe(ctx context.Context, imageNamespace string, timeoutMs int) Status {
 	if perAttempt <= 0 {
 		perAttempt = time.Duration(timeoutMs) * time.Millisecond
 	}
-	status, err := probeSchemes(ctx, host, perAttempt)
+	status, err := probeSchemes(ctx, client, host, perAttempt)
 	status.Host = host
 	status.LatencyMs = time.Since(started).Milliseconds()
 	if err != nil {
@@ -98,14 +108,19 @@ func Probe(ctx context.Context, imageNamespace string, timeoutMs int) Status {
 }
 
 // probeSchemes tries TLS then plain HTTP and returns the first registry answer.
-// A response that is not a registry answer (a 404 from some other server on the
-// port, a proxy error) keeps travelling down the list; when every scheme failed
-// the collected reasons become the error.
-func probeSchemes(ctx context.Context, host string, timeout time.Duration) (Status, error) {
+//
+// A server that answers on the configured address is the registry the namespace
+// names, so an answer that is not a registry answer (a 404 from some other
+// server on the port, a proxy error) is reported instead of retried on the
+// other scheme: that port was never configured as the registry's plain-HTTP or
+// TLS endpoint. Only a transport failure (nothing listening, a refused
+// handshake) moves on to the next scheme; when every scheme failed the
+// collected reasons become the error.
+func probeSchemes(ctx context.Context, client *http.Client, host string, timeout time.Duration) (Status, error) {
 	var failures []string
 	for _, scheme := range []string{"https", "http"} {
 		endpoint := scheme + "://" + host + "/v2/"
-		code, err := fetchV2(ctx, endpoint, timeout)
+		code, err := fetchV2(ctx, client, endpoint, timeout)
 		if err != nil {
 			failures = append(failures, scheme+": "+probeErrorMessage(err))
 			continue
@@ -128,12 +143,14 @@ func probeSchemes(ctx context.Context, host string, timeout time.Duration) (Stat
 			return Status{URL: endpoint, Status: StatusError, Error: fmt.Sprintf("HTTP %d", code)}, nil
 		}
 	}
-	return Status{URL: "https://" + host + "/v2/", Status: StatusError}, fmt.Errorf("unreachable: %s", strings.Join(failures, "; "))
+	// No scheme ever answered, so there is no endpoint to name: reporting one
+	// would tell the operator a scheme was reachable when nothing replied.
+	return Status{Status: StatusError}, fmt.Errorf("unreachable: %s", strings.Join(failures, "; "))
 }
 
 // fetchV2 performs one GET of the registry version endpoint and drains the body.
 // A non-2xx answer is not an error: only a transport failure is.
-func fetchV2(ctx context.Context, endpoint string, timeout time.Duration) (int, error) {
+func fetchV2(ctx context.Context, client *http.Client, endpoint string, timeout time.Duration) (int, error) {
 	requestCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -141,7 +158,7 @@ func fetchV2(ctx context.Context, endpoint string, timeout time.Duration) (int, 
 	if err != nil {
 		return 0, err
 	}
-	response, err := probeClient.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return 0, err
 	}
@@ -156,7 +173,8 @@ func fetchV2(ctx context.Context, endpoint string, timeout time.Duration) (int, 
 //	https://registry.example.com/n  -> registry.example.com
 //
 // The empty string and a bare namespace (`mcp`, `mcp/team`) name no registry, so
-// they are rejected instead of probing a synthesised host.
+// they are rejected instead of probing a synthesised host; a registry authority
+// must carry a dot (a DNS name), an explicit port, or be `localhost`.
 func RegistryHost(imageNamespace string) (string, error) {
 	value := strings.TrimSpace(imageNamespace)
 	if value == "" {
@@ -182,6 +200,13 @@ func RegistryHost(imageNamespace string) (string, error) {
 	// probing it would only produce a misleading "unreachable".
 	if strings.ContainsAny(host, " \t") || strings.Contains(host, "@") {
 		return "", fmt.Errorf("invalid image namespace %q", imageNamespace)
+	}
+	// A namespace such as `mcp` names no host: Docker would read it as the
+	// Docker Hub project `mcp`, so probing `mcp` as a hostname can only report a
+	// misleading DNS failure. `localhost` stays usable as the one single-label
+	// name that really is a host.
+	if !strings.Contains(host, ".") && !strings.Contains(host, ":") && host != "localhost" {
+		return "", fmt.Errorf("invalid image namespace %q: no registry host", imageNamespace)
 	}
 	return host, nil
 }
