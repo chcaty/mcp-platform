@@ -28,7 +28,7 @@ export function RuntimeStatusStrip({ infra, busy, error, onRefresh }: {
       <strong className="text-[13px] font-medium text-ink">平台状态</strong>
       <span className={cx("inline-flex items-center gap-1.5 text-xs", infra && (nodes.length === 0 || healthy !== nodes.length) ? "text-danger" : "text-copy")}><Server aria-hidden="true" size={14} />Gateway {infra ? nodes.length ? `${healthy}/${nodes.length} 节点运行中` : "无可探测节点" : "探测中…"}</span>
       <span className={cx("inline-flex items-center gap-1.5 text-xs", infra?.buildkit.status === "ok" ? "text-copy" : infra ? "text-danger" : "text-muted")}><Hammer aria-hidden="true" size={14} />BuildKit {infra ? infra.buildkit.status === "ok" ? "可用" : "不可用" : "探测中…"}</span>
-      <span className={cx("inline-flex items-center gap-1.5 text-xs", registry ? registryHealthy ? "text-copy" : "text-danger" : infra ? "text-muted" : "text-muted")}><Package aria-hidden="true" size={14} />镜像仓库 {!infra ? "探测中…" : registry ? registryHealthy ? "可用" : "不可用" : "未配置"}</span>
+      <span className={cx("inline-flex items-center gap-1.5 text-xs", registry ? registryHealthy ? "text-copy" : "text-danger" : "text-muted")}><Package aria-hidden="true" size={14} />镜像仓库 {!infra ? "探测中…" : registry ? registryHealthy ? "可用" : "不可用" : "未配置"}</span>
       {error && <span className="text-xs text-danger" role="alert">{error}</span>}
       <div className="ml-auto flex items-center gap-1">
         <button type="button" className="icon-button compact" onClick={onRefresh} disabled={busy} title="刷新平台状态" aria-label="刷新平台状态"><RefreshCw aria-hidden="true" size={14} className={busy ? "spin" : ""} /></button>
@@ -54,8 +54,8 @@ export function RuntimeStatusStrip({ infra, busy, error, onRefresh }: {
         {registry ? <div className="flex min-w-0 items-center gap-2 border-t border-border-subtle py-2 text-xs">
           <span className={cx("size-1.5 flex-none rounded-full", registryHealthy ? "bg-success" : "bg-danger")} />
           <span className="max-w-32 truncate font-mono text-muted" title={registry.host}>{registry.host}</span>
-          <code className="min-w-0 flex-1 truncate text-ink" title={registry.error ? `${registry.url}\n${registry.error}` : registry.detail ?? registry.url}>{registry.detail || registry.error || registry.url}</code>
-          <span className={cx("flex-none whitespace-nowrap", registryHealthy ? "text-muted" : "text-danger")}>{registry.latencyMs !== undefined ? `${registry.latencyMs}ms` : registryHealthy ? "可用" : "异常"}</span>
+          <code className="min-w-0 flex-1 truncate text-ink" title={[registry.error, registry.url].filter(Boolean).join("\n") || registry.detail}>{registry.detail || registry.error || registry.url}</code>
+          <span className={cx("flex-none whitespace-nowrap", registryHealthy ? "text-muted" : "text-danger")}>{registryHealthy ? registry.latencyMs !== undefined ? `${registry.latencyMs}ms` : "可用" : "异常"}</span>
         </div> : <p className="inline-note">{infra ? "未配置镜像仓库" : "探测中…"}</p>}
       </div>
     </div>}
