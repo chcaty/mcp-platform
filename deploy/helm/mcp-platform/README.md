@@ -38,6 +38,7 @@ helm upgrade --install mcp deploy/helm/mcp-platform \
 - `manager.replicas` 必须为 `1`，更新策略为 `Recreate`。PostgreSQL 后端同样不支持多个 Manager 同时执行工作流。
 - `manager.provider` 必须为 `kubernetes`。需要 Docker Engine 驱动时使用 [Compose](../../../docs/operations.md#docker-compose)。Chart 不挂宿主 Docker socket。
 - Manager / Gateway 默认使用 distroless 非 root 镜像（UID/GID `65532`）；镜像没有 shell。Gateway 默认不创建基于 `sh` 的 preStop hook。终止宽限期本身不构成任务排空保证。
+- Gateway 在收到 SIGTERM 后先把 readiness 置为 503 并继续服务 `gateway.shutdownDrainMilliseconds`（默认 5000，整数毫秒），让 kube-proxy 先把该副本摘出 Endpoints，再关闭监听。该值必须小于 `terminationGracePeriodSeconds` 的毫秒值，否则模板拒绝渲染（kubelet 会在排空中途杀掉 Pod）；排空只覆盖新建连接，长请求仍由宽限期兜底。
 - 使用 `auth.existingSecret` 时，Secret 需要 `internal-service-token`、`gateway-control-token`、`gateway-download-secret`；可选独立 `manager-gateway-token` 及轮换期 `gateway-download-secret-previous`。由 Chart 创建 Secret 时，下载签名密钥留空会回退到内部凭据，生产应独立设置。
 - `manager.database.existingSecret`（默认 key `database-url`）或 `manager.database.url` 选择 PostgreSQL。Gateway 的状态/任务配置需按运维指南使用同一预期数据库，不能只修改 Manager 一端。
 - `state.enabled=false` 仅适用于已经正确配置外部持久化的环境。即使平台状态进入数据库，Git 部署私钥、业务卷、镜像仓库和构建缓存也有各自的存储边界。

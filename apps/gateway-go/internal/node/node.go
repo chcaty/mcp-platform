@@ -43,6 +43,7 @@ type Node struct {
 	dependencies      dependencyCleanup
 	startAttempted    bool // guarded by closeGate
 	requestCancel     context.CancelFunc
+	draining          bool // guarded by mu; readiness reports 503 while true
 	cfg               *config.Config
 	controlClient     *control.Client
 	reg               *registry.Registry

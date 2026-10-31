@@ -60,6 +60,13 @@ func run(ctx context.Context, args []string) (runErr error) {
 	select {
 	case <-ctx.Done():
 		slog.Info("received shutdown signal")
+		// Stop advertising readiness first, then keep serving for the configured
+		// drain delay so kube-proxy removes this replica from Endpoints before
+		// the listener closes and in-flight requests finish. The drain carries
+		// its own deadline so the deferred Close below still gets its full budget.
+		drainCtx, cancelDrain := context.WithTimeout(context.Background(), cfg.ShutdownDrain+time.Second)
+		n.Drain(drainCtx)
+		cancelDrain()
 		return nil
 	case err := <-n.ServeErrors():
 		return fmt.Errorf("Gateway HTTP server stopped: %w", err)

@@ -19,11 +19,17 @@ func (n *Node) serveLiveness(w http.ResponseWriter, _ *http.Request) {
 
 // serveReadiness reports whether a route snapshot has been applied. A replica
 // that cannot route yet must stay out of a Service's endpoints, so this is 503
-// until the first snapshot arrives.
+// until the first snapshot arrives. A draining replica is 503 as well: it is
+// still serving, but it must leave Endpoints before its listener closes.
 func (n *Node) serveReadiness(w http.ResponseWriter, _ *http.Request) {
 	n.mu.RLock()
+	draining := n.draining
 	hasDoc := n.document != nil
 	n.mu.RUnlock()
+	if draining {
+		writeJSON(w, 503, map[string]string{"status": "draining", "reason": "shutdown in progress"})
+		return
+	}
 	if hasDoc && !n.authorizationStale(time.Now()) {
 		writeJSON(w, 200, map[string]string{"status": "ready"})
 		return

@@ -3,6 +3,8 @@ package node
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"time"
 )
 
 // Close gracefully shuts down the node.
@@ -80,5 +82,28 @@ func (n *Node) Close(ctx context.Context) error {
 		return errors.Join(shutdownErr, n.closeErr)
 	case <-ctx.Done():
 		return errors.Join(shutdownErr, ctx.Err())
+	}
+}
+
+// Drain marks the replica unready while it keeps serving, then waits for the
+// configured delay so endpoint removal can propagate before the listener
+// closes. http.Server.Shutdown stops accepting connections immediately, so a
+// request that reaches the pod between SIGTERM and endpoint removal would
+// otherwise be reset; the pause trades a little termination latency for that
+// window.
+func (n *Node) Drain(ctx context.Context) {
+	n.mu.Lock()
+	n.draining = true
+	n.mu.Unlock()
+	delay := n.cfg.ShutdownDrain
+	if delay <= 0 {
+		return
+	}
+	slog.Info("draining before shutdown", "delay", delay)
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+	case <-ctx.Done():
 	}
 }

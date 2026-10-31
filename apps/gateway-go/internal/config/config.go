@@ -109,6 +109,11 @@ type Config struct {
 	Production            bool
 	ReconnectInterval     time.Duration `env:"GATEWAY_RECONNECT_INTERVAL_MS"`
 	AuthorizationMaxStale time.Duration `env:"GATEWAY_AUTHORIZATION_MAX_STALE_MS"`
+	// ShutdownDrain is how long a terminating replica keeps serving after
+	// SIGTERM while it reports itself unready, so endpoint removal can
+	// propagate before the listener closes (GATEWAY_SHUTDOWN_DRAIN_MS).
+	// Zero disables the pause.
+	ShutdownDrain time.Duration `env:"GATEWAY_SHUTDOWN_DRAIN_MS"`
 
 	// Host routing
 	HostRoutes map[string]string

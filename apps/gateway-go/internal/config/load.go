@@ -113,6 +113,7 @@ func load(args []string) (*Config, error) {
 		MetricsEnabled:             envBool("GATEWAY_METRICS_ENABLED"),
 		Production:                 os.Getenv("NODE_ENV") == "production",
 		ReconnectInterval:          15 * time.Second,
+		ShutdownDrain:              5 * time.Second,
 		HostRoutes:                 parseHostRoutes(os.Getenv("GATEWAY_HOST_ROUTES")),
 		LearnedTable:               "",
 		LearnedEnsureSchema:        !envIsFalse("GATEWAY_LEARNED_ENSURE_SCHEMA"),
@@ -134,6 +135,12 @@ func load(args []string) (*Config, error) {
 	// resolved config always carries a usable bound.
 	if c.RequestTimeout <= 0 {
 		c.RequestTimeout = 60 * time.Second
+	}
+
+	// A negative drain would mean "wait forever", which is the opposite of
+	// what an unset or nonsensical value should mean; treat it as disabled.
+	if c.ShutdownDrain < 0 {
+		c.ShutdownDrain = 0
 	}
 
 	// Command line after the environment, so a flag wins like the Node
