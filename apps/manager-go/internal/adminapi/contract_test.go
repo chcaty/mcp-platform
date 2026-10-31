@@ -208,13 +208,12 @@ func TestResponseJSONShapes(t *testing.T) {
 			t.Fatalf("buildkit detail must be reported: %#v", buildkit)
 		}
 		// The registry indicator answers for the namespace the build path pushes
-		// to. This fixture never sets IMAGE_NAMESPACE, so the derived registry is
-		// the unreachable default and the probe must say so instead of inventing
-		// a healthy registry.
+		// to. The fixture pins IMAGE_NAMESPACE to an unroutable host, so the
+		// probe must say so instead of inventing a healthy registry.
 		registry := body["registry"].(map[string]any)
 		requireKeys(t, registry, "host", "url", "status", "latencyMs")
 		if registry["status"] != "error" {
-			t.Fatalf("registry = %#v, want error without a reachable IMAGE_NAMESPACE", registry)
+			t.Fatalf("registry = %#v, want error for an unreachable IMAGE_NAMESPACE", registry)
 		}
 		if registry["error"] == nil || registry["error"] == "" {
 			t.Fatalf("registry = %#v, want an error reason", registry)
@@ -496,8 +495,7 @@ func TestInfraStatusProbesTheImageRegistry(t *testing.T) {
 	t.Cleanup(registry.Close)
 
 	host := strings.TrimPrefix(registry.URL, "http://")
-	t.Setenv("IMAGE_NAMESPACE", host+"/mcp")
-	fixture := newAPIFixture(t, false)
+	fixture := newAPIFixtureWithImageNamespace(t, false, host+"/mcp")
 
 	body := decodeObject(t, do(t, fixture.api, http.MethodGet, "/api/settings/infra-status", ""))
 	status := body["registry"].(map[string]any)

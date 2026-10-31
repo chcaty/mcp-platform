@@ -82,7 +82,16 @@ func gitHostingInfo() platform.HostingModeInfo {
 // newAPIFixture builds the control API over file-backed stores. local wires the
 // local-runtime configuration store as well (the local hosting mode); the
 // default fixture behaves like Git hosting, where that store is absent.
+// unroutableImageNamespace keeps the registry probe in the infra-status tests
+// off the host network: a failure is what the fixture documents, and nothing
+// must depend on a developer running a registry on the default port.
+const unroutableImageNamespace = "127.0.0.1:1/mcp"
+
 func newAPIFixture(t *testing.T, local bool) *apiFixture {
+	return newAPIFixtureWithImageNamespace(t, local, unroutableImageNamespace)
+}
+
+func newAPIFixtureWithImageNamespace(t *testing.T, local bool, imageNamespace string) *apiFixture {
 	t.Helper()
 	dir := t.TempDir()
 	gateway := testfixture.NewGateway(t)
@@ -93,6 +102,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	t.Setenv("GATEWAY_PUBLIC_BASE_URL", "")
 	t.Setenv("MCP_GIT_SSH_SECRET", "")
 	t.Setenv("MAX_JSON_BODY_BYTES", "")
+	t.Setenv("IMAGE_NAMESPACE", imageNamespace)
 
 	testfixture.WriteDocument(t, filepath.Join(dir, "deployments.json"), deploy.Document{
 		Version: 1, Deployments: map[string]contracts.Deployment{"dep-1": testfixture.Deployment()},

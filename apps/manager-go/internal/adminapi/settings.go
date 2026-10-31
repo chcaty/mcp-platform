@@ -80,7 +80,7 @@ func (api *API) apiSettingsInfraStatus(w http.ResponseWriter, r *http.Request) {
 	// on the far side of a VPN must not delay the two local indicators.
 	registryDone := make(chan registryprobe.Status, 1)
 	go func() { registryDone <- api.apiImageRegistryStatus(ctx) }()
-	nodes := gatewaynodes.ProbeGatewayNodes(ctx, apiGatewayProbeInputs(ctx), 0)
+	nodes := gatewaynodes.Probe(ctx, apiGatewayProbeInputs(ctx), 0)
 	status, err := builds.Status(ctx)
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())
