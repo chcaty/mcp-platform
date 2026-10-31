@@ -313,10 +313,25 @@ func gitHostingInfo() platform.HostingModeInfo {
 	}
 }
 
+// unroutableImageNamespace is the namespace the fixture pins by default. The
+// registry probe runs against the real network, so inheriting IMAGE_NAMESPACE
+// from the developer's shell — or finding a registry on the documented default
+// port — would flip the derived registry status between runs. Port 1 is
+// reserved and refuses the connection immediately.
+const unroutableImageNamespace = "127.0.0.1:1/mcp"
+
 // newAPIFixture builds the control API over file-backed stores. local wires the
 // local-runtime configuration store as well (the local hosting mode); the
 // default fixture behaves like Git hosting, where that store is absent.
+//
+// IMAGE_NAMESPACE is pinned to an address nothing listens on; a test that needs
+// a reachable registry builds the fixture with newAPIFixtureWithImageNamespace.
 func newAPIFixture(t *testing.T, local bool) *apiFixture {
+	t.Helper()
+	return newAPIFixtureWithImageNamespace(t, local, unroutableImageNamespace)
+}
+
+func newAPIFixtureWithImageNamespace(t *testing.T, local bool, imageNamespace string) *apiFixture {
 	t.Helper()
 	dir := t.TempDir()
 	gateway := newFakeGateway(t)
@@ -327,6 +342,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 	t.Setenv("GATEWAY_PUBLIC_BASE_URL", "")
 	t.Setenv("MCP_GIT_SSH_SECRET", "")
 	t.Setenv("MAX_JSON_BODY_BYTES", "")
+	t.Setenv("IMAGE_NAMESPACE", imageNamespace)
 
 	writeDocument(t, filepath.Join(dir, "deployments.json"), runtime.DeploymentsDocument{
 		Version: 1, Deployments: map[string]contracts.Deployment{"dep-1": seededDeployment()},
