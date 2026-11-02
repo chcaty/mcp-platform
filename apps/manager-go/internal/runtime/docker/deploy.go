@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/foundation/ctxwait"
 	"github.com/mcp-platform/manager/internal/foundation/imageref"
 	"github.com/mcp-platform/manager/internal/runtime"
@@ -84,11 +85,7 @@ func (d *Driver) finishDeployment(ctx context.Context, input runtime.DeployInput
 	}
 	log(fmt.Sprintf("[deploy] container %s running at %s", truncateID(containerID), address))
 
-	healthPath := input.Runtime.HealthPath
-	if healthPath == "" {
-		healthPath = "/health"
-	}
-	healthURL := fmt.Sprintf("http://%s:%d%s", address, input.Runtime.Port, healthPath)
+	healthURL := deploymentHealthURL(address, input.Runtime)
 	if !d.waitUntilHealthy(ctx, healthURL, log) {
 		return runtime.DeployResult{}, fmt.Errorf("container %s did not become healthy at %s", name, healthURL)
 	}
@@ -100,6 +97,14 @@ func (d *Driver) finishDeployment(ctx context.Context, input runtime.DeployInput
 		log("[deploy] runtime did not report a registry manifest digest; future recovery uses the recorded image tag")
 	}
 	return runtime.DeployResult{ContainerID: containerID, InternalURL: url, Digest: digest}, nil
+}
+
+func deploymentHealthURL(address string, spec contracts.McpRuntimeSpec) string {
+	path := spec.HealthPath
+	if path == "" {
+		path = "/health"
+	}
+	return fmt.Sprintf("http://%s:%d%s", address, spec.Port, path)
 }
 
 // removeContainer force-removes a container, treating "already gone" as success:

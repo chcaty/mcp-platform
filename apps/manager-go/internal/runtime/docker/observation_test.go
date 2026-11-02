@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
 	"github.com/mcp-platform/contracts"
@@ -47,7 +48,7 @@ func TestDockerObserveRestoresIdentityFromOneInspect(t *testing.T) {
 	fake := &fakeDocker{containerInspect: func(context.Context, string, mobyclient.ContainerInspectOptions) (mobyclient.ContainerInspectResult, error) {
 		return mobyclient.ContainerInspectResult{Container: info}, failure
 	}}
-	driver := &Driver{client: fake}
+	driver := &Driver{client: fake, probe: func(context.Context, string, time.Duration) bool { return true }}
 	observed, err := driver.Observe(t.Context(), "weather", contracts.McpRuntimeSpec{Port: 8080, McpPath: "/custom"})
 	if err != nil || observed.Status != runtime.StatusHealthy || observed.ContainerID != info.ID || observed.InternalURL != "http://10.0.0.4:8080/custom" || len(observed.Pods) != 1 || observed.Pods[0].PodID != "0123456789ab" {
 		t.Fatalf("observation = %+v, %v", observed, err)

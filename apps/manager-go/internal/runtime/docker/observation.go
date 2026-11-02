@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"time"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/runtime"
@@ -54,7 +55,7 @@ func (d *Driver) Remove(ctx context.Context, id string, options runtime.RemoveOp
 	return errors.Join(failures...)
 }
 
-// Status maps the container state onto the runtime status vocabulary.
+// Status reports Engine liveness. Observe also verifies application readiness.
 func (d *Driver) Status(ctx context.Context, id string) (runtime.Status, error) {
 	info, err := d.inspect(ctx, dockerContainerName(id))
 	if err != nil {
@@ -67,8 +68,8 @@ func (d *Driver) Status(ctx context.Context, id string) (runtime.Status, error) 
 }
 
 // dockerRuntimeStatus maps an Engine container state onto the runtime
-// vocabulary. An unknown state is "starting", never "healthy": the health gate
-// is what decides that elsewhere.
+// vocabulary. Observe checks the deployment health endpoint before publishing a
+// running container as ready.
 func dockerRuntimeStatus(info container.InspectResponse) (runtime.Status, error) {
 	if info.State == nil {
 		return runtime.StatusStarting, nil
@@ -83,25 +84,18 @@ func dockerRuntimeStatus(info container.InspectResponse) (runtime.Status, error)
 	}
 }
 
-// ListPods reports the container as a single Pod.
+// ListPods reports a health-checked container as a single Pod.
 //
 // Docker runs exactly one replica per deployment, and the container IP *is* the
 // address the Gateway already dials — the Docker driver never published a
 // Service. Reporting it as a single Pod keeps the data plane bit-for-bit
 // identical while giving both drivers the same snapshot shape.
 //
-// An empty list is returned for a container that is not running: the Manager
-// then falls back to InternalURL, so a stopped instance is never published as
-// routable.
+// Running alone is insufficient: a failed deployment health gate must not
+// become a ready replica during a later topology refresh.
 func (d *Driver) ListPods(ctx context.Context, id string, spec contracts.McpRuntimeSpec) ([]contracts.DeploymentPod, error) {
-	info, err := d.inspect(ctx, dockerContainerName(id))
-	if err != nil {
-		if isDockerNotFound(err) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return dockerPods(id, info, spec), nil
+	observation, err := d.Observe(ctx, id, spec)
+	return observation.Pods, err
 }
 
 func dockerPods(id string, info container.InspectResponse, spec contracts.McpRuntimeSpec) []contracts.DeploymentPod {
@@ -131,10 +125,20 @@ func (d *Driver) Observe(ctx context.Context, id string, spec contracts.McpRunti
 	if err != nil {
 		return runtime.Observation{}, err
 	}
-	observation := runtime.Observation{Status: status, ContainerID: info.ID, Pods: dockerPods(id, info, spec)}
-	if address := containerAddress(info); address != "" {
-		observation.InternalURL = runtime.InternalURL(fmt.Sprintf("http://%s:%d", address, spec.Port), spec)
+	observation := runtime.Observation{Status: status, ContainerID: info.ID}
+	if status != runtime.StatusHealthy {
+		return observation, nil
 	}
+	address := containerAddress(info)
+	if address == "" || !d.probe(ctx, deploymentHealthURL(address, spec), 2*time.Second) {
+		if err := ctx.Err(); err != nil {
+			return runtime.Observation{}, err
+		}
+		observation.Status = runtime.StatusUnhealthy
+		return observation, nil
+	}
+	observation.InternalURL = runtime.InternalURL(fmt.Sprintf("http://%s:%d", address, spec.Port), spec)
+	observation.Pods = dockerPods(id, info, spec)
 	return observation, nil
 }
 
