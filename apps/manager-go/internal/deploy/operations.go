@@ -96,6 +96,7 @@ func (m *Manager) deploy(ctx context.Context, options Request) (*contracts.Deplo
 			ID:             id,
 			RepoID:         options.RepoID,
 			McpID:          options.McpID,
+			ReleaseID:      options.ReleaseID,
 			Image:          image,
 			Digest:         options.Digest,
 			ManifestCommit: entry.Commit,

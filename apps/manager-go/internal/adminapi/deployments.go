@@ -128,6 +128,7 @@ func (api *API) apiDeployments(w http.ResponseWriter, r *http.Request) {
 	deployment, err := manager.Deploy(ctx, deploy.Request{
 		RepoID:       repoID,
 		McpID:        mcpID,
+		ReleaseID:    releaseID,
 		Tag:          tag,
 		Digest:       digest,
 		Manifest:     manifest,

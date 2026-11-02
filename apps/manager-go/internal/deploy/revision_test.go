@@ -97,6 +97,7 @@ func TestLegacyRollbackDoesNotReuseCurrentDigest(t *testing.T) {
 		d := doc.Deployments["weather"]
 		d.PreviousRevision = nil
 		d.PreviousImage = "registry.local/weather:legacy"
+		d.ReleaseID = "current-release"
 		doc.Deployments["weather"] = d
 		return nil
 	})
@@ -110,7 +111,7 @@ func TestLegacyRollbackDoesNotReuseCurrentDigest(t *testing.T) {
 	}
 	inputs := driver.inputs()
 	last := inputs[len(inputs)-1]
-	if last.Image != "registry.local/weather:legacy" || d.Digest != "" {
+	if last.Image != "registry.local/weather:legacy" || d.Digest != "" || d.ReleaseID != "" {
 		t.Fatalf("legacy rollback inherited wrong digest: %+v, %+v", last, d)
 	}
 	lines, err := os.ReadFile(filepath.Join(m.logDirectory, "weather.log"))
@@ -119,6 +120,58 @@ func TestLegacyRollbackDoesNotReuseCurrentDigest(t *testing.T) {
 	}
 	if !strings.Contains(string(lines), "legacy rollback") {
 		t.Fatalf("legacy limitation was not logged: %v", lines)
+	}
+}
+
+func TestReleaseProvenanceSurvivesRecoveryAndRollback(t *testing.T) {
+	for _, releaseID := range []string{"release-two", ""} {
+		name := "release upgrade"
+		if releaseID == "" {
+			name = "tag upgrade clears release"
+		}
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "deployments.json")
+			catalog := dmSingleEndpointCatalog()
+			driver := &dmFakeDriver{deployResult: runtime.DeployResult{InternalURL: "http://live/mcp"}}
+			options := func(options *Options) {
+				options.Store = docstore.NewFile(path, DefaultDocument, NormalizeDocument)
+			}
+			manager := newDMTestManager(t, catalog, driver, options)
+			first, err := manager.Deploy(t.Context(), Request{RepoID: "repo", McpID: "weather", Tag: "v1", ReleaseID: "release-one"})
+			if err != nil || first == nil || first.ReleaseID != "release-one" {
+				t.Fatalf("first release = %+v, %v", first, err)
+			}
+			second, err := manager.Deploy(t.Context(), Request{RepoID: "repo", McpID: "weather", Tag: "v2", ReleaseID: releaseID})
+			if err != nil || second == nil || second.ReleaseID != releaseID || second.PreviousRevision == nil || second.PreviousRevision.ReleaseID != "release-one" {
+				t.Fatalf("upgrade provenance = %+v, %v", second, err)
+			}
+			driver.deployErr = errors.New("retry readiness failure")
+			retried, err := manager.Retry(t.Context(), "weather")
+			if err != nil || retried == nil || retried.State != contracts.DeploymentError || retried.ReleaseID != releaseID || retried.PreviousRevision == nil || retried.PreviousRevision.ReleaseID != "release-one" {
+				t.Fatalf("failed retry provenance = %+v, %v", retried, err)
+			}
+			driver.deployErr = nil
+			// Reload and recover from persisted records, without a release-store lookup.
+			manager = newDMTestManager(t, catalog, driver, options)
+			if err := manager.PrepareRecovery(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if err := manager.RestoreDesiredState(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			restored := deploymentRecord(t, manager)
+			if restored.ReleaseID != releaseID || restored.PreviousRevision == nil || restored.PreviousRevision.ReleaseID != "release-one" {
+				t.Fatalf("restored provenance = %+v", restored)
+			}
+			rolled, err := manager.Rollback(t.Context(), "weather")
+			if err != nil || rolled == nil || rolled.ReleaseID != "release-one" || rolled.PreviousRevision == nil || rolled.PreviousRevision.ReleaseID != releaseID {
+				t.Fatalf("rollback provenance = %+v, %v", rolled, err)
+			}
+			forward, err := manager.Rollback(t.Context(), "weather")
+			if err != nil || forward == nil || forward.ReleaseID != releaseID {
+				t.Fatalf("roll-forward provenance = %+v, %v", forward, err)
+			}
+		})
 	}
 }
 

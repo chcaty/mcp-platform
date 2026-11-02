@@ -180,8 +180,17 @@ func TestMarketReleaseDeploymentUsesFrozenArtifactAndRejectsWithdrawal(t *testin
 		t.Fatalf("frozen install %d: %s", installed.Code, installed.Body.String())
 	}
 	record, err := f.plane.Deployments().Get(t.Context(), "release-install")
-	if err != nil || record == nil || record.Digest != published.Digest || record.ManifestCommit != published.Commit || record.Runtime.Env["PRIVATE"] != "frozen-env-secret" {
+	if err != nil || record == nil || record.ReleaseID != published.ID || record.Digest != published.Digest || record.ManifestCommit != published.Commit || record.Runtime.Env["PRIVATE"] != "frozen-env-secret" {
 		t.Fatalf("frozen artifact not deployed: %+v %v", record, err)
+	}
+	for name, response := range map[string]*httptest.ResponseRecorder{
+		"deploy": installed,
+		"get":    do(t, f.api, http.MethodGet, "/api/deployments/release-install", ""),
+	} {
+		var view contracts.Deployment
+		if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &view) != nil || view.ReleaseID != published.ID {
+			t.Fatalf("%s response lost release provenance: %d %s", name, response.Code, response.Body.String())
+		}
 	}
 	if mixed := do(t, f.api, http.MethodPost, "/api/deployments", strings.TrimSuffix(body, "}")+`,"tag":"other"}`); mixed.Code != http.StatusBadRequest {
 		t.Fatalf("mixed release/tag accepted: %d", mixed.Code)

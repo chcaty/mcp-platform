@@ -1897,6 +1897,8 @@ export interface components {
             id: string;
             repoId: string;
             mcpId: string;
+            /** @description Immutable market release selected for this deployment; absent for tag deployments and legacy records. */
+            releaseId?: string;
             image: string;
             digest?: string;
             /** @enum {string} */
@@ -1945,6 +1947,8 @@ export interface components {
         DeploymentRevision: {
             repoId: string;
             mcpId: string;
+            /** @description Market release associated with this saved runtime revision, when known. */
+            releaseId?: string;
             image: string;
             digest?: string;
             manifestCommit?: string;

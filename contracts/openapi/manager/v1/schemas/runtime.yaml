@@ -275,6 +275,9 @@ Deployment:
       type: string
     mcpId:
       type: string
+    releaseId:
+      type: string
+      description: Immutable market release selected for this deployment; absent for tag deployments and legacy records.
     image:
       type: string
     digest:
@@ -376,6 +379,9 @@ DeploymentRevision:
       type: string
     mcpId:
       type: string
+    releaseId:
+      type: string
+      description: Market release associated with this saved runtime revision, when known.
     image:
       type: string
     digest:

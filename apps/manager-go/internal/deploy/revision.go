@@ -11,7 +11,7 @@ func revisionFor(deployment contracts.Deployment) *contracts.DeploymentRevision 
 		return nil
 	}
 	return &contracts.DeploymentRevision{
-		RepoID: deployment.RepoID, McpID: deployment.McpID, Image: deployment.Image,
+		RepoID: deployment.RepoID, McpID: deployment.McpID, ReleaseID: deployment.ReleaseID, Image: deployment.Image,
 		Digest: deployment.Digest, ManifestCommit: deployment.ManifestCommit,
 		Runtime: deployment.Runtime, EnvOverrides: deployment.EnvOverrides, Endpoints: deployment.Endpoints,
 	}

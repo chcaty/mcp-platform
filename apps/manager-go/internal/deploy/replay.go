@@ -138,6 +138,7 @@ func (m *Manager) deployImage(
 	if revision != nil {
 		deployment.RepoID = revision.RepoID
 		deployment.McpID = revision.McpID
+		deployment.ReleaseID = revision.ReleaseID
 		deployment.Digest = revision.Digest
 		deployment.ManifestCommit = revision.ManifestCommit
 		deployment.Endpoints = cloneDeploymentEndpoints(revision.Endpoints)
