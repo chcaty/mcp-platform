@@ -36,8 +36,7 @@ func (n *Node) admitMCP(w http.ResponseWriter, r *http.Request, authenticator *i
 			}
 			goodcrewToken = token
 		}
-		mode := authenticator.Mode()
-		if mode == identity.ModeTrustedGateway || mode == identity.ModeKeycloak && !n.cfg.DevAuth {
+		if (n.cfg.AuthMode == "keycloak" || n.cfg.AuthMode == "") && !n.cfg.DevAuth && (authHeader != "" || goodcrewToken != "" || n.cfg.OAuthResourceURL != "") {
 			var status int
 			var challenge string
 			user, status, challenge = n.authenticateBearer(r, authenticator, goodcrewToken)

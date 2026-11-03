@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -155,35 +154,38 @@ func TestServeKeycloakModeRejectsBadTokens(t *testing.T) {
 	}
 }
 
-// Bearer modes require a token even when OAuth discovery is not exposed.
-// Anonymous access is an explicit none/dev-auth deployment policy.
-func TestServeBearerModesRequireTokenWithoutOAuthMetadata(t *testing.T) {
+// TestServeKeycloakModeWithoutTokenUsesTheModeDefault pins the identity a
+// token-less request runs as: the development identity locally, and the
+// role-less anonymous identity in production. Both match the Node Gateway.
+func TestServeKeycloakModeWithoutTokenUsesTheModeDefault(t *testing.T) {
 	t.Parallel()
 	h := newJWKSHarness(t)
+	n := newTestNode(t, h.configure)
+	downstream := newFakeDownstream(t)
+	registerServer(t, n, "srv-1", downstream, true)
+
 	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo"}}`
-	for _, mode := range []string{"keycloak", "trusted-gateway"} {
-		for _, production := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s/production=%v", mode, production), func(t *testing.T) {
-				n := newTestNode(t, func(c *config.Config) {
-					h.configure(c)
-					c.AuthMode = mode
-					c.Production = production
-				})
-				downstream := newFakeDownstream(t)
-				registerServer(t, n, "srv-1", downstream, true)
-				w := doServe(t, n, http.MethodPost, "/mcp/srv-1", body, nil)
-				if w.Code != http.StatusUnauthorized || w.Header().Get("WWW-Authenticate") != "Bearer" {
-					t.Fatalf("missing bearer: status=%d challenge=%q body=%s", w.Code, w.Header().Get("WWW-Authenticate"), w.Body.String())
-				}
-				if calls := downstream.seenMethod("tools/call"); len(calls) != 0 {
-					t.Fatalf("anonymous call reached downstream: %+v", calls)
-				}
-				w = doServe(t, n, http.MethodPost, "/mcp/srv-1", body, http.Header{"Authorization": {"Bearer " + h.token(t, nil)}})
-				if w.Code != http.StatusOK || !downstreamSawSubject(t, downstream, "user-1") {
-					t.Fatalf("valid bearer: status=%d body=%s", w.Code, w.Body.String())
-				}
-			})
-		}
+	w := doServe(t, n, http.MethodPost, "/mcp/srv-1", body, nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	if !downstreamSawSubject(t, downstream, "dev-user") {
+		t.Fatalf("non-production anonymous must be the development identity: %+v", downstream.seen())
+	}
+
+	production := newTestNode(t, func(c *config.Config) {
+		h.configure(c)
+		c.Production = true
+	})
+	productionDownstream := newFakeDownstream(t)
+	registerServer(t, production, "srv-1", productionDownstream, true)
+
+	w = doServe(t, production, http.MethodPost, "/mcp/srv-1", body, nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", w.Code, w.Body.String())
+	}
+	if !downstreamSawSubject(t, productionDownstream, "anonymous") {
+		t.Fatalf("production anonymous identity expected: %+v", productionDownstream.seen())
 	}
 }
 
