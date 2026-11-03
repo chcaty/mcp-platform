@@ -22,11 +22,10 @@ export function auditMcpApp(tool: Tool | undefined, resources: Resource[], resou
   const uri = appResourceUri(tool);
   if (!uri?.startsWith("ui://")) add("error", "工具必须通过 _meta.ui.resourceUri 引用 ui:// 资源。");
   const descriptor = tool ? appResourceDescriptor(tool, resources) : undefined;
-  if (!descriptor) add("error", "resources/list 中没有与工具引用匹配的 UI 资源。");
-  else if (descriptor.mimeType !== MCP_APP_MIME) add("error", `UI 资源 MIME 必须为 ${MCP_APP_MIME}。`);
+  if (descriptor && descriptor.mimeType !== MCP_APP_MIME) add("warning", `建议在 resources/list 中声明 UI 资源 MIME 为 ${MCP_APP_MIME}。`);
 
   const content = appResourceContent(resource);
-  if (!content) add("error", "resources/read 没有返回 HTML 文本内容。");
+  if (!content) add("error", "resources/read 没有返回有效的 HTML 文本或 base64 blob 内容。");
   else {
     if (content.mimeType !== MCP_APP_MIME) add("error", `读取结果 MIME 必须为 ${MCP_APP_MIME}。`);
     if (uri && baseUri(content.uri) !== baseUri(uri)) add("error", "读取结果 URI 与工具引用的 UI 资源不一致。");

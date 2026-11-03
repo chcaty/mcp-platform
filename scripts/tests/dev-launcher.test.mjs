@@ -63,7 +63,7 @@ const name = process.cwd().endsWith('manager-go') ? 'manager' : 'gateway';
 const port = Number(name === 'manager' ? process.env.PORT : process.env.GATEWAY_PORT);
 const publish = (ready) => {
   const marker = path.join(process.env.TEST_ROOT, name + '.json');
-  fs.writeFileSync(marker + '.tmp', JSON.stringify({pid:process.pid, port, ready}));
+  fs.writeFileSync(marker + '.tmp', JSON.stringify({pid:process.pid, port, ready, publicUrl:process.env.GATEWAY_PUBLIC_BASE_URL, internalUrl:process.env.GATEWAY_INTERNAL_URL, controlUrl:process.env.GATEWAY_CONTROL_ADDRESS}));
   fs.renameSync(marker + '.tmp', marker);
 };
 process.on('SIGTERM', () => { fs.writeFileSync(path.join(process.env.TEST_ROOT, name + '.stopped'), 'yes'); process.exit(0); });
@@ -174,7 +174,7 @@ test("assigns distinct ports and starts Vite with strict binding", posix, async 
   t.after(() => new Promise((resolve) => listener.close(resolve)));
   await new Promise((resolve, reject) => { listener.once("error", reject); listener.listen(0, "127.0.0.1", resolve); });
   const port = listener.address().port; await new Promise((resolve) => listener.close(resolve));
-  const app = await fixture(t, { TEST_READY: "true", TEST_GATEWAY_BARRIER: "true", PLATFORM_DEV_PORT: String(port), CONSOLE_DEV_PORT: String(port), GATEWAY_DEV_PORT: String(port) });
+  const app = await fixture(t, { TEST_READY: "true", TEST_GATEWAY_BARRIER: "true", PLATFORM_DEV_PORT: String(port), CONSOLE_DEV_PORT: String(port), GATEWAY_DEV_PORT: String(port), GATEWAY_PUBLIC_BASE_URL: "" });
   // Reproduce the scheduling order that used to dereference a null Gateway:
   // Console can be ready while Gateway has not published any marker yet.
   await app.ready("console");
@@ -183,6 +183,19 @@ test("assigns distinct ports and starts Vite with strict binding", posix, async 
   const [manager, gateway, console] = await Promise.all(["manager", "gateway", "console"].map(app.ready));
   assert.equal(new Set([manager.port, gateway.port, console.port]).size, 3);
   assert.equal(console.strict, true);
+  assert.equal(manager.publicUrl, `http://localhost:${gateway.port}`);
+  assert.equal(gateway.publicUrl, manager.publicUrl);
+  app.child.kill("SIGTERM"); await app.exited;
+});
+
+test("passes the same custom public Gateway URL without changing internal connections", posix, async (t) => {
+  const publicUrl = "https://gateway.example.test/platform/mcp";
+  const app = await fixture(t, { TEST_READY: "true", GATEWAY_PUBLIC_BASE_URL: `  ${publicUrl}  ` });
+  const [manager, gateway] = await Promise.all(["manager", "gateway"].map(app.ready));
+  assert.equal(manager.publicUrl, publicUrl);
+  assert.equal(gateway.publicUrl, publicUrl);
+  assert.equal(manager.internalUrl, `http://localhost:${gateway.port}`);
+  assert.equal(gateway.controlUrl, `http://localhost:${manager.port}`);
   app.child.kill("SIGTERM"); await app.exited;
 });
 

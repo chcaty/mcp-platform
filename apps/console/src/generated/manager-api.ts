@@ -1044,6 +1044,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mcp-apps/sandbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a short-lived MCP App sandbox configuration
+         * @description Returns a signed URL on the separate sandbox origin. Requires Console admission and the same-origin JSON mutation boundary. Views receive HTTP-enforced CSP; origin-bound browser permissions are currently denied.
+         */
+        post: operations["createMcpAppSandbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/playground/{serverId}/resources/read": {
         parameters: {
             query?: never;
@@ -2028,6 +2048,28 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        McpAppSandboxPolicy: {
+            /**
+             * Format: uri
+             * @description Console HTTP(S) origin, without credentials, path, query or fragment.
+             */
+            hostOrigin: string;
+            /** @description MCP Apps connectDomains, resourceDomains, frameDomains and baseUriDomains origin lists. */
+            csp?: {
+                [key: string]: string[];
+            };
+            /** @description Requested MCP Apps browser permissions. Requests do not imply a grant. */
+            permissions?: {
+                [key: string]: unknown;
+            };
+        };
+        McpAppSandboxSession: {
+            /**
+             * Format: uri
+             * @description Signed URL on the isolated sandbox origin, valid for five minutes.
+             */
+            url: string;
         };
     };
     responses: {
@@ -3606,6 +3648,33 @@ export interface operations {
         requestBody: components["requestBodies"]["JsonObject"];
         responses: {
             200: components["responses"]["JsonObject"];
+        };
+    };
+    createMcpAppSandbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpAppSandboxPolicy"];
+            };
+        };
+        responses: {
+            /** @description Signed sandbox URL. The response must not be cached. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpAppSandboxSession"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     readPlaygroundResource: {

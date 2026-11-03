@@ -1,7 +1,7 @@
 import type { ReadResourceResult, Tool as McpTool } from "@modelcontextprotocol/client";
 import {
   McpUiResourceMetaSchema, McpUiToolMetaSchema,
-  type McpUiDisplayMode, type McpUiHostContext, type McpUiResourceCsp, type McpUiResourceMeta,
+  type McpUiAppCapabilities, type McpUiDisplayMode, type McpUiHostContext, type McpUiResourceMeta,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 import type { Tool } from "../../model";
 import { appResourceContent } from "../../lib/mcp-capabilities";
@@ -17,38 +17,20 @@ export function resourceMeta(resource: ReadResourceResult | undefined, expectedU
   return parsed.success ? { meta: parsed.data, valid: true } : { meta: {}, valid: false };
 }
 
-function safeCspSources(values?: string[]): string[] {
-  return Array.isArray(values) ? values.filter((value) => /^(https?|wss?):\/\/(\*\.)?[a-z0-9.-]+(?::\d+)?$/i.test(value)) : [];
+export function sandboxUrl(baseUrl: string, hostOrigin: string): string {
+  const url = new URL(baseUrl);
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.origin === new URL(hostOrigin).origin) {
+    throw new Error("MCP App 需要与 Console 不同的 HTTP(S) Gateway origin，请检查 GATEWAY_PUBLIC_BASE_URL。");
+  }
+  if (new URL(hostOrigin).protocol === "https:" && url.protocol !== "https:") {
+    throw new Error("HTTPS Console 需要 HTTPS MCP App 沙箱入口。");
+  }
+  url.hash = "";
+  return url.toString();
 }
 
-export function cspPolicy(csp?: McpUiResourceCsp): string {
-  const resources = safeCspSources(csp?.resourceDomains);
-  const connect = safeCspSources(csp?.connectDomains);
-  const frames = safeCspSources(csp?.frameDomains);
-  const bases = safeCspSources(csp?.baseUriDomains);
-  const sources = (values: string[]) => values.length ? values.join(" ") : "'none'";
-  return [
-    "default-src 'none'",
-    `connect-src ${sources(connect)}`,
-    `script-src 'unsafe-inline' ${resources.join(" ")}`.trim(),
-    `style-src 'unsafe-inline' ${resources.join(" ")}`.trim(),
-    `img-src data: blob: ${resources.join(" ")}`.trim(),
-    `font-src data: ${resources.join(" ")}`.trim(),
-    `media-src blob: ${resources.join(" ")}`.trim(),
-    `frame-src ${sources(frames)}`,
-    `base-uri ${bases.length ? bases.join(" ") : "'self'"}`,
-    "object-src 'none'",
-    "form-action 'none'",
-  ].join("; ");
-}
-
-export function injectCsp(html: string, csp?: McpUiResourceCsp): string {
-  const content = cspPolicy(csp).replaceAll("&", "&amp;").replaceAll('"', "&quot;");
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${content}">`;
-  // Establish the document and policy before the HTML parser sees any
-  // untrusted comment, tag, or script. Textual <head> matches can occur inside
-  // comments and scripts, where a meta element would never enforce the policy.
-  return `<!doctype html>${meta}${html}`;
+export function appSupportsDisplayMode(capabilities: McpUiAppCapabilities | undefined, mode: McpUiDisplayMode): boolean {
+  return capabilities?.availableDisplayModes?.includes(mode) ?? true;
 }
 
 export function hostContext(tool: Tool, displayMode: McpUiDisplayMode, frame?: HTMLIFrameElement | null): McpUiHostContext {

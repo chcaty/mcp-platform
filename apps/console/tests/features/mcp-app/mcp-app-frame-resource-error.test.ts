@@ -48,6 +48,14 @@ describe("MCP App panel resource-read failure", () => {
     expect(button).not.toContain("disabled");
   });
 
+  it("offers the same launch action for valid blob HTML", () => {
+    const html = renderToStaticMarkup(React.createElement(McpAppFrame, {
+      server, api, tools: [appTool], selectedTool: appTool, onSelect: () => undefined,
+      resource: { contents: [{ uri: "ui://invoice/view.html", mimeType: "text/html;profile=mcp-app", blob: Buffer.from("<html><body>Invoice</body></html>").toString("base64") }] },
+    }));
+    expect(html.match(/<button[^>]*class="primary-button compact"[^>]*>/)?.[0]).not.toContain("disabled");
+  });
+
   it("shows the failure inline, without taking over the panel", () => {
     const html = render("MCP service not found");
     expect(html).toContain("UI 资源读取失败：");

@@ -18,6 +18,8 @@ helm upgrade --install mcp deploy/helm/mcp-platform \
 
 默认 values 含占位域名，不能直接用于生产。先检查渲染结果、Secret 引用、运行命名空间、镜像推拉地址和公开访问地址。镜像应使用固定 tag 或摘要，并确认与所用 Chart 的版本兼容。
 
+MCP Apps 的 Web proxy 复用现有 Gateway 的 `/mcp/_apps/*` 路径，不增加服务或端口。`gateway.publicBaseUrl` 必须是浏览器可达且不同于 Console 的 origin；HTTPS Console 需要 HTTPS Gateway。现有 Gateway Ingress 的 `/mcp` 路由已覆盖这些路径。若反代把两者合成同一 origin，App 会明确拒绝启动，应先配置现有 Gateway 独立入口。
+
 ## 参数分组
 
 | 参数 | 用途与边界 |

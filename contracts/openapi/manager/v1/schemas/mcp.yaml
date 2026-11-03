@@ -1,3 +1,32 @@
+McpAppSandboxPolicy:
+  type: object
+  required:
+    - hostOrigin
+  properties:
+    hostOrigin:
+      type: string
+      format: uri
+      description: Console HTTP(S) origin, without credentials, path, query or fragment.
+    csp:
+      type: object
+      description: MCP Apps connectDomains, resourceDomains, frameDomains and baseUriDomains origin lists.
+      additionalProperties:
+        type: array
+        items:
+          type: string
+    permissions:
+      type: object
+      description: Requested MCP Apps browser permissions. Requests do not imply a grant.
+      additionalProperties: true
+McpAppSandboxSession:
+  type: object
+  required:
+    - url
+  properties:
+    url:
+      type: string
+      format: uri
+      description: Signed URL on the isolated sandbox origin, valid for five minutes.
 ToolDescriptor:
   type: object
   additionalProperties: true

@@ -109,6 +109,7 @@ const gatewayPort = await availablePort(process.env.GATEWAY_DEV_PORT ?? "8090", 
 const platformUrl = `http://localhost:${platformPort}`;
 const consoleUrl = `http://localhost:${consolePort}`;
 const gatewayUrl = `http://localhost:${gatewayPort}`;
+const gatewayPublicUrl = process.env.GATEWAY_PUBLIC_BASE_URL?.trim() || gatewayUrl;
 const localSourcesEnabled = (process.env.PLATFORM_HOSTING_MODE?.trim().toLowerCase() ?? "auto") !== "git";
 const authMode = process.env.AUTH_MODE ?? "trusted-gateway";
 const children = new Map();
@@ -192,6 +193,7 @@ start("Manager", air || go, air ? ["-c", "scripts/dev/air.manager.toml"] : ["run
   MANAGER_CONSOLE_TOKEN: consoleAccessToken,
   BASE_URL: platformUrl,
   GATEWAY_INTERNAL_URL: gatewayUrl,
+  GATEWAY_PUBLIC_BASE_URL: gatewayPublicUrl,
   GATEWAY_NODES: `gateway-go=${gatewayUrl}`,
   GATEWAY_CONTROL_TOKEN: controlToken,
   MANAGER_GATEWAY_TOKEN: controlToken,
@@ -211,7 +213,7 @@ start("Gateway", air || go, air ? ["-c", "scripts/dev/air.gateway.toml"] : ["run
   PLATFORM_ROOT: root,
   GATEWAY_PORT: gatewayPort,
   GATEWAY_CONTROL_ADDRESS: platformUrl,
-  GATEWAY_PUBLIC_BASE_URL: gatewayUrl,
+  GATEWAY_PUBLIC_BASE_URL: gatewayPublicUrl,
   GATEWAY_CONTROL_TOKEN: controlToken,
   GATEWAY_DOWNLOAD_SECRET: downloadSecret,
   AUTH_MODE: authMode,

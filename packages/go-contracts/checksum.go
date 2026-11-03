@@ -234,6 +234,9 @@ func validateRoutesDocumentShape(document *RoutesDocument, received json.RawMess
 		return errors.New("not a routes document: servers must be an object")
 	}
 	for id, raw := range servers {
+		if id == "_apps" {
+			return fmt.Errorf("not a routes document: server ID %q is reserved for the MCP Apps sandbox proxy", id)
+		}
 		entry, ok := raw.(map[string]any)
 		if !ok {
 			return fmt.Errorf("not a routes document: server %q is not an object", id)

@@ -99,7 +99,9 @@ x-manager-env: &manager-env
   # {status:"ok"|"ready"} counts as healthy, /health/live is used as a fallback).
   GATEWAY_NODES: gateway-go=http://gateway-go:8090
   # Console 从 manager 读取该值生成服务页的公开 MCP 调用地址。
-  GATEWAY_PUBLIC_BASE_URL: ${GATEWAY_PUBLIC_BASE_URL:-http://localhost:8090}
+  GATEWAY_PUBLIC_BASE_URL: ${GATEWAY_PUBLIC_BASE_URL:-http://localhost:${GATEWAY_HOST_PORT:-8090}}
+  # Manager signs App policies and downloads; Gateway verifies the same key.
+  GATEWAY_DOWNLOAD_SECRET: ${GATEWAY_DOWNLOAD_SECRET:-}
   GATEWAY_INTERNAL_URL: http://gateway-go:8090
   # Manager 发布路由后等待 Gateway 完成能力重建的最长时间。
   GATEWAY_APPLY_TIMEOUT_MS: ${GATEWAY_APPLY_TIMEOUT_MS:-15000}
@@ -172,7 +174,7 @@ x-manager-env: &manager-env
   MAX_JSON_BODY_BYTES: ${MAX_JSON_BODY_BYTES:-16777216}
 
 x-gateway-env: &gateway-env
-  GATEWAY_PUBLIC_BASE_URL: ${GATEWAY_PUBLIC_BASE_URL:-http://localhost:8090}
+  GATEWAY_PUBLIC_BASE_URL: ${GATEWAY_PUBLIC_BASE_URL:-http://localhost:${GATEWAY_HOST_PORT:-8090}}
   INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
   GATEWAY_DOWNLOAD_SECRET: ${GATEWAY_DOWNLOAD_SECRET:-}
   # 轮换期间仍接受的上一个下载签名密钥（只验签，不签发）。

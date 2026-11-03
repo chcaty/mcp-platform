@@ -398,6 +398,8 @@ FastDB Token 不注入用户上下文或转发给下游。实现见 [department]
 
 长业务可返回任务句柄后查询结果。平台兼容 V1/V2，但同名方法的请求和返回不通用。
 
+官方 Tasks 扩展的 `2026-07-28` 是稳定版本，`draft` 另行演进。本项目固定 ext-tasks 0.2.2、commit `899c1bbc869567670093face3591b39c28ce3219`，V2 主 wire 校验直接使用该 commit 的[dated JSON Schema](https://github.com/modelcontextprotocol/ext-tasks/blob/899c1bbc869567670093face3591b39c28ce3219/schema/2026-07-28/schema.json)，运行时不联网加载。34 个同名协议定义引用官方 `$defs`，V1 和 5 个 SDK 专属辅助 schema 单独保留；SDK 接受性样例不能代替规范或生命周期验收。
+
 | 项目 | V1：`2025-11-25` | V2：`2026-07-28` 扩展 |
 |---|---|---|
 | 服务端能力 | 根级 `capabilities.tasks`，分项声明方法支持 | `capabilities.extensions["io.modelcontextprotocol/tasks"] = {}` |
@@ -408,7 +410,9 @@ FastDB Token 不注入用户上下文或转发给下游。实现见 [department]
 | 取消响应 | 返回 V1 任务快照 | 确认对象 `{ "resultType": "complete" }` |
 | 枚举 | `tasks/list` 与 cursor | 不以旧版 `tasks/list` 冒充 V2 能力 |
 
-按协商版本选择类型。[官方 Go SDK](https://github.com/modelcontextprotocol/go-sdk)处理核心 MCP/HTTP/JSON-RPC，本项目 [go-mcp-tasks](../packages/go-mcp-tasks/)补充扩展校验与服务适配，不是完整官方 Tasks SDK。
+按协商版本选择类型。[官方 Go SDK](https://github.com/modelcontextprotocol/go-sdk)处理核心 MCP/HTTP/JSON-RPC；当前使用的 1.8.0 没有原生 Tasks API，本项目 [go-mcp-tasks](../packages/go-mcp-tasks/)通过官方 custom-method 接口补充扩展校验与服务适配。Gateway 承担代理职责，任务执行和持久化由下游服务负责，无需为此移植整个 requester/receiver SDK。
+
+需要客户端执行、输入路由和恢复控制时，可使用官方 [`@modelcontextprotocol/ext-tasks/client`](https://github.com/modelcontextprotocol/ext-tasks/blob/899c1bbc869567670093face3591b39c28ce3219/packages/ext-tasks/README.md)。该包的 `/receiver` 针对 2025-11-25 的 sampling/elicitation 接收方。SDK 的版本号、包名或 `/v2` 路径不等于 Tasks 协议代际，应按上表判断。
 
 V1/V2 注册器方法重叠，不能同时安装后期待自动分流，也不能把旧客户端静默解释为 V2。
 
@@ -452,7 +456,7 @@ V1/V2 注册器方法重叠，不能同时安装后期待自动分流，也不�
 
 五个公共字段必需：taskId、status、createdAt、lastUpdatedAt、ttlMs；`ttlMs` 可为 null，不能省略，pollIntervalMs 可选。状态为 working、input_required、completed、failed、cancelled，统一拼写 `cancelled`。
 
-`tasks/get` 返回 `resultType: "complete"` 和公共字段；completed 带 `result`，failed 带 JSON-RPC `error`，input_required 带 `inputRequests`。update 用 `inputResponses` 回复输入；update/cancel 成功返回确认对象。取消后再查询状态，确认不代表业务副作用已回滚。
+`tasks/get` 返回 `resultType: "complete"` 和公共字段；completed 带 `result`，failed 带 JSON-RPC `error`，input_required 带 `inputRequests`。update 用 `inputResponses` 回复输入；update/cancel 成功返回确认对象。取消 ACK 只表示已收到取消意图，任务仍可能运行并最终 completed、failed 或 cancelled；平台等待实际任务快照再更新状态和活跃计数。ACK 中的附加 `status` 字段也不能充当快照，确认不代表业务副作用已回滚。
 
 Go 构造器为 `NewCreateTaskResult`、`NewGetTaskResult`、`NewAck`。V2 必须注册 get/update/cancel 全部 handler，应用负责状态、授权和取消，不会自动获得持久任务库。见[类型](../packages/go-mcp-tasks/types.go)、[V2](../packages/go-mcp-tasks/server.go)、[V1](../packages/go-mcp-tasks/server_v1.go)及[官方规范](https://github.com/modelcontextprotocol/ext-tasks/blob/main/specification/2026-07-28/tasks.md)。
 
@@ -460,13 +464,15 @@ Go 构造器为 `NewCreateTaskResult`、`NewGetTaskResult`、`NewAck`。V2 必�
 
 平台保存所有者、来源服务/副本、入口、保留期及状态/结果投影，返回受保护的外部 ID。客户端原样回传，不解析、替换或绕过 Gateway 找 Pod。
 
-get/update/cancel 保持创建副本、会话和入口亲和。无状态工具分摊不代表任务可换副本；HTTP Session 不代表用户，连接复用仍需按每次请求身份隔离业务。
+get/update/cancel 绑定创建时的运行目标和入口，不依赖 Gateway 进程内的 Session ID。单 URL 目标绑定地址、传输、下游认证配置和运行修订；副本目标绑定 Pod ID、Pod URL、传输和认证配置，允许整体路由滚动更新后仍访问存活的原副本。相同路由配置的 Gateway 可解析同一签名 ID；换源后不能把旧本地 task ID 转发给新实例。无状态工具分摊不代表任务可换副本，连接复用仍需按每次请求身份隔离业务。
 
-共享任务表解决多 Gateway 的路由/状态查询，**不能恢复下游业务执行栈、内存队列或外部副作用**。崩溃、驱逐、升级、缩容后的恢复依赖应用持久状态、幂等和重放设计。内存任务只适合接受进程退出即丢失工作的场景。
+终态结果缓存仍检查当前入口范围、权限、所有者、保留期和 wire 形状，通过后不要求原副本继续在线。旧 token 可继续使用可验证的副本 pin 或读取已有终态缓存；旧单 URL 活动 token 没有运行目标证明时明确返回错误，需要重新创建任务，不会推测当前实例就是原实例。
+
+新签名 ID 自带路由目标；共享任务表用于多 Gateway 一致的状态投影、终态缓存与活跃计数，**不能恢复下游业务执行栈、内存队列或外部副作用**。崩溃、驱逐、升级、缩容后的恢复依赖应用持久状态、幂等和重放设计。内存任务只适合接受进程退出即丢失工作的场景。
 
 服务退出时停止接收新工作并处理取消/等待，持久化状态、所有者、输入和结果文件。终态不能回到活动状态；input_required 也是活动任务，需保留/清理策略。
 
-V1 list 仅列出当前用户/服务/副本/发布范围内的既有任务，不创建所有者或续期。过滤后空页仍可有 cursor，需继续翻页。
+V1 list 仅列出当前用户/服务/副本/运行目标/发布范围内的既有任务，不创建所有者或续期；cursor 也绑定运行目标。过滤后空页仍可有 cursor，需继续翻页。
 
 平台记录默认保留一小时；明确 `ttlMs` 按创建时间计算，null 用平台回退值，不统一截断到一小时。这不保证下游数据保留；过期/权限改变可使任务不可访问，应及时保存结果。
 
@@ -507,6 +513,10 @@ CSP/权限放在 UI 资源元数据，不放 Tool Schema。实际网络权限仍
 官方 Go SDK 负责传输；[go-mcp-apps](../packages/go-mcp-apps/)提供 AddTool/AddResource、能力与 wire 校验。helper 补全新式 `_meta.ui.resourceUri` 和旧式 `_meta["ui/resourceUri"]`，不覆盖非空冲突。新服务用嵌套 UI 元数据。
 
 AddResource 默认补 UI MIME，SDKClientCapabilities 声明 HTML 支持；它们不实现浏览器 Host/沙箱。前端使用官方桥接 SDK 经 Host 交换输入、结果与请求，不自定义冲突的 postMessage 协议。
+
+Console 的 Web Sandbox proxy 复用现有 Gateway 的 `/mcp/_apps/sandbox` 和 `/mcp/_apps/view`，不新增服务、进程或端口。内层 App 保持 opaque origin，HTML 的 CSP 由 Gateway 的 HTTP 响应头执行。Manager 经现有 Console 准入接口签发短期配置，Gateway 使用与下载签名分离的派生密钥校验，支持下载密钥轮换。`GATEWAY_PUBLIC_BASE_URL` 必须是浏览器可达且不同于 Console 的 origin；HTTPS Console 必须使用 HTTPS Gateway。同源或混合内容配置会拒绝启动 App。
+
+本宿主不授予 camera、microphone、geolocation、clipboardWrite 等要求稳定 origin 的浏览器权限，`hostCapabilities.sandbox.permissions` 如实返回空对象。下载通过 Host 确认后执行，App 不具有直接下载权限。需要这些浏览器权限的宿主须另行提供每 App 独立 origin；不能移除 opaque 隔离来共用管理来源。
 
 `_meta.ui.visibility` 区分 model/app 可见性。App 专用工具无需暴露模型，普通工具为零不必然异常。工具组合需保留 App 依赖的关联工具/资源，不能只选择打开页面的工具。
 
@@ -551,4 +561,4 @@ SDK 管理会话，后续请求带协商版本与要求的 Session ID。不再�
 | 中立扩展校验与 Schema | [go-mcp-protocol](../packages/go-mcp-protocol/) |
 | 协议场景检查 | [go-mcp-conformance](../packages/go-mcp-conformance/) |
 
-共享模块 README 列出范围与固定上游来源。尚未完整移植官方客户端控制器、恢复运行时和浏览器 Host；未覆盖行为先核对官方版本与调用方，不在业务里另造协议。
+共享模块 README 列出范围与固定上游来源。Go 模块按平台代理职责提供适配；完整 requester/receiver 运行时由承担这些角色的调用方或官方 SDK 负责。未覆盖行为先核对官方版本与调用方，不在业务里另造协议。

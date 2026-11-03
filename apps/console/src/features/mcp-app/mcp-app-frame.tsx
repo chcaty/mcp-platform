@@ -1,16 +1,18 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { CallToolResult, Prompt as McpPrompt, ReadResourceResult, Resource as McpResource, ResourceTemplateType as McpResourceTemplate } from "@modelcontextprotocol/client";
+import type { CallToolResult, ReadResourceResult } from "@modelcontextprotocol/client";
 import {
-  AppBridge, PostMessageTransport, buildAllowAttribute, type McpUiDisplayMode,
+  type AppBridge, type McpUiDisplayMode,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { Check, ChevronDown, CircleAlert, Info, Maximize2, Minimize2, Play, ShieldCheck, Sparkles, Square } from "lucide-react";
 import type { ApiClient, ServerSnapshot, Tool } from "../../model";
 import { auditMcpApp } from "./mcp-app-audit";
-import { appResourceContent, appResourceUri, MCP_APP_MIME, PLATFORM_CURRENT_USER_TOOL_NAME } from "../../lib/mcp-capabilities";
+import { appResourceContent, appResourceUri, MCP_APP_MIME } from "../../lib/mcp-capabilities";
 import { initialArguments, schemaProperties } from "../../lib/schema";
 import { SelectBox } from "../../components/common";
 import { ConfirmDialog } from "../../components/confirm-dialog";
-import { downloadName, hostContext, injectCsp, isToolCallableByApp, resourceMeta } from "./mcp-app-host";
+import { appSupportsDisplayMode, hostContext, resourceMeta, sandboxUrl } from "./mcp-app-host";
+import { teardownApp } from "./mcp-app-lifecycle";
+import { connectAppBridge } from "./mcp-app-bridge";
 import { SchemaArgumentsForm } from "../service-playground/schema-arguments-form";
 
 type AppEvent = { at: string; label: string; detail?: string };
@@ -45,7 +47,10 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
   const [launchArguments, setLaunchArguments] = useState<Record<string, unknown>>({});
   const [launchResult, setLaunchResult] = useState<CallToolResult>();
   const [documentReady, setDocumentReady] = useState(false);
+  const [sandboxSource, setSandboxSource] = useState<string>();
   const [displayMode, setDisplayMode] = useState<McpUiDisplayMode>("inline");
+  const displayModeRef = useRef(displayMode);
+  displayModeRef.current = displayMode;
   const [frameHeight, setFrameHeight] = useState(520);
   const [events, setEvents] = useState<AppEvent[]>([]);
   const [launchError, setLaunchError] = useState("");
@@ -75,8 +80,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
   const content = appResourceContent(resource, expectedUri);
   const parsedMeta = useMemo(() => resourceMeta(resource, expectedUri), [resource, expectedUri]);
   const meta = parsedMeta.meta;
-  const securedHtml = useMemo(() => content?.mimeType === MCP_APP_MIME && content.text ? injectCsp(content.text, meta.csp) : undefined, [content?.mimeType, content?.text, meta.csp]);
-  const allow = useMemo(() => buildAllowAttribute(meta.permissions), [meta.permissions]);
+  const html = content?.mimeType === MCP_APP_MIME ? content.text : undefined;
   const audit = useMemo(() => auditMcpApp(selectedTool, server.resources, resource, launchResult), [selectedTool, server.resources, resource, launchResult]);
   const launchFieldCount = Object.keys(schemaProperties(selectedTool).properties).length;
   const launched = Boolean(launchResult);
@@ -84,7 +88,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
     setEvents((current) => [...current.slice(-11), { at: new Date().toLocaleTimeString(), label, detail }]);
   }, []);
 
-  const stop = useCallback((requestTeardown = true): Promise<void> => {
+  const stop = useCallback((): Promise<void> => {
     if (stopPromiseRef.current) return stopPromiseRef.current;
     launchEpochRef.current++;
     launchControllerRef.current?.abort();
@@ -92,26 +96,24 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
     const operation = (async () => {
       const bridge = bridgeRef.current;
       setStatus("stopping");
-      if (bridge && requestTeardown) await Promise.race([
-        bridge.teardownResource({}),
-        new Promise((resolve) => window.setTimeout(resolve, 1_000)),
-      ]).catch(() => undefined);
-      if (bridge) await bridge.close().catch(() => undefined);
+      if (bridge) await teardownApp(bridge);
       if (bridgeRef.current === bridge) bridgeRef.current = undefined;
       setLaunchResult(undefined);
       setDocumentReady(false);
+      setSandboxSource(undefined);
+      settleDownloadApproval(false);
       setDisplayMode("inline");
       setStatus("idle");
       appendEvent("App 已停止");
     })();
     stopPromiseRef.current = operation.finally(() => { stopPromiseRef.current = undefined; });
     return stopPromiseRef.current;
-  }, [appendEvent]);
+  }, [appendEvent, settleDownloadApproval]);
 
   useImperativeHandle(ref, () => ({ stop: () => stop() }), [stop]);
 
   const launch = useCallback(async () => {
-    if (!selectedTool || !securedHtml) return;
+    if (!selectedTool || !html) return;
     launchControllerRef.current?.abort();
     const controller = new AbortController();
     launchControllerRef.current = controller;
@@ -121,6 +123,11 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
     setStatus("launching");
     setLaunchError("");
     try {
+      const sandbox = await api<{ url: string }>("/api/mcp-apps/sandbox", {
+        method: "POST", body: JSON.stringify({ hostOrigin: window.location.origin, csp: meta.csp, permissions: meta.permissions }), signal: controller.signal,
+      });
+      const source = sandboxUrl(sandbox.url, window.location.origin);
+      if (controller.signal.aborted || launchEpochRef.current !== epoch) return;
       const args = launchDraft;
       const result = await Promise.race([
         api<CallToolResult>(`/api/playground/${encodeURIComponent(server.id)}/tools/${encodeURIComponent(selectedTool.name)}/call`, {
@@ -137,6 +144,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       if (controller.signal.aborted || launchEpochRef.current !== epoch) return;
       setEvents([]);
       setLaunchArguments(args);
+      setSandboxSource(source);
       setLaunchResult(result);
       setStatus("connecting");
       appendEvent("入口工具调用完成", selectedTool.name);
@@ -150,102 +158,31 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       if (launchControllerRef.current === controller) launchControllerRef.current = undefined;
     }
-  }, [api, appendEvent, launchDraft, securedHtml, selectedTool, server.id]);
+  }, [api, appendEvent, html, launchDraft, meta.csp, selectedTool, server.id]);
 
   useEffect(() => {
-    if (!autoLaunch || launchFieldCount !== 0 || autoLaunchAttemptedRef.current || status !== "idle" || !selectedTool || !securedHtml || !parsedMeta.valid) return;
+    if (!autoLaunch || launchFieldCount !== 0 || autoLaunchAttemptedRef.current || status !== "idle" || !selectedTool || !html || !parsedMeta.valid) return;
     autoLaunchAttemptedRef.current = true;
     onAutoLaunch?.();
     void launch();
-  }, [autoLaunch, launch, launchFieldCount, onAutoLaunch, parsedMeta.valid, securedHtml, selectedTool, status]);
+  }, [autoLaunch, html, launch, launchFieldCount, onAutoLaunch, parsedMeta.valid, selectedTool, status]);
 
   useEffect(() => {
-    if (!launched || !selectedTool || !securedHtml || !frameRef.current || !launchResult) return;
-    let active = true;
-    const bridge = new AppBridge(null, { name: "mcp-platform-playground", title: "MCP Platform Playground", version: "0.1.0" }, {
-      openLinks: {}, downloadFile: {}, serverTools: {}, serverResources: {},
-      sandbox: { csp: meta.csp, permissions: meta.permissions },
-    }, { hostContext: hostContext(selectedTool, displayMode, frameRef.current) });
-    bridgeRef.current = bridge;
-
-    bridge.oncalltool = async (params) => {
-      const target = serverRef.current.tools.find((tool) => tool.name === params.name);
-      const isPlatformCurrentUser = params.name === PLATFORM_CURRENT_USER_TOOL_NAME;
-      if ((!target && !isPlatformCurrentUser) || (target && !isToolCallableByApp(target))) {
-        throw new Error(`工具不存在或不允许由 App 调用：${params.name}`);
-      }
-      appendEvent("App 调用工具", params.name);
-      return api<CallToolResult>(`/api/playground/${encodeURIComponent(server.id)}/tools/${encodeURIComponent(params.name)}/call`, {
-        method: "POST", body: JSON.stringify({ arguments: params.arguments ?? {}, _meta: params._meta }),
-      });
-    };
-    bridge.onlistresources = async () => ({ resources: serverRef.current.resources as unknown as McpResource[] });
-    bridge.onlistresourcetemplates = async () => ({ resourceTemplates: (serverRef.current.resourceTemplates ?? []) as McpResourceTemplate[] });
-    bridge.onreadresource = async (params) => api<ReadResourceResult>(`/api/playground/${encodeURIComponent(server.id)}/resources/read`, {
-      method: "POST", body: JSON.stringify({ uri: params.uri, _meta: params._meta }),
+    if (!launched || !selectedTool || !html || !sandboxSource || !frameRef.current || !launchResult) return;
+    const session = connectAppBridge({
+      api, serverId: server.id, currentServer: () => serverRef.current, tool: selectedTool,
+      frame: frameRef.current, html, meta: { ...meta, permissions: {} }, launchArguments, launchResult,
+      displayMode: () => displayModeRef.current, setDisplayMode, setHeight: setFrameHeight,
+      event: appendEvent, connected: () => setStatus("connected"), documentReady: () => setDocumentReady(true),
+      error: (label, reason) => { setStatus("error"); appendEvent(label, reason instanceof Error ? reason.message : String(reason)); },
+      requestDownloadApproval, stop,
     });
-    bridge.onlistprompts = async () => ({ prompts: serverRef.current.prompts as unknown as McpPrompt[] });
-    bridge.onopenlink = async ({ url }) => {
-      const target = new URL(url);
-      if (!/^https?:$/.test(target.protocol)) return { isError: true };
-      window.open(target.toString(), "_blank", "noopener,noreferrer");
-      appendEvent("打开外部链接", target.origin);
-      return {};
-    };
-    bridge.ondownloadfile = async ({ contents }) => {
-      const labels = contents.map((item) => item.type === "resource_link" ? item.name || item.uri : downloadName(item.resource.uri));
-      if (!await requestDownloadApproval(labels)) return { isError: true };
-      const save = (source: { uri: string; mimeType?: string; text?: string; blob?: string }, suggestedName?: string) => {
-        const bytes = source.blob !== undefined ? Uint8Array.from(atob(source.blob), (char) => char.charCodeAt(0)) : source.text ?? "";
-        const url = URL.createObjectURL(new Blob([bytes], { type: source.mimeType }));
-        const link = document.createElement("a");
-        link.href = url; link.download = suggestedName || downloadName(source.uri); link.hidden = true;
-        document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
-      };
-      for (const item of contents) {
-        if (item.type === "resource_link") {
-          const result = await api<ReadResourceResult>(`/api/playground/${encodeURIComponent(server.id)}/resources/read`, {
-            method: "POST", body: JSON.stringify({ uri: item.uri }),
-          });
-          for (const source of result.contents) save(source, result.contents.length === 1 ? item.name : undefined);
-        } else {
-          save(item.resource);
-        }
-      }
-      appendEvent("App 下载文件", `${contents.length} 个`);
-      return {};
-    };
-    bridge.onrequestdisplaymode = async ({ mode }) => {
-      const next: McpUiDisplayMode = mode === "fullscreen" ? "fullscreen" : "inline";
-      setDisplayMode(next);
-      appendEvent("显示模式变更", next);
-      return { mode: next };
-    };
-    bridge.onsizechange = ({ height }) => {
-      if (height) setFrameHeight(Math.max(240, Math.min(900, Math.ceil(height))));
-    };
-    bridge.onloggingmessage = ({ level, logger, data }) => appendEvent(`${logger ?? "App"} · ${level}`, typeof data === "string" ? data : JSON.stringify(data));
-    bridge.onrequestteardown = () => { void stop(false); };
-    bridge.oninitialized = () => {
-      if (!active) return;
-      setStatus("connected");
-      appendEvent("Host 握手完成", bridge.getAppVersion()?.name);
-      void bridge.sendToolInput({ arguments: launchArguments }).then(() => bridge.sendToolResult(launchResult)).catch((reason) => {
-        setStatus("error"); appendEvent("发送工具上下文失败", reason instanceof Error ? reason.message : String(reason));
-      });
-    };
-
-    const transport = new PostMessageTransport(frameRef.current.contentWindow ?? undefined, frameRef.current.contentWindow!);
-    void bridge.connect(transport).then(() => { if (active) setDocumentReady(true); }).catch((reason) => {
-      if (!active) return;
-      setStatus("error"); appendEvent("App Bridge 连接失败", reason instanceof Error ? reason.message : String(reason));
-    });
+    bridgeRef.current = session.bridge;
     return () => {
-      active = false;
-      if (bridgeRef.current === bridge) bridgeRef.current = undefined;
-      void bridge.close().catch(() => undefined);
+      if (bridgeRef.current === session.bridge) bridgeRef.current = undefined;
+      void session.dispose();
     };
-  }, [api, appendEvent, launchArguments, launchResult, launched, meta.csp, meta.permissions, requestDownloadApproval, securedHtml, selectedTool?.name, server.id, stop]);
+  }, [api, appendEvent, html, launchArguments, launchResult, launched, meta.csp, meta.permissions, requestDownloadApproval, sandboxSource, selectedTool?.name, server.id, stop]);
 
   useEffect(() => {
     const update = () => bridgeRef.current?.setHostContext(selectedTool ? hostContext(selectedTool, displayMode, frameRef.current) : {});
@@ -277,10 +214,10 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 max-sm:w-full max-sm:justify-start">
         <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusColor}`}><span className="size-1.5 rounded-full bg-current" />{statusLabel}</span>
-        {launched && <button type="button" className="secondary-button compact" aria-pressed={fullscreen} onClick={() => setDisplayMode(fullscreen ? "inline" : "fullscreen")}>
+        {launched && (fullscreen || status === "connected" && appSupportsDisplayMode(bridgeRef.current?.getAppCapabilities(), "fullscreen")) && <button type="button" className="secondary-button compact" aria-pressed={fullscreen} onClick={() => setDisplayMode(fullscreen ? "inline" : "fullscreen")}>
           {fullscreen ? <Minimize2 aria-hidden="true" size={14} /> : <Maximize2 aria-hidden="true" size={14} />}{fullscreen ? "退出全屏" : "全屏"}
         </button>}
-        {launched ? <button className="secondary-button compact" onClick={() => void stop()} disabled={status === "stopping"}><Square aria-hidden="true" size={11} fill="currentColor" strokeWidth={0} />{status === "stopping" ? "正在停止…" : "停止 App"}</button> : <button className="primary-button compact" onClick={() => void launch()} disabled={!selectedTool || !securedHtml || !parsedMeta.valid || status === "launching" || status === "stopping"}><Play size={14} />启动 App</button>}
+        {launched ? <button className="secondary-button compact" onClick={() => void stop()} disabled={status === "stopping"}><Square aria-hidden="true" size={11} fill="currentColor" strokeWidth={0} />{status === "stopping" ? "正在停止…" : "停止 App"}</button> : <button className="primary-button compact" onClick={() => void launch()} disabled={!selectedTool || !html || !parsedMeta.valid || status === "launching" || status === "stopping"}><Play size={14} />启动 App</button>}
       </div>
     </div>
 
@@ -295,7 +232,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       {launchError && <p className="rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert">{launchError}</p>}
     </div> : <>
       <div className={frameClass}>
-        <iframe ref={frameRef} className="block w-full border-0 bg-surface" style={{ height: fullscreen ? "100%" : frameHeight }} title={`${server.config.displayName} MCP App`} srcDoc={documentReady ? securedHtml : undefined} sandbox="allow-scripts allow-downloads allow-forms" allow={allow || undefined} />
+        <iframe ref={frameRef} className="block w-full border-0 bg-surface" style={{ height: fullscreen ? "100%" : frameHeight }} title={`${server.config.displayName} MCP App`} src={documentReady ? sandboxSource : undefined} sandbox="allow-scripts allow-same-origin allow-forms" />
       </div>
       <div className={`flex-none border-t border-border-subtle bg-surface-subtle ${fullscreen ? "max-h-[40%] overflow-y-auto" : ""}`}>
         <div className="flex min-h-12 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5">
@@ -304,7 +241,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
           <button className="secondary-button compact flex-none" onClick={() => setDebugOpen((current) => !current)} aria-expanded={debugOpen}>调试详情<ChevronDown size={14} className={`transition-transform ${debugOpen ? "rotate-180" : ""}`} /></button>
         </div>
         {debugOpen && <div className="grid grid-cols-2 gap-3 border-t border-border-subtle bg-surface-subtle/50 p-4 max-lg:grid-cols-1">
-          <div className="rounded-ui border border-border-subtle bg-surface p-3"><div className={`flex items-center gap-2 text-xs font-medium ${auditColor}`}><ShieldCheck size={15} />App 声明 · {audit.status === "complete" ? "完整" : audit.status === "warning" ? "可完善" : "待修复"}</div>{audit.issues.length > 0 && <ul className="mt-2 space-y-1 text-xs text-copy">{audit.issues.map((issue, index) => <li key={`${issue.message}-${index}`} className={issue.severity === "error" ? "text-danger" : "text-warning"}>{issue.message}</li>)}</ul>}<p className="mt-2 text-xs text-muted">CSP 已执行 · 权限 {allow || "无"} · 边框偏好 {String(meta.prefersBorder ?? "未声明")}</p></div>
+          <div className="rounded-ui border border-border-subtle bg-surface p-3"><div className={`flex items-center gap-2 text-xs font-medium ${auditColor}`}><ShieldCheck size={15} />App 声明 · {audit.status === "complete" ? "完整" : audit.status === "warning" ? "可完善" : "待修复"}</div>{audit.issues.length > 0 && <ul className="mt-2 space-y-1 text-xs text-copy">{audit.issues.map((issue, index) => <li key={`${issue.message}-${index}`} className={issue.severity === "error" ? "text-danger" : "text-warning"}>{issue.message}</li>)}</ul>}<p className="mt-2 text-xs text-muted">CSP 已执行 · 浏览器权限未授予（隔离沙箱） · 边框偏好 {String(meta.prefersBorder ?? "未声明")}</p></div>
           <div className="rounded-ui border border-border-subtle bg-surface p-3"><div className="flex items-center gap-2 text-xs font-medium text-ink"><Sparkles size={15} />Host 事件</div><div className="mt-2 max-h-32 overflow-auto font-mono text-[11px] leading-[17px] text-copy">{events.length ? events.map((event, index) => <div key={`${event.at}-${index}`}><span className="text-muted">{event.at}</span> {event.label}{event.detail ? ` · ${event.detail}` : ""}</div>) : "等待 App 事件…"}</div></div>
         </div>}
       </div>

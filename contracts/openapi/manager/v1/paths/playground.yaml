@@ -1,3 +1,27 @@
+/mcp-apps/sandbox:
+  post:
+    summary: Create a short-lived MCP App sandbox configuration
+    description: Returns a signed URL on the separate sandbox origin. Requires Console admission and the same-origin JSON mutation boundary. Views receive HTTP-enforced CSP; origin-bound browser permissions are currently denied.
+    operationId: createMcpAppSandbox
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/McpAppSandboxPolicy
+    responses:
+      "200":
+        description: Signed sandbox URL. The response must not be cached.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/McpAppSandboxSession
+      "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "403":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "503":
+        $ref: ../openapi.yaml#/components/responses/Error
 /playground/{serverId}/tools/{toolName}/call:
   parameters:
     - $ref: ../openapi.yaml#/components/parameters/ServerId

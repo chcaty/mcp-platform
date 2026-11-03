@@ -47,6 +47,19 @@ func parseFixture(t *testing.T) contracts.GatewaySnapshot {
 	return snapshot
 }
 
+func TestReceivedSnapshotRejectsReservedAppProxyNamespace(t *testing.T) {
+	t.Parallel()
+	snapshot := parseFixture(t)
+	for _, entry := range snapshot.Document.Servers {
+		snapshot.Document.Servers["_apps"] = entry
+		break
+	}
+	snapshot.RebaseChecksum()
+	if err := contracts.ValidateReceivedSnapshot(&snapshot); err == nil || !strings.Contains(err.Error(), "reserved") {
+		t.Fatalf("reserved MCP Apps namespace accepted: %v", err)
+	}
+}
+
 // fixtureAsAny decodes the fixture the way an untyped wire consumer would, so
 // the canonical form of the raw bytes can be compared against the canonical
 // form of the Go structs.

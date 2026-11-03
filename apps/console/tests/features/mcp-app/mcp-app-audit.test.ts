@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { CallToolResult, ReadResourceResult } from "@modelcontextprotocol/client";
 import type { Resource, Tool } from "../../../src/model";
 import { auditMcpApp } from "../../../src/features/mcp-app/mcp-app-audit";
-import { MCP_APP_MIME } from "../../../src/lib/mcp-capabilities";
-import { cspPolicy, injectCsp, isToolCallableByApp } from "../../../src/features/mcp-app/mcp-app-host";
+import { appResourceContent, appResourceUri, MCP_APP_MIME } from "../../../src/lib/mcp-capabilities";
+import { appSupportsDisplayMode, isToolCallableByApp, sandboxUrl } from "../../../src/features/mcp-app/mcp-app-host";
 
 const uri = "ui://test/review.html?build=2";
 const tool: Tool = {
@@ -41,6 +41,30 @@ describe("MCP App declaration and runtime audit", () => {
     expect(auditMcpApp(tool, resources, readResult, result)).toEqual({ status: "complete", issues: [] });
   });
 
+  it("accepts readable UI-only resources omitted from discovery", () => {
+    expect(auditMcpApp(tool, [], readResult).status).toBe("complete");
+  });
+
+  it("treats the listed MIME as a recommendation", () => {
+    expect(auditMcpApp(tool, [{ ...resources[0]!, mimeType: undefined }], readResult).status).toBe("warning");
+  });
+
+  it("decodes UTF-8 HTML blobs and preserves their security metadata", () => {
+    const content = { ...readResult.contents[0], blob: Buffer.from("<p>你好</p>").toString("base64") };
+    delete (content as { text?: string }).text;
+    const decoded = appResourceContent({ contents: [content] } as ReadResourceResult, uri);
+    expect(decoded?.text).toBe("<p>你好</p>");
+    expect(decoded?._meta).toEqual(readResult.contents[0]!._meta);
+    expect(appResourceContent({ contents: [{ uri, blob: "not valid!" }] })).toBeUndefined();
+  });
+
+  it("uses official UI URI resolution with a separate ChatGPT fallback", () => {
+    expect(appResourceUri(tool)).toBe(uri);
+    expect(appResourceUri({ ...tool, _meta: { "ui/resourceUri": uri } })).toBe(uri);
+    expect(appResourceUri({ ...tool, _meta: { "openai/outputTemplate": uri } })).toBe(uri);
+    expect(appResourceUri({ ...tool, _meta: { ui: { resourceUri: "https://invalid.example" } } })).toBeUndefined();
+  });
+
   it("reports resource and structured output problems", () => {
     const broken = {
       contents: [{ uri: "ui://test/other.html", mimeType: "text/html", text: "<p>bad</p>", _meta: { ui: { permissions: [] } } }],
@@ -66,38 +90,19 @@ describe("MCP App declaration and runtime audit", () => {
   });
 });
 
-describe("MCP App iframe CSP", () => {
-  it("denies undeclared connections and frames", () => {
-    const policy = cspPolicy();
-    expect(policy).toContain("default-src 'none'");
-    expect(policy).toContain("connect-src 'none'");
-    expect(policy).toContain("frame-src 'none'");
-    expect(policy).toContain("base-uri 'self'");
+describe("MCP App host isolation and capabilities", () => {
+  it("keeps the signed sandbox URL and rejects shared or mixed-content origins", () => {
+    const signed = "http://machine:8090/mcp/_apps/sandbox?token=abc&signature=def";
+    expect(sandboxUrl(signed, "http://machine:5173")).toBe(signed);
+    expect(() => sandboxUrl("http://machine:5173/mcp/_apps/sandbox", "http://machine:5173")).toThrow(/不同/);
+    expect(() => sandboxUrl(signed, "https://console.example")).toThrow(/HTTPS/);
+    expect(() => sandboxUrl("https://user:secret@gateway.example", "https://console.example")).toThrow(/不同/);
   });
 
-  it("includes only valid declared origins and injects the policy into head", () => {
-    const policy = cspPolicy({
-      connectDomains: ["https://api.example.com", "javascript:alert(1)"],
-      resourceDomains: ["https://cdn.example.com"],
-      frameDomains: [],
-      baseUriDomains: [],
-    });
-    expect(policy).toContain("connect-src https://api.example.com");
-    expect(policy).toContain("script-src 'unsafe-inline' https://cdn.example.com");
-    expect(policy).not.toContain("javascript:");
-    expect(injectCsp("<html><head><title>App</title></head></html>", {})).toMatch(/^<!doctype html><meta http-equiv="Content-Security-Policy"/);
-  });
-
-  it.each([
-    '<!-- <head> --><html><head><script>fetch("https://undeclared.example")</script></head></html>',
-    '<script>const tag = "<head>";</script><head></head>',
-    '<img src="https://undeclared.example/pixel"><head></head>',
-    '<!doctype html><html><head></head><body>App</body></html>',
-  ])("places the enforced policy before any untrusted HTML: %s", (html) => {
-    const secured = injectCsp(html);
-    expect(secured).toMatch(/^<!doctype html><meta http-equiv="Content-Security-Policy" content="/);
-    expect(secured).toContain("connect-src 'none'");
-    expect(secured.indexOf(html)).toBeGreaterThan(secured.indexOf("<meta "));
-    expect(secured.endsWith(html)).toBe(true);
+  it("respects an App's explicit display modes", () => {
+    expect(appSupportsDisplayMode({ availableDisplayModes: ["inline"] }, "fullscreen")).toBe(false);
+    expect(appSupportsDisplayMode({ availableDisplayModes: [] }, "fullscreen")).toBe(false);
+    expect(appSupportsDisplayMode({ availableDisplayModes: ["inline", "fullscreen"] }, "fullscreen")).toBe(true);
+    expect(appSupportsDisplayMode({}, "fullscreen")).toBe(true);
   });
 });
