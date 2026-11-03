@@ -98,13 +98,13 @@ describe("repository log popup", () => {
     expect(taskDialog).not.toContain("max-h-[min(84vh,760px)]");
   });
 
-  it("publishes a selected MCP in a modal instead of below the roster", () => {
-    // 选中服务后发布设置在弹窗里打开：列表下方不再展开详情面板，
+  it("opens build and deployment settings in a modal instead of below the roster", () => {
+    // 选中服务后构建与部署设置在弹窗里打开：列表下方不再展开详情面板，
     // 弹窗尺寸与日志窗一致（共用一个 880×620）。
     const workspace = source("../../src/features/repositories/mcp-workspace.tsx");
     const publish = source("../../src/features/repositories/mcp-publish-dialog.tsx");
     expect(workspace).not.toContain("高级发布设置");
-    expect(publish).toContain("高级发布设置");
+    expect(publish).toContain('closeLabel="关闭构建与部署设置"');
     expect(publish).toContain("panelClassName={LOG_DIALOG_PANEL_CLASS}");
     expect(publish).toContain("<FormDialog");
   });

@@ -11,7 +11,7 @@
 #
 # Build the Console in an isolated image stage so a clean checkout always
 # produces a complete Manager image. Node is absent from the runtime image.
-FROM node:24.19.0 AS console
+FROM node:24.22.2 AS console
 WORKDIR /src
 COPY package.json package-lock.json ./
 COPY apps/console/package.json ./apps/console/

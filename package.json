@@ -24,7 +24,7 @@
     "docker:up": "docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml up -d --build",
     "docker:down": "docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml down",
     "migrate:state": "node scripts/migrate-state.mjs",
-    "test:scripts": "node --test scripts/tests/dev-launcher.test.mjs scripts/tests/process-tree.test.mjs",
+    "test:scripts": "node --test scripts/tests/dev-launcher.test.mjs scripts/tests/process-tree.test.mjs scripts/tests/go-toolchain.test.mjs",
     "test": "npm run test:scripts && npm run test --workspace @mcp-platform/console",
     "check": "npm run test:scripts && npm run contracts:check && npm run check --workspace @mcp-platform/console && npm run go:check"
   },
@@ -33,8 +33,8 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@redocly/cli": "^2.62.1",
-    "vite": "^8.3.4"
+    "@redocly/cli": "^2.72.1",
+    "vite": "^8.3.5"
   },
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
