@@ -49,6 +49,9 @@ func (p *Supervisor) resolveStart(ctx context.Context, spec Spec, directory, run
 // per-service virtual environment whose dependencies are re-installed only when
 // the dependency fingerprint changed.
 func (p *Supervisor) resolvePythonStart(ctx context.Context, values []string, directory, runtimeDirectory string, hasPythonProject bool) (string, []string, map[string]string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", nil, nil, err
+	}
 	if hasPythonProject && commandWorks(ctx, "uv", "--version") {
 		args := append([]string{"run", "--project", directory}, values...)
 		return "uv", args, map[string]string{
@@ -59,25 +62,33 @@ func (p *Supervisor) resolvePythonStart(ctx context.Context, values []string, di
 	if err != nil {
 		return "", nil, nil, err
 	}
-	virtualEnvironment := filepath.Join(runtimeDirectory, ".venv")
+	virtualEnvironment, err := filepath.Abs(filepath.Join(runtimeDirectory, ".venv"))
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("resolving Python virtual environment: %w", err)
+	}
 	executable := filepath.Join(virtualEnvironment, "bin", "python")
 	stampPath := filepath.Join(runtimeDirectory, "dependency.sha256")
-	if !fileExists(executable) {
-		if err := runCommand(ctx, python, []string{"-m", "venv", virtualEnvironment}, directory); err != nil {
-			return "", nil, nil, err
-		}
+	repaired, err := preparePythonEnvironment(ctx, python, virtualEnvironment, directory)
+	if err != nil {
+		return "", nil, nil, err
 	}
 	fingerprint := dependencyFingerprint("python", directory)
-	if readFileStringOrEmpty(stampPath) != fingerprint {
+	if repaired || readFileStringOrEmpty(stampPath) != fingerprint {
+		if err := os.Remove(stampPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", nil, nil, fmt.Errorf("invalidating Python dependency stamp for %s: %w", directory, err)
+		}
 		switch {
 		case hasPythonProject:
-			if err := runCommand(ctx, executable, []string{"-m", "pip", "install", "--disable-pip-version-check", "-e", directory}, directory); err != nil {
+			if err := runCommand(ctx, executable, []string{"-I", "-m", "pip", "install", "--disable-pip-version-check", "-e", directory}, directory); err != nil {
 				return "", nil, nil, err
 			}
 		case fileExists(filepath.Join(directory, "requirements.txt")):
-			if err := runCommand(ctx, executable, []string{"-m", "pip", "install", "--disable-pip-version-check", "-r", filepath.Join(directory, "requirements.txt")}, directory); err != nil {
+			if err := runCommand(ctx, executable, []string{"-I", "-m", "pip", "install", "--disable-pip-version-check", "-r", filepath.Join(directory, "requirements.txt")}, directory); err != nil {
 				return "", nil, nil, err
 			}
+		}
+		if err := ctx.Err(); err != nil {
+			return "", nil, nil, err
 		}
 		if err := os.WriteFile(stampPath, []byte(fingerprint), 0o644); err != nil {
 			return "", nil, nil, fmt.Errorf("writing dependency stamp for %s: %w", directory, err)
@@ -146,9 +157,15 @@ func dependencyFingerprint(runtimeKind, directory string) string {
 // findPython returns the first working Python 3 launcher.
 func findPython(ctx context.Context) (string, error) {
 	for _, candidate := range []string{"python3", "python"} {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 		if commandWorks(ctx, candidate, "--version") {
 			return candidate, nil
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
 	return "", errors.New("python 3 or uv is required to run this MCP source")
 }

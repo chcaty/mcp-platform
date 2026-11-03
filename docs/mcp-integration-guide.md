@@ -225,6 +225,8 @@ development:
 
 Windows 开发时 Go、Node 均在 WSL，服务语言环境也需在实际执行环境。Console 开发服务器需要 Node；启动与诊断见[运维指南](operations.md)。
 
+Python 项目优先使用可用的 `uv`；回退到 pip 时，平台检查服务虚拟环境的隔离与 pip 模块，缺少 pip 则用该环境的 `ensurepip` 修复，并重新安装依赖。安装失败不保留成功标记。若解释器缺少 `venv` / `ensurepip` 支持，先修复 WSL 的 Python 环境；本地协调失败按 1 秒起、最长 30 秒的间隔退避重试，不会因其他服务失败而停止健康实例。
+
 环境优先级由低到高：允许继承的宿主变量 → `envFile` → `runtime.env` + `development.env` → Console 覆盖 → 平台保留变量。`development.env` 覆盖 `runtime.env`；`inheritEnv` 显式允许继承，不复制全部平台环境。
 
 Console 覆盖保存到平台数据目录，支持字面值、Secret 和移除变量，不改清单。仅协调受影响服务，失败保留配置并重试；Secret 解析失败保留旧进程。
