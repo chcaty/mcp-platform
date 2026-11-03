@@ -21,11 +21,8 @@ COPY apps/console ./apps/console
 COPY packages/ui-tokens ./packages/ui-tokens
 RUN npm run console:build
 
-# Pinned to the patch release the module graph requires: buildkit v0.34 declares
-# `go 1.26.8`, and `go.mod` was raised to the same floor. `golang:1.26` would
-# float to whatever patch tag Docker Hub currently serves, which is not
-# reproducible and breaks the moment the registry lags a Go release.
-FROM golang:1.26.8 AS build
+# Keep every module, CI and both service builds on the same tested Go patch.
+FROM golang:1.26.10 AS build
 
 # GOPROXY is a build arg because the default proxy is unreachable from some
 # intranets; Compose can override it for local builds.

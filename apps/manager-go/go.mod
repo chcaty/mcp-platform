@@ -1,6 +1,6 @@
 module github.com/mcp-platform/manager
 
-go 1.26.8
+go 1.26.10
 
 replace github.com/mcp-platform/contracts => ../../packages/go-contracts
 

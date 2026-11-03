@@ -1,6 +1,6 @@
 module github.com/mcp-platform/contracts
 
-go 1.26
+go 1.26.10
 
 require (
 	github.com/mcp-platform/mcpprotocol v0.0.0-00010101000000-000000000000

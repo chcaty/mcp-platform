@@ -37,19 +37,23 @@ function compareVersions(a, b) {
   return 0;
 }
 
-async function minimumVersion(root) {
+async function minimumToolchain(root) {
   let minimum = [0];
+  let directory = root;
   for (const group of ["apps", "packages"]) {
     for (const entry of await readdir(join(root, group)).catch(() => [])) {
       const mod = await readFile(join(root, group, entry, "go.mod"), "utf8").catch(() => "");
       const version = /^go (\d+(?:\.\d+)*)$/m.exec(mod)?.[1];
       if (version) {
         const parts = version.split(".").map(Number);
-        if (compareVersions(parts, minimum) > 0) minimum = parts;
+        if (compareVersions(parts, minimum) > 0) {
+          minimum = parts;
+          directory = join(root, group, entry);
+        }
       }
     }
   }
-  return minimum;
+  return { version: minimum, directory };
 }
 
 function binaryVersion(binary, env) {
@@ -143,7 +147,7 @@ export async function resolveToolchain({ root, env = process.env } = {}) {
     };
   }
 
-  const required = await minimumVersion(root);
+  const { version: required, directory: probeDirectory } = await minimumToolchain(root);
   const eligible = (binary) => {
     const version = binaryVersion(binary, env);
     return version && compareVersions(version, required) >= 0;
@@ -174,7 +178,7 @@ export async function resolveToolchain({ root, env = process.env } = {}) {
     // let Go's configured default identify a newer cached toolchain first.
     if (probeEnv.GOTOOLCHAIN === "auto") delete probeEnv.GOTOOLCHAIN;
     const probe = spawnSync("go", ["env", "GOROOT"], {
-      encoding: "utf8", cwd: root, env: probeEnv,
+      encoding: "utf8", cwd: probeDirectory, env: probeEnv,
     });
     const goroot = probe.status === 0 ? probe.stdout.trim() : "";
     const cached = goroot && join(goroot, "bin", executable("go"));
