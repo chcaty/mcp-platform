@@ -19,6 +19,7 @@
     "contracts:check": "npm run contracts:lint && npm run contracts:generated",
     "go:check": "node scripts/check-go.mjs",
     "go:check:fast": "node scripts/check-go.mjs --no-race",
+    "test:mcp": "node scripts/check-mcp.mjs",
     "docker:build": "node scripts/build-images.mjs",
     "docker:config": "docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml config",
     "docker:up": "docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml up -d --build",
@@ -29,10 +30,10 @@
     "check": "npm run test:scripts && npm run contracts:check && npm run check --workspace @mcp-platform/console && npm run go:check"
   },
   "dependencies": {
-    "@modelcontextprotocol/conformance": "^0.1.16",
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
     "@redocly/cli": "^2.72.1",
     "vite": "^8.3.5"
   },

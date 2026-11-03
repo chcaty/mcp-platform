@@ -54,3 +54,12 @@ jobs:
           GOTOOLCHAIN: local
           GATEWAY_TEST_POSTGRES_DSN: postgres://mcp_test:ephemeral-ci-only@127.0.0.1:5432/mcp_test?sslmode=disable
           MANAGER_TEST_POSTGRES_DSN: postgres://mcp_test:ephemeral-ci-only@127.0.0.1:5432/mcp_test?sslmode=disable
+      - run: npm run test:mcp
+        env:
+          GOTOOLCHAIN: local
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: mcp-conformance
+          path: tmp-verify/conformance
+          if-no-files-found: ignore

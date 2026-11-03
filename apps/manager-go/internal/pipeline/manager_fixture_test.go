@@ -202,6 +202,20 @@ func newPipelineTestStore(t *testing.T) statestore.Store[Document] {
 	return docstore.NewFile(filepath.Join(t.TempDir(), "pipelines.json"), DefaultDocument, NormalizeDocument)
 }
 
+// Register after creating the store so LIFO cleanup waits for background writes
+// before testing.TempDir removes the file-backed store's directory.
+func cleanupPipelineWork(t *testing.T, manager *Manager) {
+	t.Helper()
+	t.Cleanup(func() {
+		manager.StopWork()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := manager.WaitWork(ctx); err != nil {
+			t.Errorf("wait for pipeline test workers: %v", err)
+		}
+	})
+}
+
 // waitForPipelineCondition polls until condition holds or the deadline passes.
 func waitForPipelineCondition(t *testing.T, description string, condition func() bool) {
 	t.Helper()

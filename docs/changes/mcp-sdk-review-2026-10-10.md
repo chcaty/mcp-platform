@@ -2,7 +2,15 @@
 
 以下是 2026-10-10 基于固定上游版本的审查记录，范围为 Go 服务、服务端契约与检查；浏览器 AppBridge 不在此次审查范围内。后续职责调整已将 Tasks schema 和能力检查移至 `go-mcp-tasks`，通用校验基础设施移至 `go-mcp-protocol`。
 
-## 结论
+## 当前状态校准（2026-11-03）
+
+本文下方保留当时“全量移植”的目标、测试环境和差分结果。当前平台按实际代理职责验收，**未移植完整 Tasks requester/receiver 不再列为 Gateway 的 P1 缺陷**；需要这些客户端角色时优先接入官方 TypeScript Tasks 包，Go 继续使用官方 SDK 的传输和 custom-method 接口。
+
+Tasks V2 已改用固定 commit 的官方稳定 `2026-07-28` dated JSON Schema，34 个协议定义直接引用 `$defs`，V1 与 5 个 SDK 辅助 schema 保留。2,009 条样例是项目生成、由固定 SDK 计算期望值的兼容探针；其中 4 个 elicitation 变体暴露 SDK 比规范更宽松，当前主 wire 校验遵从 canonical schema。取消 ACK 只确认意图；任务 token 和记录 key 绑定运行目标，合法终态缓存在当前权限/所有者检查后可独立于副本读取；旧无目标证明的单 URL 活动 token 明确拒绝换源。现行约定见[接入指南 Tasks](../mcp-integration-guide.md#tasks)。
+
+协议验收入口改为根目录 `npm run test:mcp`，调用固定官方 conformance runner 和专用 fixture，报告所选场景结果；Manager 的 Go 检查仅用于只读能力 inventory，不等同官方全套验收或认证。下文历史移植数量和失败/跳过计数不代表当前官方 runner 的选定场景结果。
+
+## 历史结论
 
 **目前还不能标记为“官方 SDK 全量移植完成”。** 本轮修复了已确认的契约差异，并建立独立上游样本及导出 API 清单。Schema 接受或拒绝的对照测试、场景名称完整性和实际运行时行为分别验证；任何一个数量都不能替代另外两个。
 
@@ -43,16 +51,16 @@
 - Gateway 的真实 HTTP 路径已接入 Tasks V1 协商、嵌套创建结果、get、result、cancel 和 list。分页游标绑定调用者、入口范围和副本，保留下游分页游标；V1 与 V2 的方法和结果形状分别验证。
 - 新任务令牌携带签名副本、协议代际和存储键。存储键区分副本、调用者、代际和任务创建时间，避免不同副本的相同 task ID 互相覆盖；共享表无需变更。旧令牌继续用原始下游 ID 查找旧记录。
 - V2 后续请求保留请求级 Tasks 声明和 RPC 错误数据；缺少当前请求声明时拒绝。取消 ACK 不再充当 get 快照；终态不会被旧轮询恢复为运行中，`input_required` 计入活跃任务和失联清理。
-- 合入 Gitee 后，无协议版本头的历史调用继续保留任务形状的取消缓存；当前 V2 请求读取下游实际快照，不把平台保留时长推断成下游 TTL。Gitee 的同主机 307/308、下游超时和 Manager 重启恢复修复同时保留。
+- 当时合入 Gitee 后，无协议版本头的历史调用保留任务形状的取消缓存；该合成缓存行为已于 2026-11-03 移除，取消 ACK 不再被推断为终态。Gitee 的同主机 307/308、下游超时和 Manager 重启恢复修复同时保留。
 - 发布入口及单服务入口在委托 Tasks 策略端口之前验证令牌范围；发布源发生变更时不绕过发布校验。
 - Manager 原始客户端优先以 `server/discover` 接入 2026-07-28，每次请求携带协议及客户端元数据，保留未知字段与原始 JSON 数值。旧端点回退到 2025-11-25 initialize 并尊重协商版本；V1 根级 Tasks 声明保持原样。stateful 使用 ping，stateless 使用 discover，两个服务的分界一致。
 - 五类 OAuth fixture 共用官方 stateless 校验及 discovery 响应生成。固定上游源码独立导出 20 个样本，核对接受/拒绝、HTTP 状态、错误码、错误 data、可选 clientInfo、发现响应及方法路由；Go 测试直接读取这些已提交样本。
 
 上述平台代理链路不等于官方 Tasks requester/receiver SDK 的完整运行时。
 
-## 尚存的明确缺口
+## 历史移植范围与差分目标
 
-### [P1] Tasks 全量 SDK 运行时未移植
+### 历史扩展目标：Tasks 完整 requester/receiver（非当前代理缺陷）
 
 上游 `packages/ext-tasks/src/client/index.ts` 导出 70 个符号，`receiver/index.ts` 导出 10 个。目前 Go 包主要覆盖 core/server，不包含对应的完整执行系统：
 
@@ -62,9 +70,9 @@
 - retention/recovery 策略、序列化任务引用、恢复所有权和事件读取所有权；
 - V1 receiver 的 sampling/elicitation 异步任务、过期、终态淘汰、分页、取消与阻塞结果等待，以及关闭后恢复 SDK handlers。
 
-**新增的 V1 server registrar 不等于官方 V1 receiver。** 官方 receiver 绑定的是 MCP Client 接收服务器的 sampling/elicitation 请求。需要独立实现该绑定及状态机测试，不能用服务端的四个方法代替。
+**新增的 V1 server registrar 不等于官方 V1 receiver。** 官方 receiver 绑定的是 MCP Client 接收服务器的 sampling/elicitation 请求。只有承担该 receiver 角色时才需要接入对应绑定和状态机；当前 Gateway 代理不要求移植整个 receiver，也不能用服务端的四个方法宣称已实现它。
 
-### [P1] Conformance 检查分支及 raw fixture 尚不完全等价
+### 历史差分目标：Conformance 检查分支及 raw fixture 等价
 
 官方场景有入口并不证明输出相同。先前发现的 OAuth fixture 接受当前协议旧 initialize 或直接返回 204 的差异已修复，统一使用官方 `src/mock-server/stateless.ts` 的校验边界，并有 20 个官方源码样本对照。其他 raw fixture 及完整场景评分仍需用相同的正确和故意错误客户端/服务器比较 check ID、status 和错误数据；不能把共享校验 helper 的一致性扩大为全部场景等价。
 
@@ -101,4 +109,4 @@ node --import "$TASKS_ROOT/node_modules/tsx/dist/loader.mjs" \
 node scripts/check-go.mjs --quiet
 ```
 
-下一次对齐的验收门槛：完整 core/client/receiver API 映射、Tasks 状态机与恢复生命周期验证、Conformance 同目标正反样本差分、所有适用协议版本；不能仅用通过 schema 或场景数量作为全量完成条件。
+当时全量移植目标的验收门槛包括完整 core/client/receiver API 映射、Tasks 状态机与恢复生命周期验证、Conformance 同目标正反样本差分和所有适用协议版本。该目标不再作为当前平台代理的默认实现清单；当前按实际角色、固定官方规范与 runner 场景验收，仍不能仅用 schema 或场景数量证明全量符合。

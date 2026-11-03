@@ -15,6 +15,7 @@ func TestPipelineKeepsReviewedCommitOnRetry(t *testing.T) {
 	builds := newFakePipelineBuilds()
 	builds.triggerErr = errors.New("builder unavailable")
 	manager := New(Options{Store: newPipelineTestStore(t), Builds: builds, PollInterval: time.Millisecond})
+	cleanupPipelineWork(t, manager)
 	first, err := manager.Trigger(context.Background(), TriggerOptions{RepoID: "repo", McpID: "mcp", Ref: commit})
 	if err != nil {
 		t.Fatal(err)
@@ -36,6 +37,7 @@ func TestPipelinePassesReviewedCommitToBuild(t *testing.T) {
 	commit := strings.Repeat("b", 40)
 	builds := newFakePipelineBuilds()
 	manager := New(Options{Store: newPipelineTestStore(t), Builds: builds, PollInterval: time.Millisecond})
+	cleanupPipelineWork(t, manager)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	if _, err := manager.Trigger(ctx, TriggerOptions{RepoID: "repo", McpID: "mcp", Ref: commit}); err != nil {

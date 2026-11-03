@@ -36,10 +36,10 @@ triggers:
         - '.*'
 
 variables:
-  GO_VERSION: 1.26.8
+  GO_VERSION: 1.26.10
   GO_DOWNLOAD_BASE: https://go.dev/dl
   # Update the digest together with GO_VERSION, verified against go.dev/dl/?mode=json.
-  GO_SHA256: d0f743b33e8d8945e6b1f432edd15785c70507121d6e2a723b21285eddf8b57b
+  GO_SHA256: ccfe7ae822d2c2f41f4fe7c956199967a4dac22d0ee0d2b2bfdb440aab3b20c5
 
 stages:
   - stage:
@@ -79,3 +79,6 @@ stages:
             # go:check is a Node script (it only uses Node built-ins), so this step
             # still needs the Node runtime that build@nodejs provides.
             - export PATH="/usr/local/go/bin:$PATH" && npm run go:check
+            # Official runner against disposable Gateway fixtures, not hosted MCPs.
+            - npm ci --ignore-scripts --no-audit --no-fund
+            - export PATH="/usr/local/go/bin:$PATH" && npm run test:mcp
