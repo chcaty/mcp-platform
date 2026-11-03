@@ -11,7 +11,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/audit"
-	"github.com/mcp-platform/mcpapps/sandbox"
 )
 
 // handler builds the HTTP routing table.
@@ -37,15 +36,6 @@ func (n *Node) handler() http.Handler {
 	mux.HandleFunc("/metrics", n.serveMetricsEndpoint)
 	mux.HandleFunc("/.well-known/oauth-protected-resource", n.serveOAuthMetadata)
 	mux.HandleFunc("/.well-known/oauth-protected-resource/", n.serveOAuthMetadata)
-	apps, err := sandbox.New(sandbox.Options{Keys: n.cfg.DownloadKeys(), PublicBaseURL: n.cfg.PublicBaseURL})
-	appsHandler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "MCP App sandbox is unavailable", http.StatusServiceUnavailable)
-	})
-	if err == nil {
-		appsHandler = apps.Handler().ServeHTTP
-	}
-	mux.Handle(sandbox.ProxyPath, appsHandler)
-	mux.Handle(sandbox.ViewPath, appsHandler)
 	mux.HandleFunc("/", n.serveMCP)
 	// Reject cross-origin browser mutations before reading credentials or the
 	// MCP body. Native MCP clients do not send Origin and remain supported.

@@ -100,7 +100,7 @@ x-manager-env: &manager-env
   GATEWAY_NODES: gateway-go=http://gateway-go:8090
   # Console 从 manager 读取该值生成服务页的公开 MCP 调用地址。
   GATEWAY_PUBLIC_BASE_URL: ${GATEWAY_PUBLIC_BASE_URL:-http://localhost:${GATEWAY_HOST_PORT:-8090}}
-  # Manager signs App policies and downloads; Gateway verifies the same key.
+  # Manager signs downloads; Gateway verifies the same key.
   GATEWAY_DOWNLOAD_SECRET: ${GATEWAY_DOWNLOAD_SECRET:-}
   GATEWAY_INTERNAL_URL: http://gateway-go:8090
   # Manager 发布路由后等待 Gateway 完成能力重建的最长时间。

@@ -514,9 +514,9 @@ CSP/权限放在 UI 资源元数据，不放 Tool Schema。实际网络权限仍
 
 AddResource 默认补 UI MIME，SDKClientCapabilities 声明 HTML 支持；它们不实现浏览器 Host/沙箱。前端使用官方桥接 SDK 经 Host 交换输入、结果与请求，不自定义冲突的 postMessage 协议。
 
-Console 的 Web Sandbox proxy 复用现有 Gateway 的 `/mcp/_apps/sandbox` 和 `/mcp/_apps/view`，不新增服务、进程或端口。内层 App 保持 opaque origin，HTML 的 CSP 由 Gateway 的 HTTP 响应头执行。Manager 经现有 Console 准入接口签发短期配置，Gateway 使用与下载签名分离的派生密钥校验，支持下载密钥轮换。`GATEWAY_PUBLIC_BASE_URL` 必须是浏览器可达且不同于 Console 的 origin；HTTPS Console 必须使用 HTTPS Gateway。同源或混合内容配置会拒绝启动 App。
+Console 经现有 Playground API 读取 UI 资源，使用 `srcDoc` 加载到浏览器 sandbox iframe，保持 opaque origin；CSP meta 放在 App HTML 前。App 启动不要求 Gateway 公开地址、下载签名密钥或新增代理接口。资源读取与工具调用仍由官方 AppBridge 转发至现有平台 API，下载由 Host 确认。
 
-本宿主不授予 camera、microphone、geolocation、clipboardWrite 等要求稳定 origin 的浏览器权限，`hostCapabilities.sandbox.permissions` 如实返回空对象。下载通过 Host 确认后执行，App 不具有直接下载权限。需要这些浏览器权限的宿主须另行提供每 App 独立 origin；不能移除 opaque 隔离来共用管理来源。
+当前 iframe 隔离方式与官方 Web Sandbox proxy 的实现存在差异：未提供独立来源的 HTTP proxy，CSP 使用 meta 而非 HTTP 响应头。不能据此宣称 Web Host 隔离要求已完整实现；后续若调整宿主部署边界，需单独设计和验证。
 
 `_meta.ui.visibility` 区分 model/app 可见性。App 专用工具无需暴露模型，普通工具为零不必然异常。工具组合需保留 App 依赖的关联工具/资源，不能只选择打开页面的工具。
 

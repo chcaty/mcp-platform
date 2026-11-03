@@ -3,7 +3,7 @@ import type { CallToolResult, ReadResourceResult } from "@modelcontextprotocol/c
 import type { Resource, Tool } from "../../../src/model";
 import { auditMcpApp } from "../../../src/features/mcp-app/mcp-app-audit";
 import { appResourceContent, appResourceUri, MCP_APP_MIME } from "../../../src/lib/mcp-capabilities";
-import { appSupportsDisplayMode, isToolCallableByApp, sandboxUrl } from "../../../src/features/mcp-app/mcp-app-host";
+import { appSupportsDisplayMode, cspPolicy, injectCsp, isToolCallableByApp } from "../../../src/features/mcp-app/mcp-app-host";
 
 const uri = "ui://test/review.html?build=2";
 const tool: Tool = {
@@ -91,12 +91,29 @@ describe("MCP App declaration and runtime audit", () => {
 });
 
 describe("MCP App host isolation and capabilities", () => {
-  it("keeps the signed sandbox URL and rejects shared or mixed-content origins", () => {
-    const signed = "http://machine:8090/mcp/_apps/sandbox?token=abc&signature=def";
-    expect(sandboxUrl(signed, "http://machine:5173")).toBe(signed);
-    expect(() => sandboxUrl("http://machine:5173/mcp/_apps/sandbox", "http://machine:5173")).toThrow(/不同/);
-    expect(() => sandboxUrl(signed, "https://console.example")).toThrow(/HTTPS/);
-    expect(() => sandboxUrl("https://user:secret@gateway.example", "https://console.example")).toThrow(/不同/);
+  it("keeps undeclared connections and embedded frames blocked", () => {
+    expect(cspPolicy()).toContain("default-src 'none'");
+    expect(cspPolicy()).toContain("connect-src 'none'");
+    expect(cspPolicy()).toContain("frame-src 'none'");
+  });
+
+  it("includes only valid origins declared by the App", () => {
+    const policy = cspPolicy({ connectDomains: ["https://api.example.com", "javascript:alert(1)"], resourceDomains: ["https://cdn.example.com"] });
+    expect(policy).toContain("connect-src https://api.example.com");
+    expect(policy).toContain("script-src 'unsafe-inline' https://cdn.example.com");
+    expect(policy).not.toContain("javascript:");
+  });
+
+  it.each([
+    '<!-- <head> --><html><head><script>fetch("https://undeclared.example")</script></head></html>',
+    '<script>const tag = "<head>";</script><head></head>',
+    '<img src="https://undeclared.example/pixel"><head></head>',
+    '<!doctype html><html><head></head><body>App</body></html>',
+  ])("places CSP before any App HTML: %s", (html) => {
+    const secured = injectCsp(html);
+    expect(secured).toMatch(/^<!doctype html><meta http-equiv="Content-Security-Policy" content="/);
+    expect(secured).toContain("connect-src 'none'");
+    expect(secured.endsWith(html)).toBe(true);
   });
 
   it("respects an App's explicit display modes", () => {

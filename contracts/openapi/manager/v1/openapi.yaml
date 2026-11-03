@@ -115,8 +115,6 @@ paths:
     $ref: ./paths/deployments.yaml#/~1pipelines~1{pipelineId}~1cancel
   /playground/{serverId}/tools/{toolName}/call:
     $ref: ./paths/playground.yaml#/~1playground~1{serverId}~1tools~1{toolName}~1call
-  /mcp-apps/sandbox:
-    $ref: ./paths/playground.yaml#/~1mcp-apps~1sandbox
   /playground/{serverId}/resources/read:
     $ref: ./paths/playground.yaml#/~1playground~1{serverId}~1resources~1read
   /playground/{serverId}/prompts/{promptName}/get:

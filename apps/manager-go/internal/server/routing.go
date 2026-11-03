@@ -65,10 +65,6 @@ func (s *Server) routeAPI(w http.ResponseWriter, r *http.Request) {
 	if !allowConsoleMutation(w, r) {
 		return
 	}
-	if r.URL.Path == "/api/mcp-apps/sandbox" {
-		s.routeAppSandbox(w, r)
-		return
-	}
 	s.delegateAPI(w, r)
 }
 

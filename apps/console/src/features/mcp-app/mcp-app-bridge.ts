@@ -11,7 +11,6 @@ type Options = {
   currentServer: () => ServerSnapshot;
   tool: Tool;
   frame: HTMLIFrameElement;
-  html: string;
   meta: McpUiResourceMeta;
   launchArguments: Record<string, unknown>;
   launchResult: CallToolResult;
@@ -28,16 +27,16 @@ type Options = {
 
 /** The SDK owns wire validation and lifecycle; this adapter owns platform APIs. */
 export function connectAppBridge(options: Options) {
-  const { api, serverId, frame, html, meta, event } = options;
+  const { api, serverId, frame, meta, event } = options;
   let active = true;
   const bridge = new AppBridge(null, { name: "mcp-platform-playground", title: "MCP Platform Playground", version: "0.1.0" }, {
     openLinks: {}, downloadFile: {}, serverTools: {}, serverResources: {}, logging: {},
-    sandbox: { csp: meta.csp, permissions: {} },
+    sandbox: { csp: meta.csp, permissions: meta.permissions },
   }, { hostContext: hostContext(options.tool, options.displayMode(), frame) });
   const handshakeTimeout = window.setTimeout(() => {
     if (!active) return;
     active = false;
-    options.error("App 握手失败", new Error("15 秒内未收到 App 初始化，请检查 Gateway 公开地址和浏览器 CSP。"));
+    options.error("App 握手失败", new Error("15 秒内未收到 App 初始化，请检查 App HTML 和浏览器 CSP。"));
     void teardownApp(bridge);
   }, 15_000);
 
@@ -87,9 +86,6 @@ export function connectAppBridge(options: Options) {
   bridge.onsizechange = ({ height }) => { if (height) options.setHeight(Math.max(240, Math.min(900, Math.ceil(height)))); };
   bridge.onloggingmessage = ({ level, logger, data }) => event(`${logger ?? "App"} · ${level}`, typeof data === "string" ? data : JSON.stringify(data));
   bridge.onrequestteardown = () => { void options.stop(); };
-  bridge.onsandboxready = async () => {
-    if (active) await bridge.sendSandboxResourceReady({ html, sandbox: "allow-scripts allow-forms", csp: meta.csp, permissions: {} });
-  };
   bridge.oninitialized = () => {
     if (!active) return;
     window.clearTimeout(handshakeTimeout);

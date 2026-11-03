@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { CallToolResult, ReadResourceResult } from "@modelcontextprotocol/client";
 import {
-  type AppBridge, type McpUiDisplayMode,
+  buildAllowAttribute, type AppBridge, type McpUiDisplayMode,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { Check, ChevronDown, CircleAlert, Info, Maximize2, Minimize2, Play, ShieldCheck, Sparkles, Square } from "lucide-react";
 import type { ApiClient, ServerSnapshot, Tool } from "../../model";
@@ -10,7 +10,7 @@ import { appResourceContent, appResourceUri, MCP_APP_MIME } from "../../lib/mcp-
 import { initialArguments, schemaProperties } from "../../lib/schema";
 import { SelectBox } from "../../components/common";
 import { ConfirmDialog } from "../../components/confirm-dialog";
-import { appSupportsDisplayMode, hostContext, resourceMeta, sandboxUrl } from "./mcp-app-host";
+import { appSupportsDisplayMode, hostContext, injectCsp, resourceMeta } from "./mcp-app-host";
 import { teardownApp } from "./mcp-app-lifecycle";
 import { connectAppBridge } from "./mcp-app-bridge";
 import { SchemaArgumentsForm } from "../service-playground/schema-arguments-form";
@@ -47,7 +47,6 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
   const [launchArguments, setLaunchArguments] = useState<Record<string, unknown>>({});
   const [launchResult, setLaunchResult] = useState<CallToolResult>();
   const [documentReady, setDocumentReady] = useState(false);
-  const [sandboxSource, setSandboxSource] = useState<string>();
   const [displayMode, setDisplayMode] = useState<McpUiDisplayMode>("inline");
   const displayModeRef = useRef(displayMode);
   displayModeRef.current = displayMode;
@@ -81,6 +80,8 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
   const parsedMeta = useMemo(() => resourceMeta(resource, expectedUri), [resource, expectedUri]);
   const meta = parsedMeta.meta;
   const html = content?.mimeType === MCP_APP_MIME ? content.text : undefined;
+  const securedHtml = useMemo(() => html ? injectCsp(html, meta.csp) : undefined, [html, meta.csp]);
+  const allow = useMemo(() => buildAllowAttribute(meta.permissions), [meta.permissions]);
   const audit = useMemo(() => auditMcpApp(selectedTool, server.resources, resource, launchResult), [selectedTool, server.resources, resource, launchResult]);
   const launchFieldCount = Object.keys(schemaProperties(selectedTool).properties).length;
   const launched = Boolean(launchResult);
@@ -100,7 +101,6 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       if (bridgeRef.current === bridge) bridgeRef.current = undefined;
       setLaunchResult(undefined);
       setDocumentReady(false);
-      setSandboxSource(undefined);
       settleDownloadApproval(false);
       setDisplayMode("inline");
       setStatus("idle");
@@ -123,11 +123,6 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
     setStatus("launching");
     setLaunchError("");
     try {
-      const sandbox = await api<{ url: string }>("/api/mcp-apps/sandbox", {
-        method: "POST", body: JSON.stringify({ hostOrigin: window.location.origin, csp: meta.csp, permissions: meta.permissions }), signal: controller.signal,
-      });
-      const source = sandboxUrl(sandbox.url, window.location.origin);
-      if (controller.signal.aborted || launchEpochRef.current !== epoch) return;
       const args = launchDraft;
       const result = await Promise.race([
         api<CallToolResult>(`/api/playground/${encodeURIComponent(server.id)}/tools/${encodeURIComponent(selectedTool.name)}/call`, {
@@ -144,7 +139,6 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       if (controller.signal.aborted || launchEpochRef.current !== epoch) return;
       setEvents([]);
       setLaunchArguments(args);
-      setSandboxSource(source);
       setLaunchResult(result);
       setStatus("connecting");
       appendEvent("入口工具调用完成", selectedTool.name);
@@ -158,7 +152,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       if (launchControllerRef.current === controller) launchControllerRef.current = undefined;
     }
-  }, [api, appendEvent, html, launchDraft, meta.csp, selectedTool, server.id]);
+  }, [api, appendEvent, html, launchDraft, selectedTool, server.id]);
 
   useEffect(() => {
     if (!autoLaunch || launchFieldCount !== 0 || autoLaunchAttemptedRef.current || status !== "idle" || !selectedTool || !html || !parsedMeta.valid) return;
@@ -168,10 +162,10 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
   }, [autoLaunch, html, launch, launchFieldCount, onAutoLaunch, parsedMeta.valid, selectedTool, status]);
 
   useEffect(() => {
-    if (!launched || !selectedTool || !html || !sandboxSource || !frameRef.current || !launchResult) return;
+    if (!launched || !selectedTool || !securedHtml || !frameRef.current || !launchResult) return;
     const session = connectAppBridge({
       api, serverId: server.id, currentServer: () => serverRef.current, tool: selectedTool,
-      frame: frameRef.current, html, meta: { ...meta, permissions: {} }, launchArguments, launchResult,
+      frame: frameRef.current, meta, launchArguments, launchResult,
       displayMode: () => displayModeRef.current, setDisplayMode, setHeight: setFrameHeight,
       event: appendEvent, connected: () => setStatus("connected"), documentReady: () => setDocumentReady(true),
       error: (label, reason) => { setStatus("error"); appendEvent(label, reason instanceof Error ? reason.message : String(reason)); },
@@ -182,7 +176,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       if (bridgeRef.current === session.bridge) bridgeRef.current = undefined;
       void session.dispose();
     };
-  }, [api, appendEvent, html, launchArguments, launchResult, launched, meta.csp, meta.permissions, requestDownloadApproval, sandboxSource, selectedTool?.name, server.id, stop]);
+  }, [api, appendEvent, launchArguments, launchResult, launched, meta.csp, meta.permissions, requestDownloadApproval, securedHtml, selectedTool?.name, server.id, stop]);
 
   useEffect(() => {
     const update = () => bridgeRef.current?.setHostContext(selectedTool ? hostContext(selectedTool, displayMode, frameRef.current) : {});
@@ -232,7 +226,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       {launchError && <p className="rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert">{launchError}</p>}
     </div> : <>
       <div className={frameClass}>
-        <iframe ref={frameRef} className="block w-full border-0 bg-surface" style={{ height: fullscreen ? "100%" : frameHeight }} title={`${server.config.displayName} MCP App`} src={documentReady ? sandboxSource : undefined} sandbox="allow-scripts allow-same-origin allow-forms" />
+        <iframe ref={frameRef} className="block w-full border-0 bg-surface" style={{ height: fullscreen ? "100%" : frameHeight }} title={`${server.config.displayName} MCP App`} srcDoc={documentReady ? securedHtml : undefined} sandbox="allow-scripts allow-downloads allow-forms" allow={allow || undefined} />
       </div>
       <div className={`flex-none border-t border-border-subtle bg-surface-subtle ${fullscreen ? "max-h-[40%] overflow-y-auto" : ""}`}>
         <div className="flex min-h-12 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5">
@@ -241,7 +235,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
           <button className="secondary-button compact flex-none" onClick={() => setDebugOpen((current) => !current)} aria-expanded={debugOpen}>调试详情<ChevronDown size={14} className={`transition-transform ${debugOpen ? "rotate-180" : ""}`} /></button>
         </div>
         {debugOpen && <div className="grid grid-cols-2 gap-3 border-t border-border-subtle bg-surface-subtle/50 p-4 max-lg:grid-cols-1">
-          <div className="rounded-ui border border-border-subtle bg-surface p-3"><div className={`flex items-center gap-2 text-xs font-medium ${auditColor}`}><ShieldCheck size={15} />App 声明 · {audit.status === "complete" ? "完整" : audit.status === "warning" ? "可完善" : "待修复"}</div>{audit.issues.length > 0 && <ul className="mt-2 space-y-1 text-xs text-copy">{audit.issues.map((issue, index) => <li key={`${issue.message}-${index}`} className={issue.severity === "error" ? "text-danger" : "text-warning"}>{issue.message}</li>)}</ul>}<p className="mt-2 text-xs text-muted">CSP 已执行 · 浏览器权限未授予（隔离沙箱） · 边框偏好 {String(meta.prefersBorder ?? "未声明")}</p></div>
+          <div className="rounded-ui border border-border-subtle bg-surface p-3"><div className={`flex items-center gap-2 text-xs font-medium ${auditColor}`}><ShieldCheck size={15} />App 声明 · {audit.status === "complete" ? "完整" : audit.status === "warning" ? "可完善" : "待修复"}</div>{audit.issues.length > 0 && <ul className="mt-2 space-y-1 text-xs text-copy">{audit.issues.map((issue, index) => <li key={`${issue.message}-${index}`} className={issue.severity === "error" ? "text-danger" : "text-warning"}>{issue.message}</li>)}</ul>}<p className="mt-2 text-xs text-muted">CSP 已执行 · 浏览器权限 {Object.keys(meta.permissions ?? {}).join("、") || "未声明"} · 边框偏好 {String(meta.prefersBorder ?? "未声明")}</p></div>
           <div className="rounded-ui border border-border-subtle bg-surface p-3"><div className="flex items-center gap-2 text-xs font-medium text-ink"><Sparkles size={15} />Host 事件</div><div className="mt-2 max-h-32 overflow-auto font-mono text-[11px] leading-[17px] text-copy">{events.length ? events.map((event, index) => <div key={`${event.at}-${index}`}><span className="text-muted">{event.at}</span> {event.label}{event.detail ? ` · ${event.detail}` : ""}</div>) : "等待 App 事件…"}</div></div>
         </div>}
       </div>
