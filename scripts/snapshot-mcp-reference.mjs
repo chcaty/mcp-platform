@@ -16,7 +16,7 @@ const pins = [
 ];
 for (const [root, expected] of pins) {
   if (commit(root) !== expected) throw new Error(`Reference checkout ${root} is not pinned to ${expected}`);
-  execFileSync('git', ['-C', root, 'diff', '--exit-code', 'HEAD', '--', 'src', 'packages/ext-tasks/src'], { stdio: 'pipe' });
+  execFileSync('git', ['-C', root, 'diff', '--exit-code', 'HEAD', '--', 'src', 'schema', 'packages/ext-tasks/src', 'packages/ext-tasks/schema'], { stdio: 'pipe' });
 }
 const load = (file) => import(pathToFileURL(file).href);
 const write = async (file, value) => {
@@ -115,10 +115,25 @@ try {
       return [name, json];
     }));
   const taskSchemas = { v1: convert(originalV1), v2: convert(exportedV2) };
+  // The dated protocol schema is authoritative for V2 wire validation. The
+  // SDK exports five extra helper schemas and a separate V1 compatibility
+  // boundary; retain those rather than assuming SDK acceptance is normative.
+  const canonicalTaskPath = 'schema/2026-07-28/schema.json';
+  const canonicalTasks = JSON.parse(await fs.readFile(path.join(tasksRoot, canonicalTaskPath), 'utf8'));
+  const taskWireSchemas = { v1: taskSchemas.v1, v2: { ...taskSchemas.v2 } };
+  for (const name of Object.keys(taskWireSchemas.v2)) {
+    const definition = name.replace(/V2Schema$/, '');
+    if (Object.hasOwn(canonicalTasks.$defs, definition)) {
+      taskWireSchemas.v2[name] = { $ref: `#/$defs/${definition}` };
+    }
+  }
   const appSchemas = convert(apps);
   await write(path.join(workspace, 'packages/go-mcp-tasks/internal/taskwire/schemas.json'), {
-    upstream: 'https://github.com/modelcontextprotocol/ext-tasks', commit: commit(tasksRoot), schemas: taskSchemas,
+    upstream: 'https://github.com/modelcontextprotocol/ext-tasks', commit: commit(tasksRoot),
+    schemas: taskWireSchemas, canonicalSchema: canonicalTaskPath,
   });
+  await fs.copyFile(path.join(tasksRoot, canonicalTaskPath),
+    path.join(workspace, 'packages/go-mcp-tasks/internal/taskwire/schema-2026-07-28.json'));
   await write(path.join(workspace, 'packages/go-mcp-apps/schemas.json'), {
     upstream: 'https://github.com/modelcontextprotocol/ext-apps', commit: commit(appsRoot), schemas: { ui: appSchemas },
   });
@@ -164,6 +179,8 @@ try {
     return cases;
   };
   await write(path.join(workspace, 'packages/go-mcp-tasks/testdata/upstream-schema-cases.json'), {
+    // Generated SDK compatibility probes, not the upstream test suite. Their
+    // expected acceptance comes from the unmodified pinned SDK's safeParse.
     commit: commit(tasksRoot), cases: ['v1', 'v2'].flatMap((generation) => fixtures(taskSchemas[generation], generation === 'v1' ? originalV1 : originalV2).map((test) => ({ generation, ...test }))),
   });
   await write(path.join(workspace, 'packages/go-mcp-apps/testdata/upstream-schema-cases.json'), {

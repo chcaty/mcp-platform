@@ -35,7 +35,9 @@ func TestNestedTaskInputMustMatchCoreRequestShape(t *testing.T) {
 	}
 }
 
-func TestOfficialSchemaAcceptance(t *testing.T) {
+// The fixtures are generated locally and evaluated by the pinned SDK. The
+// canonical protocol is stricter than that SDK for form requestedSchema.
+func TestPinnedSDKSchemaCompatibility(t *testing.T) {
 	data, err := os.ReadFile("testdata/upstream-schema-cases.json")
 	if err != nil {
 		t.Fatal(err)
@@ -55,14 +57,33 @@ func TestOfficialSchemaAcceptance(t *testing.T) {
 		t.Fatal("unexpected upstream commit", snapshot.Commit)
 	}
 	covered := map[string]map[string]bool{"v1": {}, "v2": {}}
+	differences := map[string]bool{
+		"v2/ElicitRequestV2Schema/sample":                                                false,
+		"v2/ElicitRequestV2Schema/method=\"elicitation/create\"":                         false,
+		"v2/ElicitRequestV2Schema/params={\"message\":\"value\",\"requestedSchema\":{}}": false,
+		"v2/ElicitRequestV2Schema/extension fields":                                      false,
+	}
+	seenDifferences := map[string]bool{}
 	for _, test := range snapshot.Cases {
-		t.Run(test.Generation+"/"+test.Schema+"/"+test.Label, func(t *testing.T) {
+		key := test.Generation + "/" + test.Schema + "/" + test.Label
+		t.Run(key, func(t *testing.T) {
+			expected := test.Valid
+			if normative, differs := differences[key]; differs {
+				if normative == test.Valid {
+					t.Fatal("documented SDK/canonical difference no longer differs")
+				}
+				expected = normative
+				seenDifferences[key] = true
+			}
 			err := ValidateWire(test.Generation, test.Schema, test.Value)
-			if (err == nil) != test.Valid {
-				t.Fatalf("valid=%v, official=%v: %v", err == nil, test.Valid, err)
+			if (err == nil) != expected {
+				t.Fatalf("valid=%v, canonical=%v, pinned SDK=%v: %v", err == nil, expected, test.Valid, err)
 			}
 		})
 		covered[test.Generation][test.Schema] = true
+	}
+	if len(seenDifferences) != len(differences) {
+		t.Fatalf("documented SDK differences exercised=%d, want %d", len(seenDifferences), len(differences))
 	}
 	for generation, expected := range map[string]int{"v1": 26, "v2": 39} {
 		names, err := WireSchemaNames(generation)
@@ -77,5 +98,27 @@ func TestOfficialSchemaAcceptance(t *testing.T) {
 				t.Errorf("no official acceptance cases for %s/%s", generation, name)
 			}
 		}
+	}
+}
+
+func TestTaskInputUsesCanonicalFormSchema(t *testing.T) {
+	result := validTask()
+	result["status"], result["resultType"] = "input_required", "complete"
+	for _, test := range []struct {
+		name   string
+		schema map[string]any
+		valid  bool
+	}{
+		{"empty", map[string]any{}, false},
+		{"missing properties", map[string]any{"type": "object"}, false},
+		{"invalid property", map[string]any{"type": "object", "properties": map[string]any{"confirm": map[string]any{"type": "object"}}}, false},
+		{"boolean form", map[string]any{"type": "object", "properties": map[string]any{"confirm": map[string]any{"type": "boolean"}}}, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			result["inputRequests"] = map[string]any{"approval": map[string]any{"method": "elicitation/create", "params": map[string]any{"message": "Approve?", "requestedSchema": test.schema}}}
+			if issues := ValidateGetTaskResult(result); (len(issues) == 0) != test.valid {
+				t.Fatalf("valid=%v, want %v: %v", len(issues) == 0, test.valid, issues)
+			}
+		})
 	}
 }

@@ -23,6 +23,7 @@ type Route struct {
 	AuditServerID    string `json:"auditServerId"`
 	Detail           string `json:"detail,omitempty"`
 	PodID            string `json:"podId,omitempty"`
+	TargetID         string `json:"targetId,omitempty"`
 	RecordID         string `json:"recordId,omitempty"`
 	Generation       string `json:"generation,omitempty"`
 	Kind             string `json:"kind,omitempty"`
@@ -47,6 +48,8 @@ func RecordKey(taskID, podID, generation, createdAt string, user *contracts.User
 
 // ErrInvalid is returned when a task token fails validation.
 var ErrInvalid = errors.New("invalid task ID")
+
+const maxTokenLength = 16 * 1024
 
 // taskOwnerDigest is sha256(issuer \0 subject): the platform's user key.
 //
@@ -110,6 +113,7 @@ type tokenPayload struct {
 	AuditServerID    string `json:"auditServerId"`
 	Detail           string `json:"detail,omitempty"`
 	PodID            string `json:"podId,omitempty"`
+	TargetID         string `json:"targetId,omitempty"`
 	RecordID         string `json:"recordId,omitempty"`
 	Generation       string `json:"generation,omitempty"`
 	Kind             string `json:"kind,omitempty"`
@@ -130,6 +134,7 @@ func (c *Codec) Encode(route Route, user *contracts.UserContext) (string, error)
 		AuditServerID:    route.AuditServerID,
 		Detail:           route.Detail,
 		PodID:            route.PodID,
+		TargetID:         route.TargetID,
 		RecordID:         route.RecordID,
 		Generation:       route.Generation,
 		Kind:             route.Kind,
@@ -139,6 +144,11 @@ func (c *Codec) Encode(route Route, user *contracts.UserContext) (string, error)
 	if err != nil {
 		return "", err
 	}
+	// Include the prefix, separators and signature before returning an ID. A
+	// downstream task ID or list cursor must not produce a token we reject.
+	if len("mpt1..")+base64.RawURLEncoding.EncodedLen(len(data))+base64.RawURLEncoding.EncodedLen(sha256.Size) > maxTokenLength {
+		return "", fmt.Errorf("%w: task route exceeds maximum token size", ErrInvalid)
+	}
 	encoded := base64.RawURLEncoding.EncodeToString(data)
 	sig := sign(c.keys[0], encoded)
 	return fmt.Sprintf("mpt1.%s.%s", encoded, sig), nil
@@ -146,7 +156,7 @@ func (c *Codec) Encode(route Route, user *contracts.UserContext) (string, error)
 
 // Decode verifies and extracts the route from a task token.
 func (c *Codec) Decode(token string, user *contracts.UserContext) (*Route, error) {
-	if len(c.keys) == 0 || len(token) > 16384 {
+	if len(c.keys) == 0 || len(token) > maxTokenLength {
 		return nil, ErrInvalid
 	}
 	parts := strings.Split(token, ".")
@@ -202,6 +212,7 @@ func (c *Codec) Decode(token string, user *contracts.UserContext) (*Route, error
 		AuditServerID:    payload.AuditServerID,
 		Detail:           payload.Detail,
 		PodID:            payload.PodID,
+		TargetID:         payload.TargetID,
 		RecordID:         payload.RecordID,
 		Generation:       payload.Generation,
 		Kind:             payload.Kind,

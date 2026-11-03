@@ -111,7 +111,8 @@ func (h *Handler) handleTasksListV1(w http.ResponseWriter, r *http.Request, req 
 		}
 		index = -1
 		for i, endpoint := range endpoints {
-			if endpoint.server.ID == route.SourceServerID && endpoint.podID == route.PodID && route.AuditServerID == h.taskListScope(serverID) {
+			if endpoint.server.ID == route.SourceServerID && endpoint.podID == route.PodID && route.AuditServerID == h.taskListScope(serverID) &&
+				route.TargetID != "" && route.TargetID == tasktoken.TargetID(endpoint.server.Config.ToRouteServerEntry(), endpoint.podID, endpoint.server.Config.CapabilityRevision) {
 				index = i
 				break
 			}
@@ -165,7 +166,7 @@ func (h *Handler) handleTasksListV1(w http.ResponseWriter, r *http.Request, req 
 	if index < len(endpoints) {
 		nextEndpoint := endpoints[index]
 		expires := time.Now().Add(h.tasks.ttl()).UnixMilli()
-		cursor, err := h.tasks.Tokens.Encode(tasktoken.Route{SourceServerID: nextEndpoint.server.ID, DownstreamTaskID: "list", AuthorizationID: nextEndpoint.server.ID, AuditServerID: h.taskListScope(serverID), PodID: nextEndpoint.podID, Generation: "v1", Kind: "list", Detail: next, ExpiresAt: &expires}, user)
+		cursor, err := h.tasks.Tokens.Encode(tasktoken.Route{SourceServerID: nextEndpoint.server.ID, DownstreamTaskID: "list", AuthorizationID: nextEndpoint.server.ID, AuditServerID: h.taskListScope(serverID), PodID: nextEndpoint.podID, TargetID: tasktoken.TargetID(nextEndpoint.server.Config.ToRouteServerEntry(), nextEndpoint.podID, nextEndpoint.server.Config.CapabilityRevision), Generation: "v1", Kind: "list", Detail: next, ExpiresAt: &expires}, user)
 		if err != nil {
 			h.writeError(w, -32603, err.Error(), req.ID)
 			return
@@ -183,7 +184,7 @@ func (h *Handler) ownedTaskListItem(ctx context.Context, endpoint taskListEndpoi
 	if h.tasks.Store == nil {
 		return nil, nil
 	}
-	key := h.taskRecordKey(task, endpoint.podID, user)
+	key := h.taskRecordKey(&endpoint.server, task, endpoint.podID, user)
 	record, err := h.tasks.Store.Get(ctx, key, endpoint.server.ID)
 	if err != nil {
 		return nil, fmt.Errorf("task ownership lookup: %w", err)
@@ -198,7 +199,7 @@ func (h *Handler) ownedTaskListItem(ctx context.Context, endpoint taskListEndpoi
 	if err != nil || !expires.After(time.Now()) {
 		return nil, nil
 	}
-	token, err := h.encodeTaskID(endpoint.server.ID, task, endpoint.podID, key, expires.UnixMilli(), user)
+	token, err := h.encodeTaskID(&endpoint.server, task, endpoint.podID, key, expires.UnixMilli(), user)
 	if err != nil {
 		return nil, err
 	}

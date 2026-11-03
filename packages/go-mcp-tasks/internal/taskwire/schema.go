@@ -1,5 +1,5 @@
 // Package taskwire is the shared, versioned Tasks wire boundary. Its schema
-// snapshots and acceptance fixtures come from the pinned official SDK.
+// snapshots come from the pinned official protocol and SDK.
 package taskwire
 
 import (
@@ -18,8 +18,11 @@ const (
 //go:embed schemas.json
 var schemaData []byte
 
+//go:embed schema-2026-07-28.json
+var definitionData []byte
+
 var catalog = sync.OnceValues(func() (*protocolschema.Catalog, error) {
-	return protocolschema.New(schemaData)
+	return protocolschema.NewWithDefinitions(schemaData, definitionData)
 })
 
 func Validate(generation, name string, value any) error {

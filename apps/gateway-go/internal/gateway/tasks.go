@@ -76,8 +76,8 @@ func (h *Handler) issueTask(entry *registry.ServerSnapshot, task *contracts.Crea
 	}
 	expiresAt := expiresAtMs
 
-	recordID := h.taskRecordKey(task, podID, user)
-	externalID, err := h.encodeTaskID(entry.ID, task, podID, recordID, expiresAt, user)
+	recordID := h.taskRecordKey(entry, task, podID, user)
+	externalID, err := h.encodeTaskID(entry, task, podID, recordID, expiresAt, user)
 	if err != nil {
 		return nil, fmt.Sprintf("MCP task routing is not configured: %v", err)
 	}
@@ -112,8 +112,11 @@ func (h *Handler) issueTask(entry *registry.ServerSnapshot, task *contracts.Crea
 // Records from a publication cannot establish ownership in another publication
 // or at the source endpoint. Existing opaque tokens continue using their stored
 // RecordID; a legacy row without scope proof cannot mint a newly scoped token.
-func (h *Handler) taskRecordKey(task *contracts.CreateTaskResult, podID string, user *contracts.UserContext) string {
+func (h *Handler) taskRecordKey(entry *registry.ServerSnapshot, task *contracts.CreateTaskResult, podID string, user *contracts.UserContext) string {
 	key := tasktoken.RecordKey(task.TaskID, podID, task.Generation, task.CreatedAt, user)
+	if target := tasktoken.TargetID(entry.Config.ToRouteServerEntry(), podID, entry.Config.CapabilityRevision); target != "" {
+		key += ":" + target
+	}
 	if h.publication != nil {
 		scope := sha256.Sum256([]byte(h.publicationGrant()))
 		key += ":" + hex.EncodeToString(scope[:])
@@ -121,7 +124,8 @@ func (h *Handler) taskRecordKey(task *contracts.CreateTaskResult, podID string, 
 	return key
 }
 
-func (h *Handler) encodeTaskID(serverID string, task *contracts.CreateTaskResult, podID, recordID string, expiresAt int64, user *contracts.UserContext) (string, error) {
+func (h *Handler) encodeTaskID(entry *registry.ServerSnapshot, task *contracts.CreateTaskResult, podID, recordID string, expiresAt int64, user *contracts.UserContext) (string, error) {
+	serverID := entry.ID
 	authorizationID, auditServerID := serverID, serverID
 	if h.publication != nil {
 		authorizationID, auditServerID = h.publicationGrant(), h.publication.id
@@ -130,6 +134,7 @@ func (h *Handler) encodeTaskID(serverID string, task *contracts.CreateTaskResult
 		SourceServerID: serverID, DownstreamTaskID: task.TaskID,
 		AuthorizationID: authorizationID, AuditServerID: auditServerID,
 		PodID: podID, RecordID: recordID, Generation: task.Generation, ExpiresAt: &expiresAt,
+		TargetID: tasktoken.TargetID(entry.Config.ToRouteServerEntry(), podID, entry.Config.CapabilityRevision),
 	}, user)
 }
 

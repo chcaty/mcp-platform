@@ -110,22 +110,6 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 		return marshalRPCError(rpc.ID, -32602, errMsg)
 	}
 
-	snap := n.reg.Get(route.SourceServerID)
-	if snap == nil || snap.Status != registry.StatusConnected {
-		errMsg := fmt.Sprintf("MCP server %s is not connected", route.SourceServerID)
-		audit(route.AuditServerID, false, errMsg)
-		return marshalRPCError(rpc.ID, -32602, errMsg)
-	}
-	if route.Generation == "v1" {
-		if snap.Protocol == nil || snap.Protocol.NegotiatedVersion != mcptasks.ProtocolVersionV1 {
-			return marshalRPCError(rpc.ID, -32602, "Downstream Tasks protocol changed")
-		}
-		capabilities, err := mcptasks.ReadServerTaskCapabilitiesV1(snap.Protocol.Capabilities)
-		if err != nil || rpc.Method == mcptasks.MethodCancel && !mcptasks.HasTaskCancelCapabilityV1(capabilities) {
-			return marshalRPCError(rpc.ID, -32601, "Downstream Tasks method is not supported")
-		}
-	}
-
 	ts := n.taskStore()
 
 	var record *contracts.TaskRecord
@@ -157,20 +141,10 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 		}
 	}
 
-	if podID != "" && n.reg.ClientFor(route.SourceServerID, podID) == nil {
-		if ts != nil {
-			ts.UpdateStatus(ctx, route.RecordKey(), route.SourceServerID, taskstore.Update{
-				Status: contracts.TaskStatusFailed,
-				Error:  fmt.Sprintf("MCP replica %s is no longer available", podID),
-			})
-		}
-		errMsg := fmt.Sprintf("MCP server %s replica %s is no longer available", route.SourceServerID, podID)
-		audit(route.AuditServerID, false, errMsg)
-		return marshalRPCError(rpc.ID, -32000, errMsg)
-	}
-
 	// Only a get snapshot can answer get. Mutation ACKs and operation results
 	// are different wire shapes, even when they concern the same terminal task.
+	// Owner and current grants have already been checked; a completed result
+	// does not require its worker or connection to remain alive.
 	if rpc.Method == mcptasks.MethodGet && record != nil && contracts.IsTerminalTaskStatus(record.Status) && record.Result != nil {
 		if resultMap, ok := record.Result.(map[string]any); ok {
 			status, _ := resultMap["status"].(string)
@@ -189,6 +163,43 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 				audit(route.AuditServerID, true, "")
 				return marshalRPCResult(rpc.ID, resp)
 			}
+		}
+	}
+
+	snap := n.reg.Get(route.SourceServerID)
+	if snap == nil || snap.Status != registry.StatusConnected {
+		errMsg := fmt.Sprintf("MCP server %s is not connected", route.SourceServerID)
+		audit(route.AuditServerID, false, errMsg)
+		return marshalRPCError(rpc.ID, -32602, errMsg)
+	}
+	if podID != "" && n.reg.ClientFor(route.SourceServerID, podID) == nil {
+		if ts != nil {
+			ts.UpdateStatus(ctx, route.RecordKey(), route.SourceServerID, taskstore.Update{
+				Status: contracts.TaskStatusFailed,
+				Error:  fmt.Sprintf("MCP replica %s is no longer available", podID),
+			})
+		}
+		errMsg := fmt.Sprintf("MCP server %s replica %s is no longer available", route.SourceServerID, podID)
+		audit(route.AuditServerID, false, errMsg)
+		return marshalRPCError(rpc.ID, -32000, errMsg)
+	}
+	if route.TargetID == "" && podID == "" {
+		errMsg := "Legacy task target cannot be verified; create a new task"
+		audit(route.AuditServerID, false, errMsg)
+		return marshalRPCError(rpc.ID, -32000, errMsg)
+	}
+	if route.TargetID != "" && route.TargetID != tasktoken.TargetID(snap.Config.ToRouteServerEntry(), podID, snap.Config.CapabilityRevision) {
+		errMsg := "MCP task runtime target changed"
+		audit(route.AuditServerID, false, errMsg)
+		return marshalRPCError(rpc.ID, -32000, errMsg)
+	}
+	if route.Generation == "v1" {
+		if snap.Protocol == nil || snap.Protocol.NegotiatedVersion != mcptasks.ProtocolVersionV1 {
+			return marshalRPCError(rpc.ID, -32602, "Downstream Tasks protocol changed")
+		}
+		capabilities, err := mcptasks.ReadServerTaskCapabilitiesV1(snap.Protocol.Capabilities)
+		if err != nil || rpc.Method == mcptasks.MethodCancel && !mcptasks.HasTaskCancelCapabilityV1(capabilities) {
+			return marshalRPCError(rpc.ID, -32601, "Downstream Tasks method is not supported")
 		}
 	}
 
@@ -251,24 +262,20 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 		}
 		// Keep observed active and terminal states so load accounting includes
 		// input_required. The store prevents stale polls from reviving a terminal task.
-		if status, _ := responseMap["status"].(string); rpc.Method != mcptasks.MethodResultV1 && contracts.IsTaskStatus(status) {
+		// V2 mutation ACKs may contain extension fields, including a field named
+		// status; they still do not constitute an authoritative task snapshot.
+		isTaskSnapshot := rpc.Method == mcptasks.MethodGet || route.Generation == "v1" && rpc.Method == mcptasks.MethodCancel ||
+			version == "" && responseMap["resultType"] != "complete"
+		if status, _ := responseMap["status"].(string); rpc.Method != mcptasks.MethodResultV1 && isTaskSnapshot && contracts.IsTaskStatus(status) {
 			unchangedListenPoll := mcpmeta.IsTaskListenPoll(ctx) && record != nil &&
 				contracts.NormalizeTaskStatus(record.Status) == contracts.NormalizeTaskStatus(status) &&
 				reflect.DeepEqual(record.Result, responseMap)
 			if !unchangedListenPoll {
 				n.recordTaskStatus(ctx, ts, *route, contracts.NormalizeTaskStatus(status), responseMap)
 			}
-		} else if rpc.Method == "tasks/cancel" && contracts.IsTaskCompletionAck(responseMap) && (record == nil || !contracts.IsTerminalTaskStatus(record.Status)) {
-			// An ACK ends active-load accounting but is not a get snapshot.
-			// Legacy callers retain their task-shaped cancellation cache. Current
-			// V2 callers fetch the actual snapshot from the downstream, whose TTL
-			// and timestamps cannot be recovered from the platform retention row.
-			var cached map[string]any
-			if version == "" {
-				cached = cancelledTaskResult(record, *route)
-			}
-			n.recordTaskStatus(ctx, ts, *route, contracts.TaskStatusCancelled, cached)
 		}
+		// A V2 cancel ACK confirms only cancellation intent. Keep active-load
+		// accounting until a later task snapshot reports an actual terminal state.
 		audit(route.AuditServerID, true, "")
 		return marshalRPCResult(rpc.ID, responseMap)
 	}

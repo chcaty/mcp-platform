@@ -83,6 +83,7 @@ func TestTokenCodecRoundTripSymmetry(t *testing.T) {
 	expires := time.Now().Add(time.Hour).UnixMilli()
 	want := sampleRoute()
 	want.ExpiresAt = &expires
+	want.TargetID = "stable-runtime-target"
 
 	token, err := codec.Encode(want, owner)
 	if err != nil {
@@ -114,6 +115,9 @@ func TestTokenCodecRoundTripSymmetry(t *testing.T) {
 	if got.Detail != want.Detail {
 		t.Errorf("Detail = %q, want %q", got.Detail, want.Detail)
 	}
+	if got.TargetID != want.TargetID {
+		t.Errorf("TargetID = %q, want %q", got.TargetID, want.TargetID)
+	}
 	if got.ExpiresAt == nil || *got.ExpiresAt != expires {
 		t.Errorf("ExpiresAt = %v, want %d", got.ExpiresAt, expires)
 	}
@@ -125,6 +129,38 @@ func TestTokenCodecRoundTripSymmetry(t *testing.T) {
 	}
 	if again != token {
 		t.Errorf("Encode is not deterministic:\n first=%s\nsecond=%s", token, again)
+	}
+}
+
+func TestTokenSizeLimitIsSymmetric(t *testing.T) {
+	codec, owner := New([]string{testKey}), user("iss", "sub")
+	// Find the actual serialized boundary, including owner and routing fields.
+	low, high := 1, maxTokenLength
+	for low < high {
+		length := (low + high + 1) / 2
+		route := sampleRoute()
+		route.DownstreamTaskID = strings.Repeat("x", length)
+		if _, err := codec.Encode(route, owner); err == nil {
+			low = length
+		} else {
+			high = length - 1
+		}
+	}
+	route := sampleRoute()
+	route.DownstreamTaskID = strings.Repeat("x", low)
+	token, err := codec.Encode(route, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := codec.Decode(token, owner); err != nil {
+		t.Fatalf("largest issued token cannot be decoded: %v", err)
+	}
+	route.DownstreamTaskID += "x"
+	if token, err := codec.Encode(route, owner); !errors.Is(err, ErrInvalid) || token != "" {
+		t.Fatalf("oversized route returned token length %d, error %v", len(token), err)
+	}
+	if _, err := codec.Decode(strings.Repeat("x", maxTokenLength+1), owner); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("oversized input accepted: %v", err)
 	}
 }
 

@@ -131,7 +131,7 @@ func TestV1TaskListKeepsPublicationScopeAndOriginalExpiry(t *testing.T) {
 	if _, problem := h.issueTask(&endpoint.server, task, endpoint.podID, true, user); problem != "" {
 		t.Fatal(problem)
 	}
-	key := h.taskRecordKey(task, endpoint.podID, user)
+	key := h.taskRecordKey(&endpoint.server, task, endpoint.podID, user)
 	record, err := store.Get(t.Context(), key, "srv")
 	if err != nil || record == nil {
 		t.Fatalf("record=%+v err=%v", record, err)
@@ -173,7 +173,7 @@ func TestV1TaskListKeepsPublicationScopeAndOriginalExpiry(t *testing.T) {
 	if _, problem := h.issueTask(&endpoint.server, task, endpoint.podID, true, user); problem != "" {
 		t.Fatal(problem)
 	}
-	if key == h.taskRecordKey(task, endpoint.podID, user) {
+	if key == h.taskRecordKey(&endpoint.server, task, endpoint.podID, user) {
 		t.Fatal("source and publication ownership keys overlap")
 	}
 	// A different replica cannot reuse the existing record, even in the same publication.

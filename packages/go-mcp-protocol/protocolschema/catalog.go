@@ -19,6 +19,23 @@ type Catalog struct {
 }
 
 func New(data []byte) (*Catalog, error) {
+	return newCatalog(data, nil)
+}
+
+// NewWithDefinitions resolves catalog entries against the $defs of a vendored
+// JSON Schema document. Resolution is offline, including for unknown references.
+func NewWithDefinitions(data, definitions []byte) (*Catalog, error) {
+	var document jsonschema.Schema
+	if err := json.Unmarshal(definitions, &document); err != nil {
+		return nil, fmt.Errorf("decode protocol definitions: %w", err)
+	}
+	if len(document.Defs) == 0 {
+		return nil, fmt.Errorf("protocol definitions have no $defs")
+	}
+	return newCatalog(data, document.Defs)
+}
+
+func newCatalog(data []byte, definitions map[string]*jsonschema.Schema) (*Catalog, error) {
 	var document struct {
 		Commit  string                                   `json:"commit"`
 		Schemas map[string]map[string]*jsonschema.Schema `json:"schemas"`
@@ -35,6 +52,14 @@ func New(data []byte) (*Catalog, error) {
 		for name, schema := range schemas {
 			if schema == nil {
 				return nil, fmt.Errorf("nil protocol schema %s/%s", generation, name)
+			}
+			if len(definitions) > 0 {
+				// Each entry is a root with local #/$defs references. Sharing the
+				// immutable definitions avoids rewriting the official document.
+				if len(schema.Defs) > 0 {
+					return nil, fmt.Errorf("protocol schema %s/%s shadows shared definitions", generation, name)
+				}
+				schema.Defs = definitions
 			}
 			// A nil loader rejects external references instead of fetching them.
 			entry, err := schema.Resolve(nil)

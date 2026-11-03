@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/taskstore"
 	"github.com/mcp-platform/gateway/internal/tasktoken"
 )
@@ -39,50 +38,6 @@ func (n *Node) recordTaskStatus(ctx context.Context, ts taskstore.Store, route t
 	}
 	n.refreshPodLoads(ctx)
 	n.signalTaskChange()
-}
-
-// cancelledTaskResult preserves the historical platform response for callers
-// without a protocol-version header. It is not the current V2 wire snapshot:
-// its lifetime and timestamps reflect platform bookkeeping, so current requests
-// must obtain the authoritative get response from the downstream.
-func cancelledTaskResult(record *contracts.TaskRecord, route tasktoken.Route) map[string]any {
-	now := time.Now().UTC().Format(time.RFC3339Nano)
-	result := map[string]any{
-		"taskId":        route.DownstreamTaskID,
-		"status":        contracts.TaskStatusCancelled,
-		"createdAt":     now,
-		"lastUpdatedAt": now,
-		"ttlMs":         nil,
-	}
-	if record == nil {
-		return result
-	}
-	if record.CreatedAt != "" {
-		result["createdAt"] = record.CreatedAt
-	}
-	if record.UpdatedAt != "" {
-		result["lastUpdatedAt"] = record.UpdatedAt
-	} else {
-		result["lastUpdatedAt"] = result["createdAt"]
-	}
-	result["ttlMs"] = recordLifetimeMillis(record)
-	return result
-}
-
-// recordLifetimeMillis recovers a task record's ttlMs: how long the record was
-// allowed to live, as ExpiresAt - CreatedAt. It reports nil (a JSON null, which
-// the extension's schema allows) when either timestamp is unusable, and never a
-// negative lifetime.
-func recordLifetimeMillis(record *contracts.TaskRecord) any {
-	createdMs, createdOK := contracts.ParseTimestampMillis(record.CreatedAt)
-	expiresMs, expiresOK := contracts.ParseTimestampMillis(record.ExpiresAt)
-	if !createdOK || !expiresOK {
-		return nil
-	}
-	if expiresMs <= createdMs {
-		return int64(0)
-	}
-	return expiresMs - createdMs
 }
 
 // sweepTaskOrphans fails tasks of servers that stayed absent from snapshots.

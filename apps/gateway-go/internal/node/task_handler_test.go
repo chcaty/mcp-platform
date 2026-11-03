@@ -19,6 +19,11 @@ import (
 
 func mintTaskToken(t *testing.T, n *Node, route tasktoken.Route, user *contracts.UserContext) string {
 	t.Helper()
+	if route.TargetID == "" {
+		if snapshot := n.reg.Get(route.SourceServerID); snapshot != nil {
+			route.TargetID = tasktoken.TargetID(snapshot.Config.ToRouteServerEntry(), route.PodID, snapshot.Config.CapabilityRevision)
+		}
+	}
 	tok, err := n.taskTokenCodec().Encode(route, user)
 	if err != nil {
 		t.Fatalf("Encode task token: %v", err)
@@ -191,7 +196,9 @@ func TestTasksUpdateTerminalResultIsStored(t *testing.T) {
 		return map[string]any{"taskId": "down-1", "status": "completed", "value": 7}
 	})
 
-	token := mintTaskToken(t, n, defaultRoute(), user)
+	route := defaultRoute()
+	route.PodID = "p1"
+	token := mintTaskToken(t, n, route, user)
 	resp := runTask(t, n, "tasks/update", fmt.Sprintf(`{"taskId":%q,"inputResponses":{}}`, token), user, "req-1")
 	result := rpcResult(t, resp)
 	if result["status"] != "completed" {
