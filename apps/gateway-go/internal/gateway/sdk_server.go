@@ -85,7 +85,12 @@ func (h *Handler) ServeMCP(w http.ResponseWriter, r *http.Request, user *contrac
 		}
 		capabilities.Extensions[mcptasks.ExtensionID] = mcptasks.ServerCapability()
 	}
-	server := mcp.NewServer(&mcp.Implementation{Name: "mcp-platform-gateway", Version: "0.1.0-go"}, &mcp.ServerOptions{Capabilities: capabilities})
+	server := mcp.NewServer(&mcp.Implementation{Name: "mcp-platform-gateway", Version: "0.1.0-go"}, &mcp.ServerOptions{
+		Capabilities: capabilities,
+		SetCacheable: func(_ context.Context, _ mcp.Request, c *mcp.Cacheable) {
+			c.TTLMs, c.CacheScope = 0, "private"
+		},
+	})
 	if r.Header.Get("Mcp-Protocol-Version") >= mcptasks.SpecVersion {
 		if err := h.registerSDKToolSchema(server, request, user, serverID); err != nil {
 			h.writeError(w, -32603, err.Error(), request.ID.Raw())
@@ -147,11 +152,12 @@ func (h *Handler) ServeMCP(w http.ResponseWriter, r *http.Request, user *contrac
 					return nil, &jsonrpc.Error{Code: -32602, Message: problem}
 				}
 				if task := h.taskHandler(ctx, body, user, requestID); task != nil {
-					return decodeSDKResult(task, r.Header.Get("Mcp-Protocol-Version"))
+					h.rememberTaskLinkedResources(ctx, user, serverID, request, task)
+					return decodeSDKResult(task, r.Header.Get("Mcp-Protocol-Version"), method)
 				}
 			}
 			h.serveBusinessMCP(response, call, user, requestID, serverID)
-			return decodeSDKResult(response.body.Bytes(), r.Header.Get("Mcp-Protocol-Version"))
+			return decodeSDKResult(response.body.Bytes(), r.Header.Get("Mcp-Protocol-Version"), method)
 		}
 	})
 	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
@@ -219,7 +225,7 @@ func (h *Handler) hasAppTools(user *contracts.UserContext, serverID string) bool
 	return false
 }
 
-func decodeSDKResult(body []byte, protocolVersion string) (mcp.Result, error) {
+func decodeSDKResult(body []byte, protocolVersion, method string) (mcp.Result, error) {
 	var response struct {
 		Result json.RawMessage `json:"result"`
 		Error  *jsonrpc.Error  `json:"error"`
@@ -244,11 +250,22 @@ func decodeSDKResult(body []byte, protocolVersion string) (mcp.Result, error) {
 		}
 		if _, present := result["resultType"]; !present {
 			result["resultType"] = json.RawMessage(`"complete"`)
-			var err error
-			response.Result, err = json.Marshal(result)
-			if err != nil {
-				return nil, err
+		}
+		// Gateway catalogs and resource reads depend on the current identity
+		// and authorization snapshot. Do not let intermediaries cache another
+		// user's view, or retain it across revocation. Raw results bypass the
+		// SDK's typed Cacheable normalization, so materialize its wire fields.
+		if string(result["resultType"]) == `"complete"` {
+			switch method {
+			case "tools/list", "resources/list", "resources/templates/list", "prompts/list", "resources/read":
+				result["ttlMs"] = json.RawMessage(`0`)
+				result["cacheScope"] = json.RawMessage(`"private"`)
 			}
+		}
+		var err error
+		response.Result, err = json.Marshal(result)
+		if err != nil {
+			return nil, err
 		}
 	}
 	return &rawResult{raw: response.Result}, nil

@@ -357,6 +357,8 @@ Manager 观察 Ready MCP Pod 并发布快照，Gateway 通过 Pod IP 直连，�
 
 动态资源归属也需共享。Helm 默认复用 Manager 数据库；独立部署核对 `GATEWAY_DATABASE_URL`/`DATABASE_URL` 或控制面镜像路径。丢失归属后可能需重新调用生成资源的工具。
 
+动态资源现在同时记录生成文件的副本与运行目标，原副本下线或换源后会明确拒绝读取。升级时先启动 Manager，创建与原归属表并存的 `<learned_table>_target` 表，再滚动更新 Gateway；使用专用数据库角色时也要授予新表读写权限。原表与旧记录保留，新旧两张表共用容量和过期清理限制。
+
 ### 平台任务存储
 
 需要跨 Gateway、跨 MCP Pod 定位平台托管任务时，显式启用任务存储：

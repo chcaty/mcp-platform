@@ -4,11 +4,14 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"sync/atomic"
+
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 )
 
 type rpcMethodKey struct{}
@@ -55,7 +58,18 @@ func (t *gatewayTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	if req.Method != http.MethodDelete && (response.StatusCode < 200 || response.StatusCode > 299) {
 		defer response.Body.Close()
 		method, _ := req.Context().Value(rpcMethodKey{}).(string)
-		return nil, &HTTPError{Method: method, StatusCode: response.StatusCode, Status: response.Status, Body: readSnippet(response.Body)}
+		httpErr := &HTTPError{Method: method, StatusCode: response.StatusCode, Status: response.Status}
+		if response.StatusCode != http.StatusBadRequest && response.StatusCode != http.StatusNotFound {
+			// In particular, preserve 401/403 as HTTP authentication failures.
+			httpErr.Body = readSnippet(response.Body)
+			return nil, httpErr
+		}
+		body, readErr := io.ReadAll(io.LimitReader(response.Body, maxHTTPRPCErrorBytes+1))
+		httpErr.Body = readSnippet(bytes.NewReader(body))
+		if readErr == nil && len(body) <= maxHTTPRPCErrorBytes {
+			httpErr.RPC = decodeHTTPRPCError(req, body)
+		}
+		return nil, httpErr
 	}
 	reader := bufio.NewReader(response.Body)
 	// Keep compatibility with peers that emit SSE without its Content-Type.
@@ -70,6 +84,47 @@ func (t *gatewayTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		response.Body = &boundedBody{body: body, remaining: maxResponseBytes}
 	}
 	return response, nil
+}
+
+const maxHTTPRPCErrorBytes = 64 << 10
+
+// Decode a response only when its ID matches this HTTP request. The SDK's
+// replay reader lets us inspect the original wire ID without consuming its body
+// or issuing another network request. A non-replayable request fails closed.
+func decodeHTTPRPCError(req *http.Request, body []byte) *RPCError {
+	if req.Method != http.MethodPost || req.GetBody == nil {
+		return nil
+	}
+	message, err := jsonrpc.DecodeMessage(body)
+	if err != nil {
+		return nil
+	}
+	response, ok := message.(*jsonrpc.Response)
+	if !ok {
+		return nil
+	}
+	var rpcErr *jsonrpc.Error
+	if !errors.As(response.Error, &rpcErr) {
+		return nil
+	}
+	original, err := req.GetBody()
+	if err != nil {
+		return nil
+	}
+	defer original.Close()
+	requestBody, err := io.ReadAll(io.LimitReader(original, maxResponseBytes+1))
+	if err != nil || len(requestBody) > maxResponseBytes {
+		return nil
+	}
+	requestMessage, err := jsonrpc.DecodeMessage(requestBody)
+	if err != nil {
+		return nil
+	}
+	request, ok := requestMessage.(*jsonrpc.Request)
+	if !ok || !request.IsCall() || request.ID != response.ID {
+		return nil
+	}
+	return &RPCError{Code: int(rpcErr.Code), Message: rpcErr.Message, Data: rpcErr.Data}
 }
 
 func (t *gatewayTransport) CloseIdleConnections() {

@@ -19,7 +19,7 @@ func (h *Handler) handlePromptsList(w http.ResponseWriter, req *jsonRPCRequest, 
 	servers := h.visibleServers(user, serverID)
 	if err := capabilityRoutes(servers, promptRouteKeys).validate("prompt"); err != nil {
 		h.writeError(w, -32602, err.Error(), req.ID)
-		h.auditWrite(requestID, user, "prompt.list", serverID, false, time.Since(started), err.Error())
+		h.auditWriteForServer(requestID, user, serverID, "prompt.list", serverID, false, time.Since(started), err.Error())
 		return
 	}
 	prompts := make([]map[string]any, 0)
@@ -36,7 +36,7 @@ func (h *Handler) handlePromptsList(w http.ResponseWriter, req *jsonRPCRequest, 
 		})
 	}
 	h.writeResult(w, req.ID, map[string]any{"prompts": prompts})
-	h.auditWrite(requestID, user, "prompt.list", serverID, true, time.Since(started), "")
+	h.auditWriteForServer(requestID, user, serverID, "prompt.list", serverID, true, time.Since(started), "")
 }
 
 func (h *Handler) handlePromptsGet(w http.ResponseWriter, httpReq *http.Request, req *jsonRPCRequest, user *contracts.UserContext, requestID, serverID string, started time.Time) {
@@ -46,12 +46,12 @@ func (h *Handler) handlePromptsGet(w http.ResponseWriter, httpReq *http.Request,
 	entry, routeErr := h.findPromptOwner(name, user, serverID)
 	if routeErr != nil {
 		h.writeError(w, -32602, routeErr.Error(), req.ID)
-		h.auditWrite(requestID, user, "prompt.get", name, false, time.Since(started), routeErr.Error())
+		h.auditWriteForServer(requestID, user, serverID, "prompt.get", name, false, time.Since(started), routeErr.Error())
 		return
 	}
 	if entry == nil {
 		h.writeError(w, -32602, fmt.Sprintf("Unknown prompt: %s", name), req.ID)
-		h.auditWrite(requestID, user, "prompt.get", name, false, time.Since(started), "unknown prompt")
+		h.auditWriteForServer(requestID, user, serverID, "prompt.get", name, false, time.Since(started), "unknown prompt")
 		return
 	}
 
@@ -63,12 +63,12 @@ func (h *Handler) handlePromptsGet(w http.ResponseWriter, httpReq *http.Request,
 
 	result, err := h.registry.RawRequest(httpReq.Context(), entry.ID, "", "prompts/get", mcpmeta.DownstreamParams(params, user, requestID), req.ID)
 	if err != nil {
-		h.writeError(w, -32603, err.Error(), req.ID)
-		h.auditWrite(requestID, user, "prompt.get", name, false, time.Since(started), err.Error())
+		h.writeDownstreamError(w, err, req.ID)
+		h.auditWriteForServer(requestID, user, entry.ID, "prompt.get", name, false, time.Since(started), err.Error())
 		return
 	}
 	h.writeResult(w, req.ID, result)
-	h.auditWrite(requestID, user, "prompt.get", name, true, time.Since(started), "")
+	h.auditWriteForServer(requestID, user, entry.ID, "prompt.get", name, true, time.Since(started), "")
 }
 
 func (h *Handler) findPromptOwner(name string, user *contracts.UserContext, filterServerID string) (*registry.ServerSnapshot, error) {

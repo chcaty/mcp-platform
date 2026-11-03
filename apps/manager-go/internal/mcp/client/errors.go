@@ -24,6 +24,17 @@ type HTTPError struct {
 	Status string
 	// Body is a short excerpt of the response body.
 	Body string
+	// RPC is a matching JSON-RPC error carried by an HTTP 400/404 response.
+	// StatusCode and the short Body remain available to HTTP-aware callers.
+	RPC *RPCError
+}
+
+// Unwrap exposes structured MCP errors without discarding their HTTP status.
+func (e *HTTPError) Unwrap() error {
+	if e.RPC != nil {
+		return e.RPC
+	}
+	return nil
 }
 
 // Error implements the error interface.

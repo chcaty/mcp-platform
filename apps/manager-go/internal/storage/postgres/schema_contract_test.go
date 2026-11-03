@@ -45,6 +45,10 @@ var goOnlyStatements = []string{
 	// The Node.js Manager keeps local runtime config overrides in a JSON file;
 	// the Go port persists them in the shared database instead.
 	"CREATE TABLE IF NOT EXISTS mcp_platform.local_runtime_config ( id text PRIMARY KEY, payload jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now() )",
+	// Generated resources now retain their producing runtime and independent TTL.
+	// A separate table preserves the historical server-only table and primary key.
+	"CREATE TABLE IF NOT EXISTS mcp_platform.learned_resource_target ( resource_key bytea NOT NULL, server_id text NOT NULL, pod_id text NOT NULL DEFAULT '', target_id text NOT NULL, expires_at timestamptz NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (resource_key, server_id, pod_id, target_id) )",
+	"CREATE INDEX IF NOT EXISTS learned_resource_target_expiry_idx ON mcp_platform.learned_resource_target (expires_at)",
 }
 
 func loadPlatformFixture(t *testing.T) platformFixture {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -77,11 +78,44 @@ func TestLearnedResourcePostgresIntegration(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM "+table).Scan(&count); err != nil || count != 500 {
 		t.Fatalf("rows=%d err=%v", count, err)
 	}
+	targetTable, _ := contracts.LearnedResourceTargetTable(table)
+	runtime := []contracts.LearnedResourceEntry{
+		{Key: entries[0].Key, ServerID: "s", PodID: "a", TargetID: strings.Repeat("a", 43), TTLMS: 60000},
+		{Key: entries[0].Key, ServerID: "s", PodID: "b", TargetID: strings.Repeat("b", 43), TTLMS: 60000},
+	}
+	if err := first.Remember(ctx, runtime); err != nil {
+		t.Fatal(err)
+	}
+	targets, err := second.Targets(ctx, runtime[0].Key)
+	if err != nil || len(targets) != 2 || targets[1].PodID != "b" || targets[1].TargetID != runtime[1].TargetID {
+		t.Fatalf("runtime bindings lost across stores: %v %v", targets, err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE "+targetTable+" SET expires_at=now()-interval '1 minute' WHERE pod_id='a'"); err != nil {
+		t.Fatal(err)
+	}
+	targets, err = second.Targets(ctx, runtime[0].Key)
+	if err != nil || len(targets) != 1 || targets[0].PodID != "b" {
+		t.Fatalf("independent runtime TTL lost: %v %v", targets, err)
+	}
 	if _, err := pool.Exec(ctx, "UPDATE "+table+" SET expires_at=now()-interval '1 minute'"); err != nil {
 		t.Fatal(err)
 	}
 	first.pruneIfDue(ctx, time.Now().Add(2*time.Minute))
 	if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM "+table).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("rows after prune=%d err=%v", count, err)
+	}
+	if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM "+targetTable).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("runtime rows after prune=%d err=%v", count, err)
+	}
+	bulk := make([]contracts.LearnedResourceEntry, contracts.LearnedResourceMaxEntries)
+	for index := range bulk {
+		bulk[index] = contracts.LearnedResourceEntry{Key: fmt.Sprintf("%064x", index+10000), ServerID: "s", TargetID: strings.Repeat("c", 43), TTLMS: 60000}
+	}
+	if err := first.Remember(ctx, bulk); err != nil {
+		t.Fatal(err)
+	}
+	first.pruneIfDue(ctx, time.Now().Add(4*time.Minute))
+	if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM "+targetTable).Scan(&count); err != nil || count > contracts.LearnedResourceMaxEntries {
+		t.Fatalf("runtime capacity budget exceeded: count=%d err=%v", count, err)
 	}
 }

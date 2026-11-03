@@ -21,7 +21,7 @@ func (h *Handler) authorizeCall(w http.ResponseWriter, req *jsonRPCRequest, user
 		return true
 	}
 	h.writeError(w, -32602, fmt.Sprintf("Not authorized to call %s", serverID), req.ID)
-	h.auditWrite(requestID, user, action, target, false, time.Since(started), "not authorized")
+	h.auditWriteForServer(requestID, user, serverID, action, target, false, time.Since(started), "not authorized")
 	return false
 }
 

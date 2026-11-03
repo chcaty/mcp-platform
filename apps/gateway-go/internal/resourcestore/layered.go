@@ -40,27 +40,27 @@ func (s *Layered) Remember(ctx context.Context, entries []contracts.LearnedResou
 // resolves the URI while the shared store is reachable, and keeps working with
 // local data when it is not.
 func (s *Layered) Owners(ctx context.Context, key string) ([]string, error) {
-	local, err := s.local.Owners(ctx, key)
+	owners, err := s.Targets(ctx, key)
+	return contracts.LearnedResourceServerIDs(owners), err
+}
+
+func (s *Layered) Targets(ctx context.Context, key string) ([]contracts.LearnedResourceOwner, error) {
+	local, err := LookupTargets(ctx, s.local, key)
 	if err != nil {
 		return nil, err
 	}
 	if s.remote == nil {
 		return local, nil
 	}
-	remote, err := s.remote.Owners(ctx, key)
+	remote, err := LookupTargets(ctx, s.remote, key)
 	if err != nil {
 		slog.Warn("shared learned-resource lookup failed", "error", err)
+		if len(local) == 0 {
+			return nil, err
+		}
 		return local, nil
 	}
-	seen := make(map[string]bool, len(local)+len(remote))
-	union := make([]string, 0, len(local)+len(remote))
-	for _, id := range append(append([]string{}, local...), remote...) {
-		if !seen[id] {
-			seen[id] = true
-			union = append(union, id)
-		}
-	}
-	return union, nil
+	return contracts.MergeLearnedResourceOwners(local, remote), nil
 }
 
 // Close releases both layers.

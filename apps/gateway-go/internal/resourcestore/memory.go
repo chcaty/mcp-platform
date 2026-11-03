@@ -32,6 +32,7 @@ type Memory struct {
 
 type memRoute struct {
 	owners    map[string]time.Time
+	targets   map[contracts.LearnedResourceOwner]time.Time
 	touchedAt time.Time
 }
 
@@ -85,8 +86,26 @@ func (s *Memory) Remember(_ context.Context, entries []contracts.LearnedResource
 		if route == nil {
 			route = &memRoute{owners: make(map[string]time.Time)}
 		}
-		if expiry := now.Add(learnedResourceTTL(entry.TTLMS)); expiry.After(route.owners[entry.ServerID]) {
-			route.owners[entry.ServerID] = expiry
+		expiry := now.Add(learnedResourceTTL(entry.TTLMS))
+		if entry.TargetID != "" {
+			delete(route.owners, entry.ServerID)
+			if route.targets == nil {
+				route.targets = map[contracts.LearnedResourceOwner]time.Time{}
+			}
+			if expiry.After(route.targets[entry.Owner()]) {
+				route.targets[entry.Owner()] = expiry
+			}
+		} else {
+			bound := false
+			for owner, expiresAt := range route.targets {
+				if owner.ServerID == entry.ServerID && expiresAt.After(now) {
+					bound = true
+					break
+				}
+			}
+			if !bound && expiry.After(route.owners[entry.ServerID]) {
+				route.owners[entry.ServerID] = expiry
+			}
 		}
 		route.touchedAt = now
 		// Re-insert so map iteration does not, but recency still does: the
@@ -98,7 +117,12 @@ func (s *Memory) Remember(_ context.Context, entries []contracts.LearnedResource
 }
 
 // Owners returns the unexpired owners of one key, newest-first by server id.
-func (s *Memory) Owners(_ context.Context, key string) ([]string, error) {
+func (s *Memory) Owners(ctx context.Context, key string) ([]string, error) {
+	owners, err := s.Targets(ctx, key)
+	return contracts.LearnedResourceServerIDs(owners), err
+}
+
+func (s *Memory) Targets(_ context.Context, key string) ([]contracts.LearnedResourceOwner, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	route := s.routes[key]
@@ -106,18 +130,22 @@ func (s *Memory) Owners(_ context.Context, key string) ([]string, error) {
 		return nil, nil
 	}
 	now := s.clock()
-	owners := make([]string, 0, len(route.owners))
+	owners := make([]contracts.LearnedResourceOwner, 0, len(route.owners)+len(route.targets))
 	for serverID, expiresAt := range route.owners {
 		if expiresAt.After(now) {
-			owners = append(owners, serverID)
+			owners = append(owners, contracts.LearnedResourceOwner{ServerID: serverID})
+		}
+	}
+	for owner, expiresAt := range route.targets {
+		if expiresAt.After(now) {
+			owners = append(owners, owner)
 		}
 	}
 	if len(owners) == 0 {
 		delete(s.routes, key)
 		return nil, nil
 	}
-	sort.Strings(owners)
-	return owners, nil
+	return contracts.MergeLearnedResourceOwners(owners), nil
 }
 
 // Close releases the cache.
@@ -131,17 +159,24 @@ func (s *Memory) Close() error {
 // pruneLocked drops expired owners, empty routes, and then the least recently
 // touched keys beyond the retention bound.
 func (s *Memory) pruneLocked(now time.Time) {
+	count := 0
 	for key, route := range s.routes {
 		for serverID, expiresAt := range route.owners {
 			if !expiresAt.After(now) {
 				delete(route.owners, serverID)
 			}
 		}
-		if len(route.owners) == 0 {
+		for owner, expiresAt := range route.targets {
+			if !expiresAt.After(now) {
+				delete(route.targets, owner)
+			}
+		}
+		if len(route.owners)+len(route.targets) == 0 {
 			delete(s.routes, key)
 		}
+		count += len(route.owners) + len(route.targets)
 	}
-	if len(s.routes) <= s.maxEntries {
+	if count <= s.maxEntries {
 		return
 	}
 	keys := make([]string, 0, len(s.routes))
@@ -151,7 +186,11 @@ func (s *Memory) pruneLocked(now time.Time) {
 	sort.Slice(keys, func(i, j int) bool {
 		return s.routes[keys[i]].touchedAt.Before(s.routes[keys[j]].touchedAt)
 	})
-	for _, key := range keys[:len(keys)-s.maxEntries] {
+	for _, key := range keys {
+		if count <= s.maxEntries {
+			break
+		}
+		count -= len(s.routes[key].owners) + len(s.routes[key].targets)
 		delete(s.routes, key)
 	}
 }

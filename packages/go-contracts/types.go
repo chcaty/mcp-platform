@@ -292,7 +292,17 @@ const (
 type LearnedResourceEntry struct {
 	Key      string `json:"key"`
 	ServerID string `json:"serverId"`
+	PodID    string `json:"podId,omitempty"`
+	TargetID string `json:"targetId,omitempty"`
 	TTLMS    int64  `json:"ttlMs"`
+}
+
+// LearnedResourceOwner binds generated content to its producing runtime. Empty
+// TargetID identifies a legacy server-only record, never an inferred replica.
+type LearnedResourceOwner struct {
+	ServerID string `json:"serverId"`
+	PodID    string `json:"podId,omitempty"`
+	TargetID string `json:"targetId,omitempty"`
 }
 
 // LearnedResourcePush is the POST body for /internal/learned-resources.
@@ -302,5 +312,6 @@ type LearnedResourcePush struct {
 
 // LearnedResourceLookup is the GET response for /internal/learned-resources.
 type LearnedResourceLookup struct {
-	ServerIDs []string `json:"serverIds"`
+	ServerIDs []string               `json:"serverIds"`
+	Owners    []LearnedResourceOwner `json:"owners"`
 }

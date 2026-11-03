@@ -60,3 +60,32 @@ func TestTaskBookkeepingScopesRepeatedIDs(t *testing.T) {
 		t.Fatal("legacy token storage lookup changed")
 	}
 }
+
+func TestTaskBookkeepingScopesRuntimeReplacements(t *testing.T) {
+	codec, store := tasktoken.New([]string{"key"}), taskstore.NewMemory()
+	h := &Handler{tasks: TaskOptions{Tokens: codec, Store: store}}
+	task := contracts.ParseCreateTaskResult(map[string]any{"resultType": "task", "taskId": "local-id", "status": "working", "createdAt": "2026-10-10T00:00:00Z", "lastUpdatedAt": "2026-10-10T00:00:00Z", "ttlMs": nil})
+	var previous *tasktoken.Route
+	for _, revision := range []string{"first", "replacement"} {
+		entry := registry.ServerSnapshot{ID: "srv", Config: registry.RouteConfig{URL: "http://runtime/mcp", Transport: "http", CapabilityRevision: revision}}
+		result, problem := h.issueTask(&entry, task, "", true, testUser())
+		if problem != "" {
+			t.Fatal(problem)
+		}
+		route, err := codec.Decode(result["taskId"].(string), testUser())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if route.TargetID == "" {
+			t.Fatal("issued task has no stable runtime target")
+		}
+		if previous != nil && (previous.TargetID == route.TargetID || previous.RecordKey() == route.RecordKey()) {
+			t.Fatal("replacement reused another runtime's task identity or terminal cache key")
+		}
+		previous = route
+	}
+	counts, err := store.CountActiveByServer(t.Context())
+	if err != nil || counts["srv"] != 2 {
+		t.Fatalf("same local ID/creation time collided across runtimes: %v, %v", counts, err)
+	}
+}

@@ -118,7 +118,7 @@ func TestLearnedPruneIsConcurrentAndBounded(t *testing.T) {
 		wg.Go(func() { s.pruneIfDue(t.Context(), now) })
 	}
 	wg.Wait()
-	if len(db.execSQL) != 1 {
+	if len(db.execSQL) != 2 {
 		t.Fatalf("prunes=%d", len(db.execSQL))
 	}
 	if !strings.Contains(db.execSQL[0], "LIMIT") || !strings.Contains(db.execSQL[0], "SKIP LOCKED") {

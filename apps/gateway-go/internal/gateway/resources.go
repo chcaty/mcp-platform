@@ -11,6 +11,8 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/mcpmeta"
 	"github.com/mcp-platform/gateway/internal/registry"
+	"github.com/mcp-platform/gateway/internal/resourcestore"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/yosida95/uritemplate/v3"
 )
 
@@ -22,15 +24,24 @@ import (
 // `resources/read` could not be routed. The bounded write is awaited for shared
 // read-after-write, but cannot fail the successful tool call or outlive it.
 func (h *Handler) rememberLinkedResources(ctx context.Context, user *contracts.UserContext, serverID string, result any, scope string) {
+	h.rememberLinkedResourcesFrom(ctx, user, contracts.LearnedResourceOwner{ServerID: serverID}, result, scope)
+}
+
+func (h *Handler) rememberLinkedResourcesFrom(ctx context.Context, user *contracts.UserContext, owner contracts.LearnedResourceOwner, result any, scope string) {
 	uris := contracts.LinkedResourceUris(result)
-	if len(uris) == 0 {
+	if len(uris) == 0 || h.learned == nil {
 		return
+	}
+	if len(uris) > contracts.LearnedResourceMaxPush {
+		uris = uris[:contracts.LearnedResourceMaxPush]
 	}
 	entries := make([]contracts.LearnedResourceEntry, 0, len(uris))
 	for _, uri := range uris {
 		entries = append(entries, contracts.LearnedResourceEntry{
 			Key:      contracts.LearnedResourceKey(user, uri, scope),
-			ServerID: serverID,
+			ServerID: owner.ServerID,
+			PodID:    owner.PodID,
+			TargetID: owner.TargetID,
 			TTLMS:    int64(contracts.LearnedResourceDefaultTTL / time.Millisecond),
 		})
 	}
@@ -39,7 +50,7 @@ func (h *Handler) rememberLinkedResources(ctx context.Context, user *contracts.U
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	if err := h.learned.Remember(ctx, entries); err != nil {
-		slog.Warn("learned-resource push failed", "server", serverID, "error", err)
+		slog.Warn("learned-resource push failed", "server", owner.ServerID, "error", err)
 	}
 }
 
@@ -52,7 +63,7 @@ func (h *Handler) handleResourcesList(w http.ResponseWriter, req *jsonRPCRequest
 	}
 	if err := capabilityRoutes(servers, resourceRouteKeys).validate("resource URI"); err != nil {
 		h.writeError(w, -32602, err.Error(), req.ID)
-		h.auditWrite(requestID, user, "resource.list", serverID, false, time.Since(started), err.Error())
+		h.auditWriteForServer(requestID, user, serverID, "resource.list", serverID, false, time.Since(started), err.Error())
 		return
 	}
 	for _, snap := range servers {
@@ -68,7 +79,7 @@ func (h *Handler) handleResourcesList(w http.ResponseWriter, req *jsonRPCRequest
 		})
 	}
 	h.writeResult(w, req.ID, map[string]any{"resources": resources})
-	h.auditWrite(requestID, user, "resource.list", serverID, true, time.Since(started), "")
+	h.auditWriteForServer(requestID, user, serverID, "resource.list", serverID, true, time.Since(started), "")
 }
 
 func (h *Handler) handleResourceTemplatesList(w http.ResponseWriter, req *jsonRPCRequest, user *contracts.UserContext, requestID, serverID string, started time.Time) {
@@ -86,24 +97,25 @@ func (h *Handler) handleResourceTemplatesList(w http.ResponseWriter, req *jsonRP
 		return left < right
 	})
 	h.writeResult(w, req.ID, map[string]any{"resourceTemplates": templates})
-	h.auditWrite(requestID, user, "resource.templates.list", serverID, true, time.Since(started), "")
+	h.auditWriteForServer(requestID, user, serverID, "resource.templates.list", serverID, true, time.Since(started), "")
 }
 
 func (h *Handler) handleResourcesRead(w http.ResponseWriter, httpReq *http.Request, req *jsonRPCRequest, user *contracts.UserContext, requestID, serverID string, started time.Time) {
 	params, _ := req.Params.(map[string]any)
 	uri, _ := params["uri"].(string)
 
-	entry, routeErr := h.resolveResourceOwner(httpReq.Context(), user, serverID, uri)
+	route, routeErr := h.resolveResourceRoute(httpReq.Context(), user, serverID, uri)
 	if routeErr != nil {
 		h.writeError(w, -32602, routeErr.Error(), req.ID)
-		h.auditWrite(requestID, user, "resource.read", uri, false, time.Since(started), routeErr.Error())
+		h.auditWriteForServer(requestID, user, serverID, "resource.read", uri, false, time.Since(started), routeErr.Error())
 		return
 	}
-	if entry == nil {
-		h.writeError(w, -32602, fmt.Sprintf("Unknown resource URI: %s", uri), req.ID)
-		h.auditWrite(requestID, user, "resource.read", uri, false, time.Since(started), "unknown resource")
+	if route == nil {
+		h.writeErrorData(w, int(mcp.CodeResourceNotFound), "Resource not found", req.ID, map[string]any{"uri": uri})
+		h.auditWriteForServer(requestID, user, serverID, "resource.read", uri, false, time.Since(started), "unknown resource")
 		return
 	}
+	entry := route.server
 
 	// Reading a resource is executing against a downstream server, so it needs
 	// the same `call` grant tools/call needs. Node enforces this for every
@@ -113,14 +125,17 @@ func (h *Handler) handleResourcesRead(w http.ResponseWriter, httpReq *http.Reque
 		return
 	}
 
-	result, err := h.registry.RawRequest(httpReq.Context(), entry.ID, "", "resources/read", mcpmeta.DownstreamParams(params, user, requestID), req.ID)
+	result, err := h.registry.RawRequestWith(httpReq.Context(), entry.ID, registry.RawRequestOptions{
+		Method: "resources/read", Params: mcpmeta.DownstreamParams(params, user, requestID), ID: req.ID,
+		PodID: route.owner.PodID, ExpectedTargetID: route.owner.TargetID,
+	})
 	if err != nil {
-		h.writeError(w, -32603, err.Error(), req.ID)
-		h.auditWrite(requestID, user, "resource.read", uri, false, time.Since(started), err.Error())
+		h.writeDownstreamError(w, err, req.ID)
+		h.auditWriteForServer(requestID, user, entry.ID, "resource.read", uri, false, time.Since(started), err.Error())
 		return
 	}
 	h.writeResult(w, req.ID, result)
-	h.auditWrite(requestID, user, "resource.read", uri, true, time.Since(started), "")
+	h.auditWriteForServer(requestID, user, entry.ID, "resource.read", uri, true, time.Since(started), "")
 }
 
 // resolveResourceOwner finds the server that owns a resource URI.
@@ -139,29 +154,65 @@ func (h *Handler) handleResourcesRead(w http.ResponseWriter, httpReq *http.Reque
 // routes, and silently picking one of several owners would serve another
 // server's content.
 func (h *Handler) resolveResourceOwner(ctx context.Context, user *contracts.UserContext, filterServerID, uri string) (*registry.ServerSnapshot, error) {
-	if h.publication != nil {
-		return h.publicationResourceOwner(ctx, user, uri), nil
+	route, err := h.resolveResourceRoute(ctx, user, filterServerID, uri)
+	if route == nil {
+		return nil, err
 	}
+	return route.server, err
+}
 
-	owners := make([]string, 0, 2)
+type resourceRoute struct {
+	server *registry.ServerSnapshot
+	owner  contracts.LearnedResourceOwner
+}
+
+func (h *Handler) resolveResourceRoute(ctx context.Context, user *contracts.UserContext, filterServerID, uri string) (*resourceRoute, error) {
+	var owners []contracts.LearnedResourceOwner
 	if h.learned != nil {
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
-		learned, err := h.learned.Owners(ctx, contracts.LearnedResourceKey(user, uri, ""))
+		learned, err := resourcestore.LookupTargets(ctx, h.learned, contracts.LearnedResourceKey(user, uri, h.resourceScope()))
 		if err != nil {
 			slog.Warn("learned-resource lookup failed", "error", err)
+			return nil, fmt.Errorf("cannot resolve resource-producing runtime: %w", err)
 		}
-		owners = append(owners, learned...)
+		owners = learned
 	}
+	var server *registry.ServerSnapshot
+	var err error
+	if h.publication != nil {
+		server = h.publicationResourceOwner(user, uri, owners)
+	} else {
+		server, err = h.resolveResourceServer(user, filterServerID, uri, owners)
+	}
+	if server == nil || err != nil {
+		return nil, err
+	}
+	var precise []contracts.LearnedResourceOwner
+	for _, owner := range owners {
+		if owner.ServerID == server.ID && owner.TargetID != "" {
+			precise = append(precise, owner)
+		}
+	}
+	if len(precise) > 1 {
+		return nil, fmt.Errorf("ambiguous resource-producing runtimes for URI %s", uri)
+	}
+	owner := contracts.LearnedResourceOwner{ServerID: server.ID}
+	if len(precise) == 1 {
+		owner = precise[0]
+	}
+	return &resourceRoute{server: server, owner: owner}, nil
+}
 
+func (h *Handler) resolveResourceServer(user *contracts.UserContext, filterServerID, uri string, owners []contracts.LearnedResourceOwner) (*registry.ServerSnapshot, error) {
 	visible := h.visibleServers(user, filterServerID)
 	routes := capabilityRoutes(visible, resourceRouteKeys)
 	matched := map[string]bool{}
 	for _, server := range routes[uri] {
 		matched[server.ID] = true
 	}
-	for _, id := range owners {
-		matched[id] = true
+	for _, owner := range owners {
+		matched[owner.ServerID] = true
 	}
 	var candidates []registry.ServerSnapshot
 	for _, server := range visible {

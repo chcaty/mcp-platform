@@ -49,7 +49,7 @@ func LearnedResourceStatements(table string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []string{
+	statements := []string{
 		fmt.Sprintf("CREATE SCHEMA IF NOT EXISTS %s", parsed.Schema),
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s (
   resource_key bytea       NOT NULL,
@@ -59,12 +59,40 @@ func LearnedResourceStatements(table string) ([]string, error) {
   PRIMARY KEY (resource_key, server_id)
 )`, parsed.Qualified),
 		fmt.Sprintf("CREATE INDEX IF NOT EXISTS %s_expiry_idx ON %s (expires_at)", parsed.Name, parsed.Qualified),
-	}, nil
+	}
+	target, _ := LearnedResourceTargetTable(table)
+	return append(statements,
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS %s (
+  resource_key bytea       NOT NULL,
+  server_id    text        NOT NULL,
+  pod_id       text        NOT NULL DEFAULT '',
+  target_id    text        NOT NULL,
+  expires_at   timestamptz NOT NULL,
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (resource_key, server_id, pod_id, target_id)
+)`, target),
+		fmt.Sprintf("CREATE INDEX IF NOT EXISTS %s_target_expiry_idx ON %s (expires_at)", parsed.Name, target),
+	), nil
+}
+
+// LearnedResourceTargetTable holds runtime-specific owners separately so an
+// existing server-only table needs no destructive primary-key migration.
+func LearnedResourceTargetTable(table string) (string, error) {
+	parsed, err := ParseQualifiedTable("Learned-resource", table, sharedTableNameMaxLength)
+	if err != nil {
+		return "", err
+	}
+	return parsed.Schema + "." + parsed.Name + "_target", nil
 }
 
 // LearnedResourceGrantSQL grants a Gateway role read/write access to the table.
 func LearnedResourceGrantSQL(table, role string) ([]string, error) {
-	return tableGrantSQL("Learned-resource", table, role, sharedTableNameMaxLength)
+	statements, err := tableGrantSQL("Learned-resource", table, role, sharedTableNameMaxLength)
+	if err != nil {
+		return nil, err
+	}
+	target, _ := LearnedResourceTargetTable(table)
+	return append(statements, fmt.Sprintf("GRANT SELECT, INSERT, UPDATE, DELETE ON %s TO %s", target, role)), nil
 }
 
 func tableGrantSQL(kind, table, role string, maxNameLength int) ([]string, error) {

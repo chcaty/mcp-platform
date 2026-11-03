@@ -103,7 +103,7 @@ func NewPostgres(ctx context.Context, options PostgresOptions) (*Postgres, error
 // PostgreSQL rejects an ON CONFLICT DO UPDATE that would touch the same row twice
 // in a single statement, so a batch mentioning one pair twice has to collapse
 // first; the longest TTL wins.
-func (s *Postgres) Remember(ctx context.Context, entries []contracts.LearnedResourceEntry) error {
+func (s *Postgres) rememberLegacy(ctx context.Context, entries []contracts.LearnedResourceEntry) error {
 	if len(entries) == 0 {
 		return nil
 	}
@@ -142,18 +142,19 @@ func (s *Postgres) Remember(ctx context.Context, entries []contracts.LearnedReso
 	for start := 0; start < len(order); start += chunkSize {
 		end := min(start+chunkSize, len(order))
 		var statement strings.Builder
-		fmt.Fprintf(&statement, "INSERT INTO %s (resource_key, server_id, expires_at) VALUES ", s.table)
+		fmt.Fprintf(&statement, "INSERT INTO %s (resource_key, server_id, expires_at) SELECT pending.resource_key, pending.server_id, pending.expires_at FROM (VALUES ", s.table)
 		args := make([]any, 0, (end-start)*3)
 		for index, id := range order[start:end] {
 			if index > 0 {
 				statement.WriteByte(',')
 			}
 			base := index*3 + 1
-			fmt.Fprintf(&statement, "($%d,$%d,$%d)", base, base+1, base+2)
+			fmt.Fprintf(&statement, "($%d::bytea,$%d::text,$%d::timestamptz)", base, base+1, base+2)
 			entry := pending[id]
 			args = append(args, keys[id], entry.ServerID, now.Add(learnedResourceTTL(entry.TTLMS)))
 		}
-		statement.WriteString(" ON CONFLICT (resource_key, server_id) DO UPDATE SET expires_at = GREATEST(" + s.table + ".expires_at, EXCLUDED.expires_at)")
+		targetTable, _ := contracts.LearnedResourceTargetTable(s.table)
+		statement.WriteString(") AS pending(resource_key, server_id, expires_at) WHERE NOT EXISTS (SELECT 1 FROM " + targetTable + " bound WHERE bound.resource_key = pending.resource_key AND bound.server_id = pending.server_id AND bound.expires_at > now()) ON CONFLICT (resource_key, server_id) DO UPDATE SET expires_at = GREATEST(" + s.table + ".expires_at, EXCLUDED.expires_at), updated_at = now()")
 		if _, err := s.pool.Exec(ctx, statement.String(), args...); err != nil {
 			return err
 		}
@@ -164,30 +165,8 @@ func (s *Postgres) Remember(ctx context.Context, entries []contracts.LearnedReso
 // Owners returns the live server ids that own a key. The table already filters
 // by expiry, so the caller's clock is unused.
 func (s *Postgres) Owners(ctx context.Context, key string) ([]string, error) {
-	if err := s.ensureReady(ctx); err != nil {
-		return nil, err
-	}
-	decoded, err := hex.DecodeString(key)
-	if err != nil {
-		return nil, fmt.Errorf("learned resource key must be hex: %w", err)
-	}
-	rows, err := s.pool.Query(ctx,
-		fmt.Sprintf("SELECT server_id FROM %s WHERE resource_key = $1 AND expires_at > now() ORDER BY server_id", s.table),
-		decoded)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	ids := []string{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+	owners, err := s.Targets(ctx, key)
+	return contracts.LearnedResourceServerIDs(owners), err
 }
 
 // Close releases the pool.
@@ -223,7 +202,8 @@ func (s *Postgres) ensureReady(ctx context.Context) error {
 	s.schemaError = nil
 
 	var present *string
-	if err := s.pool.QueryRow(ctx, "SELECT to_regclass($1)::text", s.table).Scan(&present); err != nil {
+	targetTable, _ := contracts.LearnedResourceTargetTable(s.table)
+	if err := s.pool.QueryRow(ctx, "SELECT CASE WHEN to_regclass($1) IS NOT NULL AND to_regclass($2) IS NOT NULL THEN $1::text END", s.table, targetTable).Scan(&present); err != nil {
 		s.schemaError = err
 		s.schemaRetryAt = s.clock().Add(time.Second)
 		return err
@@ -265,16 +245,25 @@ func (s *Postgres) pruneIfDue(ctx context.Context, now time.Time) {
 	}
 	s.lastPrune = now
 	wasBehind := s.pruneBacklog
-	for range 8 {
-		tag, err := s.pool.Exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE ctid IN (SELECT ctid FROM %s WHERE expires_at < now() ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED)`, s.table, s.table))
-		if err != nil {
-			slog.Warn("learned-resource prune failed", "error", err)
-			return
+	statements, err := contracts.LearnedResourceRetentionSQL(s.table)
+	if err != nil {
+		return
+	}
+	s.pruneBacklog = false
+	for _, statement := range statements {
+		behind := false
+		for range 8 {
+			tag, err := s.pool.Exec(ctx, statement)
+			if err != nil {
+				slog.Warn("learned-resource prune failed", "error", err)
+				return
+			}
+			behind = tag.RowsAffected() >= 500
+			if !behind || ctx.Err() != nil {
+				break
+			}
 		}
-		s.pruneBacklog = tag.RowsAffected() >= 500
-		if !s.pruneBacklog || ctx.Err() != nil {
-			break
-		}
+		s.pruneBacklog = s.pruneBacklog || behind
 	}
 	if s.pruneBacklog && !wasBehind {
 		slog.Warn("learned-resource retention has a backlog; continuing bounded batches")

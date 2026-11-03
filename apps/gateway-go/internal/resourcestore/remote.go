@@ -49,6 +49,18 @@ func (s *Remote) Remember(ctx context.Context, entries []contracts.LearnedResour
 	if len(entries) == 0 {
 		return nil
 	}
+	for _, entry := range entries {
+		if entry.TargetID != "" {
+			lookup, err := s.lookup(ctx, entry.Key)
+			if err != nil {
+				return err
+			}
+			if lookup.Owners == nil {
+				return fmt.Errorf("Manager does not support runtime resource ownership")
+			}
+			break
+		}
+	}
 	body, err := json.Marshal(contracts.LearnedResourcePush{Entries: entries})
 	if err != nil {
 		return err
@@ -75,6 +87,33 @@ func (s *Remote) Remember(ctx context.Context, entries []contracts.LearnedResour
 
 // Owners asks the Manager who owns a key.
 func (s *Remote) Owners(ctx context.Context, key string) ([]string, error) {
+	owners, err := s.Targets(ctx, key)
+	return contracts.LearnedResourceServerIDs(owners), err
+}
+
+func (s *Remote) Targets(ctx context.Context, key string) ([]contracts.LearnedResourceOwner, error) {
+	body, err := s.lookup(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	if body.Owners != nil {
+		for _, owner := range body.Owners {
+			if !contracts.IsLearnedResourceOwner(owner) {
+				return nil, fmt.Errorf("invalid learned-resource owner")
+			}
+		}
+		return contracts.MergeLearnedResourceOwners(body.Owners), nil
+	}
+	owners := make([]contracts.LearnedResourceOwner, 0, len(body.ServerIDs))
+	for _, id := range body.ServerIDs {
+		if id != "" {
+			owners = append(owners, contracts.LearnedResourceOwner{ServerID: id})
+		}
+	}
+	return owners, nil
+}
+
+func (s *Remote) lookup(ctx context.Context, key string) (*contracts.LearnedResourceLookup, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
 		s.baseURL+"/internal/learned-resources?key="+url.QueryEscape(key), nil)
 	if err != nil {
@@ -95,13 +134,7 @@ func (s *Remote) Owners(ctx context.Context, key string) ([]string, error) {
 	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
 		return nil, err
 	}
-	ids := make([]string, 0, len(body.ServerIDs))
-	for _, id := range body.ServerIDs {
-		if id != "" {
-			ids = append(ids, id)
-		}
-	}
-	return ids, nil
+	return &body, nil
 }
 
 // Close is a no-op: the HTTP client holds no pooled resources to release.

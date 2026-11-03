@@ -27,7 +27,7 @@ func (h *Handler) handleToolsList(w http.ResponseWriter, req *jsonRPCRequest, us
 	} else {
 		if err := capabilityRoutes(servers, toolRouteKeys).validate("tool"); err != nil {
 			h.writeError(w, -32602, err.Error(), req.ID)
-			h.auditWrite(requestID, user, "tool.list", serverID, false, time.Since(started), err.Error())
+			h.auditWriteForServer(requestID, user, serverID, "tool.list", serverID, false, time.Since(started), err.Error())
 			return
 		}
 		for _, snap := range servers {
@@ -51,7 +51,7 @@ func (h *Handler) handleToolsList(w http.ResponseWriter, req *jsonRPCRequest, us
 	}
 
 	h.writeResult(w, req.ID, map[string]any{"tools": tools})
-	h.auditWrite(requestID, user, "tool.list", serverID, true, time.Since(started), "")
+	h.auditWriteForServer(requestID, user, serverID, "tool.list", serverID, true, time.Since(started), "")
 }
 
 func (h *Handler) handleToolsCall(w http.ResponseWriter, httpReq *http.Request, req *jsonRPCRequest, user *contracts.UserContext, requestID, serverID string, started time.Time) {
@@ -74,12 +74,12 @@ func (h *Handler) handleToolsCall(w http.ResponseWriter, httpReq *http.Request, 
 	entry, routeErr := h.findToolOwner(toolName, user, serverID)
 	if routeErr != nil {
 		h.writeError(w, -32602, routeErr.Error(), req.ID)
-		h.auditWrite(requestID, user, "tool.call", toolName, false, time.Since(started), routeErr.Error())
+		h.auditWriteForServer(requestID, user, serverID, "tool.call", toolName, false, time.Since(started), routeErr.Error())
 		return
 	}
 	if entry == nil {
 		h.writeError(w, -32602, fmt.Sprintf("Unknown tool: %s", toolName), req.ID)
-		h.auditWrite(requestID, user, "tool.call", toolName, false, time.Since(started), "unknown tool")
+		h.auditWriteForServer(requestID, user, serverID, "tool.call", toolName, false, time.Since(started), "unknown tool")
 		return
 	}
 	metricStatus := "error"
@@ -183,7 +183,7 @@ func (h *Handler) handleToolsCall(w http.ResponseWriter, httpReq *http.Request, 
 		defer h.tasks.ReleasePod(entry.ID, podID)
 	}
 
-	result, err := h.registry.RawRequestWith(ctx, entry.ID, registry.RawRequestOptions{
+	result, actualTarget, err := h.registry.RawRequestWithTarget(ctx, entry.ID, registry.RawRequestOptions{
 		Method:             "tools/call",
 		Params:             params,
 		ID:                 req.ID,
@@ -192,16 +192,17 @@ func (h *Handler) handleToolsCall(w http.ResponseWriter, httpReq *http.Request, 
 	})
 	if err != nil {
 		errMsg := err.Error()
-		h.writeError(w, -32603, errMsg, req.ID)
-		h.auditWrite(requestID, user, "tool.call", toolName, false, time.Since(started), errMsg)
+		h.writeDownstreamError(w, err, req.ID)
+		h.auditWriteForServer(requestID, user, entry.ID, "tool.call", toolName, false, time.Since(started), errMsg)
 		return
 	}
+	resourceOwner := contracts.LearnedResourceOwner{ServerID: entry.ID, PodID: actualTarget.PodID, TargetID: actualTarget.TargetID}
 	if taskResult, ok := result.(map[string]any); ok && taskResult["resultType"] == "task" {
 		taskResult = contracts.NormalizeLegacyTaskResult(taskResult)
 		if issues := mcptasks.ValidateCreateTaskResult(taskResult); len(issues) > 0 {
 			errMsg := "Invalid downstream Tasks result: " + issues[0].Message
 			h.writeError(w, -32603, errMsg, req.ID)
-			h.auditWrite(requestID, user, "tool.call", toolName, false, time.Since(started), errMsg)
+			h.auditWriteForServer(requestID, user, entry.ID, "tool.call", toolName, false, time.Since(started), errMsg)
 			return
 		}
 		result = taskResult
@@ -221,24 +222,24 @@ func (h *Handler) handleToolsCall(w http.ResponseWriter, httpReq *http.Request, 
 		}
 	}
 	if task != nil {
-		rewritten, errMsg := h.issueTask(entry, task, podID, clientAcceptsTasks, user)
+		rewritten, errMsg := h.issueTask(entry, task, actualTarget.PodID, clientAcceptsTasks, user)
 		if errMsg != "" {
 			h.writeError(w, -32600, errMsg, req.ID)
-			h.auditWrite(requestID, user, "tool.call", toolName, false, time.Since(started), errMsg)
+			h.auditWriteForServer(requestID, user, entry.ID, "tool.call", toolName, false, time.Since(started), errMsg)
 			return
 		}
 		// A task result is a tool result, so its resource_link blocks are exactly
 		// as routable — and just as absent from resources/list.
-		h.rememberLinkedResources(ctx, user, entry.ID, rewritten, h.resourceScope())
+		h.rememberLinkedResourcesFrom(ctx, user, resourceOwner, rewritten, h.resourceScope())
 		h.writeResult(w, req.ID, h.externalizeDownloads(httpReq, entry, rewritten))
-		h.auditWrite(requestID, user, "tool.call", toolName, true, time.Since(started), "")
+		h.auditWriteForServer(requestID, user, entry.ID, "tool.call", toolName, true, time.Since(started), "")
 		metricStatus = "success"
 		return
 	}
 
-	h.rememberLinkedResources(ctx, user, entry.ID, result, h.resourceScope())
+	h.rememberLinkedResourcesFrom(ctx, user, resourceOwner, result, h.resourceScope())
 	h.writeResult(w, req.ID, h.externalizeDownloads(httpReq, entry, result))
-	h.auditWrite(requestID, user, "tool.call", toolName, true, time.Since(started), "")
+	h.auditWriteForServer(requestID, user, entry.ID, "tool.call", toolName, true, time.Since(started), "")
 	if object, ok := result.(map[string]any); !ok || object["isError"] != true {
 		metricStatus = "success"
 	}

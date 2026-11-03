@@ -3,17 +3,82 @@ package contracts
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"math"
 	"regexp"
+	"sort"
 	"strings"
 )
 
-// LearnedResourceMaxEntries is the maximum number of key/server pairs a replica
-// retains locally, mirroring LEARNED_RESOURCE_MAX_ENTRIES.
+// LearnedResourceMaxEntries bounds ownership bindings across legacy and runtime
+// records, both in a local cache and during shared-store retention.
 const LearnedResourceMaxEntries = 5000
 
 // learnedResourceKeyPattern is the hex digest a push must carry. The wire value
 // is the digest, not the identity: the Manager never learns who asked for what.
 var learnedResourceKeyPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+var learnedResourceTargetPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
+
+func (entry LearnedResourceEntry) Owner() LearnedResourceOwner {
+	return LearnedResourceOwner{ServerID: entry.ServerID, PodID: entry.PodID, TargetID: entry.TargetID}
+}
+
+// IsLearnedResourceOwner validates the complete runtime binding. Pod IDs without
+// a stable target digest are rejected instead of silently becoming server-wide.
+func IsLearnedResourceOwner(owner LearnedResourceOwner) bool {
+	if strings.TrimSpace(owner.ServerID) == "" || len(owner.ServerID) > 256 || len(owner.PodID) > 256 {
+		return false
+	}
+	if owner.TargetID == "" {
+		return owner.PodID == ""
+	}
+	return learnedResourceTargetPattern.MatchString(owner.TargetID)
+}
+
+// MergeLearnedResourceOwners keeps every distinct runtime, while allowing a
+// precise binding to supersede an older server-only row for the same server.
+func MergeLearnedResourceOwners(groups ...[]LearnedResourceOwner) []LearnedResourceOwner {
+	seen := map[LearnedResourceOwner]bool{}
+	precise := map[string]bool{}
+	for _, owners := range groups {
+		for _, owner := range owners {
+			seen[owner] = true
+			if owner.TargetID != "" {
+				precise[owner.ServerID] = true
+			}
+		}
+	}
+	result := make([]LearnedResourceOwner, 0, len(seen))
+	for owner := range seen {
+		if owner.TargetID != "" || !precise[owner.ServerID] {
+			result = append(result, owner)
+		}
+	}
+	sort.Slice(result, func(i, j int) bool {
+		left, right := result[i], result[j]
+		if left.ServerID != right.ServerID {
+			return left.ServerID < right.ServerID
+		}
+		if left.PodID != right.PodID {
+			return left.PodID < right.PodID
+		}
+		return left.TargetID < right.TargetID
+	})
+	return result
+}
+
+func LearnedResourceServerIDs(owners []LearnedResourceOwner) []string {
+	seen := map[string]bool{}
+	ids := make([]string, 0, len(owners))
+	for _, owner := range owners {
+		if !seen[owner.ServerID] {
+			seen[owner.ServerID] = true
+			ids = append(ids, owner.ServerID)
+		}
+	}
+	sort.Strings(ids)
+	return ids
+}
 
 // LearnedResourceKey derives the opaque shared-store key for one resource URI.
 //
@@ -69,13 +134,28 @@ func IsLearnedResourcePush(value any) bool {
 			return false
 		}
 		serverID, _ := record["serverId"].(string)
-		if serverID == "" || len(serverID) > 256 {
+		owner := LearnedResourceOwner{ServerID: serverID}
+		if value, exists := record["podId"]; exists {
+			var ok bool
+			owner.PodID, ok = value.(string)
+			if !ok {
+				return false
+			}
+		}
+		if value, exists := record["targetId"]; exists {
+			var ok bool
+			owner.TargetID, ok = value.(string)
+			if !ok {
+				return false
+			}
+		}
+		if !IsLearnedResourceOwner(owner) {
 			return false
 		}
 		// The TypeScript check is `typeof ttlMs === "number" && Number.isFinite &&
 		// > 0`, so a numeric string is not a TTL.
 		ttl, ok := record["ttlMs"].(float64)
-		if !ok || ttl <= 0 {
+		if !ok || ttl <= 0 || math.IsInf(ttl, 0) || math.IsNaN(ttl) || ttl != math.Trunc(ttl) {
 			return false
 		}
 	}

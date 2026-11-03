@@ -1,14 +1,12 @@
 package gateway
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/authz"
@@ -103,7 +101,7 @@ func (h *Handler) publicationBinding(name string) *contracts.ToolPublicationBind
 	return nil
 }
 
-func (h *Handler) publicationResourceOwner(ctx context.Context, user *contracts.UserContext, uri string) *registry.ServerSnapshot {
+func (h *Handler) publicationResourceOwner(user *contracts.UserContext, uri string, learned []contracts.LearnedResourceOwner) *registry.ServerSnapshot {
 	owners := map[string]bool{}
 	baseOwners := map[string]bool{}
 	base := contracts.AppBaseURI(uri)
@@ -119,13 +117,8 @@ func (h *Handler) publicationResourceOwner(ctx context.Context, user *contracts.
 			}
 		}
 	}
-	if h.learned != nil {
-		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		defer cancel()
-		learned, _ := h.learned.Owners(ctx, contracts.LearnedResourceKey(user, uri, h.resourceScope()))
-		for _, id := range learned {
-			owners[id] = true
-		}
+	for _, owner := range learned {
+		owners[owner.ServerID] = true
 	}
 	visible := h.visibleServers(user, "")
 	filter := func(candidates map[string]bool) []*registry.ServerSnapshot {

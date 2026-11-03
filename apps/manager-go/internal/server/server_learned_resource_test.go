@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -17,6 +18,44 @@ func TestLearnedResourcesRequireControlToken(t *testing.T) {
 	response := do(t, server, http.MethodGet, "/internal/learned-resources?key="+sha256HexDigest, "", nil)
 	if response.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want 401", response.Code)
+	}
+}
+
+type runtimeLearnedResourceStore struct {
+	stubLearnedResources
+}
+
+func (s *runtimeLearnedResourceStore) Targets(_ context.Context, key string) ([]contracts.LearnedResourceOwner, error) {
+	var owners []contracts.LearnedResourceOwner
+	for _, entry := range s.remembered {
+		if entry.Key == key {
+			owners = append(owners, entry.Owner())
+		}
+	}
+	return contracts.MergeLearnedResourceOwners(owners), nil
+}
+
+func TestLearnedResourceRuntimeOwnerRoundTrip(t *testing.T) {
+	store := &runtimeLearnedResourceStore{}
+	server, _, _, _ := newTestServer(t, func(options *Options) { options.Learned = store })
+	target := strings.Repeat("b", 43)
+	body := `{"entries":[{"key":"` + sha256HexDigest + `","serverId":"server","podId":"pod-b","targetId":"` + target + `","ttlMs":1000}]}`
+	pushed := do(t, server, http.MethodPost, "/internal/learned-resources", body, bearer(testControlToken))
+	if pushed.Code != http.StatusAccepted {
+		t.Fatalf("push=%d %s", pushed.Code, pushed.Body.String())
+	}
+	response := do(t, server, http.MethodGet, "/internal/learned-resources?key="+sha256HexDigest, "", bearer(testControlToken))
+	var lookup contracts.LearnedResourceLookup
+	if err := json.Unmarshal(response.Body.Bytes(), &lookup); err != nil {
+		t.Fatal(err)
+	}
+	if len(lookup.Owners) != 1 || lookup.Owners[0].PodID != "pod-b" || lookup.Owners[0].TargetID != target || len(lookup.ServerIDs) != 1 {
+		t.Fatalf("runtime binding lost: %s", response.Body.String())
+	}
+	legacyServer, _, legacy, _ := newTestServer(t, nil)
+	response = do(t, legacyServer, http.MethodPost, "/internal/learned-resources", body, bearer(testControlToken))
+	if response.Code != http.StatusServiceUnavailable || len(legacy.remembered) != 0 {
+		t.Fatalf("unsupported store downgraded runtime binding: %d", response.Code)
 	}
 }
 
@@ -46,7 +85,7 @@ func TestLearnedResourceLookup(t *testing.T) {
 	}
 
 	empty := do(t, server, http.MethodGet, "/internal/learned-resources?key="+strings.Repeat("f", 64), "", bearer(testControlToken))
-	if body := strings.TrimSpace(empty.Body.String()); body != `{"serverIds":[]}` {
+	if body := strings.TrimSpace(empty.Body.String()); body != `{"serverIds":[],"owners":[]}` {
 		t.Fatalf("empty lookup body = %q, want an empty array", body)
 	}
 }
@@ -84,6 +123,9 @@ func TestLearnedResourcePushRejectsInvalidPayload(t *testing.T) {
 		`{"entries":[{"serverId":"srv-1"}]}`,
 		`{"entries":[{"key":"` + sha256HexDigest + `"}]}`,
 		`not json`,
+		`{"entries":[{"key":"not-hex","serverId":"srv-1","ttlMs":1000}]}`,
+		`{"entries":[{"key":"` + sha256HexDigest + `","serverId":"srv-1","podId":"pod-b","ttlMs":1000}]}`,
+		`{"entries":[{"key":"` + sha256HexDigest + `","serverId":"srv-1","targetId":"unknown","ttlMs":1000}]}`,
 	}
 	for _, body := range invalid {
 		response := do(t, server, http.MethodPost, "/internal/learned-resources", body, bearer(testControlToken))

@@ -41,6 +41,9 @@ func TestServeMCPResources(t *testing.T) {
 	if int(errObj["code"].(float64)) != -32602 {
 		t.Fatalf("unknown resource error = %#v", errObj)
 	}
+	if data, ok := errObj["data"].(map[string]any); !ok || data["uri"] != "res://missing" {
+		t.Fatalf("unknown resource omitted its standard URI data: %#v", errObj)
+	}
 }
 
 func TestServeMCPPrompts(t *testing.T) {

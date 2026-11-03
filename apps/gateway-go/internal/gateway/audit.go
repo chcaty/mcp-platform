@@ -35,12 +35,17 @@ func (h *Handler) auditAdmissionReject(user *contracts.UserContext, requestID, s
 }
 
 func (h *Handler) auditWrite(requestID string, user *contracts.UserContext, action, target string, allowed bool, duration time.Duration, errMsg string) {
+	h.auditWriteForServer(requestID, user, "", action, target, allowed, duration, errMsg)
+}
+
+func (h *Handler) auditWriteForServer(requestID string, user *contracts.UserContext, serverID, action, target string, allowed bool, duration time.Duration, errMsg string) {
 	durMs := duration.Milliseconds()
 	event := &contracts.AuditEvent{
 		RequestID:  requestID,
 		Subject:    user.Subject,
 		Username:   user.Username,
 		Action:     action,
+		ServerID:   serverID,
 		Target:     target,
 		Allowed:    allowed,
 		DurationMs: &durMs,

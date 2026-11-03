@@ -2,7 +2,10 @@ package gateway
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+
+	"github.com/mcp-platform/gateway/internal/registry"
 )
 
 func (h *Handler) writeResult(w http.ResponseWriter, id any, result any) {
@@ -25,7 +28,7 @@ func (h *Handler) writeError(w http.ResponseWriter, code int, message string, id
 // agent driving it) can act on `data.retryable`/`data.retryAfterMs`, whereas a
 // bare error looks like a platform fault and tends to be retried blindly or
 // reported as a failure.
-func (h *Handler) writeErrorData(w http.ResponseWriter, code int, message string, id any, data map[string]any) {
+func (h *Handler) writeErrorData(w http.ResponseWriter, code int, message string, id any, data any) {
 	payload := map[string]any{
 		"code":    code,
 		"message": message,
@@ -40,6 +43,23 @@ func (h *Handler) writeErrorData(w http.ResponseWriter, code int, message string
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)
+}
+
+// Protocol errors carry actionable fields such as requiredCapabilities and
+// resource-not-found details. Preserve them across the proxy boundary instead
+// of turning every downstream rejection into an internal error.
+func (h *Handler) writeDownstreamError(w http.ResponseWriter, err error, id any) {
+	var rpcErr *registry.RPCError
+	code, message := -32603, err.Error()
+	var rawData json.RawMessage
+	if errors.As(err, &rpcErr) {
+		code, message, rawData = rpcErr.Code, rpcErr.Message, rpcErr.Data
+	}
+	var data any
+	if len(rawData) > 0 {
+		data = rawData
+	}
+	h.writeErrorData(w, code, message, id, data)
 }
 
 // --- JSON-RPC types ---

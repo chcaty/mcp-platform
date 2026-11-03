@@ -42,7 +42,7 @@ func (r *Registry) exchange(ctx context.Context, conn *podConn, config RouteConf
 	}
 	defer finish()
 	client := *conn.client
-	transport := &downstreamTransport{base: conn.client.Transport, conn: conn, config: config, method: method, params: params}
+	transport := &downstreamTransport{base: conn.client.Transport, conn: conn, config: config, method: method, params: params, id: id}
 	if len(toolSchema) != 0 {
 		transport.toolSchema = toolSchema[0]
 	}
@@ -110,6 +110,7 @@ type downstreamTransport struct {
 	config     RouteConfig
 	method     string
 	params     any
+	id         any
 	toolSchema map[string]any
 }
 
@@ -145,7 +146,17 @@ func (t *downstreamTransport) RoundTrip(req *http.Request) (*http.Response, erro
 		if response.StatusCode == http.StatusNotFound && req.Header.Get("Mcp-Session-Id") != "" {
 			return nil, &SessionExpiredError{SessionID: req.Header.Get("Mcp-Session-Id")}
 		}
-		body, _ := io.ReadAll(io.LimitReader(response.Body, 500))
+		limit := int64(500)
+		rpcStatus := response.StatusCode == http.StatusBadRequest || response.StatusCode == http.StatusNotFound
+		if rpcStatus {
+			limit = maxHTTPRPCErrorBytes + 1
+		}
+		body, readErr := io.ReadAll(io.LimitReader(response.Body, limit))
+		if rpcStatus && readErr == nil && len(body) <= maxHTTPRPCErrorBytes {
+			if rpcErr := decodeHTTPRPCError(body, t.id); rpcErr != nil {
+				return nil, rpcErr
+			}
+		}
 		return nil, fmt.Errorf("MCP server %s returned HTTP %d%s", serverIDOf(t.config), response.StatusCode, truncatedDetail(body))
 	}
 	// Existing peers sometimes forget the SSE Content-Type; preserve this
@@ -163,12 +174,37 @@ func (t *downstreamTransport) RoundTrip(req *http.Request) (*http.Response, erro
 	return response, nil
 }
 
+// Ordinary errors use the modern transport's HTTP 400/404 statuses. Decode
+// only a complete, bounded response for this exact call; an HTTP proxy's page
+// or a different JSON-RPC ID must remain a transport failure.
+func decodeHTTPRPCError(body []byte, id any) *RPCError {
+	if id == nil {
+		return nil
+	}
+	message, err := jsonrpc.DecodeMessage(body)
+	if err != nil {
+		return nil
+	}
+	response, ok := message.(*jsonrpc.Response)
+	if !ok || !jsonRPCIDsEqual(response.ID.Raw(), id) {
+		return nil
+	}
+	var rpcErr *jsonrpc.Error
+	if !errors.As(response.Error, &rpcErr) {
+		return nil
+	}
+	return &RPCError{Code: int(rpcErr.Code), Message: rpcErr.Message, Data: rpcErr.Data}
+}
+
 type sdkResponseBody struct {
 	io.Reader
 	io.Closer
 }
 
 const (
+	// Error metadata may exceed the short diagnostic snippet, but cannot make
+	// every failed request buffer an unbounded document.
+	maxHTTPRPCErrorBytes = 64 << 10
 	// maxDownstreamRedirects bounds the hop count so a redirect loop cannot pin a
 	// request until its context deadline.
 	maxDownstreamRedirects = 5

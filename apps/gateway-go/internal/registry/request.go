@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/mcp-platform/gateway/internal/routetarget"
 )
 
 // RawRequestOptions describes one request sent outside the SDK shape.
@@ -24,6 +26,14 @@ type RawRequestOptions struct {
 	// ToolSchema is the discovered schema used by the HTTP transport to mirror
 	// only x-mcp-header annotated arguments.
 	ToolSchema map[string]any
+	// ExpectedTargetID rejects a stale generated resource before forwarding it
+	// to a replacement runtime. Empty retains legacy unbound request semantics.
+	ExpectedTargetID string
+}
+
+type RequestTarget struct {
+	PodID    string
+	TargetID string
 }
 
 // RawRequest sends a JSON-RPC request to a downstream MCP server.
@@ -42,8 +52,16 @@ func (r *Registry) RawRequest(ctx context.Context, serverID, podID string, metho
 // downstream whether the caller understands tasks, so omitting it means a
 // task-capable server never returns one.
 func (r *Registry) RawRequestWith(ctx context.Context, serverID string, options RawRequestOptions) (any, error) {
+	result, _, err := r.RawRequestWithTarget(ctx, serverID, options)
+	return result, err
+}
+
+// RawRequestWithTarget returns the runtime selected under the same registry
+// lock as the request. Resource ownership must never be inferred from a later
+// snapshot or from the requested (possibly empty) replica ID.
+func (r *Registry) RawRequestWithTarget(ctx context.Context, serverID string, options RawRequestOptions) (any, RequestTarget, error) {
 	if r.isClosed() {
-		return nil, errRegistryClosed
+		return nil, RequestTarget{}, errRegistryClosed
 	}
 	podID := options.PodID
 
@@ -51,7 +69,7 @@ func (r *Registry) RawRequestWith(ctx context.Context, serverID string, options 
 	entry, ok := r.servers[serverID]
 	if !ok {
 		r.mu.RUnlock()
-		return nil, fmt.Errorf("unknown server: %s", serverID)
+		return nil, RequestTarget{}, fmt.Errorf("unknown server: %s", serverID)
 	}
 	conn := entry.connectionFor(podID)
 	config := entry.snapshot.Config
@@ -69,21 +87,25 @@ func (r *Registry) RawRequestWith(ctx context.Context, serverID string, options 
 	r.mu.RUnlock()
 
 	if conn == nil {
-		return nil, fmt.Errorf("no connection for server %s pod %s", serverID, podID)
+		return nil, RequestTarget{}, fmt.Errorf("no connection for server %s pod %s", serverID, podID)
+	}
+	target := RequestTarget{PodID: conn.podID, TargetID: routetarget.ID(config.ToRouteServerEntry(), conn.podID, config.CapabilityRevision)}
+	if options.ExpectedTargetID != "" && options.ExpectedTargetID != target.TargetID {
+		return nil, target, fmt.Errorf("resource-producing runtime for server %s pod %s has changed", serverID, podID)
 	}
 
 	raw, err := r.requestWithRecovery(ctx, conn, config, options)
 	if err != nil {
-		return nil, err
+		return nil, target, err
 	}
 	var result any
 	if len(raw) == 0 {
-		return nil, nil
+		return nil, target, nil
 	}
 	if err := json.Unmarshal(raw, &result); err != nil {
-		return nil, fmt.Errorf("decode downstream result: %w", err)
+		return nil, target, fmt.Errorf("decode downstream result: %w", err)
 	}
-	return result, nil
+	return result, target, nil
 }
 
 // truncatedDetail renders a bounded slice of a response body for an error.
