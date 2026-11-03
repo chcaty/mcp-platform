@@ -91,6 +91,11 @@ func TestLayeredLearnedResourceRemoteFailureDegrades(t *testing.T) {
 	remote := newStubLearned()
 	remote.ownersErr = errors.New("remote down")
 
+	empty, err := NewLayered(local, remote).Owners(ctx, "res://unlearned")
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("unavailable remote must preserve an empty local lookup: owners=%v err=%v", empty, err)
+	}
+
 	_ = local.Remember(ctx, []contracts.LearnedResourceEntry{{Key: "res://a", ServerID: "srv-local"}})
 
 	layered := NewLayered(local, remote)

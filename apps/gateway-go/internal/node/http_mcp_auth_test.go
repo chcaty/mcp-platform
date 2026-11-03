@@ -67,6 +67,10 @@ func TestServeAppResourceWithoutToken(t *testing.T) {
 	downstream := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
 	t.Cleanup(downstream.Close)
+	manager := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(manager.Close)
 	h := newJWKSHarness(t)
 	for _, mode := range []string{"keycloak", "trusted-gateway"} {
 		t.Run(mode, func(t *testing.T) {
@@ -74,6 +78,8 @@ func TestServeAppResourceWithoutToken(t *testing.T) {
 				h.configure(c)
 				c.AuthMode = mode
 				c.Production = true
+				c.LearnedEnabled = true
+				c.ControlAddress = manager.URL
 			})
 			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()

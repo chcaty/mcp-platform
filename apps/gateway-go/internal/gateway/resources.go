@@ -174,7 +174,6 @@ func (h *Handler) resolveResourceRoute(ctx context.Context, user *contracts.User
 		learned, err := resourcestore.LookupTargets(ctx, h.learned, contracts.LearnedResourceKey(user, uri, h.resourceScope()))
 		if err != nil {
 			slog.Warn("learned-resource lookup failed", "error", err)
-			return nil, fmt.Errorf("cannot resolve resource-producing runtime: %w", err)
 		}
 		owners = learned
 	}

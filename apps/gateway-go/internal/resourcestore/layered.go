@@ -55,9 +55,6 @@ func (s *Layered) Targets(ctx context.Context, key string) ([]contracts.LearnedR
 	remote, err := LookupTargets(ctx, s.remote, key)
 	if err != nil {
 		slog.Warn("shared learned-resource lookup failed", "error", err)
-		if len(local) == 0 {
-			return nil, err
-		}
 		return local, nil
 	}
 	return contracts.MergeLearnedResourceOwners(local, remote), nil
