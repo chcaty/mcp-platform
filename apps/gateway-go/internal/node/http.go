@@ -37,7 +37,9 @@ func (n *Node) handler() http.Handler {
 	mux.HandleFunc("/.well-known/oauth-protected-resource", n.serveOAuthMetadata)
 	mux.HandleFunc("/.well-known/oauth-protected-resource/", n.serveOAuthMetadata)
 	mux.HandleFunc("/", n.serveMCP)
-	return mux
+	// Reject cross-origin browser mutations before reading credentials or the
+	// MCP body. Native MCP clients do not send Origin and remain supported.
+	return http.NewCrossOriginProtection().Handler(mux)
 }
 
 // rejectUnauthenticated answers a request whose credentials could not be

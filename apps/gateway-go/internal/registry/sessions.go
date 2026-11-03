@@ -33,6 +33,11 @@ func reusableConnection(old *serverEntry, config RouteConfig, podID, url string)
 	if conn == nil || conn.url != url || !conn.status.Alive() {
 		return nil
 	}
+	conn.mu.RLock()
+	defer conn.mu.RUnlock()
+	if conn.retired || conn.recoveryErr != nil {
+		return nil
+	}
 	return conn
 }
 

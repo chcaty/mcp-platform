@@ -103,10 +103,7 @@ func setAnnotatedParamHeaders(headers http.Header, schema, arguments map[string]
 			}
 			if headerName, ok := property["x-mcp-header"].(string); ok && headerName != "" {
 				if formatted, ok := headerPrimitive(value); ok {
-					if !isASCII(formatted) {
-						formatted = "=?base64?" + base64.StdEncoding.EncodeToString([]byte(formatted)) + "?="
-					}
-					headers.Set("Mcp-Param-"+headerName, formatted)
+					headers.Set("Mcp-Param-"+headerName, encodeHeaderValue(formatted))
 				}
 			}
 			if nested, ok := value.(map[string]any); ok {
@@ -139,11 +136,22 @@ func headerPrimitive(value any) (string, bool) {
 	return "", false
 }
 
-func isASCII(value string) bool {
+// encodeHeaderValue preserves values that HTTP would reject, trim, or confuse
+// with an encoded sentinel. This follows the SDK's unexported SEP-2243 helper;
+// the raw proxy cannot use CallTool without discarding extension result fields.
+func encodeHeaderValue(value string) string {
+	encode := strings.HasPrefix(value, "=?base64?") && strings.HasSuffix(value, "?=")
+	if len(value) > 0 {
+		encode = encode || value[0] == ' ' || value[0] == '\t' || value[len(value)-1] == ' ' || value[len(value)-1] == '\t'
+	}
 	for _, char := range value {
-		if char > 127 {
-			return false
+		if char < 0x20 || char > 0x7e {
+			encode = true
+			break
 		}
 	}
-	return true
+	if encode {
+		return "=?base64?" + base64.StdEncoding.EncodeToString([]byte(value)) + "?="
+	}
+	return value
 }

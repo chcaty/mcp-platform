@@ -22,6 +22,9 @@ import "github.com/mcp-platform/contracts"
 // An unknown subject type never matches, so a grant the platform cannot evaluate
 // cannot accidentally authorise anything.
 func Allowed(grants []contracts.AccessGrant, user *contracts.UserContext, serverID, action string) bool {
+	if user == nil {
+		return false
+	}
 	for _, grant := range grants {
 		if !matchesAction(grant.Actions, action) {
 			continue

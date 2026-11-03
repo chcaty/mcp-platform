@@ -86,6 +86,12 @@ func (h *Handler) ServeMCP(w http.ResponseWriter, r *http.Request, user *contrac
 		capabilities.Extensions[mcptasks.ExtensionID] = mcptasks.ServerCapability()
 	}
 	server := mcp.NewServer(&mcp.Implementation{Name: "mcp-platform-gateway", Version: "0.1.0-go"}, &mcp.ServerOptions{Capabilities: capabilities})
+	if r.Header.Get("Mcp-Protocol-Version") >= mcptasks.SpecVersion {
+		if err := h.registerSDKToolSchema(server, request, user, serverID); err != nil {
+			h.writeError(w, -32603, err.Error(), request.ID.Raw())
+			return
+		}
+	}
 	// Custom methods use the same SDK validation/middleware path. The original
 	// body remains the source of truth for unknown params and _meta fields.
 	_ = mcp.AddReceivingCustomMethod(server, request.Method, func(context.Context, *mcp.ServerSession, *mcp.ParamsBase) (*rawResult, error) {

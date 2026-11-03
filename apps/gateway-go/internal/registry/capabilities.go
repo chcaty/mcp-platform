@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/mcpapps"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // protocolSnapshot returns the recorded handshake result, if any.
@@ -31,6 +33,9 @@ func parseHandshakeResult(body []byte) (*contracts.McpProtocolDiagnostics, error
 		return nil, errors.New("initialize result is not an object")
 	}
 	negotiated, _ := result["protocolVersion"].(string)
+	if !slices.Contains(mcp.SupportedProtocolVersions(), negotiated) {
+		return nil, fmt.Errorf("unsupported MCP protocol version %q", negotiated)
+	}
 	capabilities, _ := result["capabilities"].(map[string]any)
 	serverInfo, _ := result["serverInfo"].(map[string]any)
 	instructions, _ := result["instructions"].(string)
@@ -75,7 +80,28 @@ func (r *Registry) newPodConn(podID, url string, status ConnectionStatus) *podCo
 	return conn
 }
 
-func (r *Registry) initializeMCP(ctx context.Context, conn *podConn, config RouteConfig) error {
+func (r *Registry) initializeMCP(ctx context.Context, conn *podConn, config RouteConfig) (err error) {
+	conn.mu.Lock()
+	conn.protocol = nil
+	conn.recoveryErr = nil
+	conn.mu.Unlock()
+	defer func() {
+		if err == nil {
+			return
+		}
+		// A server may allocate a session before the handshake or initialized
+		// notification fails. Do not leak it or let a later request reuse it.
+		cleanup, cancel := context.WithTimeout(context.Background(), sessionCleanupTimeout)
+		defer cancel()
+		if cleanupErr := conn.deleteSession(cleanup, config); cleanupErr != nil {
+			slog.Warn("could not terminate failed downstream session", "server", serverIDOf(config), "error", cleanupErr)
+		}
+		conn.mu.Lock()
+		conn.protocol = nil
+		conn.sessionIDValue = ""
+		conn.recoveryErr = err
+		conn.mu.Unlock()
+	}()
 	timeout := r.connectTimeout
 	if timeout <= 0 {
 		timeout = defaultConnectTimeout
@@ -102,9 +128,8 @@ func (r *Registry) initializeMCP(ctx context.Context, conn *podConn, config Rout
 	conn.mu.Lock()
 	conn.protocol = protocol
 	conn.mu.Unlock()
-	// Notification failures do not invalidate the successful handshake.
 	if _, err := r.exchange(ctx, conn, config, "notifications/initialized", nil, nil); err != nil {
-		slog.Warn("could not notify initialized downstream", "server", serverIDOf(config), "error", err)
+		return fmt.Errorf("notify initialized downstream: %w", err)
 	}
 	return nil
 }

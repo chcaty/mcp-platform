@@ -36,7 +36,8 @@ func (n *Node) serveOAuthMetadata(w http.ResponseWriter, r *http.Request) {
 
 // authenticateBearer delegates signature/issuer/audience and claim mapping to
 // the existing identity verifier, and bearer/scopes/challenges to the SDK.
-// It is deliberately not used for management accounts, trusted-gateway or none.
+// Trusted-gateway uses the same bearer envelope with upstream-verified claims.
+// Internal Manager credentials and explicit none/dev-auth modes bypass it.
 func (n *Node) authenticateBearer(r *http.Request, authenticator *identity.Authenticator, goodcrewToken string) (*contracts.UserContext, int, string) {
 	var user *contracts.UserContext
 	verifier := func(ctx context.Context, token string, req *http.Request) (*sdkauth.TokenInfo, error) {

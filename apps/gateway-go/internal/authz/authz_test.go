@@ -21,6 +21,7 @@ func TestAllowedMatrix(t *testing.T) {
 		want   bool
 	}{
 		{"no grants", nil, user, "call", false},
+		{"missing identity", allowedTestAllAccess(), nil, "call", false},
 		{"authenticated wildcard", allowedTestAllAccess(), user, "call", true},
 		{"action wildcard", []contracts.AccessGrant{{SubjectType: "authenticated", SubjectID: "*", ServerID: "*", Actions: []string{"*"}}}, user, "anything", true},
 		{"wrong action", []contracts.AccessGrant{{SubjectType: "authenticated", SubjectID: "*", ServerID: "*", Actions: []string{"discover"}}}, user, "call", false},

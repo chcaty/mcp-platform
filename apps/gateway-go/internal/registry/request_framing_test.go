@@ -1,9 +1,12 @@
 package registry
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestModernProtocolHeadersUseAnnotatedArgumentsOnly(t *testing.T) {
@@ -44,6 +47,40 @@ func TestModernProtocolHeadersUseAnnotatedArgumentsOnly(t *testing.T) {
 	setProtocolHeaders(legacy, "tools/call", params, legacyProtocolVersion, "", schema)
 	if got := legacy.Header.Get("Mcp-Param-Region"); got != "" {
 		t.Fatalf("legacy parameter header=%q", got)
+	}
+}
+
+func TestRawModernToolCallEncodesAnnotatedHeaderValues(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "header-check", Version: "1"}, nil)
+	server.AddTool(&mcp.Tool{Name: "echo", InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+		"value": map[string]any{"type": "string", "x-mcp-header": "Value"},
+	}}}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "ok"}}}, nil
+	})
+	endpoint := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}))
+	t.Cleanup(endpoint.Close)
+	r := New()
+	t.Cleanup(r.CloseAll)
+	if err := r.Reload(t.Context(), "modern", RouteConfig{URL: endpoint.URL, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct{ name, value string }{
+		{name: "plain", value: "plain"},
+		{name: "leading and trailing spaces", value: " padded "},
+		{name: "newline", value: "line1\nline2"},
+		{name: "tab", value: "\tvalue\t"},
+		{name: "control", value: "a\x00b"},
+		{name: "delete control", value: "a\x7fb"},
+		{name: "base64 sentinel", value: "=?base64?literal?="},
+		{name: "non-ASCII", value: "Hello, 世界"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := r.RawRequest(t.Context(), "modern", "", "tools/call", map[string]any{
+				"name": "echo", "arguments": map[string]any{"value": test.value},
+			}, 7); err != nil {
+				t.Fatalf("valid argument rejected: %v", err)
+			}
+		})
 	}
 }
 
