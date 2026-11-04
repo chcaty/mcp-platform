@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 
 /** Summary row used by managed repositories, external services and publications. */
 export function EntityCard({ eyebrow, title, description, actions, meta, className }: {

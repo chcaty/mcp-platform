@@ -8,7 +8,7 @@ import type { ApiClient, ServerSnapshot, Tool } from "../../model";
 import { auditMcpApp } from "./mcp-app-audit";
 import { appResourceContent, appResourceUri, MCP_APP_MIME } from "../../lib/mcp-capabilities";
 import { initialArguments, schemaProperties } from "../../lib/schema";
-import { SelectBox } from "../../components/common";
+import { SelectControl } from "../../components/select-control";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { appSupportsDisplayMode, hostContext, injectCsp, resourceMeta } from "./mcp-app-host";
 import { teardownApp } from "./mcp-app-lifecycle";
@@ -206,7 +206,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
     <div className="flex min-h-14 flex-none items-center justify-between gap-4 border-b border-border-subtle bg-surface-subtle px-4 py-2.5 max-sm:flex-col max-sm:items-stretch">
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex-none rounded bg-accent-soft px-2 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-accent">MCP App</span>
-        {tools.length > 1 ? <SelectBox value={selectedTool} options={tools} onChange={onSelect} placeholder="选择 MCP App" /> : <h2 className="truncate text-sm font-semibold">{selectedTool?.title ?? selectedTool?.name ?? "交互界面"}</h2>}
+        {tools.length > 1 ? <SelectControl className="min-w-44 max-w-64" ariaLabel="选择 MCP App" value={selectedTool?.name ?? ""} options={tools.map((tool) => ({ value: tool.name, label: tool.title ?? tool.name }))} onChange={(name) => { const tool = tools.find((item) => item.name === name); if (tool) onSelect(tool); }} placeholder="选择 MCP App" /> : <h2 className="truncate text-sm font-semibold">{selectedTool?.title ?? selectedTool?.name ?? "交互界面"}</h2>}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 max-sm:w-full max-sm:justify-start">
         <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusColor}`}><span className="size-1.5 rounded-full bg-current" />{statusLabel}</span>

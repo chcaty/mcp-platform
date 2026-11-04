@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, Pause, WrapText } from "lucide-react";
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 import { Button } from "./button";
 
 /** Follow live output until the reader scrolls away from the bottom. Keeping

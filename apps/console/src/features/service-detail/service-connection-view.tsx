@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { KeyRound } from "lucide-react";
 import type { ApiClient, PlatformMode, ServerSnapshot, ServiceCatalogEntry } from "../../model";
-import { SelectControl } from "../../components/common";
+import { SelectControl } from "../../components/select-control";
 import { FormDialog } from "../../components/form-dialog";
 import { TextField } from "../../components/form-fields";
 import { InlineNotice } from "../../components/inline-notice";

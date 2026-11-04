@@ -6,6 +6,7 @@ import { LogDialog } from "../../components/log-dialog";
 import { useRuntimeLogs } from "./runtime-logs";
 import { Button } from "../../components/button";
 import { RuntimeLogControls } from "../../components/runtime-log-controls";
+import { copyText } from "../../lib/clipboard";
 
 export const RUNTIME_STATE_LABELS: Record<string, string> = {
   starting: "启动中",
@@ -39,7 +40,7 @@ export function RuntimeInstancePanel({ server, provenance, api, canManage }: { s
 
   const copyLogs = async () => {
     if (!logLines.length) return;
-    await navigator.clipboard.writeText(logLines.join("\n"));
+    if (!await copyText(logLines.join("\n"))) { setCopied(false); return; }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1_500);
   };

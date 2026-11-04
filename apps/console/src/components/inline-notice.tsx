@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Info, XCircle, X } from "lucide-react";
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 import { Button } from "./button";
 
 export type NoticeTone = "info" | "success" | "warning" | "danger";

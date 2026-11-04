@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Tab } from "@headlessui/react";
 import { BookOpen, Boxes, Hammer, RefreshCw, Rocket, Settings2 } from "lucide-react";
-import { primaryTabClass, primaryTabCountClass } from "../../components/common";
+import { primaryTabClass, primaryTabCountClass, PageTabBar, PageTabGroup, PageTabPanel, PageTabPanels } from "../../components/page-tabs";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
 import { Button } from "../../components/button";
 import { PageBody } from "../../components/page-shell";
-import { PageTabBar, PageTabGroup, PageTabPanel, PageTabPanels } from "../../components/page-tabs";
 import { EmptyState } from "../../components/empty-state";
 import { SectionHeading } from "../../components/section-heading";
 import { MetricStrip } from "../../components/metric-strip";

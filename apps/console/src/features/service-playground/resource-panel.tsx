@@ -1,6 +1,6 @@
 import type { ReadResourceResult } from "@modelcontextprotocol/client";
 import { ExternalLink, FileCode2 } from "lucide-react";
-import { SelectBox } from "../../components/common";
+import { SelectControl } from "../../components/select-control";
 import { EmptyState } from "../../components/empty-state";
 import { ResourceContentViewer } from "./resource-content-viewer";
 import type { Resource } from "../../model";
@@ -27,7 +27,7 @@ export function ResourcePlaygroundPanel({
 
   return <div className="grid min-h-0 grid-cols-[minmax(280px,0.75fr)_minmax(0,1.25fr)] items-start gap-4 max-lg:grid-cols-1">
     <section className="rounded-card border border-border bg-surface p-6 shadow-card max-sm:p-4">
-      <SectionHeading eyebrow="资源" title="读取资源" aside={<SelectBox value={selectedResource} options={resources} onChange={onSelectResource} placeholder="选择资源" />} />
+      <SectionHeading eyebrow="资源" title="读取资源" aside={<SelectControl className="min-w-44 max-w-64" ariaLabel="选择资源" value={selectedResource?.uri ?? ""} options={resources.map((resource) => ({ value: resource.uri, label: resource.title ?? resource.name ?? resource.uri }))} onChange={(uri) => { const resource = resources.find((item) => item.uri === uri); if (resource) onSelectResource(resource); }} placeholder="选择资源" />} />
       <div className="mt-4 overflow-x-auto rounded-ui bg-surface-subtle px-3 py-2 font-mono text-xs leading-[18px] text-copy">{selectedResource?.uri}</div>
       <p className="mt-3 text-[13px] leading-5 text-copy">{selectedResource?.description ?? "该资源没有提供说明。"}</p>
       <div className="mt-2 text-xs text-muted">{selectedResource?.mimeType ?? "内容类型将在读取后识别"}</div>

@@ -3,6 +3,7 @@ import { Braces, Check, CircleCheck, CircleX, Copy, FileJson, MessageSquare } fr
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../components/button";
 import { EmptyState } from "../../components/empty-state";
+import { copyText } from "../../lib/clipboard";
 
 type ResultContent = {
   type?: string;
@@ -50,13 +51,9 @@ export function ToolResultViewer({ result }: { result: string }) {
   useEffect(() => setCopied(false), [result]);
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(result);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1_600);
-    } catch {
-      setCopied(false);
-    }
+    if (!await copyText(result)) { setCopied(false); return; }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1_600);
   };
 
   if (!parsed) return <EmptyState icon={FileJson} title="等待工具响应" className="min-h-56 rounded-ui border border-dashed border-border bg-surface-subtle px-6 py-10" />;

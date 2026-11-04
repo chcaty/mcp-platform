@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../api";
 import { useManagementScope } from "../../app/management-queries";
-import { copyText } from "../../components/common";
+import { copyText } from "../../lib/clipboard";
 import type { ApiClient, PlatformMode, ToolPublication } from "../../model";
 import { blankForm, publicationAddress, toForm, type PublicationForm } from "./publication-model";
 

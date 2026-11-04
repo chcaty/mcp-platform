@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import { X } from "lucide-react";
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 import { LogPane } from "./log-pane";
 import { Button } from "./button";
 

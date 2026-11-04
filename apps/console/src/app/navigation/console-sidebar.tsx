@@ -1,6 +1,6 @@
 import { Activity, Boxes, GitBranch, PanelLeftClose, PanelLeftOpen, Server, Settings, Store, X } from "lucide-react";
 import type { PlatformMode, RepositoryView, ServerSnapshot, ServiceCatalogEntry } from "../../model";
-import { cx } from "../../components/common";
+import { cx } from "../../lib/classnames";
 import { PlatformLogo } from "./platform-logo";
 import { Button } from "../../components/button";
 import { RepositoriesSidebarSection } from "./repositories-sidebar-section";

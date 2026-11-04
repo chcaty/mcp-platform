@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { Check, ChevronDown, Code2 } from "lucide-react";
 import type { Tool } from "../../model";
-import { cx } from "../../components/common";
+import { cx } from "../../lib/classnames";
 import { SearchField } from "../../components/search-field";
 
 export function ToolPicker({ tools, selectedName, onSelect }: { tools: Tool[]; selectedName?: string; onSelect: (name: string) => void }) {

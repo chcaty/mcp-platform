@@ -1,7 +1,7 @@
 import type { InputHTMLAttributes, ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { Button } from "./button";
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 
 type SearchFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "className" | "size" | "children"> & {
   label: string;

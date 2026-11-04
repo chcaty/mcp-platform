@@ -1,5 +1,5 @@
 import type { ElementType, ReactNode } from "react";
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 
 export function EmptyState({ icon: Icon, title, text, action, className }: {
   icon?: ElementType;

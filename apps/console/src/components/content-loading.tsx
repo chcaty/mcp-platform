@@ -1,4 +1,4 @@
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 
 export function ContentLoading({ label = "正在加载页面…", className }: { label?: string; className?: string }) {
   return <div role="status" aria-label={label} className={cx("space-y-4 py-4", className)}>

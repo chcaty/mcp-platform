@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { SelectControl } from "../../components/common";
+import { SelectControl } from "../../components/select-control";
 import { SectionHeading } from "../../components/section-heading";
 import { InlineNotice } from "../../components/inline-notice";
 import { EmptyState } from "../../components/empty-state";

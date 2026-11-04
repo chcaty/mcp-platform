@@ -3,7 +3,7 @@ import { Copy, KeyRound, Plus, RefreshCw } from "lucide-react";
 import type { ApiClient } from "../../api";
 import type { components } from "../../generated/manager-api";
 import type { RepositoryView, ServiceCatalogEntry } from "../../model";
-import { copyText } from "../../components/common";
+import { copyText } from "../../lib/clipboard";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { EmptyState } from "../../components/empty-state";
 import { EntityCard } from "../../components/entity-card";

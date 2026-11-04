@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "./button";
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 
 /** Owners decide page boundaries; this component only presents navigation. */
 export function Pagination({ summary, label, onPrevious, onNext, previousDisabled, nextDisabled, className }: {

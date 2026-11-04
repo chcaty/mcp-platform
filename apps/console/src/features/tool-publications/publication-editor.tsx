@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Boxes, Check, Clipboard, Rocket, Save, Trash2 } from "lucide-react";
 import type { PlatformMode, ServerSnapshot, ToolPublicationDraftBinding } from "../../model";
-import { ToggleField } from "../../components/common";
+import { ToggleField } from "../../components/toggle-field";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { FormDialog } from "../../components/form-dialog";
 import { TextAreaField, TextField } from "../../components/form-fields";

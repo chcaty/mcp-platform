@@ -1,6 +1,6 @@
 import { CheckCircle2, PackageCheck, RefreshCw, Undo2 } from "lucide-react";
 import { Button } from "../../components/button";
-import { SelectControl } from "../../components/common";
+import { SelectControl } from "../../components/select-control";
 import { FormDialog } from "../../components/form-dialog";
 import { TextAreaField, TextField } from "../../components/form-fields";
 import { InlineNotice } from "../../components/inline-notice";

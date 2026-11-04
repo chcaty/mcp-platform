@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Rocket, ScrollText } from "lucide-react";
 import { apiErrorMessage, useApi } from "../../api";
 import type { BuildJob, CatalogMcp, Deployment } from "../../model";
-import { cx } from "../../components/common";
+import { cx } from "../../lib/classnames";
 import { LogDialog } from "../../components/log-dialog";
 import { EmptyState } from "../../components/empty-state";
 import { SectionHeading } from "../../components/section-heading";
@@ -15,6 +15,7 @@ import { buildImageRefs } from "./build-image-refs";
 import { Button } from "../../components/button";
 import { RuntimeLogControls } from "../../components/runtime-log-controls";
 import { InlineNotice } from "../../components/inline-notice";
+import { copyText } from "../../lib/clipboard";
 
 const RUNNING_DEPLOYMENT_STATES: ReadonlySet<string> = new Set(["starting", "healthy", "unhealthy"]);
 
@@ -166,14 +167,11 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
 
   const copyRuntimeLog = async () => {
     if (!logLines.length) return;
-    try {
-      await navigator.clipboard.writeText(logLines.join("\n"));
-      if (currentSelection.current !== selectionKey) return;
-      setCopied(true);
-      window.setTimeout(() => { if (currentSelection.current === selectionKey) setCopied(false); }, 1_500);
-    } catch (reason) {
-      if (currentSelection.current === selectionKey) setLogError(reason instanceof Error ? reason.message : "复制失败，请手动选择日志内容。");
-    }
+    const success = await copyText(logLines.join("\n"));
+    if (currentSelection.current !== selectionKey) return;
+    if (!success) { setLogError("复制失败，请手动选择日志内容。"); return; }
+    setCopied(true);
+    window.setTimeout(() => { if (currentSelection.current === selectionKey) setCopied(false); }, 1_500);
   };
 
   if (deployments.length === 0) {

@@ -6,7 +6,7 @@ import { useManagementScope } from "../../app/management-queries";
 import type { PlatformMode } from "../../model";
 import type { ServiceTab } from "../../app/navigation/console-location";
 import { Button } from "../../components/button";
-import { SelectControl } from "../../components/common";
+import { SelectControl } from "../../components/select-control";
 import { ContentLoading } from "../../components/content-loading";
 import { EmptyState } from "../../components/empty-state";
 import { InlineNotice } from "../../components/inline-notice";

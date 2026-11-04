@@ -1,5 +1,5 @@
 import { Button as HeadlessButton, type ButtonProps as HeadlessButtonProps } from "@headlessui/react";
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 
 type Style = { variant?: "primary" | "secondary" | "text" | "ghost" | "icon"; size?: "md" | "sm" | "xs"; tone?: "default" | "danger"; iconOnly?: boolean };
 export function buttonClass({ variant = "secondary", size, tone, iconOnly }: Style = {}, className?: string): string {

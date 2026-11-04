@@ -1,6 +1,6 @@
 import { Check, Copy, RefreshCw } from "lucide-react";
 import { Button } from "./button";
-import { SelectControl } from "./common";
+import { SelectControl } from "./select-control";
 
 const lineOptions = [100, 500, 1000].map((count) => ({ value: String(count), label: `最近 ${count} 行` }));
 

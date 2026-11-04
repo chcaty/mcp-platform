@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { Button } from "./button";
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 
 type ToastMessage = { tone?: "success" | "danger" | "neutral"; title: ReactNode; description?: ReactNode };
 type ToastEntry = ToastMessage & { id: number };

@@ -1,6 +1,6 @@
 import { Boxes, Cable, Clock3, GitBranch, HardDrive, Server, Settings } from "lucide-react";
 import type { ServiceCatalogEntry, ServiceCatalogOrigin } from "../../model";
-import { cx } from "../../components/common";
+import { cx } from "../../lib/classnames";
 import { Button } from "../../components/button";
 import { InlineNotice } from "../../components/inline-notice";
 import { SectionHeading } from "../../components/section-heading";

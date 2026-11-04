@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { Check, ListFilter } from "lucide-react";
-import { cx } from "../../components/common";
+import { cx } from "../../lib/classnames";
 import { SearchField } from "../../components/search-field";
 
 export type ServiceSourceOption = { value: string; label: string; count: number };

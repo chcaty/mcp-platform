@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, RefreshCw, Square, XCircle } from "lucide-react";
 import type { ApiClient } from "../../model";
-import { cx } from "../../components/common";
+import { cx } from "../../lib/classnames";
 import { LogDialog } from "../../components/log-dialog";
 import { InlineNotice } from "../../components/inline-notice";
 import { LOG_WINDOW_NOTICE } from "./log-tailing";

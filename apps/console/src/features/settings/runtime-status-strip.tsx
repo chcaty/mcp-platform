@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, Hammer, RefreshCw, Server } from "lucide-react";
 import type { InfraStatus } from "../../model";
-import { cx } from "../../components/common";
+import { cx } from "../../lib/classnames";
 import { Button } from "../../components/button";
 
 /** Compact platform health summary for repository hosting; detail stays available on demand. */

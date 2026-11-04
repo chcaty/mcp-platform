@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type ApiClient } from "../../api";
-import { copyText } from "../../components/common";
+import { copyText } from "../../lib/clipboard";
 import type { RepositorySshKeyResult, SshPublicKeyResult } from "../../model";
 
 export const REPOSITORY_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;

@@ -1,8 +1,9 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ServerProvenance } from "../../model";
-import { cx } from "../../components/common";
+import { cx } from "../../lib/classnames";
 import { Button } from "../../components/button";
+import { copyText } from "../../lib/clipboard";
 
 export function gatewayServiceUrl(publicBaseUrl: string, serverId: string): string {
   return `${publicBaseUrl.replace(/\/+$/, "")}/mcp/${encodeURIComponent(serverId)}`;
@@ -45,27 +46,6 @@ export function gatewayClusterServiceUrl(clusterBaseUrl: string, serverId: strin
 export function internalAddress(deployment?: ServerProvenance["deployment"]): string | undefined {
   if (deployment?.driver !== "kubernetes") return undefined;
   return deployment.internalUrl?.trim() || undefined;
-}
-
-async function copyText(value: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(value);
-      return true;
-    }
-  } catch { /* fall through to the legacy clipboard path */ }
-  try {
-    const area = document.createElement("textarea");
-    area.value = value;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.top = "-1000px";
-    document.body.appendChild(area);
-    area.select();
-    const copied = document.execCommand("copy");
-    document.body.removeChild(area);
-    return copied;
-  } catch { return false; }
 }
 
 function CopyAddressButton({ value, label }: { value: string; label: string }) {

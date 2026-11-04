@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Hammer, RefreshCw, Rocket, ScrollText, Square } from "lucide-react";
 import type { BuildJob } from "../../model";
 import { buildActions } from "./actions";
-import { cx } from "../../components/common";
+import { cx } from "../../lib/classnames";
 import { LogDialog } from "../../components/log-dialog";
 import { EmptyState } from "../../components/empty-state";
 import { appendLogWindow, LOG_WINDOW_NOTICE, readLogPages, type ByteLogCursor, type LogSlice } from "./log-tailing";

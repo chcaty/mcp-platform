@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ServerSnapshot } from "../model";
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 import { PageHeader } from "./page-header";
 
 export type PageKind = "hub" | "detail" | "workspace";

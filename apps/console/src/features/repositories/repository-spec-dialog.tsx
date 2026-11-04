@@ -2,6 +2,7 @@ import { useState } from "react";
 import { BookOpen, Copy } from "lucide-react";
 import { FormDialog } from "../../components/form-dialog";
 import { Button } from "../../components/button";
+import { copyText } from "../../lib/clipboard";
 
 const SPEC_DIR_LAYOUT = `my-mcps/                     ← Git 仓库根（先在“设置”注册，再回本页同步扫描）
 ├─ README.md                 ← 可选：维护说明
@@ -86,11 +87,9 @@ CMD ["python", "server.py"]`;
 function CodeBlock({ label, code }: { label: string; code: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch { /* clipboard unavailable: keep the block readable */ }
+    if (!await copyText(code)) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   };
   return <div className="overflow-hidden rounded-ui border border-border bg-surface-subtle">
     <div className="flex min-h-10 items-center gap-2 border-b border-border px-3 text-xs text-copy [&>span]:mr-auto [&>em]:text-success [&>em]:not-italic"><span>{label}</span>{copied && <em>已复制</em>}<Button size="sm" onClick={() => void copy()}><Copy size={13} />{copied ? "已复制" : "复制"}</Button></div>

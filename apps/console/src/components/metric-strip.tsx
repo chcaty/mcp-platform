@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 
 export type Metric = {
   label: string;

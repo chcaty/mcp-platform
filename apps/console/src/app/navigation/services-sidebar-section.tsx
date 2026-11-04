@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import type { ServerSnapshot, ServiceCatalogEntry } from "../../model";
-import { cx } from "../../components/common";
+import { cx } from "../../lib/classnames";
 import { matchesServiceQuery, matchesServiceSource, serviceItems, serviceSourceOptions, type ServiceItem } from "./service-discovery";
 import { ServiceSourceFilter } from "./service-source-filter";
 import {

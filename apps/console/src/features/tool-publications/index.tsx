@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { ArrowRight, Boxes, Clipboard, GitBranch, PencilLine, Plus } from "lucide-react";
 import type { ApiClient, PlatformMode, ServerSnapshot } from "../../model";
 import { isAppOnlyTool } from "../../lib/mcp-capabilities";
-import { cx } from "../../components/common";
+import { cx } from "../../lib/classnames";
 import { EmptyState } from "../../components/empty-state";
 import { EntityCard } from "../../components/entity-card";
 import { InlineNotice } from "../../components/inline-notice";

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GitBranch, Plus, RefreshCw } from "lucide-react";
-import { SelectControl, ToggleField } from "../../components/common";
+import { SelectControl } from "../../components/select-control";
+import { ToggleField } from "../../components/toggle-field";
 import { FormDialog } from "../../components/form-dialog";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { EntityCard } from "../../components/entity-card";

@@ -1,4 +1,4 @@
-import { SelectControl } from "../../components/common";
+import { SelectControl } from "../../components/select-control";
 import { InlineNotice } from "../../components/inline-notice";
 import { EmptyState } from "../../components/empty-state";
 import { SectionHeading } from "../../components/section-heading";

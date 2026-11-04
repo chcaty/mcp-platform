@@ -1,6 +1,6 @@
 import { AlertTriangle, Info, Trash2 } from "lucide-react";
 import type { ServerProvenance } from "../../model";
-import { cx } from "../../components/common";
+import { cx } from "../../lib/classnames";
 import { Button } from "../../components/button";
 
 export function RemoveServerPanel({ provenance, armed, removing, checking = false, purgeStorage, onPurgeStorageChange, onRequest, onConfirm, onCancel, guidance }: {

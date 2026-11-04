@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/react";
-import { cx } from "../components/common";
+import { cx } from "../lib/classnames";
 import { clampSidebarWidth, DEFAULT_SIDEBAR_WIDTH, SidebarResizer } from "./navigation/sidebar-resizer";
 import { readPreference, writePreference } from "../lib/preferences";
 

@@ -1,7 +1,7 @@
 import type { ElementType, ReactNode } from "react";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import { X } from "lucide-react";
-import { cx } from "./common";
+import { cx } from "../lib/classnames";
 import { Button } from "./button";
 
 export function FormDialog({ open, onClose, icon: Icon, eyebrow, title, description, headerActions, children, footer, panelClassName, bodyClassName, closeLabel = "关闭弹窗" }: {

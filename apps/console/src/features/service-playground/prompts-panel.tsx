@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { GetPromptResult } from "@modelcontextprotocol/client";
 import { MessageSquareText, Play } from "lucide-react";
 import type { ApiClient, Prompt } from "../../model";
-import { SelectBox } from "../../components/common";
+import { SelectControl } from "../../components/select-control";
 import { EmptyState } from "../../components/empty-state";
 import { TextField } from "../../components/form-fields";
 import { SectionHeading } from "../../components/section-heading";
@@ -42,7 +42,7 @@ export function PromptsPanel({ serverId, prompts, api, onError }: { serverId: st
 
   return <div className="grid min-h-0 grid-cols-[minmax(280px,0.8fr)_minmax(0,1.2fr)] items-start gap-4 max-lg:grid-cols-1">
     <section className="rounded-card border border-border bg-surface p-6 shadow-card max-sm:p-4">
-      <SectionHeading eyebrow="提示词" title="生成消息" aside={<SelectBox value={selected} options={prompts} onChange={(prompt) => setName(prompt.name)} placeholder="选择提示词" />} />
+      <SectionHeading eyebrow="提示词" title="生成消息" aside={<SelectControl className="min-w-44 max-w-64" ariaLabel="选择提示词" value={selected?.name ?? ""} options={prompts.map((prompt) => ({ value: prompt.name, label: prompt.title ?? prompt.name }))} onChange={setName} placeholder="选择提示词" />} />
       {selected?.description && <p className="mt-3 text-[13px] leading-5 text-copy">{selected.description}</p>}
       <div className="mt-5 space-y-4">{selected?.arguments?.map((argument) => <TextField key={argument.name} label={<>{argument.name}{argument.required && <span className="ml-1 text-danger">*</span>}</>} value={values[argument.name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [argument.name]: event.target.value }))} placeholder={argument.description} />)}</div>
       <Button variant="primary" className="mt-5" onClick={() => void generate()} disabled={busy || selected?.arguments?.some((argument) => argument.required && !values[argument.name]?.trim())}><Play size={15} />{busy ? "生成中…" : "生成消息"}</Button>
