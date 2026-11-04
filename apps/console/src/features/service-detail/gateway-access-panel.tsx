@@ -1,9 +1,8 @@
 import { Check, Copy } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import type { ServerProvenance } from "../../model";
 import { cx } from "../../lib/classnames";
 import { Button } from "../../components/button";
-import { copyText } from "../../lib/clipboard";
+import { useCopyFeedback } from "../../lib/use-copy-feedback";
 
 export function gatewayServiceUrl(publicBaseUrl: string, serverId: string): string {
   return `${publicBaseUrl.replace(/\/+$/, "")}/mcp/${encodeURIComponent(serverId)}`;
@@ -49,15 +48,8 @@ export function internalAddress(deployment?: ServerProvenance["deployment"]): st
 }
 
 function CopyAddressButton({ value, label }: { value: string; label: string }) {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  const copy = async () => {
-    setState(await copyText(value) ? "copied" : "failed");
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setState("idle"), 1600);
-  };
-  return <Button type="button" size="sm" className={cx(state === "copied" && "border-success-border text-success", state === "failed" && "border-danger-border text-danger")} onClick={() => void copy()} aria-label={`${label}：${value}`} title={`${label}：${value}`}>
+  const { state, copy } = useCopyFeedback(value);
+  return <Button type="button" size="sm" className={cx(state === "copied" && "border-success-border text-success", state === "failed" && "border-danger-border text-danger")} onClick={() => void copy(value)} aria-label={`${label}：${value}`} title={`${label}：${value}`}>
     {state === "copied" ? <Check size={14} /> : <Copy size={14} />}{state === "copied" ? "已复制" : state === "failed" ? "复制失败" : "复制"}
   </Button>;
 }

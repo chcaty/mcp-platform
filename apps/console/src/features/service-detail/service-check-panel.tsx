@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Info, RefreshCw, XCircle } from "lucide-re
 import type { ApiClient, McpServiceCheckReport, ServerSnapshot } from "../../model";
 import { SectionHeading } from "../../components/section-heading";
 import { Button } from "../../components/button";
+import { StatePill } from "../../components/state-pill";
 export function ServiceCheckPanel({ server, api }: { server: ServerSnapshot; api: ApiClient }) {
   const [report, setReport] = useState<McpServiceCheckReport>();
   const [checking, setChecking] = useState(false);
@@ -32,12 +33,12 @@ export function ServiceCheckPanel({ server, api }: { server: ServerSnapshot; api
     return () => { requestVersion.current += 1; request.current?.abort(); };
   }, [load, server.protocol?.connectedAt]);
   const protocol = server.protocol;
-  const badge = report?.status === "pass" ? "bg-success-soft text-success" : report?.status === "fail" ? "bg-danger-soft text-danger" : "bg-warning-soft text-warning";
+  const statusTone = report?.status === "pass" ? "success" : report?.status === "fail" ? "danger" : "warning";
   const showChecks = report?.status !== "pass" || detailsOpen;
   return <section className="panel min-w-0">
     <SectionHeading eyebrow="协议与兼容性" title="服务检查" aside={
       <div className="flex flex-wrap items-center gap-2">
-        {report && <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${badge}`}>{report.status === "pass" ? "检查通过" : report.status === "fail" ? "需要修复" : "可以完善"}</span>}
+        {report && <StatePill tone={statusTone} className="px-2.5 py-1 text-xs">{report.status === "pass" ? "检查通过" : report.status === "fail" ? "需要修复" : "可以完善"}</StatePill>}
         <Button onClick={() => void load(true)} disabled={checking}><RefreshCw className={checking ? "animate-spin" : ""} size={15} />{checking ? "检查中…" : "重新检查"}</Button>
       </div>
     } />

@@ -6,7 +6,8 @@ import { LogDialog } from "../../components/log-dialog";
 import { useRuntimeLogs } from "./runtime-logs";
 import { Button } from "../../components/button";
 import { RuntimeLogControls } from "../../components/runtime-log-controls";
-import { copyText } from "../../lib/clipboard";
+import { StatePill, type StatePillTone } from "../../components/state-pill";
+import { useCopyFeedback } from "../../lib/use-copy-feedback";
 
 export const RUNTIME_STATE_LABELS: Record<string, string> = {
   starting: "启动中",
@@ -16,10 +17,10 @@ export const RUNTIME_STATE_LABELS: Record<string, string> = {
   error: "异常",
 };
 
-function runtimeStateClass(state: string): string {
-  if (state === "healthy") return "bg-success-soft text-success";
-  if (state === "unhealthy" || state === "error") return "bg-danger-soft text-danger";
-  return "bg-warning-soft text-warning";
+function runtimeStateTone(state: string): StatePillTone {
+  if (state === "healthy") return "success";
+  if (state === "unhealthy" || state === "error") return "danger";
+  return "warning";
 }
 
 /** Runtime details are server-centric: Manager resolves endpoint ids back to the owning container. */
@@ -29,20 +30,17 @@ export function RuntimeInstancePanel({ server, provenance, api, canManage }: { s
   const [logOpen, setLogOpen] = useState(false);
   const { logLines, logBusy, logMissing, logError, lineLimit, setLineLimit, autoRefresh, setAutoRefresh, loadLogs } =
     useRuntimeLogs(api, server.id, deployment?.state, logOpen);
-  const [copied, setCopied] = useState(false);
+  const { state: copyState, copy } = useCopyFeedback(JSON.stringify([server.id, logOpen, lineLimit]));
   const [localConfigOpen, setLocalConfigOpen] = useState(false);
 
   useEffect(() => {
     setLogOpen(false);
     setLocalConfigOpen(false);
-    setCopied(false);
   }, [server.id]);
 
   const copyLogs = async () => {
     if (!logLines.length) return;
-    if (!await copyText(logLines.join("\n"))) { setCopied(false); return; }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1_500);
+    await copy(logLines.join("\n"));
   };
 
   const unavailableText = localSource
@@ -55,7 +53,7 @@ export function RuntimeInstancePanel({ server, provenance, api, canManage }: { s
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3">
         <span className={`grid flex-none place-items-center rounded-ui bg-surface-muted text-copy ${deployment ? "size-10" : "size-9"}`}><Container size={deployment ? 18 : 16} /></span>
-        <div className="min-w-0"><span className="section-kicker">运行实例</span><div className="flex flex-wrap items-center gap-2"><h2 className="text-base font-semibold">{deployment ? deployment.id ?? server.id : "未关联容器"}</h2>{deployment && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${runtimeStateClass(deployment.state)}`}>{RUNTIME_STATE_LABELS[deployment.state] ?? deployment.state}</span>}{deployment?.shared && <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">共享运行实例</span>}</div>{!deployment && <p className="mt-1 text-[13px] leading-5 text-copy">{unavailableText}</p>}</div>
+        <div className="min-w-0"><span className="section-kicker">运行实例</span><div className="flex flex-wrap items-center gap-2"><h2 className="text-base font-semibold">{deployment ? deployment.id ?? server.id : "未关联容器"}</h2>{deployment && <StatePill tone={runtimeStateTone(deployment.state)} className="px-2 py-0.5 text-xs">{RUNTIME_STATE_LABELS[deployment.state] ?? deployment.state}</StatePill>}{deployment?.shared && <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">共享运行实例</span>}</div>{!deployment && <p className="mt-1 text-[13px] leading-5 text-copy">{unavailableText}</p>}</div>
       </div>
       <div className="flex flex-wrap gap-2">
         {canManage && localSource && <Button onClick={() => setLocalConfigOpen(true)}><Settings2 size={15} />编辑环境变量</Button>}
@@ -74,7 +72,7 @@ export function RuntimeInstancePanel({ server, provenance, api, canManage }: { s
       kicker="容器日志"
       title={server.config.displayName ?? server.id}
       subtitle={[deployment.containerId ?? deployment.id ?? server.id, deployment.image].filter(Boolean).join(" · ")}
-      status={<span className={`rounded-full px-2 py-0.5 text-xs font-medium ${runtimeStateClass(deployment.state)}`}>{RUNTIME_STATE_LABELS[deployment.state] ?? deployment.state}</span>}
+      status={<StatePill tone={runtimeStateTone(deployment.state)} className="px-2 py-0.5 text-xs">{RUNTIME_STATE_LABELS[deployment.state] ?? deployment.state}</StatePill>}
       lines={logLines}
       busy={logBusy}
       placeholder={logError
@@ -83,7 +81,7 @@ export function RuntimeInstancePanel({ server, provenance, api, canManage }: { s
           ? deployment.state === "starting" ? "容器尚未创建，等待运行时启动…" : "容器实例不存在或已被移除。"
           : "暂无日志输出。"}
       footer={logError ? `自动刷新暂时失败：${logError}` : autoRefresh && deployment.state !== "stopped" ? "每 3 秒自动刷新" : "自动刷新已暂停"}
-      controls={<RuntimeLogControls lineLimit={lineLimit} onLineLimitChange={setLineLimit} autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} busy={logBusy} onRefresh={() => void loadLogs()} copied={copied} hasLogs={logLines.length > 0} onCopy={() => void copyLogs()} />}
+      controls={<RuntimeLogControls lineLimit={lineLimit} onLineLimitChange={setLineLimit} autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} busy={logBusy} onRefresh={() => void loadLogs()} copied={copyState === "copied"} hasLogs={logLines.length > 0} onCopy={() => void copyLogs()} />}
     />}
     {canManage && localSource && <LocalRuntimeConfigDialog open={localConfigOpen} server={server} api={api} onClose={() => setLocalConfigOpen(false)} />}
   </section>;

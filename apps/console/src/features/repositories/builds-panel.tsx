@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Hammer, RefreshCw, Rocket, ScrollText, Square } from "lucide-react";
 import type { BuildJob } from "../../model";
 import { buildActions } from "./actions";
-import { cx } from "../../lib/classnames";
+import { StatePill } from "../../components/state-pill";
 import { LogDialog } from "../../components/log-dialog";
 import { EmptyState } from "../../components/empty-state";
 import { appendLogWindow, LOG_WINDOW_NOTICE, readLogPages, type ByteLogCursor, type LogSlice } from "./log-tailing";
-import { PHASE_LABELS, statusPillClass } from "./repository-status";
+import { PHASE_LABELS, statusTone } from "./repository-status";
 import { Button } from "../../components/button";
 import { InlineNotice } from "../../components/inline-notice";
 
@@ -107,7 +107,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, 
       <section className="min-w-0 overflow-hidden rounded-card border border-border bg-surface shadow-card" key={job.id}>
         <header className="flex items-start justify-between gap-4 px-5 py-4 max-sm:flex-col max-sm:gap-2 max-sm:px-4">
           <div className="flex min-w-0 items-start gap-3">
-            <span className={cx(statusPillClass(job.phase), "mt-0.5 flex-none")}>{PHASE_LABELS[job.phase] ?? job.phase}</span>
+            <StatePill tone={statusTone(job.phase)} className="mt-0.5 self-start flex-none px-2 text-xs">{PHASE_LABELS[job.phase] ?? job.phase}</StatePill>
             <div className="flex min-w-0 flex-col gap-1 [&>h2]:truncate [&>h2]:text-sm [&>h2]:font-semibold [&>p]:m-0 [&>p]:truncate [&>p]:text-xs [&>p]:text-copy">
               <h2 title={job.mcpId}>{job.mcpId}</h2>
               <p className="font-mono" title={`构建 ${job.id} · ${job.commit || job.ref}`}>{job.commit ? job.commit.slice(0, 12) : job.ref || "—"} · {job.id}</p>
@@ -146,7 +146,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, 
       kicker="构建日志"
       title={liveJob?.mcpId ?? ""}
       subtitle={liveJob ? `${liveJob.repoId} · ${liveJob.commit ? `commit ${liveJob.commit.slice(0, 12)}` : liveJob.ref || "—"}` : undefined}
-      status={liveJob && <span className={statusPillClass(liveJob.phase)}>{PHASE_LABELS[liveJob.phase] ?? liveJob.phase}</span>}
+      status={liveJob && <StatePill tone={statusTone(liveJob.phase)} className="self-start px-2 text-xs">{PHASE_LABELS[liveJob.phase] ?? liveJob.phase}</StatePill>}
       lines={logLines}
       busy={logBusy}
       placeholder={logError ? `读取构建日志失败：${logError}` : logBusy ? "读取日志…" : running ? "等待输出…" : "暂无日志输出。"}

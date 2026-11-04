@@ -2,7 +2,7 @@ import { Boxes, Rocket } from "lucide-react";
 import type { BuildJob, CatalogMcp, Deployment, RepositoryServiceRuntime } from "../../model";
 import { EmptyState } from "../../components/empty-state";
 import { SectionHeading } from "../../components/section-heading";
-import { StatePill } from "./state-pill";
+import { StatePill } from "../../components/state-pill";
 import { sourceRevisionState } from "./source-revision";
 import { Button } from "../../components/button";
 

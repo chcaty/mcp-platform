@@ -1,5 +1,5 @@
 import type { ElementType, ReactNode } from "react";
-import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
+import { Description, Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import { X } from "lucide-react";
 import { cx } from "../lib/classnames";
 import { Button } from "./button";
@@ -27,7 +27,7 @@ export function FormDialog({ open, onClose, icon: Icon, eyebrow, title, descript
           <div className="min-w-0 flex-1">
             {eyebrow && <div className="section-kicker">{eyebrow}</div>}
             <DialogTitle className="text-[15px] font-semibold leading-5 text-ink">{title}</DialogTitle>
-            {description && <div className="mt-1 text-xs leading-[18px] text-copy">{description}</div>}
+            {description && <Description as="div" className="mt-1 text-xs leading-[18px] text-copy">{description}</Description>}
           </div>
           <div className="flex flex-none items-center gap-2">
             {headerActions}

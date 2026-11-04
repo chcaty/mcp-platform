@@ -3,19 +3,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Rocket, ScrollText } from "lucide-react";
 import { apiErrorMessage, useApi } from "../../api";
 import type { BuildJob, CatalogMcp, Deployment } from "../../model";
-import { cx } from "../../lib/classnames";
+import { StatePill } from "../../components/state-pill";
 import { LogDialog } from "../../components/log-dialog";
 import { EmptyState } from "../../components/empty-state";
 import { SectionHeading } from "../../components/section-heading";
 import { createSelectionRequests } from "../../lib/selection-requests";
 import { appendLogWindow, LOG_WINDOW_NOTICE } from "./log-tailing";
-import { STATE_LABELS, statusPillClass } from "./repository-status";
+import { STATE_LABELS, statusTone } from "./repository-status";
 import { sourceRevisionState } from "./source-revision";
 import { buildImageRefs } from "./build-image-refs";
 import { Button } from "../../components/button";
 import { RuntimeLogControls } from "../../components/runtime-log-controls";
 import { InlineNotice } from "../../components/inline-notice";
-import { copyText } from "../../lib/clipboard";
+import { useCopyFeedback } from "../../lib/use-copy-feedback";
 
 const RUNNING_DEPLOYMENT_STATES: ReadonlySet<string> = new Set(["starting", "healthy", "unhealthy"]);
 
@@ -36,11 +36,11 @@ function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetr
   return <section className="min-w-0 overflow-hidden rounded-card border border-border bg-surface shadow-card" data-state={item.state}>
     <header className="flex items-start justify-between gap-4 px-5 py-4 max-sm:flex-col max-sm:gap-2 max-sm:px-4">
       <div className="flex min-w-0 items-start gap-3">
-        <span className={cx(statusPillClass(item.state), "mt-0.5 flex-none")}>{STATE_LABELS[item.state] ?? item.state}</span>
+        <StatePill tone={statusTone(item.state)} className="mt-0.5 self-start flex-none px-2 text-xs">{STATE_LABELS[item.state] ?? item.state}</StatePill>
         <div className="flex min-w-0 flex-col gap-1 [&>h2]:truncate [&>h2]:text-sm [&>h2]:font-semibold [&>p]:m-0 [&>p]:text-xs [&>p]:text-copy">
           <h2 title={item.id}>{item.id}</h2>
           <p className="truncate font-mono" title={item.image}>{item.mcpId !== item.id ? `源码 ${item.mcpId} · ` : ""}{item.image}</p>
-          <p className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${sourceState === "current" ? "bg-success-soft text-success" : sourceState === "outdated" ? "bg-warning-soft text-warning" : "bg-surface-muted text-muted"}`}>{sourceState === "current" ? "当前源码版本" : sourceState === "outdated" ? "源码有更新" : "版本来源未知"}</span>{sourceBuild?.commit && <span className="font-mono">commit {sourceBuild.commit.slice(0, 12)}</span>}</p>
+          <p className="flex flex-wrap items-center gap-2"><StatePill tone={sourceState === "current" ? "success" : sourceState === "outdated" ? "warning" : "neutral"} className="px-2 py-0.5 text-[11px]">{sourceState === "current" ? "当前源码版本" : sourceState === "outdated" ? "源码有更新" : "版本来源未知"}</StatePill>{sourceBuild?.commit && <span className="font-mono">commit {sourceBuild.commit.slice(0, 12)}</span>}</p>
         </div>
       </div>
       <time dateTime={item.updatedAt} className="flex-none whitespace-nowrap text-xs leading-[18px] text-muted">更新于 {item.updatedAt ? new Date(item.updatedAt).toLocaleString() : "—"}</time>
@@ -93,10 +93,10 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
   const [logError, setLogError] = useState<string>();
   const [lineLimit, setLineLimit] = useState(500);
   const [autoRefresh, setAutoRefresh] = useState(true);
-  const [copied, setCopied] = useState(false);
   const requests = useRef(createSelectionRequests());
   const activeRequest = useRef<{ key: string; controller: AbortController; promise: Promise<void> } | undefined>(undefined);
   const selectionKey = `${logDeploymentId ?? ""}:${lineLimit}`;
+  const { state: copyState, copy } = useCopyFeedback(selectionKey);
   requests.current.select(selectionKey);
   const currentSelection = useRef(selectionKey);
   currentSelection.current = selectionKey;
@@ -155,23 +155,19 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
     setLogLines([]);
     setLogMissing(false);
     setLogError(undefined);
-    setCopied(false);
   };
 
   const closeRuntimeLog = () => {
     requests.current.invalidate();
     activeRequest.current?.controller.abort();
     setLogDeploymentId(undefined);
-    setCopied(false);
   };
 
   const copyRuntimeLog = async () => {
     if (!logLines.length) return;
-    const success = await copyText(logLines.join("\n"));
+    const success = await copy(logLines.join("\n"));
     if (currentSelection.current !== selectionKey) return;
-    if (!success) { setLogError("复制失败，请手动选择日志内容。"); return; }
-    setCopied(true);
-    window.setTimeout(() => { if (currentSelection.current === selectionKey) setCopied(false); }, 1_500);
+    if (success === false) setLogError("复制失败，请手动选择日志内容。");
   };
 
   if (deployments.length === 0) {
@@ -195,7 +191,7 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
       kicker="运行时日志"
       title={logDeployment?.id ?? logDeploymentId ?? ""}
       subtitle={logDeployment ? [logDeployment.containerId, logDeployment.image].filter(Boolean).join(" · ") : undefined}
-      status={logDeployment && <span className={statusPillClass(logDeployment.state)}>{STATE_LABELS[logDeployment.state] ?? logDeployment.state}</span>}
+      status={logDeployment && <StatePill tone={statusTone(logDeployment.state)} className="self-start px-2 text-xs">{STATE_LABELS[logDeployment.state] ?? logDeployment.state}</StatePill>}
       lines={logLines}
       busy={logBusy}
       placeholder={logError
@@ -204,7 +200,7 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
           ? "容器实例不存在或已被移除。"
           : "暂无运行日志输出。"}
       footer={logError ? `读取失败：${logError}` : `${autoRefresh ? "每次读取完成 3 秒后刷新" : "自动刷新已暂停"} · ${LOG_WINDOW_NOTICE}`}
-      controls={<RuntimeLogControls lineLimit={lineLimit} onLineLimitChange={setLineLimit} autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} busy={logBusy} onRefresh={() => void loadRuntimeLog()} copied={copied} hasLogs={logLines.length > 0} onCopy={() => void copyRuntimeLog()} />}
+      controls={<RuntimeLogControls lineLimit={lineLimit} onLineLimitChange={setLineLimit} autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} busy={logBusy} onRefresh={() => void loadRuntimeLog()} copied={copyState === "copied"} hasLogs={logLines.length > 0} onCopy={() => void copyRuntimeLog()} />}
     />
   </div>;
 }

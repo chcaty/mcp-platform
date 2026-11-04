@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
+import { Description, Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import { X } from "lucide-react";
 import { cx } from "../lib/classnames";
 import { LogPane } from "./log-pane";
@@ -87,7 +87,7 @@ export function LogDialog({ open, onClose, title, ...body }: LogDialogProps & { 
     <DialogBackdrop className="fixed inset-0 bg-[var(--ui-overlay)] backdrop-blur-[1px]" />
     <div className="fixed inset-0 grid place-items-center p-5 max-sm:p-3">
       <DialogPanel className={cx("flex flex-col overflow-hidden rounded-overlay border border-border-subtle bg-[var(--ui-surface-overlay)] shadow-overlay", LOG_DIALOG_PANEL_CLASS)}>
-        <LogDialogBody {...body} title={<DialogTitle as="h2">{title}</DialogTitle>} onClose={onClose} />
+        <LogDialogBody {...body} description={body.description && <Description as="span">{body.description}</Description>} title={<DialogTitle as="h2">{title}</DialogTitle>} onClose={onClose} />
       </DialogPanel>
     </div>
   </Dialog>;

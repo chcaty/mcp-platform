@@ -1,3 +1,5 @@
+import type { StatePillTone } from "../../components/state-pill";
+
 export const PHASE_LABELS: Record<string, string> = {
   queued: "排队中",
   building: "构建中",
@@ -28,15 +30,15 @@ export const PIPELINE_LABELS: Record<string, string> = {
   failed: "失败",
 };
 
-export function statusPillClass(state: string): string {
+export function statusTone(state: string): StatePillTone {
   if (state === "canceled") {
-    return "inline-flex items-center self-start rounded-full bg-surface-muted px-2 text-xs font-medium text-muted";
+    return "neutral";
   }
   if (state === "healthy" || state === "done") {
-    return "inline-flex items-center self-start rounded-full bg-success-soft px-2 text-xs font-medium text-success";
+    return "success";
   }
   if (state === "error" || state === "failed" || state === "unhealthy") {
-    return "inline-flex items-center self-start rounded-full bg-danger-soft px-2 text-xs font-medium text-danger";
+    return "danger";
   }
-  return "inline-flex items-center self-start rounded-full bg-warning-soft px-2 text-xs font-medium text-warning";
+  return "warning";
 }

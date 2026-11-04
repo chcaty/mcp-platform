@@ -1,8 +1,7 @@
-import { useState } from "react";
 import { BookOpen, Copy } from "lucide-react";
 import { FormDialog } from "../../components/form-dialog";
 import { Button } from "../../components/button";
-import { copyText } from "../../lib/clipboard";
+import { useCopyFeedback } from "../../lib/use-copy-feedback";
 
 const SPEC_DIR_LAYOUT = `my-mcps/                     ← Git 仓库根（先在“设置”注册，再回本页同步扫描）
 ├─ README.md                 ← 可选：维护说明
@@ -85,14 +84,10 @@ CMD ["python", "server.py"]`;
 
 /** Code block with a one-click copy button. */
 function CodeBlock({ label, code }: { label: string; code: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    if (!await copyText(code)) return;
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
+  const { state, copy } = useCopyFeedback(code);
+  const copied = state === "copied";
   return <div className="overflow-hidden rounded-ui border border-border bg-surface-subtle">
-    <div className="flex min-h-10 items-center gap-2 border-b border-border px-3 text-xs text-copy [&>span]:mr-auto [&>em]:text-success [&>em]:not-italic"><span>{label}</span>{copied && <em>已复制</em>}<Button size="sm" onClick={() => void copy()}><Copy size={13} />{copied ? "已复制" : "复制"}</Button></div>
+    <div className="flex min-h-10 items-center gap-2 border-b border-border px-3 text-xs text-copy [&>span]:mr-auto [&>em]:text-success [&>em]:not-italic"><span>{label}</span>{copied && <em>已复制</em>}<Button size="sm" onClick={() => void copy(code)}><Copy size={13} />{copied ? "已复制" : "复制"}</Button></div>
     <pre className="m-0 max-h-[420px] overflow-auto whitespace-pre p-4 font-mono text-xs leading-5 text-ink">{code}</pre>
   </div>;
 }

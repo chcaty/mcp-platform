@@ -5,7 +5,8 @@ import { cx } from "../../lib/classnames";
 import { LogDialog } from "../../components/log-dialog";
 import { InlineNotice } from "../../components/inline-notice";
 import { LOG_WINDOW_NOTICE } from "./log-tailing";
-import { statusPillClass } from "./repository-status";
+import { statusTone } from "./repository-status";
+import { StatePill } from "../../components/state-pill";
 import { useTaskProgress, type WatchTask } from "./use-task-progress";
 import { Button } from "../../components/button";
 
@@ -36,7 +37,7 @@ export function TaskDialog({ api, task, onClose, onRetry, canManage = true }: {
   };
   return <LogDialog open onClose={onClose} kicker="任务日志" title={task.title} description={description}
     leading={<span aria-hidden="true" className={cx("grid size-8 flex-none place-items-center rounded-ui bg-surface-muted text-copy", running && "text-warning [&>svg]:animate-spin", phaseState === "ok" && "text-success", phaseState === "bad" && "text-danger")}>{running ? <RefreshCw size={16} /> : phaseState === "ok" ? <Check size={16} /> : phaseState === "canceled" ? <Square size={16} /> : <XCircle size={16} />}</span>}
-    status={<span className={statusPillClass(phase)}>{statusText}</span>}
+    status={<StatePill tone={statusTone(phase)} className="self-start px-2 text-xs">{statusText}</StatePill>}
     lines={lines} placeholder={placeholder} paneTestId="task-log-pane" footer={LOG_WINDOW_NOTICE}
     notice={errorText && <InlineNotice tone="danger" className="max-h-16 flex-none overflow-auto break-all rounded-none border-x-0 border-b-0 py-2 font-mono text-xs">{errorText}</InlineNotice>}
     closeText={running && phase !== "canceling" ? "后台运行并关闭" : "关闭"}

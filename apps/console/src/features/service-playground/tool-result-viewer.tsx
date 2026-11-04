@@ -1,9 +1,9 @@
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import { Braces, Check, CircleCheck, CircleX, Copy, FileJson, MessageSquare } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Button } from "../../components/button";
 import { EmptyState } from "../../components/empty-state";
-import { copyText } from "../../lib/clipboard";
+import { useCopyFeedback } from "../../lib/use-copy-feedback";
 
 type ResultContent = {
   type?: string;
@@ -46,15 +46,9 @@ function StructuredContent({ value }: { value: unknown }) {
 }
 
 export function ToolResultViewer({ result }: { result: string }) {
-  const [copied, setCopied] = useState(false);
+  const { state, copy } = useCopyFeedback(result);
+  const copied = state === "copied";
   const parsed = useMemo(() => parseResult(result), [result]);
-  useEffect(() => setCopied(false), [result]);
-
-  const copy = async () => {
-    if (!await copyText(result)) { setCopied(false); return; }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1_600);
-  };
 
   if (!parsed) return <EmptyState icon={FileJson} title="等待工具响应" className="min-h-56 rounded-ui border border-dashed border-border bg-surface-subtle px-6 py-10" />;
 
@@ -83,7 +77,7 @@ export function ToolResultViewer({ result }: { result: string }) {
           {!content.length && !hasStructured && <JsonBlock value={parsed} />}
         </TabPanel>
         <TabPanel className="bg-surface-subtle/40 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30 sm:p-5">
-          <div className="mb-2 flex min-h-8 items-center justify-between gap-3 text-xs text-muted"><span className="tabular-nums">{formattedLength} 字符</span><div className="flex items-center gap-2" aria-live="polite">{copied && <span className="text-success">已复制</span>}<Button size="sm" onClick={() => void copy()} aria-label="复制工具响应 JSON">{copied ? <Check aria-hidden="true" size={14} /> : <Copy aria-hidden="true" size={14} />}{copied ? "已复制" : "复制 JSON"}</Button></div></div>
+          <div className="mb-2 flex min-h-8 items-center justify-between gap-3 text-xs text-muted"><span className="tabular-nums">{formattedLength} 字符</span><div className="flex items-center gap-2" aria-live="polite">{copied && <span className="text-success">已复制</span>}<Button size="sm" onClick={() => void copy(result)} aria-label="复制工具响应 JSON">{copied ? <Check aria-hidden="true" size={14} /> : <Copy aria-hidden="true" size={14} />}{copied ? "已复制" : "复制 JSON"}</Button></div></div>
           <pre className="m-0 max-h-[520px] min-h-52 overflow-auto whitespace-pre-wrap break-words rounded-ui border border-border bg-surface px-4 py-3 font-mono text-xs leading-5 text-ink [tab-size:2]"><code translate="no">{result}</code></pre>
         </TabPanel>
       </TabPanels>

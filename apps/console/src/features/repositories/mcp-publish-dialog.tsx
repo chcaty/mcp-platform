@@ -5,7 +5,7 @@ import { FormDialog } from "../../components/form-dialog";
 import { TextField } from "../../components/form-fields";
 import { SelectControl } from "../../components/select-control";
 import { LOG_DIALOG_PANEL_CLASS } from "../../components/log-dialog";
-import { StatePill } from "./state-pill";
+import { StatePill } from "../../components/state-pill";
 import { PIP_INDEX_PRESETS, type PipIndexPreset } from "./pip-index";
 import { resourceInputErrors } from "./deployment-inputs";
 import { Button } from "../../components/button";
