@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToolWorkbench } from "../../../src/features/service-detail/tool-workbench";
 import { ResourceWorkbench } from "../../../src/features/service-detail/resource-workbench";
-import { PromptsPanel } from "../../../src/features/service-playground/prompts-panel";
+import { PromptWorkbench } from "../../../src/features/service-detail/prompt-workbench";
 import { ToolPicker } from "../../../src/features/service-playground/tool-picker";
 import type { ApiClient, ServerSnapshot } from "../../../src/model";
 
@@ -103,12 +103,21 @@ describe("workbench request lifetime", () => {
     let signal: AbortSignal | undefined;
     const api = vi.fn((_path: string, options: RequestInit) => { signal = options.signal as AbortSignal; return first.promise; }) as unknown as ApiClient;
     const onError = vi.fn();
-    await act(async () => root.render(React.createElement(PromptsPanel, { serverId: server.id, prompts: server.prompts, api, onError })));
+    await act(async () => root.render(React.createElement(PromptWorkbench, { serverId: server.id, prompts: server.prompts, api, busy: false })));
     await act(async () => { [...host.querySelectorAll("button")].find((button) => button.textContent === "生成消息")!.click(); });
     await act(async () => { host.querySelector("button[aria-haspopup='listbox']")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     await act(async () => { [...document.querySelectorAll("[role='option']")].find((option) => option.textContent === "second")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect(signal!.aborted).toBe(true);
     await act(async () => first.resolve({ messages: [{ role: "user", content: { type: "text", text: "late first prompt" } }] }));
     expect(host.textContent).not.toContain("late first prompt");
+  });
+
+  it("does not generate a Prompt during a service management operation", async () => {
+    const api = vi.fn();
+    await act(async () => root.render(React.createElement(PromptWorkbench, { serverId: server.id, prompts: server.prompts, api, busy: true })));
+    const generate = [...host.querySelectorAll("button")].find((button) => button.textContent === "生成消息")!;
+    expect(generate.disabled).toBe(true);
+    await act(async () => generate.click());
+    expect(api).not.toHaveBeenCalled();
   });
 });

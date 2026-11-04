@@ -79,7 +79,9 @@ export default function App() {
   const changeIdentity = (change: () => void) => { void stopApp().then(change).catch((reason) => reportError(String(reason))); };
   const selectedCatalog = catalogEntries.find((item) => item.id === selectedId);
   const hasCatalog = servers.length > 0 || catalogEntries.length > 0;
-  const showContent = section === "marketplace" || !((connecting || connectionError) && !hasCatalog);
+  const hasSectionData = section === "servers" ? hasCatalog
+    : section === "repositories" || section === "settings" ? Boolean(platformMode) : true;
+  const showContent = section === "marketplace" || !((connecting || connectionError) && !hasSectionData);
   const sidebar = (collapsed: boolean, onToggle?: () => void, mobile = false) => <ConsoleSidebar
     section={section} platformMode={platformMode} servers={servers} catalogEntries={catalogEntries} selectedId={selectedId} query={query}
     repos={repos} filteredRepos={filteredRepos} selectedRepoId={selectedRepoId} repoQuery={repoQuery} collapsed={collapsed} onToggle={onToggle} mobile={mobile}
@@ -97,7 +99,7 @@ export default function App() {
             <UserRound aria-hidden="true" size={15} className="flex-none text-muted" /><span className="flex-none text-xs text-muted max-sm:hidden">模拟用户</span><span className="min-w-0 truncate max-sm:hidden">{identity.label}</span>
             <ChevronDown aria-hidden="true" size={14} className="flex-none text-muted" />
           </Button> : undefined}>
-        {section !== "marketplace" && <PlatformConnectionState connecting={connecting} error={connectionError} hasContent={hasCatalog} onRetry={() => void connect()} />}
+        {section !== "marketplace" && <PlatformConnectionState connecting={connecting} error={connectionError} hasContent={hasSectionData} onRetry={() => void connect()} />}
         {section === "repositories" && repositoryError && <InlineNotice className="mb-4" tone="danger">刷新仓库失败：{repositoryError}<Button size="sm" className="ml-3" onClick={() => void loadRepos()}>重试</Button></InlineNotice>}
         {showContent && <Suspense fallback={<ContentLoading />}>
           {section === "marketplace" && <MarketplaceView api={api} platformMode={platformMode} selectedId={marketMcpId}

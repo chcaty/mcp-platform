@@ -28,14 +28,19 @@ export function useServiceInventory(api: ApiClient, viewingServices: boolean, in
     setConnecting(true);
     setConnectionError(undefined);
     try {
-      const [list, mode, catalog] = await Promise.all([
+      const [list, mode, catalog] = await Promise.allSettled([
         api<ServerSnapshot[]>("/api/servers"),
-        api<PlatformMode>("/api/settings/mode"),
+        api<PlatformMode>("/api/settings/mode").then((mode) => {
+          if (current()) setPlatformMode((previous) => retainUnchangedValue(previous, mode));
+        }),
         api<ServiceCatalogEntry[]>("/api/service-catalog"),
       ]);
       if (!current()) return;
-      acceptInventory(list, catalog);
-      setPlatformMode((previous) => retainUnchangedValue(previous, mode));
+      // The mode remains useful when a directory read fails. Servers and the
+      // catalog, however, must be accepted together as one inventory snapshot.
+      if (list.status === "fulfilled" && catalog.status === "fulfilled") acceptInventory(list.value, catalog.value);
+      const failed = [list, mode, catalog].find((result) => result.status === "rejected");
+      if (failed) throw failed.reason;
     } catch (reason) {
       if (current()) setConnectionError(reason instanceof Error ? reason.message : String(reason));
     } finally {

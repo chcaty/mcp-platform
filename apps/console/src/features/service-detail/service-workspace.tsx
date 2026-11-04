@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense } from "react";
 import { Tab, TabGroup, TabPanel } from "@headlessui/react";
 import { Cable, Code2, Database, FileCode2, MessageSquareText, Plus, ShieldCheck, Sparkles } from "lucide-react";
 import type { ApiClient, PlatformMode, ServiceCatalogEntry } from "../../model";
@@ -6,9 +6,10 @@ import { cx } from "../../lib/classnames";
 import { primaryTabClass, primaryTabCountClass, PageTabBar, PageTabPanels } from "../../components/page-tabs";
 import { EmptyState } from "../../components/empty-state";
 import { InlineNotice } from "../../components/inline-notice";
-import { ServiceCatalogDetail, catalogDeletionGuidance } from "../service-catalog";
+import { ServiceCatalogDetail } from "../service-catalog";
+import { catalogDeletionGuidance } from "../service-catalog/model";
 import { ToolDeclarationsView } from "../tool-declarations";
-import { PromptsPanel } from "../service-playground/prompts-panel";
+import { PromptWorkbench } from "./prompt-workbench";
 import { ServiceCheckPanel } from "./service-check-panel";
 import { ServiceConnectionView } from "./service-connection-view";
 import { ServiceRemoval } from "./service-removal";
@@ -70,19 +71,11 @@ export function ServiceWorkspaceView({ workspace, selectedCatalog, api, playgrou
         </Suspense></TabPanel>}
         <TabPanel unmount={false} className={panelClass}><ToolWorkbench key={`${selected.id}:${identityVersion}`} server={selected} tools={tools} api={playgroundApi} identityKey={identityKey} busy={managementBusy} /></TabPanel>
         <TabPanel unmount={false} className={panelClass}><ResourceWorkbench key={`${selected.id}:${identityVersion}`} server={selected} api={playgroundApi} identityKey={identityKey} busy={managementBusy} /></TabPanel>
-        <TabPanel className={panelClass}><PromptWorkbench key={`${selected.id}:${identityVersion}`} serverId={selected.id} prompts={selected.prompts} api={playgroundApi} /></TabPanel>
+        <TabPanel className={panelClass}><PromptWorkbench key={`${selected.id}:${identityVersion}`} serverId={selected.id} prompts={selected.prompts} api={playgroundApi} busy={managementBusy} /></TabPanel>
         <TabPanel className={panelClass}><ToolDeclarationsView report={declarationReport} serviceCheck={<ServiceCheckPanel server={selected} api={api} />} /></TabPanel>
         <TabPanel className={panelClass}><ServiceConnectionView key={selected.id} server={selected} catalog={selectedCatalog} api={api} platformMode={platformMode} canManage={canManage}
           onChanged={onServicesChanged} onError={reportError} onRemoved={async (id) => { await stopApp(); await onServiceRemoved(id); }} /></TabPanel>
       </PageTabPanels>
     </TabGroup>
   </>;
-}
-
-function PromptWorkbench(props: Omit<Parameters<typeof PromptsPanel>[0], "onError">) {
-  const [error, setError] = useState<string>();
-  return <div className="flex flex-col gap-3">
-    {error && <InlineNotice tone="danger" onDismiss={() => setError(undefined)}>{error}</InlineNotice>}
-    <PromptsPanel {...props} onError={setError} />
-  </div>;
 }

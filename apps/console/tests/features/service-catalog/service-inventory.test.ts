@@ -24,6 +24,25 @@ afterEach(async () => {
 });
 
 describe("service inventory", () => {
+  it("keeps a successful mode read without accepting a partial failed inventory", async () => {
+    let inventory!: ReturnType<typeof useServiceInventory>;
+    let rejectCatalog!: (reason: Error) => void;
+    const catalog = new Promise<ServiceCatalogEntry[]>((_resolve, reject) => { rejectCatalog = reject; });
+    const api = (async <T,>(path: string): Promise<T> => {
+      if (path === "/api/settings/mode") return { capabilities: { repositories: true } } as T;
+      if (path === "/api/service-catalog") return catalog as Promise<T>;
+      return [{ id: "partial-server" }] as T;
+    }) as ApiClient;
+    function Probe() { inventory = useServiceInventory(api, false); return null; }
+    await act(async () => root.render(React.createElement(Probe)));
+    expect(inventory.platformMode?.capabilities.repositories).toBe(true);
+    expect(inventory.connecting).toBe(true);
+    await act(async () => rejectCatalog(new Error("catalog unavailable")));
+    expect(inventory.servers).toEqual([]);
+    expect(inventory.catalogEntries).toEqual([]);
+    expect(inventory.connectionError).toBe("catalog unavailable");
+    expect(inventory.connecting).toBe(false);
+  });
   it("selects a deep-linked catalog service instead of the first result", async () => {
     let inventory!: ReturnType<typeof useServiceInventory>;
     const api = (async <T,>(path: string): Promise<T> => {

@@ -10,7 +10,7 @@ import { RemoveServerPanel } from "./remove-server-panel";
 import { RuntimeInstancePanel } from "./runtime-instance-panel";
 import { ServiceOverview } from "./service-overview";
 
-import { catalogDeletionGuidance } from "../service-catalog";
+import { catalogDeletionGuidance } from "../service-catalog/model";
 import { useDownstreamAuthentication } from "./use-downstream-authentication";
 import { useServiceRemoval } from "./service-removal";
 import { Button } from "../../components/button";

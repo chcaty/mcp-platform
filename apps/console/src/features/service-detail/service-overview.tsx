@@ -1,5 +1,5 @@
 import type { ServerProvenance, ServerSnapshot } from "../../model";
-import { CATALOG_OBSERVED_LABEL, CATALOG_ORIGIN_LABEL } from "../service-catalog";
+import { CATALOG_OBSERVED_LABEL, CATALOG_ORIGIN_LABEL } from "../service-catalog/model";
 import { RUNTIME_STATE_LABELS } from "./runtime-instance-panel";
 export function ServiceOverview({ server, provenance }: { server: ServerSnapshot; provenance?: ServerProvenance }) {
   const catalog = server.catalog;

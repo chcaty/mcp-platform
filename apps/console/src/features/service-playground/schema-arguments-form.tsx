@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { FileUp } from "lucide-react";
 import type { JsonSchema, PlaygroundFileInput, Tool } from "../../model";
-import { fileToBase64, fileToDataUri, isOpenAiFileParameter, normalizedSchema, schemaProperties, schemaType } from "../../lib/schema";
+import { isOpenAiFileParameter, normalizedSchema, schemaProperties, schemaType } from "../../lib/schema";
 import { SelectControl } from "../../components/select-control";
-import { Button } from "../../components/button";
+import { FileArgumentInput } from "./file-argument-input";
 
 const inputClass = "form-field__control mt-2";
 
@@ -18,57 +17,6 @@ function StructuredValueInput({ id, value, type, onChange }: { id: string; value
   };
   const errorId = `${id}-error`;
   return <><textarea id={id} name={id} autoComplete="off" aria-invalid={invalid || undefined} aria-describedby={invalid ? errorId : undefined} className="form-field__control mt-2 min-h-28 resize-y font-mono text-[13px]" value={draft} onChange={(event) => { setDraft(event.target.value); if (invalid) setInvalid(false); }} onBlur={commit} placeholder={type === "array" ? "[]" : "{}"} spellCheck={false} />{invalid && <span id={errorId} className="mt-1 block text-xs text-danger" role="alert">请输入有效的 JSON</span>}</>;
-}
-
-function FileArgumentInput({ id, adapter, value, onChange }: {
-  id: string; adapter: PlaygroundFileInput; value: unknown; onChange: (value: unknown, filename?: string) => void;
-}) {
-  const [file, setFile] = useState<{ name: string; size: number; type: string }>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (value !== undefined) return;
-    setFile(undefined);
-    if (inputRef.current) inputRef.current.value = "";
-  }, [value]);
-
-  const selectFile = async (selected?: File) => {
-    if (!selected) return;
-    if (adapter.maxSize !== undefined && selected.size > adapter.maxSize) {
-      setError(`文件大小超过限制（最大 ${(adapter.maxSize / 1024 / 1024).toFixed(1)} MiB）`);
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      onChange(adapter.encoding === "data-uri" ? await fileToDataUri(selected) : await fileToBase64(selected), selected.name);
-      setFile({ name: selected.name, size: selected.size, type: selected.type });
-    } catch (reason) {
-      setFile(undefined);
-      onChange(undefined);
-      setError(reason instanceof Error ? reason.message : "文件读取失败");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const clear = () => {
-    if (inputRef.current) inputRef.current.value = "";
-    setFile(undefined);
-    setError("");
-    onChange(undefined);
-  };
-  const encoded = typeof value === "string" && value.length > 0;
-  return <div>
-    <input className="mt-2 h-auto w-full rounded-control border border-border bg-surface p-2 text-[13px] file:mr-3 file:cursor-pointer file:rounded-ui file:border-0 file:bg-surface-muted file:px-3 file:py-2 file:text-ink disabled:opacity-65" ref={inputRef} id={id} name={id} type="file" accept={adapter.accept?.join(",")} disabled={busy} onChange={(event) => void selectFile(event.target.files?.[0])} />
-    <div className="mt-2 flex items-center gap-2 text-xs text-copy">
-      <FileUp size={15} />
-      <span className="min-w-0 flex-1 truncate">{busy ? "正在读取文件…" : file ? `${file.name} · ${(file.size / 1024).toFixed(1)} KB` : encoded ? "已设置 Base64 内容" : "选择文件后将编码为 Base64"}</span>
-      {encoded && <Button variant="text" size="xs" onClick={clear}>清除</Button>}
-    </div>
-    <small className="mt-1 block text-xs text-muted">{adapter.encoding === "data-uri" ? "提交值为包含文件名和媒体类型的 Data URI" : "提交值为 Base64 字符串，不包含 data URL 前缀"}</small>
-    {error && <span className="mt-1 block text-xs text-danger">{error}</span>}
-  </div>;
 }
 
 function SchemaArgumentField({ name, source, required, value, fileInput, hostManagedFile, onChange }: {
@@ -108,11 +56,17 @@ export function SchemaArgumentsForm({ tool, fileInputs, value, onChange }: {
   onChange: (value: Record<string, unknown>) => void;
 }) {
   const { properties, required } = schemaProperties(tool);
-  return <div className="space-y-5">{Object.entries(properties).map(([name, schema]) => <SchemaArgumentField key={name} name={name} source={schema} required={required.has(name)} value={value[name]} fileInput={fileInputs?.[name]} hostManagedFile={isOpenAiFileParameter(tool, name)} onChange={(nextValue, filename) => {
+  const signature = JSON.stringify([tool?.name, tool?.inputSchema, fileInputs]);
+  const scope = useRef({ signature, version: 0 });
+  if (scope.current.signature !== signature) scope.current = { signature, version: scope.current.version + 1 };
+  return <div className="space-y-5">{Object.entries(properties).map(([name, schema]) => <SchemaArgumentField key={`${scope.current.version}:${name}`} name={name} source={schema} required={required.has(name)} value={value[name]} fileInput={fileInputs?.[name]} hostManagedFile={isOpenAiFileParameter(tool, name)} onChange={(nextValue, filename) => {
     const next = { ...value };
     if (nextValue === undefined) delete next[name]; else next[name] = nextValue;
     const filenameArgument = fileInputs?.[name]?.filenameArgument;
-    if (filename && filenameArgument) next[filenameArgument] = filename;
+    if (filenameArgument) {
+      if (filename) next[filenameArgument] = filename;
+      else if (nextValue === undefined) delete next[filenameArgument];
+    }
     onChange(next);
   }} />)}</div>;
 }

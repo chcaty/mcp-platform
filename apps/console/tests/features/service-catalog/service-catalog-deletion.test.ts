@@ -2,7 +2,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { RemoveServerPanel } from "../../../src/features/service-detail/remove-server-panel";
-import { catalogDeletionGuidance } from "../../../src/features/service-catalog";
+import { catalogDeletionGuidance } from "../../../src/features/service-catalog/model";
 import type { ServerProvenance, ServiceCatalogEntry, ServiceCatalogOrigin } from "../../../src/model";
 
 function entry(origins: ServiceCatalogOrigin[], observedState: ServiceCatalogEntry["observedState"] = "stopped"): ServiceCatalogEntry {
