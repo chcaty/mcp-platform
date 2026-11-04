@@ -1,14 +1,8 @@
 import type { ServiceTab } from "../../app/navigation/console-location";
-import type { MarketEntry } from "../../model";
 import { Button } from "../../components/button";
-import { marketStateLabel, primaryUsageAction, serviceUsageActions, type MarketService } from "./model";
+import { marketStateLabel, serviceUsageActions, type MarketService } from "./model";
 
 type OpenService = (id: string, tab?: ServiceTab) => void;
-
-export function PrimaryUsageButton({ entry, onOpen }: { entry: MarketEntry; onOpen: OpenService }) {
-  const usage = primaryUsageAction(entry);
-  return usage ? <Button size="sm" variant="primary" onClick={() => onOpen(usage.service.id, usage.action.tab)}>{usage.action.label}</Button> : null;
-}
 
 export function ServiceActions({ services, onOpen, legacy = false }: { services: MarketService[]; onOpen: OpenService; legacy?: boolean }) {
   return <div className="divide-y divide-border-subtle">{services.map((service) => {

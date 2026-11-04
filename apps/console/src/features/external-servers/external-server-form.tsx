@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Globe, KeyRound, Plus, Trash2 } from "lucide-react";
-import { SelectControl, ToggleField } from "../../components/common";
+import { SelectControl } from "../../components/select-control";
+import { ToggleField } from "../../components/toggle-field";
 import { FormDialog } from "../../components/form-dialog";
 import { TextField } from "../../components/form-fields";
 import { InlineNotice } from "../../components/inline-notice";
@@ -9,7 +10,6 @@ import { headerRowsError, parseHeaderRows, serializeHeaderRows, type HeaderRow }
 import { Button } from "../../components/button";
 
 const ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
-const inputClass = "form-field__control";
 type AuthKind = "none" | "bearer" | "api-key";
 
 export function ExternalServerForm({ api, id, entry, onCancel, onSaved, onError, error, notify }: {
@@ -103,8 +103,8 @@ export function ExternalServerForm({ api, id, entry, onCancel, onSaved, onError,
             {rows.length === 0 ? <p className="text-xs text-muted">暂无请求头。</p>
               : <div className="flex flex-col gap-2">{rows.map((row, index) => (
                 <div className="grid grid-cols-[1fr_1.4fr_auto_auto] gap-2 max-sm:grid-cols-[1fr_1fr_auto_auto]" key={index}>
-                  <input className={inputClass} value={row.name} aria-label={`请求头 ${index + 1} 名称`} placeholder="Header 名（如 X-API-Key）" onChange={(event) => setRow(index, { name: event.target.value })} disabled={busy} />
-                  <input className={inputClass} value={row.value} aria-label={`请求头 ${index + 1} 值`} placeholder={row.secret ? "env:TOKEN_NAME / 密钥名" : "值（字面量）"} onChange={(event) => setRow(index, { value: event.target.value })} disabled={busy} />
+                  <input className="form-field__control" value={row.name} aria-label={`请求头 ${index + 1} 名称`} placeholder="Header 名（如 X-API-Key）" onChange={(event) => setRow(index, { name: event.target.value })} disabled={busy} />
+                  <input className="form-field__control" value={row.value} aria-label={`请求头 ${index + 1} 值`} placeholder={row.secret ? "env:TOKEN_NAME / 密钥名" : "值（字面量）"} onChange={(event) => setRow(index, { value: event.target.value })} disabled={busy} />
                   <Button size="sm" onClick={() => setRow(index, { secret: !row.secret })} disabled={busy} aria-pressed={row.secret} aria-label={`请求头 ${index + 1} 使用 Secret 引用`} title="切换为 Secret 引用"><KeyRound size={14} /><span>{row.secret ? "Secret" : "字面量"}</span></Button>
                   <Button type="button" variant="icon" onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))} disabled={busy} aria-label={`删除请求头 ${index + 1}`}><Trash2 size={14} /></Button>
                 </div>

@@ -3,7 +3,7 @@ import { Container, Eye, EyeOff, Hammer, Plus, Rocket, RotateCcw, Settings2, Tra
 import type { CatalogMcp, DeploymentEnvOverrides } from "../../model";
 import { FormDialog } from "../../components/form-dialog";
 import { TextField } from "../../components/form-fields";
-import { SelectControl } from "../../components/common";
+import { SelectControl } from "../../components/select-control";
 import { LOG_DIALOG_PANEL_CLASS } from "../../components/log-dialog";
 import { StatePill } from "./state-pill";
 import { PIP_INDEX_PRESETS, type PipIndexPreset } from "./pip-index";
@@ -149,7 +149,7 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
                 return <div key={name} className="grid grid-cols-[minmax(140px,0.6fr)_110px_minmax(180px,1fr)_auto] items-center gap-2 border-t border-border-subtle px-3 py-2.5 first:border-t-0 max-sm:grid-cols-1">
                   <div className="min-w-0"><strong className="block break-all font-mono text-xs font-medium text-ink">{name}</strong><span className="break-all text-[10px] text-muted">{source}{valuesVisible && override && declared !== undefined && override.kind !== "remove" ? ` · 默认 ${declared}` : ""}</span></div>
                   {removed ? <span className="text-xs text-muted">不注入</span> : <SelectControl<"literal" | "secret"> ariaLabel={`${name} 值类型`} value={kind} onChange={(next) => setOverride(name, next === "secret" ? { kind: "secret", secretRef: "" } : { kind: "literal", value })} options={[{ value: "literal", label: "普通值" }, { value: "secret", label: "Secret 引用" }]} />}
-                  {removed ? <span className="text-xs text-muted">该变量不会传入容器</span> : <input aria-label={`${name} ${kind === "secret" ? "Secret 引用" : "变量值"}`} className="h-9 min-w-0 rounded-control border border-border bg-surface px-3 font-mono text-xs text-ink outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/30" type={valuesVisible ? "text" : "password"} value={value} placeholder={kind === "secret" ? "env:NAME / file:/path / secret-name" : "变量值"} onChange={(event) => setOverride(name, kind === "secret" ? { kind: "secret", secretRef: event.target.value } : { kind: "literal", value: event.target.value })} spellCheck={false} />}
+                  {removed ? <span className="text-xs text-muted">该变量不会传入容器</span> : <input aria-label={`${name} ${kind === "secret" ? "Secret 引用" : "变量值"}`} className="form-field__control font-mono text-xs" type={valuesVisible ? "text" : "password"} value={value} placeholder={kind === "secret" ? "env:NAME / file:/path / secret-name" : "变量值"} onChange={(event) => setOverride(name, kind === "secret" ? { kind: "secret", secretRef: event.target.value } : { kind: "literal", value: event.target.value })} spellCheck={false} />}
                   <div className="flex justify-end gap-1">
                     {override && <Button variant="icon" size="sm" type="button" onClick={() => restoreVariable(name)} title={declared !== undefined ? "恢复 mcp.yaml 声明" : "删除变量"} aria-label={declared !== undefined ? `恢复 ${name}` : `删除 ${name}`}>{declared !== undefined ? <RotateCcw size={14} /> : <Trash2 size={14} />}</Button>}
                     {!removed && declared !== undefined && <Button variant="icon" size="sm" type="button" onClick={() => setOverride(name, { kind: "remove" })} title="本次部署不注入" aria-label={`移除 ${name}`}><Trash2 size={14} /></Button>}
@@ -159,7 +159,7 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
             </div>
 
             <div className="mt-3 flex gap-2">
-              <input aria-label="新增环境变量名" className="h-9 min-w-0 flex-1 rounded-control border border-border bg-surface px-3 font-mono text-xs text-ink outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/30" value={newVariable} onChange={(event) => setNewVariable(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addVariable(); } }} placeholder="新增变量名，例如 LOG_LEVEL" spellCheck={false} />
+              <input aria-label="新增环境变量名" className="form-field__control flex-1 font-mono text-xs" value={newVariable} onChange={(event) => setNewVariable(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addVariable(); } }} placeholder="新增变量名，例如 LOG_LEVEL" spellCheck={false} />
               <Button size="sm" type="button" onClick={addVariable} disabled={!ENVIRONMENT_NAME.test(newVariable.trim()) || environmentNames.includes(newVariable.trim())}><Plus size={14} />新增</Button>
             </div>
             {newVariable && !ENVIRONMENT_NAME.test(newVariable.trim()) && <p className="mt-2 text-xs text-danger">变量名必须以字母或下划线开头，只能包含字母、数字和下划线。</p>}

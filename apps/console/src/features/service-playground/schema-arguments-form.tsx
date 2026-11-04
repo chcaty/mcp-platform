@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { FileUp } from "lucide-react";
 import type { JsonSchema, PlaygroundFileInput, Tool } from "../../model";
 import { fileToBase64, fileToDataUri, isOpenAiFileParameter, normalizedSchema, schemaProperties, schemaType } from "../../lib/schema";
-import { SelectControl } from "../../components/common";
+import { SelectControl } from "../../components/select-control";
 import { Button } from "../../components/button";
 
-const inputClass = "mt-2 h-10 w-full rounded-control border border-border bg-surface px-3 text-[13px] outline-none focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/30";
+const inputClass = "form-field__control mt-2";
 
 function StructuredValueInput({ id, value, type, onChange }: { id: string; value: unknown; type: string; onChange: (value: unknown) => void }) {
   const [draft, setDraft] = useState(value === undefined ? "" : JSON.stringify(value, null, 2));
@@ -17,7 +17,7 @@ function StructuredValueInput({ id, value, type, onChange }: { id: string; value
     catch { setInvalid(true); }
   };
   const errorId = `${id}-error`;
-  return <><textarea id={id} name={id} autoComplete="off" aria-invalid={invalid || undefined} aria-describedby={invalid ? errorId : undefined} className={`mt-2 min-h-28 w-full resize-y rounded-control border bg-surface px-3 py-2 font-mono text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent/30 ${invalid ? "border-danger focus-visible:ring-danger/20" : "border-border focus-visible:border-border-strong"}`} value={draft} onChange={(event) => { setDraft(event.target.value); if (invalid) setInvalid(false); }} onBlur={commit} placeholder={type === "array" ? "[]" : "{}"} spellCheck={false} />{invalid && <span id={errorId} className="mt-1 block text-xs text-danger" role="alert">请输入有效的 JSON</span>}</>;
+  return <><textarea id={id} name={id} autoComplete="off" aria-invalid={invalid || undefined} aria-describedby={invalid ? errorId : undefined} className="form-field__control mt-2 min-h-28 resize-y font-mono text-[13px]" value={draft} onChange={(event) => { setDraft(event.target.value); if (invalid) setInvalid(false); }} onBlur={commit} placeholder={type === "array" ? "[]" : "{}"} spellCheck={false} />{invalid && <span id={errorId} className="mt-1 block text-xs text-danger" role="alert">请输入有效的 JSON</span>}</>;
 }
 
 function FileArgumentInput({ id, adapter, value, onChange }: {
@@ -60,7 +60,7 @@ function FileArgumentInput({ id, adapter, value, onChange }: {
   };
   const encoded = typeof value === "string" && value.length > 0;
   return <div>
-    <input className={`${inputClass} h-auto p-2 file:mr-3 file:cursor-pointer file:rounded-ui file:border-0 file:bg-surface-muted file:px-3 file:py-2 file:text-ink disabled:opacity-65`} ref={inputRef} id={id} name={id} type="file" accept={adapter.accept?.join(",")} disabled={busy} onChange={(event) => void selectFile(event.target.files?.[0])} />
+    <input className="mt-2 h-auto w-full rounded-control border border-border bg-surface p-2 text-[13px] file:mr-3 file:cursor-pointer file:rounded-ui file:border-0 file:bg-surface-muted file:px-3 file:py-2 file:text-ink disabled:opacity-65" ref={inputRef} id={id} name={id} type="file" accept={adapter.accept?.join(",")} disabled={busy} onChange={(event) => void selectFile(event.target.files?.[0])} />
     <div className="mt-2 flex items-center gap-2 text-xs text-copy">
       <FileUp size={15} />
       <span className="min-w-0 flex-1 truncate">{busy ? "正在读取文件…" : file ? `${file.name} · ${(file.size / 1024).toFixed(1)} KB` : encoded ? "已设置 Base64 内容" : "选择文件后将编码为 Base64"}</span>

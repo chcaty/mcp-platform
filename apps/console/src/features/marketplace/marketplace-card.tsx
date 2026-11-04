@@ -2,8 +2,7 @@ import { ArrowRight } from "lucide-react";
 import type { ServiceTab } from "../../app/navigation/console-location";
 import { Button } from "../../components/button";
 import type { MarketEntry } from "../../model";
-import { marketSourceSummary, marketStatusLabel, marketStatusTone } from "./model";
-import { PrimaryUsageButton } from "./service-actions";
+import { marketSourceSummary, marketStatusLabel, marketStatusTone, primaryUsageAction } from "./model";
 
 export function MarketplaceCard({ entry, onSelect, onOpenService }: {
   entry: MarketEntry;
@@ -11,6 +10,7 @@ export function MarketplaceCard({ entry, onSelect, onOpenService }: {
   onOpenService: (id: string, tab?: ServiceTab) => void;
 }) {
   const source = marketSourceSummary(entry);
+  const usage = primaryUsageAction(entry);
   const capabilities = entry.capabilities;
   const counts = [
     ["应用", capabilities.apps ?? 0],
@@ -40,7 +40,7 @@ export function MarketplaceCard({ entry, onSelect, onOpenService }: {
     </div>}
     <footer className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
       <Button variant="text" size="sm" onClick={() => onSelect(entry.id)}>查看详情<ArrowRight aria-hidden="true" size={14} /></Button>
-      <PrimaryUsageButton entry={entry} onOpen={onOpenService} />
+      {usage && <Button size="sm" variant="primary" onClick={() => onOpenService(usage.service.id, usage.action.tab)}>{usage.action.label}</Button>}
     </footer>
   </article>;
 }
