@@ -20,12 +20,15 @@
     "go:check": "node scripts/check-go.mjs",
     "go:check:fast": "node scripts/check-go.mjs --no-race",
     "test:mcp": "node scripts/check-mcp.mjs",
+    "test:mcp:core": "node scripts/check-mcp.mjs --suite core",
+    "test:mcp:tasks": "node scripts/check-mcp.mjs --suite tasks",
+    "test:mcp:apps": "node scripts/check-mcp.mjs --suite apps",
     "docker:build": "node scripts/build-images.mjs",
     "docker:config": "docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml config",
     "docker:up": "docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml up -d --build",
     "docker:down": "docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml down",
     "migrate:state": "node scripts/migrate-state.mjs",
-    "test:scripts": "node --test scripts/tests/dev-launcher.test.mjs scripts/tests/process-tree.test.mjs scripts/tests/go-toolchain.test.mjs",
+    "test:scripts": "node --test scripts/tests/dev-launcher.test.mjs scripts/tests/process-tree.test.mjs scripts/tests/go-toolchain.test.mjs scripts/tests/check-mcp.test.mjs",
     "test": "npm run test:scripts && npm run test --workspace @mcp-platform/console",
     "check": "npm run test:scripts && npm run contracts:check && npm run check --workspace @mcp-platform/console && npm run go:check"
   },
@@ -34,6 +37,8 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
+    "@modelcontextprotocol/server": "2.4.0",
+    "@playwright/test": "1.57.0",
     "@redocly/cli": "^2.72.1",
     "vite": "^8.3.5"
   },

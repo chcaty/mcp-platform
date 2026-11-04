@@ -1,0 +1,21 @@
+{
+  "tag": "v2.0.4",
+  "commit": "7af9a75da720b8a81be0f9aff47b25f75e9530ad",
+  "archiveURL": "https://codeload.github.com/modelcontextprotocol/ext-apps/tar.gz/7af9a75da720b8a81be0f9aff47b25f75e9530ad",
+  "archiveSHA256": "bdb7873b883de2b56341310b761b4f9188a01a771e13ac918771d2abce4e9854",
+  "files": [
+    { "path": "src/app.test.ts", "sha256": "b27c0ec185687c06d6a37da4e81ea86906658c5a6afee581142f937fd8f57efe" },
+    { "path": "src/app-bridge.test.ts", "sha256": "8cd0cb91b30942d1ceeb5b2f520e53ec4060d8322d159c97c71bdadd7a0c346e" },
+    { "path": "src/message-transport.test.ts", "sha256": "ea1689cbba31b985743592db6150a5a67ce31b46f1ae4dd293dd9da1bd2cf89c" },
+    { "path": "LICENSE", "sha256": "0382b0057770ca05e9c350a50aa3b1c1fea84da0bc81d723bf00b9aa841be58a" },
+    { "path": "examples/integration-server/mcp-app.html", "sha256": "586e099d92ede8a0382784b9e2473b8a24336c5b028a7b3a7691bdc5aa3b5df7" },
+    { "path": "examples/integration-server/src/mcp-app.tsx", "sha256": "2726718ee62c83ac9d8009762586a060cc0ef8ff6794aa4057c3c72d4590111e" },
+    { "path": "examples/integration-server/src/mcp-app.module.css", "sha256": "89fd47acbdc78578a03d1377373f5f431594271881d116f4aaa443a1437dd736" },
+    { "path": "examples/integration-server/src/global.css", "sha256": "ab90b272c58ebbc6582e70f9850a0fb48c83a034ea9d91341eeb8b9025cddd89" }
+  ],
+  "bun": {
+    "version": "1.3.10",
+    "tarball": "https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.3.10.tgz",
+    "integrity": "sha512-bzUgYj/PIZziB/ZesIP9HUyfvh6Vlf3od+TrbTTyVEuCSMKzDPQVW/yEbRp0tcHO3alwiEXwJDrWrHAguXlgiQ=="
+  }
+}

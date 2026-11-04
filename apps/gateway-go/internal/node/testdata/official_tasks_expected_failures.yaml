@@ -1,0 +1,6 @@
+# Official conformance 0.2.0-alpha.12, commit c37eec888e1c6ff140af79987a40008548b7cc5f.
+# dispatch.ts sends inputResponses: {unknown-key: {ignored: true}}. Its value
+# violates canonical InputResponses/additionalProperties -> InputResponse.
+# Keep strict protocol validation; permit only this exact upstream check.
+server:
+  - tasks-dispatch-and-envelope:tasks-result-type-complete-on-non-task-responses

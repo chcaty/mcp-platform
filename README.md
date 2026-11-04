@@ -77,6 +77,18 @@ npm run check
 
 根检查覆盖脚本回归、OpenAPI 与生成客户端一致性、Console 构建和测试，以及七个 Go 模块的格式、构建、vet、测试和竞态检查。`npm run go:check:fast` 可跳过竞态检查，用于定向调试；不能替代发布验证。
 
+MCP 官方专项检查在 WSL/Linux 中独立运行，CI 同样执行：
+
+```bash
+npx playwright install --with-deps chromium
+npm run test:mcp
+# 定向检查：npm run test:mcp:core / test:mcp:tasks / test:mcp:apps
+```
+
+`core` 和 `tasks` 使用锁定的官方 conformance 场景验证真实 Gateway；`apps` 运行固定上游版本的 SDK 原始测试，并用官方示例 View 验证 Console Host 集成。Apps 的 Host 集成属于本项目验收，不代表尚未发布的官方 Host 一致性套件。专项会准备隔离测试工具及数据，不访问已有业务 MCP；报告在 `tmp-verify/conformance`，明确保留上游跳过和已知差异。普通 `go test` 不需要这些 Node、Bun 或浏览器工具。
+
+WSL 的 Windows 挂载盘可能使官方 CLI 启动触及超时；优先使用 Linux 文件系统中的检出及依赖。复用另一份锁定安装时，可将已有测试变量 `GATEWAY_TEST_MCP_CONFORMANCE` 指向该安装的 `dist/index.js`，入口仍会校验官方包版本。
+
 单独运行 Go 检查可以直接进入模块：
 
 ```bash
