@@ -12,6 +12,7 @@ import { appendLogWindow, LOG_WINDOW_NOTICE } from "./log-tailing";
 import { STATE_LABELS, statusPillClass } from "./repository-status";
 import { sourceRevisionState } from "./source-revision";
 import { buildImageRefs } from "./build-image-refs";
+import { Button } from "../../components/button";
 
 const RUNNING_DEPLOYMENT_STATES: ReadonlySet<string> = new Set(["starting", "healthy", "unhealthy"]);
 
@@ -49,10 +50,10 @@ function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetr
         {resources && <span className="font-mono">CPU {resources.cpus ?? "—"} · 内存 {resources.memory ?? "—"}</span>}
       </div>
       <div className="repo-actions ml-auto flex-wrap justify-end">
-        {item.state !== "stopped" && <button className="secondary-button compact" onClick={() => onOpenLog(item)} title="查看该实例的运行时输出"><ScrollText size={15} />运行日志</button>}
-        {canManage && actions.retry.allowed && onRetry && <button className="secondary-button compact" onClick={() => onRetry(item)} disabled={busy} title="从失败处重试：同镜像容器已在运行则保留并只续等健康检查，不重新拉取/重建"><RefreshCw size={15} />重试</button>}
-        {canManage && actions.rollback.allowed && <button className="secondary-button compact" onClick={() => void act("rollback", item.id)} disabled={busy} title={`回滚到上一镜像 ${item.previousImage}`}>回滚</button>}
-        {canManage && actions.remove.allowed && <button className="secondary-button compact danger" onClick={() => void act("remove", item.id)} disabled={busy}>移除</button>}
+        {item.state !== "stopped" && <Button size="sm" onClick={() => onOpenLog(item)} title="查看该实例的运行时输出"><ScrollText size={15} />运行日志</Button>}
+        {canManage && actions.retry.allowed && onRetry && <Button size="sm" onClick={() => onRetry(item)} disabled={busy} title="从失败处重试：同镜像容器已在运行则保留并只续等健康检查，不重新拉取/重建"><RefreshCw size={15} />重试</Button>}
+        {canManage && actions.rollback.allowed && <Button size="sm" onClick={() => void act("rollback", item.id)} disabled={busy} title={`回滚到上一镜像 ${item.previousImage}`}>回滚</Button>}
+        {canManage && actions.remove.allowed && <Button size="sm" tone="danger" onClick={() => void act("remove", item.id)} disabled={busy}>移除</Button>}
       </div>
     </div>
     {item.previousImage && <div className="border-t border-border-subtle px-5 py-2 text-xs text-muted max-sm:px-4">上一镜像 <span className="break-all font-mono">{item.previousImage}</span></div>}
@@ -206,8 +207,8 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
       controls={<>
         <select className="h-9 rounded-control border border-border bg-surface px-2 text-xs text-ink" aria-label="日志行数" value={lineLimit} onChange={(event) => setLineLimit(Number(event.target.value))}><option value={100}>最近 100 行</option><option value={500}>最近 500 行</option><option value={1000}>最近 1000 行</option></select>
         <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-copy"><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />自动刷新</label>
-        <button className="secondary-button compact" onClick={() => void loadRuntimeLog()} disabled={logBusy}><RefreshCw className={logBusy ? "animate-spin" : ""} size={14} />刷新</button>
-        <button className="secondary-button compact" onClick={() => void copyRuntimeLog()} disabled={!logLines.length}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "已复制" : "复制"}</button>
+        <Button size="sm" onClick={() => void loadRuntimeLog()} disabled={logBusy}><RefreshCw className={logBusy ? "animate-spin" : ""} size={14} />刷新</Button>
+        <Button size="sm" onClick={() => void copyRuntimeLog()} disabled={!logLines.length}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "已复制" : "复制"}</Button>
       </>}
     />
   </div>;

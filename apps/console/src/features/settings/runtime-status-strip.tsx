@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, Hammer, RefreshCw, Server } from "lucide-react";
 import type { InfraStatus } from "../../model";
 import { cx } from "../../components/common";
+import { Button } from "../../components/button";
 
 /** Compact platform health summary for repository hosting; detail stays available on demand. */
 export function RuntimeStatusStrip({ infra, busy, error, onRefresh }: {
@@ -24,8 +25,8 @@ export function RuntimeStatusStrip({ infra, busy, error, onRefresh }: {
       <span className={cx("inline-flex items-center gap-1.5 text-xs", infra?.buildkit.status === "ok" ? "text-copy" : infra ? "text-danger" : "text-muted")}><Hammer aria-hidden="true" size={14} />BuildKit {infra ? infra.buildkit.status === "ok" ? "可用" : "不可用" : "探测中…"}</span>
       {error && <span className="text-xs text-danger" role="alert">{error}</span>}
       <div className="ml-auto flex items-center gap-1">
-        <button type="button" className="icon-button compact" onClick={onRefresh} disabled={busy} title="刷新平台状态" aria-label="刷新平台状态"><RefreshCw aria-hidden="true" size={14} className={busy ? "spin" : ""} /></button>
-        <button type="button" className="secondary-button compact" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-controls="runtime-status-details"><ChevronDown aria-hidden="true" className={cx("transition-transform", expanded && "rotate-180")} size={14} />{expanded ? "收起详情" : "查看详情"}</button>
+        <Button type="button" variant="icon" size="sm" onClick={onRefresh} disabled={busy} title="刷新平台状态" aria-label="刷新平台状态"><RefreshCw aria-hidden="true" size={14} className={busy ? "spin" : ""} /></Button>
+        <Button type="button" size="sm" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-controls="runtime-status-details"><ChevronDown aria-hidden="true" className={cx("transition-transform", expanded && "rotate-180")} size={14} />{expanded ? "收起详情" : "查看详情"}</Button>
       </div>
     </div>
     {expanded && <div id="runtime-status-details" className="mt-3 grid gap-4 border-t border-border-subtle pt-3 lg:grid-cols-2">

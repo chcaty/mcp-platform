@@ -1,6 +1,7 @@
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import { Braces, Check, CircleCheck, CircleX, Copy, FileJson, MessageSquare } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Button } from "../../components/button";
 
 type ResultContent = {
   type?: string;
@@ -86,7 +87,7 @@ export function ToolResultViewer({ result }: { result: string }) {
           {!content.length && !hasStructured && <JsonBlock value={parsed} />}
         </TabPanel>
         <TabPanel className="bg-surface-subtle/40 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30 sm:p-5">
-          <div className="mb-2 flex min-h-8 items-center justify-between gap-3 text-xs text-muted"><span className="tabular-nums">{formattedLength} 字符</span><div className="flex items-center gap-2" aria-live="polite">{copied && <span className="text-success">已复制</span>}<button className="secondary-button h-8 px-3 text-xs" onClick={() => void copy()} aria-label="复制工具响应 JSON">{copied ? <Check aria-hidden="true" size={14} /> : <Copy aria-hidden="true" size={14} />}{copied ? "已复制" : "复制 JSON"}</button></div></div>
+          <div className="mb-2 flex min-h-8 items-center justify-between gap-3 text-xs text-muted"><span className="tabular-nums">{formattedLength} 字符</span><div className="flex items-center gap-2" aria-live="polite">{copied && <span className="text-success">已复制</span>}<Button className="h-8 px-3 text-xs" onClick={() => void copy()} aria-label="复制工具响应 JSON">{copied ? <Check aria-hidden="true" size={14} /> : <Copy aria-hidden="true" size={14} />}{copied ? "已复制" : "复制 JSON"}</Button></div></div>
           <pre className="m-0 max-h-[520px] min-h-52 overflow-auto whitespace-pre-wrap break-words rounded-ui border border-border bg-surface px-4 py-3 font-mono text-xs leading-5 text-ink [tab-size:2]"><code translate="no">{result}</code></pre>
         </TabPanel>
       </TabPanels>

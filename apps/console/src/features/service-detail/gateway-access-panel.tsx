@@ -2,6 +2,7 @@ import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ServerProvenance } from "../../model";
 import { cx } from "../../components/common";
+import { Button } from "../../components/button";
 
 export function gatewayServiceUrl(publicBaseUrl: string, serverId: string): string {
   return `${publicBaseUrl.replace(/\/+$/, "")}/mcp/${encodeURIComponent(serverId)}`;
@@ -76,9 +77,9 @@ function CopyAddressButton({ value, label }: { value: string; label: string }) {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setState("idle"), 1600);
   };
-  return <button type="button" className={cx("secondary-button compact", state === "copied" && "border-success-border text-success", state === "failed" && "border-danger-border text-danger")} onClick={() => void copy()} aria-label={`${label}：${value}`} title={`${label}：${value}`}>
+  return <Button type="button" size="sm" className={cx(state === "copied" && "border-success-border text-success", state === "failed" && "border-danger-border text-danger")} onClick={() => void copy()} aria-label={`${label}：${value}`} title={`${label}：${value}`}>
     {state === "copied" ? <Check size={14} /> : <Copy size={14} />}{state === "copied" ? "已复制" : state === "failed" ? "复制失败" : "复制"}
-  </button>;
+  </Button>;
 }
 
 function AddressRow({ label, value, copyLabel, badge, warning = false }: { label: string; value: string; copyLabel: string; badge?: string; warning?: boolean }) {

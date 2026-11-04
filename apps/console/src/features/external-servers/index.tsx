@@ -96,9 +96,9 @@ export function ExternalServersDialog({ open, onClose, api, onChanged, inline = 
   // Inline mode owns the whole tab, so its empty state leans on the page-level
   // 注册外部服务 button rather than repeating one.
   const list = entries.length === 0 && loadError
-    ? <EmptyState icon={Globe} title="外部服务加载失败" text={loadError} action={<button className="secondary-button" onClick={() => void loadEntries()} disabled={loading}>重试加载</button>} />
+    ? <EmptyState icon={Globe} title="外部服务加载失败" text={loadError} action={<Button onClick={() => void loadEntries()} disabled={loading}>重试加载</Button>} />
     : entries.length === 0 && !loading
-    ? <EmptyState icon={Globe} title="还没有外部服务" text="接入已有的 Streamable HTTP MCP 服务。" action={!inline && <button className="primary-button" onClick={beginNew} disabled={busy}><Plus size={15} />注册外部服务</button>} />
+    ? <EmptyState icon={Globe} title="还没有外部服务" text="接入已有的 Streamable HTTP MCP 服务。" action={!inline && <Button variant="primary" onClick={beginNew} disabled={busy}><Plus size={15} />注册外部服务</Button>} />
     : <section className="flex flex-col gap-3">
       {entries.map(({ id, config }) => (
         <EntityCard key={id} className={editingId === id ? "border-border-strong" : undefined}
@@ -106,8 +106,8 @@ export function ExternalServersDialog({ open, onClose, api, onChanged, inline = 
           title={config.displayName}
           description={<span className="mono">{config.url}</span>}
           actions={<>
-              <button className="secondary-button" onClick={() => beginEdit(id)} disabled={busy}>{editingId === id ? "编辑中" : "编辑"}</button>
-              <button className="secondary-button danger" onClick={() => setPendingDeleteId(id)} disabled={busy}>删除</button>
+              <Button onClick={() => beginEdit(id)} disabled={busy}>{editingId === id ? "编辑中" : "编辑"}</Button>
+              <Button tone="danger" onClick={() => setPendingDeleteId(id)} disabled={busy}>删除</Button>
             </>}
           meta={<>
             <span className="mono">{id}</span>

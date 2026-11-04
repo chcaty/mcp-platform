@@ -7,6 +7,7 @@ import { LogDialog } from "../../components/log-dialog";
 import { EmptyState } from "../../components/empty-state";
 import { appendLogWindow, LOG_WINDOW_NOTICE, readLogPages, type ByteLogCursor, type LogSlice } from "./log-tailing";
 import { PHASE_LABELS, statusPillClass } from "./repository-status";
+import { Button } from "../../components/button";
 
 const TERMINAL_BUILD_PHASES: ReadonlySet<string> = new Set(["done", "failed", "canceled"]);
 /** Log tail cadence while the record is still running (same as the task popup). */
@@ -122,10 +123,10 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, 
             </div>
           </div>
           <div className="repo-actions ml-auto flex-wrap justify-end">
-            {canManage && buildActions(job).cancel?.allowed && onCancel && <button className="secondary-button compact" onClick={() => onCancel(job)} disabled={busy} title="停止本次构建，等待执行器退出后可以重试"><Square size={15} />取消构建</button>}
-            {canManage && buildActions(job).deploy.allowed && <button className="secondary-button compact" onClick={() => onDeploy(job)} disabled={busy} title={`部署 ${job.imageRepository}:${job.tag}`}><Rocket size={15} />部署</button>}
-            {canManage && buildActions(job).retry.allowed && onRetry && <button className="secondary-button compact" onClick={() => onRetry(job)} disabled={busy} title="从失败处重试：复用 BuildKit 缓存（推送失败时镜像不会全量重建），可实时看日志"><RefreshCw size={15} />重试</button>}
-            <button className="secondary-button compact" onClick={() => openLog(job)} title="查看该次构建的输出"><ScrollText size={15} />查看日志</button>
+            {canManage && buildActions(job).cancel?.allowed && onCancel && <Button size="sm" onClick={() => onCancel(job)} disabled={busy} title="停止本次构建，等待执行器退出后可以重试"><Square size={15} />取消构建</Button>}
+            {canManage && buildActions(job).deploy.allowed && <Button size="sm" onClick={() => onDeploy(job)} disabled={busy} title={`部署 ${job.imageRepository}:${job.tag}`}><Rocket size={15} />部署</Button>}
+            {canManage && buildActions(job).retry.allowed && onRetry && <Button size="sm" onClick={() => onRetry(job)} disabled={busy} title="从失败处重试：复用 BuildKit 缓存（推送失败时镜像不会全量重建），可实时看日志"><RefreshCw size={15} />重试</Button>}
+            <Button size="sm" onClick={() => openLog(job)} title="查看该次构建的输出"><ScrollText size={15} />查看日志</Button>
           </div>
         </div>
         {job.checks && job.checks.length > 0 && <details className="border-t border-border-subtle px-5 py-2.5 text-xs max-sm:px-4" aria-label="构建校验">

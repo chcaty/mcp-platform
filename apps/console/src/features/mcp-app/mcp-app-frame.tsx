@@ -14,6 +14,7 @@ import { appSupportsDisplayMode, hostContext, injectCsp, resourceMeta } from "./
 import { teardownApp } from "./mcp-app-lifecycle";
 import { connectAppBridge } from "./mcp-app-bridge";
 import { SchemaArgumentsForm } from "../service-playground/schema-arguments-form";
+import { Button } from "../../components/button";
 
 type AppEvent = { at: string; label: string; detail?: string };
 const APP_LAUNCH_TIMEOUT_MS = 60_000;
@@ -208,16 +209,16 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 max-sm:w-full max-sm:justify-start">
         <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusColor}`}><span className="size-1.5 rounded-full bg-current" />{statusLabel}</span>
-        {launched && (fullscreen || status === "connected" && appSupportsDisplayMode(bridgeRef.current?.getAppCapabilities(), "fullscreen")) && <button type="button" className="secondary-button compact" aria-pressed={fullscreen} onClick={() => setDisplayMode(fullscreen ? "inline" : "fullscreen")}>
+        {launched && (fullscreen || status === "connected" && appSupportsDisplayMode(bridgeRef.current?.getAppCapabilities(), "fullscreen")) && <Button type="button" size="sm" aria-pressed={fullscreen} onClick={() => setDisplayMode(fullscreen ? "inline" : "fullscreen")}>
           {fullscreen ? <Minimize2 aria-hidden="true" size={14} /> : <Maximize2 aria-hidden="true" size={14} />}{fullscreen ? "退出全屏" : "全屏"}
-        </button>}
-        {launched ? <button className="secondary-button compact" onClick={() => void stop()} disabled={status === "stopping"}><Square aria-hidden="true" size={11} fill="currentColor" strokeWidth={0} />{status === "stopping" ? "正在停止…" : "停止 App"}</button> : <button className="primary-button compact" onClick={() => void launch()} disabled={!selectedTool || !html || !parsedMeta.valid || status === "launching" || status === "stopping"}><Play size={14} />启动 App</button>}
+        </Button>}
+        {launched ? <Button size="sm" onClick={() => void stop()} disabled={status === "stopping"}><Square aria-hidden="true" size={11} fill="currentColor" strokeWidth={0} />{status === "stopping" ? "正在停止…" : "停止 App"}</Button> : <Button variant="primary" size="sm" onClick={() => void launch()} disabled={!selectedTool || !html || !parsedMeta.valid || status === "launching" || status === "stopping"}><Play size={14} />启动 App</Button>}
       </div>
     </div>
 
     {!launched ? launchFieldCount === 0 ? <div className="flex min-h-36 flex-col items-center justify-center gap-3 px-5 py-6 text-center">
       {resourceError ? <div className="w-full rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert"><span className="font-medium">UI 资源读取失败：</span>{resourceError}</div>
-        : launchError ? <><p className="w-full rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert">{launchError}</p><button className="secondary-button compact" onClick={() => void launch()}><Play size={14} />重新启动</button></>
+        : launchError ? <><p className="w-full rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert">{launchError}</p><Button size="sm" onClick={() => void launch()}><Play size={14} />重新启动</Button></>
           : <span className="text-xs text-muted">{status === "idle" && (autoLaunchAttemptedRef.current || !autoLaunch) ? "应用已停止，点击启动 App 可重新运行。" : "正在启动应用…"}</span>}
     </div> : <div className="flex flex-col gap-3 p-4">
       {resourceError && <div className="rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert"><span className="font-medium">UI 资源读取失败：</span>{resourceError}</div>}
@@ -232,7 +233,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
         <div className="flex min-h-12 flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5">
           <span className={`inline-flex items-center gap-2 text-xs font-medium ${auditColor}`}><ShieldCheck size={15} />声明{audit.status === "complete" ? "完整" : audit.status === "warning" ? `有 ${audit.issues.length} 项建议` : `有 ${audit.issues.length} 项问题`}</span>
           <span className="inline-flex min-w-0 flex-1 items-center gap-2 text-xs text-copy"><Sparkles size={15} className="flex-none" /><span className="flex-none">Host 事件 {events.length}</span>{events.length > 0 && <span className="truncate text-muted">· {events.at(-1)?.label}{events.at(-1)?.detail ? ` · ${events.at(-1)?.detail}` : ""}</span>}</span>
-          <button className="secondary-button compact flex-none" onClick={() => setDebugOpen((current) => !current)} aria-expanded={debugOpen}>调试详情<ChevronDown size={14} className={`transition-transform ${debugOpen ? "rotate-180" : ""}`} /></button>
+          <Button size="sm" className="flex-none" onClick={() => setDebugOpen((current) => !current)} aria-expanded={debugOpen}>调试详情<ChevronDown size={14} className={`transition-transform ${debugOpen ? "rotate-180" : ""}`} /></Button>
         </div>
         {debugOpen && <div className="grid grid-cols-2 gap-3 border-t border-border-subtle bg-surface-subtle/50 p-4 max-lg:grid-cols-1">
           <div className="rounded-ui border border-border-subtle bg-surface p-3"><div className={`flex items-center gap-2 text-xs font-medium ${auditColor}`}><ShieldCheck size={15} />App 声明 · {audit.status === "complete" ? "完整" : audit.status === "warning" ? "可完善" : "待修复"}</div>{audit.issues.length > 0 && <ul className="mt-2 space-y-1 text-xs text-copy">{audit.issues.map((issue, index) => <li key={`${issue.message}-${index}`} className={issue.severity === "error" ? "text-danger" : "text-warning"}>{issue.message}</li>)}</ul>}<p className="mt-2 text-xs text-muted">CSP 已执行 · 浏览器权限 {Object.keys(meta.permissions ?? {}).join("、") || "未声明"} · 边框偏好 {String(meta.prefersBorder ?? "未声明")}</p></div>

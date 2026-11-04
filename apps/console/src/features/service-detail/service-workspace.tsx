@@ -15,6 +15,7 @@ import { ServiceRemoval } from "./service-removal";
 import { ToolWorkbench } from "./tool-workbench";
 import { ResourceWorkbench } from "./resource-workbench";
 import type { useServiceWorkspace } from "./use-service-workspace";
+import { Button } from "../../components/button";
 
 const McpAppFrame = lazy(() => import("../mcp-app/mcp-app-frame").then((module) => ({ default: module.McpAppFrame })));
 const panelClass = "outline-none lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1";
@@ -45,7 +46,7 @@ export function ServiceWorkspaceView({ workspace, selectedCatalog, api, playgrou
     </div>;
     return <EmptyState icon={Database} title="还没有可访问的 MCP"
       text={canManage ? platformMode?.capabilities.repositories ? "同步仓库并构建部署 MCP，或注册外部 MCP 服务。" : "本地服务会自动发现，也可以注册外部 MCP 服务。" : "请先接入 MCP 服务。"}
-      action={canManage ? <><button className="secondary-button" onClick={onOpenExternal}><Plus size={15} />注册外部 MCP 服务</button>{platformMode?.capabilities.repositories && <button className="primary-button" onClick={onManageRepositories ?? onOpenSettings}>{platformMode.repositoriesManaged ? "查看仓库配置" : "注册仓库"}</button>}</> : undefined} />;
+      action={canManage ? <><Button onClick={onOpenExternal}><Plus size={15} />注册外部 MCP 服务</Button>{platformMode?.capabilities.repositories && <Button variant="primary" onClick={onManageRepositories ?? onOpenSettings}>{platformMode.repositoriesManaged ? "查看仓库配置" : "注册仓库"}</Button>}</> : undefined} />;
   }
   return <>
     {selected.error && <InlineNotice className="mb-3" tone="danger">{selected.error}</InlineNotice>}

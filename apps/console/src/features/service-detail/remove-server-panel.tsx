@@ -1,6 +1,7 @@
 import { AlertTriangle, Info, Trash2 } from "lucide-react";
 import type { ServerProvenance } from "../../model";
 import { cx } from "../../components/common";
+import { Button } from "../../components/button";
 
 export function RemoveServerPanel({ provenance, armed, removing, checking = false, purgeStorage, onPurgeStorageChange, onRequest, onConfirm, onCancel, guidance }: {
   provenance?: ServerProvenance;
@@ -56,7 +57,7 @@ export function RemoveServerPanel({ provenance, armed, removing, checking = fals
     <div className="flex items-center gap-3 max-sm:flex-wrap">
       <span className={cx("grid size-10 flex-none place-items-center rounded-ui", armed ? "bg-danger-soft text-danger" : "bg-surface-muted text-muted")}><AlertTriangle size={17} /></span>
       <div className="min-w-0 flex-1"><span className="text-[11px] font-medium text-danger">危险操作</span><h2 className="text-[14px] font-semibold leading-5">移除此服务</h2>{!armed && <p className="mt-0.5 text-xs leading-[18px] text-copy">删除前会检查服务来源和实际清理范围。</p>}</div>
-      {!armed && <button className="secondary-button danger flex-none max-sm:w-full" onClick={onRequest} disabled={checking}><Trash2 size={15} />{checking ? "检查来源中…" : "检查并删除"}</button>}
+      {!armed && <Button tone="danger" className="flex-none max-sm:w-full" onClick={onRequest} disabled={checking}><Trash2 size={15} />{checking ? "检查来源中…" : "检查并删除"}</Button>}
     </div>
     {armed && <div className="mt-4 flex flex-col gap-3 border-t border-danger-border pt-4">
       <p className="flex min-w-0 flex-col gap-1"><strong className="text-[13px] font-medium text-ink">{origin}</strong><span className="text-[13px] leading-5 text-copy">{detail}</span></p>
@@ -64,7 +65,7 @@ export function RemoveServerPanel({ provenance, armed, removing, checking = fals
         <input type="checkbox" className="mt-0.5 size-4 flex-none accent-danger" checked={purgeStorage ?? false} disabled={removing} onChange={(event) => onPurgeStorageChange?.(event.target.checked)} />
         <span>同时删除持久化数据（{declaredVolumes.join("、")}）。<strong className="font-medium text-danger">不可恢复</strong>；不勾选则保留存储卷，之后重新部署同一服务仍能读到原有数据。</span>
       </label>}
-      <div className="flex flex-none items-center gap-2 max-sm:flex-col max-sm:items-stretch"><button className="primary-button danger-solid" onClick={onConfirm} disabled={removing}><AlertTriangle size={15} />{removing ? "删除中…" : ownsDeployment ? (purgeStorage ? "确认删除并清除数据" : "确认删除并停止实例") : "确认移除注册"}</button><button className="secondary-button" onClick={onCancel} disabled={removing}>取消</button></div>
+      <div className="flex flex-none items-center gap-2 max-sm:flex-col max-sm:items-stretch"><Button variant="primary" tone="danger" onClick={onConfirm} disabled={removing}><AlertTriangle size={15} />{removing ? "删除中…" : ownsDeployment ? (purgeStorage ? "确认删除并清除数据" : "确认删除并停止实例") : "确认移除注册"}</Button><Button onClick={onCancel} disabled={removing}>取消</Button></div>
     </div>}
   </section>;
 }

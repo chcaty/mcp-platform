@@ -12,6 +12,7 @@ import { TextField } from "../../components/form-fields";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
 import { SectionHeading } from "../../components/section-heading";
+import { Button } from "../../components/button";
 
 export type AuthorizationPermission = components["schemas"]["AuthorizationCodePermission"];
 export type ModelAuthorization = components["schemas"]["AuthorizationCodeRecord"];
@@ -135,12 +136,12 @@ export function AuthorizationCodesView({ api, repositoriesEnabled = false }: { a
   };
 
   return <div className="space-y-5 pb-1">
-    <PageIntro title="模型授权码" description="为模型创建授权码，限定可部署、发布的 MCP 范围和操作权限。" actions={<button className="primary-button" onClick={openCreate}><Plus aria-hidden="true" size={15} />创建授权码</button>} />
+    <PageIntro title="模型授权码" description="为模型创建授权码，限定可部署、发布的 MCP 范围和操作权限。" actions={<Button variant="primary" onClick={openCreate}><Plus aria-hidden="true" size={15} />创建授权码</Button>} />
     {error && !editorOpen && <InlineNotice tone="danger">{error}</InlineNotice>}
     <section className="rounded-card border border-border bg-surface p-5">
       <SectionHeading className="mb-3" title="模型接入" aside={status && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-copy"><span>管理 MCP：<strong className="font-medium text-ink">{status.enabled ? "已启用" : "未启用"}</strong></span><span>写操作：<strong className="font-medium text-ink">{status.writeEnabled ? "已启用" : "已关闭"}</strong></span></div>} />
       {statusError ? <InlineNotice tone="danger">读取管理 MCP 状态失败：{statusError}</InlineNotice> : !status ? <p className="text-xs text-muted">正在读取调用地址…</p> : <>
-        <div className="flex flex-wrap items-end gap-2"><TextField className="min-w-0 flex-1 basis-48" label="模型调用地址" readOnly value={status.endpoint} inputClassName="font-mono text-xs" /><button className="secondary-button flex-none" onClick={() => void copyEndpoint()}><Copy aria-hidden="true" size={15} />{addressCopied ? "已复制" : "复制地址"}</button></div>
+        <div className="flex flex-wrap items-end gap-2"><TextField className="min-w-0 flex-1 basis-48" label="模型调用地址" readOnly value={status.endpoint} inputClassName="font-mono text-xs" /><Button className="flex-none" onClick={() => void copyEndpoint()}><Copy aria-hidden="true" size={15} />{addressCopied ? "已复制" : "复制地址"}</Button></div>
         <details className="mt-3 border-t border-border-subtle pt-2">
           <summary className="min-h-8 cursor-pointer rounded-ui py-1.5 text-xs text-copy marker:text-muted focus-visible:outline-2 focus-visible:outline-accent">客户端配置示例</summary>
         <p className="mb-2 mt-2 text-xs leading-5 text-muted">将以下地址与请求头配置到模型的 MCP 客户端，并将占位符替换为创建时保存的授权码。</p>
@@ -150,25 +151,25 @@ export function AuthorizationCodesView({ api, repositoriesEnabled = false }: { a
       </>}
     </section>
     <section>
-      <SectionHeading className="mb-3" title="授权码列表" aside={<button className="secondary-button compact" disabled={loading || busy} onClick={() => { void load(); void loadStatus(); }}><RefreshCw aria-hidden="true" size={14} />刷新</button>} />
+      <SectionHeading className="mb-3" title="授权码列表" aside={<Button size="sm" disabled={loading || busy} onClick={() => { void load(); void loadStatus(); }}><RefreshCw aria-hidden="true" size={14} />刷新</Button>} />
       {loading && !items.length ? <div role="status" className="rounded-card border border-border bg-surface p-6 text-sm text-muted">正在读取授权码…</div>
         : !items.length ? <EmptyState className="min-h-36 py-5" icon={KeyRound} title="还没有授权码" text="点击上方“创建授权码”，为模型分配管理 MCP 的范围和权限。" />
         : <div className="grid gap-3 xl:grid-cols-2">{items.map((item) => {
           const expired = Boolean(item.expiresAt && new Date(item.expiresAt).getTime() <= Date.now());
           return <EntityCard key={item.id} title={item.name} eyebrow={!item.enabled ? "已停用" : expired ? "已过期" : "已启用"}
             description={<span className="break-all text-xs">MCP：{item.mcpIds.join("、")}</span>}
-            actions={<><button className="secondary-button compact" disabled={busy} onClick={() => void toggle(item)}>{item.enabled ? "停用" : "启用"}</button><button className="secondary-button compact danger" disabled={busy} onClick={() => setPendingDelete(item)}>删除</button></>}
+            actions={<><Button size="sm" disabled={busy} onClick={() => void toggle(item)}>{item.enabled ? "停用" : "启用"}</Button><Button size="sm" tone="danger" disabled={busy} onClick={() => setPendingDelete(item)}>删除</Button></>}
             meta={<><span>{item.permissions.map((permission) => permissionLabels[permission]).join(" · ")}</span><span>{item.expiresAt ? `有效期至 ${new Date(item.expiresAt).toLocaleString()}` : "长期有效"}</span><span>创建于 {new Date(item.createdAt).toLocaleString()}</span></>} />;
         })}</div>}
     </section>
 
     <FormDialog open={editorOpen} onClose={() => { if (!busy) setEditorOpen(false); }} icon={KeyRound} title="创建模型授权码" description="选择模型可以管理的 MCP 和操作。" closeLabel="关闭授权码创建" panelClassName="max-w-[720px]"
-      footer={<><button className="secondary-button" disabled={busy} onClick={() => setEditorOpen(false)}>取消</button><button className="primary-button" form="authorization-code-form" type="submit" disabled={busy || !name.trim() || !mcpIds.length || !permissions.length}>{busy ? "创建中…" : "生成授权码"}</button></>}>
+      footer={<><Button disabled={busy} onClick={() => setEditorOpen(false)}>取消</Button><Button variant="primary" form="authorization-code-form" type="submit" disabled={busy || !name.trim() || !mcpIds.length || !permissions.length}>{busy ? "创建中…" : "生成授权码"}</Button></>}>
       <form id="authorization-code-form" onSubmit={save} className="space-y-5">
         {error && <InlineNotice tone="danger">{error}</InlineNotice>}
         <TextField label="授权名称" required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} placeholder="例如：天气服务部署助手" />
         <fieldset><legend className="mb-2 text-[13px] font-medium text-ink">MCP 范围</legend>
-          {optionsError && <InlineNotice className="mb-2" tone="danger">{optionsError}<button type="button" className="secondary-button compact ml-2" onClick={() => void loadOptions()}>重试</button></InlineNotice>}
+          {optionsError && <InlineNotice className="mb-2" tone="danger">{optionsError}<Button type="button" size="sm" className="ml-2" onClick={() => void loadOptions()}>重试</Button></InlineNotice>}
           {!options.length ? <p className="text-xs text-muted">暂无可选择的 MCP，请先接入服务或同步仓库。</p> : <div className="grid max-h-52 gap-2 overflow-y-auto rounded-ui border border-border p-3 sm:grid-cols-2">{options.map((option) => <label key={option.id} className="flex min-w-0 cursor-pointer items-start gap-2 text-[13px] text-copy"><input type="checkbox" className="mt-1" checked={mcpIds.includes(option.id)} onChange={(event) => setMcpIds((previous) => event.target.checked ? [...previous, option.id] : previous.filter((id) => id !== option.id))} /><span className="min-w-0"><strong className="block truncate font-medium">{option.label}</strong><code className="block break-all text-xs text-muted">{option.id}</code></span></label>)}</div>}
           <p className="mt-2 text-xs text-muted">已选择 {mcpIds.length} 个 MCP。</p>
         </fieldset>
@@ -177,7 +178,7 @@ export function AuthorizationCodesView({ api, repositoriesEnabled = false }: { a
       </form>
     </FormDialog>
     <FormDialog open={Boolean(created)} onClose={closeCreated} icon={KeyRound} title="授权码已创建" description="完整授权码仅在本次创建后显示，请现在复制并妥善保存。" closeLabel="关闭新授权码"
-      footer={<><button className="secondary-button" onClick={() => void copyCreated()}><Copy aria-hidden="true" size={15} />{copied ? "已复制" : "复制授权码"}</button><button className="primary-button" onClick={closeCreated}>我已保存</button></>}>
+      footer={<><Button onClick={() => void copyCreated()}><Copy aria-hidden="true" size={15} />{copied ? "已复制" : "复制授权码"}</Button><Button variant="primary" onClick={closeCreated}>我已保存</Button></>}>
       {created && <>{error && <InlineNotice className="mb-3" tone="danger">{error}</InlineNotice>}<p className="mb-3 text-sm font-medium text-ink">{created.authorization.name}</p><textarea aria-label="新授权码" readOnly spellCheck={false} className="form-field__control min-h-28 resize-none font-mono text-xs" value={created.code} /><p className="mt-3 text-xs leading-5 text-muted">关闭后无法再次查看原码；如遗失，请删除并重新创建。</p></>}
     </FormDialog>
     <ConfirmDialog open={Boolean(pendingDelete)} title={`删除授权码 ${pendingDelete?.name ?? ""}`} description="删除后，使用该授权码的模型将无法继续部署或发布 MCP。" confirmLabel="删除授权码" busy={busy} onClose={() => { if (!busy) setPendingDelete(undefined); }} onConfirm={() => void remove()} />

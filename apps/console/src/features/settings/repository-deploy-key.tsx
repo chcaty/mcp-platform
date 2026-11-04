@@ -1,5 +1,6 @@
 import { Copy, KeyRound } from "lucide-react";
 import type { RepositorySshKeyResult, SshPublicKeyResult } from "../../model";
+import { Button } from "../../components/button";
 
 /**
  * The SSH deploy key of the repository being registered.
@@ -42,10 +43,10 @@ export function RepositoryDeployKeyPanel({ repoId, idValid, deployKey, busy, cop
       {copied && <em>已复制</em>}
       {deployKey
         ? <>
-            <button type="button" className="secondary-button compact" onClick={() => onCopy()}><Copy size={13} />复制公钥</button>
-            <button type="button" className="secondary-button compact" onClick={() => onGenerate(true)} disabled={busy}>{busy ? "生成中…" : "重新生成"}</button>
+            <Button type="button" size="sm" onClick={() => onCopy()}><Copy size={13} />复制公钥</Button>
+            <Button type="button" size="sm" onClick={() => onGenerate(true)} disabled={busy}>{busy ? "生成中…" : "重新生成"}</Button>
           </>
-        : <button type="button" className="primary-button compact" onClick={() => onGenerate(false)} disabled={busy || !idValid}>{busy ? "生成中…" : "生成密钥对"}</button>}
+        : <Button type="button" variant="primary" size="sm" onClick={() => onGenerate(false)} disabled={busy || !idValid}>{busy ? "生成中…" : "生成密钥对"}</Button>}
     </div>
 
     {deployKey
@@ -61,7 +62,7 @@ export function RepositoryDeployKeyPanel({ repoId, idValid, deployKey, busy, cop
               otherwise there is nothing to paste into the Git host. */}
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-copy [&>span]:mr-auto [&>span]:flex [&>span]:min-w-0 [&>span]:items-center [&>span]:gap-2 [&_em]:not-italic [&_em]:text-success">
             <span><KeyRound size={15} />平台默认公钥{platformCopied ? <em>已复制</em> : null}</span>
-            {platformKey && onCopyPlatformKey && <button type="button" className="secondary-button compact" onClick={() => onCopyPlatformKey()}><Copy size={13} />复制公钥</button>}
+            {platformKey && onCopyPlatformKey && <Button type="button" size="sm" onClick={() => onCopyPlatformKey()}><Copy size={13} />复制公钥</Button>}
           </div>
           {platformKeyBusy && <p className="inline-note">正在读取平台默认公钥…</p>}
           {!platformKeyBusy && platformKey && <pre>{platformKey.publicKey}</pre>}

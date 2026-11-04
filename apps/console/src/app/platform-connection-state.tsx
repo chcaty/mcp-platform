@@ -1,4 +1,5 @@
 import { RefreshCw, ServerCrash } from "lucide-react";
+import { Button } from "../components/button";
 
 export function PlatformConnectionState({ connecting, error, hasContent, onRetry }: {
   connecting: boolean;
@@ -14,7 +15,7 @@ export function PlatformConnectionState({ connecting, error, hasContent, onRetry
         <p className="mt-1 break-words text-xs leading-5">{error}</p>
         {hasContent && <p className="mt-1 text-xs leading-5">当前继续显示上一次成功加载的数据。</p>}
       </div>
-      <button className="secondary-button flex-none" onClick={onRetry} disabled={connecting}><RefreshCw size={15} className={connecting ? "spin" : ""} />{connecting ? "连接中…" : "重新连接"}</button>
+      <Button className="flex-none" onClick={onRetry} disabled={connecting}><RefreshCw size={15} className={connecting ? "spin" : ""} />{connecting ? "连接中…" : "重新连接"}</Button>
     </div>;
   }
 

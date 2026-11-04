@@ -2,6 +2,7 @@ import type { ElementType, ReactNode } from "react";
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/react";
 import { X } from "lucide-react";
 import { cx } from "./common";
+import { Button } from "./button";
 
 export function FormDialog({ open, onClose, icon: Icon, eyebrow, title, description, headerActions, children, footer, panelClassName, bodyClassName, closeLabel = "关闭弹窗" }: {
   open: boolean;
@@ -30,7 +31,7 @@ export function FormDialog({ open, onClose, icon: Icon, eyebrow, title, descript
           </div>
           <div className="flex flex-none items-center gap-2">
             {headerActions}
-            <button type="button" className="grid size-8 place-items-center rounded-ui border-0 bg-transparent text-muted hover:bg-surface-muted hover:text-ink" onClick={onClose} aria-label={closeLabel}><X aria-hidden="true" size={16} /></button>
+            <Button variant="ghost" size="sm" iconOnly onClick={onClose} aria-label={closeLabel}><X aria-hidden="true" size={16} /></Button>
           </div>
         </header>
         <div className={cx("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 max-sm:px-4", bodyClassName)}>{children}</div>

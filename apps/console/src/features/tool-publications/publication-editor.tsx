@@ -9,6 +9,7 @@ import { InlineNotice } from "../../components/inline-notice";
 import { hasUnpublishedDraftChanges, isAppOnlyBinding, publicationAddress } from "./publication-model";
 import { PublicationToolPicker } from "./publication-tool-picker";
 import type { useToolPublications } from "./use-tool-publications";
+import { Button } from "../../components/button";
 
 export function PublicationEditor({ editor, servers, selectableServers, platformMode, onServersChanged }: {
   editor: ReturnType<typeof useToolPublications>;
@@ -41,12 +42,12 @@ export function PublicationEditor({ editor, servers, selectableServers, platform
     <FormDialog open onClose={() => { if (!busy) setEditorOpen(false); }} icon={Boxes}
       title={creating ? "新建工具组合" : "编辑工具组合"} description="组合已注册 MCP 的工具，对外提供一个独立入口。"
       closeLabel="关闭工具组合编辑器" panelClassName="max-w-5xl" bodyClassName="space-y-4"
-      headerActions={!creating && selected ? <button className="secondary-button danger compact" onClick={() => setDeleteOpen(true)} disabled={busy}><Trash2 aria-hidden="true" size={14} />删除</button> : undefined}
+      headerActions={!creating && selected ? <Button size="sm" tone="danger" onClick={() => setDeleteOpen(true)} disabled={busy}><Trash2 aria-hidden="true" size={14} />删除</Button> : undefined}
       footer={<>
-        <button className="secondary-button mr-auto" onClick={() => setEditorOpen(false)} disabled={busy}>取消</button>
-        <button className="secondary-button" onClick={() => void perform("save")} disabled={busy}><Save aria-hidden="true" size={15} />{busy ? "处理中…" : "保存草稿"}</button>
-        <button className="secondary-button" onClick={() => void perform("validate")} disabled={busy || form.draft.length === 0}><Check aria-hidden="true" size={15} />保存并校验</button>
-        <button className="primary-button" onClick={() => void perform("publish")} disabled={busy || form.draft.length === 0}><Rocket aria-hidden="true" size={15} />应用配置</button>
+        <Button className="mr-auto" onClick={() => setEditorOpen(false)} disabled={busy}>取消</Button>
+        <Button onClick={() => void perform("save")} disabled={busy}><Save aria-hidden="true" size={15} />{busy ? "处理中…" : "保存草稿"}</Button>
+        <Button onClick={() => void perform("validate")} disabled={busy || form.draft.length === 0}><Check aria-hidden="true" size={15} />保存并校验</Button>
+        <Button variant="primary" onClick={() => void perform("publish")} disabled={busy || form.draft.length === 0}><Rocket aria-hidden="true" size={15} />应用配置</Button>
       </>}>
       {error && <InlineNotice tone="danger">{error}</InlineNotice>}
       {message && <InlineNotice tone="success" onDismiss={dismissMessage} autoDismissMs={4_000}>{message}</InlineNotice>}
@@ -67,7 +68,7 @@ export function PublicationEditor({ editor, servers, selectableServers, platform
           <div className="flex min-w-0 items-center justify-between gap-3 sm:col-span-2">
             <div className="min-w-0 break-words text-xs text-muted"><code>{binding.sourceServerId}/{binding.sourceToolName}</code>
               {isAppOnlyBinding(binding, servers) && <p className="mt-1 text-warning">来源工具仅 App 可见，请移除或更换后再应用配置。</p>}</div>
-            <button className="secondary-button danger compact flex-none" onClick={() => setForm((current) => ({ ...current, draft: current.draft.filter((_, i) => i !== index) }))}><Trash2 aria-hidden="true" size={13} />移除</button>
+            <Button size="sm" tone="danger" className="flex-none" onClick={() => setForm((current) => ({ ...current, draft: current.draft.filter((_, i) => i !== index) }))}><Trash2 aria-hidden="true" size={13} />移除</Button>
           </div>
         </div>)}</div></section>}
       </fieldset>
@@ -76,7 +77,7 @@ export function PublicationEditor({ editor, servers, selectableServers, platform
           <div className="mt-1 break-all font-mono text-xs text-ink" translate="no">{publicationAddress(selected, platformMode)}</div>
           <p className="mt-1 text-xs text-muted">配置修订 {selected.activeRevision.revision} · 已应用 {selected.activeRevision.tools.length} 个工具 · 草稿 {selected.draft.length} 个工具</p>
           {hasUnpublishedDraftChanges(selected) && <p className="mt-1 text-xs text-warning">草稿有未应用更改，当前入口仍使用配置修订 {selected.activeRevision.revision}。</p>}
-        </div><button className="secondary-button compact" onClick={() => void copyAddress(selected)}><Clipboard aria-hidden="true" size={13} />{copiedId === selected.id ? "已复制" : "复制地址"}</button></div>
+        </div><Button size="sm" onClick={() => void copyAddress(selected)}><Clipboard aria-hidden="true" size={13} />{copiedId === selected.id ? "已复制" : "复制地址"}</Button></div>
       </section>}
     </FormDialog>
     <ConfirmDialog open={deleteOpen} title="删除工具组合" description={`删除“${selected?.displayName ?? "当前工具组合"}”后，其独立 MCP 地址会立即失效。`}

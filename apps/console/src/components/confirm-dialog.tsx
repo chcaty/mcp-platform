@@ -1,5 +1,6 @@
 import { TriangleAlert } from "lucide-react";
 import { FormDialog } from "./form-dialog";
+import { Button } from "./button";
 
 export function ConfirmDialog({ open, title, description, confirmLabel = "确认", busy = false, onClose, onConfirm }: {
   open: boolean;
@@ -20,8 +21,8 @@ export function ConfirmDialog({ open, title, description, confirmLabel = "确认
     panelClassName="max-w-[440px]"
     bodyClassName="hidden"
     footer={<>
-      <button className="secondary-button" onClick={onClose} disabled={busy}>取消</button>
-      <button className="primary-button danger-solid" onClick={onConfirm} disabled={busy}>{busy ? "处理中…" : confirmLabel}</button>
+      <Button onClick={onClose} disabled={busy}>取消</Button>
+      <Button variant="primary" tone="danger" onClick={onConfirm} disabled={busy}>{busy ? "处理中…" : confirmLabel}</Button>
     </>}
   ><span /></FormDialog>;
 }

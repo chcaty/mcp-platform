@@ -3,6 +3,7 @@ import { FileUp } from "lucide-react";
 import type { JsonSchema, PlaygroundFileInput, Tool } from "../../model";
 import { fileToBase64, fileToDataUri, isOpenAiFileParameter, normalizedSchema, schemaProperties, schemaType } from "../../lib/schema";
 import { SelectControl } from "../../components/common";
+import { Button } from "../../components/button";
 
 const inputClass = "mt-2 h-10 w-full rounded-control border border-border bg-surface px-3 text-[13px] outline-none focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/30";
 
@@ -63,7 +64,7 @@ function FileArgumentInput({ id, adapter, value, onChange }: {
     <div className="mt-2 flex items-center gap-2 text-xs text-copy">
       <FileUp size={15} />
       <span className="min-w-0 flex-1 truncate">{busy ? "正在读取文件…" : file ? `${file.name} · ${(file.size / 1024).toFixed(1)} KB` : encoded ? "已设置 Base64 内容" : "选择文件后将编码为 Base64"}</span>
-      {encoded && <button className="border-0 bg-transparent p-0 text-accent" type="button" onClick={clear}>清除</button>}
+      {encoded && <Button variant="text" size="xs" onClick={clear}>清除</Button>}
     </div>
     <small className="mt-1 block text-xs text-muted">{adapter.encoding === "data-uri" ? "提交值为包含文件名和媒体类型的 Data URI" : "提交值为 Base64 字符串，不包含 data URL 前缀"}</small>
     {error && <span className="mt-1 block text-xs text-danger">{error}</span>}

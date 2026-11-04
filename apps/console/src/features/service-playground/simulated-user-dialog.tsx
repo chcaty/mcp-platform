@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Eye, EyeOff, UserRound } from "lucide-react";
 import { FormDialog } from "../../components/form-dialog";
 import { playgroundIdentityLabel, resolvedPlaygroundUser } from "./identity";
+import { Button } from "../../components/button";
 
 export function SimulatedUserDialog({ open, draft, currentIdentityLabel, identityError, onDraftChange, onClose, onClear, onSave, onTestCurrentUser }: {
   open: boolean;
@@ -58,20 +59,20 @@ export function SimulatedUserDialog({ open, draft, currentIdentityLabel, identit
     closeLabel="关闭模拟用户设置"
     panelClassName="max-w-[520px]"
     footer={<>
-      {hasToken && <button className="secondary-button mr-auto" onClick={onClear}>恢复默认身份</button>}
-      <button className="secondary-button" onClick={onClose}>取消</button>
-      <button className="primary-button" onClick={onSave}>应用身份</button>
+      {hasToken && <Button className="mr-auto" onClick={onClear}>恢复默认身份</Button>}
+      <Button onClick={onClose}>取消</Button>
+      <Button variant="primary" onClick={onSave}>应用身份</Button>
     </>}
   >
     <div className="mb-5 flex min-w-0 items-baseline gap-3 text-sm"><span className="flex-none text-xs text-muted">当前身份</span><strong className="min-w-0 break-all font-medium text-ink">{currentIdentityLabel}</strong></div>
     <label htmlFor="simulated-user-token" className="text-[13px] font-medium text-ink">身份 Token（JWT）</label>
     <div className="mt-2 flex items-center rounded-control border border-border bg-surface-subtle pr-1 focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/20">
       <input id="simulated-user-token" aria-describedby="simulated-user-token-hint" type={visible ? "text" : "password"} className="h-10 min-w-0 flex-1 border-0 bg-transparent px-3 font-mono text-xs outline-none" value={draft} onChange={(event) => onDraftChange(event.target.value)} placeholder="粘贴用户 JWT" autoComplete="off" spellCheck={false} />
-      <button type="button" className="icon-button compact flex-none" aria-label={visible ? "隐藏 Token" : "显示 Token"} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeOff aria-hidden="true" size={15} /> : <Eye aria-hidden="true" size={15} />}</button>
+      <Button type="button" variant="icon" size="sm" className="flex-none" aria-label={visible ? "隐藏 Token" : "显示 Token"} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeOff aria-hidden="true" size={15} /> : <Eye aria-hidden="true" size={15} />}</Button>
     </div>
     <p id="simulated-user-token-hint" className="mt-2 text-xs leading-5 text-muted">留空时不附加 JWT，实际身份由网关决定。填写后可先验证，再应用到后续调用。</p>
     <div className="mt-4 flex flex-wrap items-center gap-3">
-      <button className="secondary-button compact" onClick={() => void testCurrentUser()} disabled={testing}>{testing ? "验证中…" : "验证身份"}</button>
+      <Button size="sm" onClick={() => void testCurrentUser()} disabled={testing}>{testing ? "验证中…" : "验证身份"}</Button>
       {verifiedLabel && <span role="status" className="flex min-w-0 items-center gap-1.5 text-xs text-copy"><CheckCircle2 aria-hidden="true" size={14} className="flex-none text-success" /><span className="break-all">已验证：{verifiedLabel}</span></span>}
     </div>
     {(testError || identityError) && <p role="alert" className="mt-3 break-words rounded-ui bg-danger-soft px-3 py-2 text-xs leading-5 text-danger">身份查询失败：{testError || identityError}</p>}

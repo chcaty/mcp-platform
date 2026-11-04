@@ -11,6 +11,7 @@ import type { PlatformMode } from "../../model";
 import { useInfrastructureStatus } from "./infrastructure-status";
 
 import { RepositorySettings } from "./repository-settings";
+import { Button } from "../../components/button";
 
 const AuthorizationCodesView = lazy(() => import("../authorization-codes").then((module) => ({ default: module.AuthorizationCodesView })));
 
@@ -73,7 +74,7 @@ export function SettingsView({ platformMode, initialTab = "services", onOpenServ
         leading={localSupervisorEnabled ? <div className="mb-3 flex min-w-0 items-center gap-3 rounded-card border border-border bg-surface px-5 py-4 shadow-card max-sm:flex-wrap">
           <span className="grid size-9 flex-none place-items-center rounded-ui border border-border bg-surface-subtle text-copy"><FolderCog aria-hidden="true" size={17} /></span>
           <div className="min-w-0 flex-1"><strong className="text-sm font-semibold">本地源码</strong><p className="mt-0.5 text-xs leading-5 text-copy">平台从本机目录扫描得到的服务。</p></div>
-          <button className="secondary-button max-sm:w-full" onClick={onOpenServices}>查看服务<ArrowRight aria-hidden="true" size={15} /></button>
+          <Button className="max-sm:w-full" onClick={onOpenServices}>查看服务<ArrowRight aria-hidden="true" size={15} /></Button>
         </div> : undefined}
       />
     </PageTabPanel>

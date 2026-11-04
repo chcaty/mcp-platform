@@ -4,6 +4,7 @@ import type { ApiClient, ServerProvenance, ServerSnapshot } from "../../model";
 import { LocalRuntimeConfigDialog } from "./local-runtime-config-dialog";
 import { LogDialog } from "../../components/log-dialog";
 import { useRuntimeLogs } from "./runtime-logs";
+import { Button } from "../../components/button";
 
 export const RUNTIME_STATE_LABELS: Record<string, string> = {
   starting: "启动中",
@@ -55,8 +56,8 @@ export function RuntimeInstancePanel({ server, provenance, api, canManage }: { s
         <div className="min-w-0"><span className="section-kicker">运行实例</span><div className="flex flex-wrap items-center gap-2"><h2 className="text-base font-semibold">{deployment ? deployment.id ?? server.id : "未关联容器"}</h2>{deployment && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${runtimeStateClass(deployment.state)}`}>{RUNTIME_STATE_LABELS[deployment.state] ?? deployment.state}</span>}{deployment?.shared && <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">共享运行实例</span>}</div>{!deployment && <p className="mt-1 text-[13px] leading-5 text-copy">{unavailableText}</p>}</div>
       </div>
       <div className="flex flex-wrap gap-2">
-        {canManage && localSource && <button className="secondary-button" onClick={() => setLocalConfigOpen(true)}><Settings2 size={15} />编辑环境变量</button>}
-        {deployment && <button className="secondary-button" onClick={() => setLogOpen(true)}><ScrollText size={15} />查看容器日志</button>}
+        {canManage && localSource && <Button onClick={() => setLocalConfigOpen(true)}><Settings2 size={15} />编辑环境变量</Button>}
+        {deployment && <Button onClick={() => setLogOpen(true)}><ScrollText size={15} />查看容器日志</Button>}
       </div>
     </div>
     {deployment && <dl className="mt-4 grid grid-cols-[120px_minmax(0,1fr)_120px_minmax(0,1fr)] gap-x-4 gap-y-3 border-t border-border-subtle pt-4 text-[13px] max-lg:grid-cols-[110px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:gap-y-1 [&_dt]:text-muted [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs [&_dd]:text-ink">
@@ -83,8 +84,8 @@ export function RuntimeInstancePanel({ server, provenance, api, canManage }: { s
       controls={<>
         <select className="h-9 rounded-control border border-border bg-surface px-2 text-xs text-ink" aria-label="日志行数" value={lineLimit} onChange={(event) => setLineLimit(Number(event.target.value))}><option value={100}>最近 100 行</option><option value={500}>最近 500 行</option><option value={1000}>最近 1000 行</option></select>
         <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-copy"><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />自动刷新</label>
-        <button className="secondary-button compact" onClick={() => void loadLogs()} disabled={logBusy}><RefreshCw className={logBusy ? "animate-spin" : ""} size={14} />刷新</button>
-        <button className="secondary-button compact" onClick={() => void copyLogs()} disabled={!logLines.length}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "已复制" : "复制"}</button>
+        <Button size="sm" onClick={() => void loadLogs()} disabled={logBusy}><RefreshCw className={logBusy ? "animate-spin" : ""} size={14} />刷新</Button>
+        <Button size="sm" onClick={() => void copyLogs()} disabled={!logLines.length}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "已复制" : "复制"}</Button>
       </>}
     />}
     {canManage && localSource && <LocalRuntimeConfigDialog open={localConfigOpen} server={server} api={api} onClose={() => setLocalConfigOpen(false)} />}

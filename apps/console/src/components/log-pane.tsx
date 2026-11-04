@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, Pause, WrapText } from "lucide-react";
 import { cx } from "./common";
+import { Button } from "./button";
 
 /** Follow live output until the reader scrolls away from the bottom. Keeping
  * the effect with the pane also handles dialogs mounted through a portal. */
@@ -26,13 +27,13 @@ export function LogPane({ text, className, testId }: { text: string; className: 
     <div className="flex flex-none flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-subtle px-4 py-1.5">
       <span className="text-xs text-muted">{following ? "跟随最新输出" : "已暂停跟随 · 可阅读历史"}</span>
       <div className="flex items-center gap-1">
-        <button type="button" className="secondary-button compact" onClick={toggleFollow}>
+        <Button type="button" size="sm" onClick={toggleFollow}>
           {following ? <Pause aria-hidden="true" size={14} /> : <ArrowDownToLine aria-hidden="true" size={14} />}
           {following ? "暂停跟随" : "跳到最新"}
-        </button>
-        <button type="button" aria-pressed={wrap} className={cx("secondary-button compact", wrap && "bg-surface-muted")} onClick={() => setWrap(!wrap)}>
+        </Button>
+        <Button type="button" aria-pressed={wrap} size="sm" className={cx(wrap && "bg-surface-muted")} onClick={() => setWrap(!wrap)}>
           <WrapText aria-hidden="true" size={14} />自动换行
-        </button>
+        </Button>
       </div>
     </div>
     <pre

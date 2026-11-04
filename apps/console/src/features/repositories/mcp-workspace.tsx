@@ -4,6 +4,7 @@ import { EmptyState } from "../../components/empty-state";
 import { SectionHeading } from "../../components/section-heading";
 import { StatePill } from "./state-pill";
 import { sourceRevisionState } from "./source-revision";
+import { Button } from "../../components/button";
 
 const ACTIVE_DEPLOYMENT_STATES = new Set(["starting", "healthy", "unhealthy"]);
 
@@ -58,7 +59,7 @@ export function McpWorkspace({ repoMcps, builds, deployments, runtime, onSelect,
                 <h3 title={mcp.displayName} className="truncate text-sm font-semibold text-ink">{mcp.displayName}</h3>
                 <p title={`${mcp.id} · ${mcp.subdir || "仓库根目录"}`} className="mt-0.5 truncate font-mono text-xs text-muted">{mcp.id} · {mcp.subdir || "仓库根目录"}</p>
               </div>
-              {canManage && <button className="secondary-button compact flex-none" onClick={() => onSelect(mcp)} disabled={loadingMcpId === mcp.id}><Rocket aria-hidden="true" size={14} />{loadingMcpId === mcp.id ? "读取中…" : "构建与部署"}</button>}
+              {canManage && <Button size="sm" className="flex-none" onClick={() => onSelect(mcp)} disabled={loadingMcpId === mcp.id}><Rocket aria-hidden="true" size={14} />{loadingMcpId === mcp.id ? "读取中…" : "构建与部署"}</Button>}
             </div>
             <dl className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border-subtle px-4 py-3 text-xs">
               <div className="flex items-center gap-2"><dt className="text-muted">构建</dt><dd><StatePill tone={buildTone}>{buildLabel}</StatePill></dd></div>

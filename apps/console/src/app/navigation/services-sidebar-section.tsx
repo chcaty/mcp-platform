@@ -12,6 +12,7 @@ import {
   sidebarItemClass,
   statusDotClass,
 } from "./sidebar-presenters";
+import { Button } from "../../components/button";
 
 type ServiceFilter = "all" | "online" | "error";
 
@@ -165,7 +166,7 @@ export function ServicesSidebarSection({
         <div role="search" className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control border border-border bg-surface-subtle pl-3 pr-1 text-muted transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/20">
           <Search aria-hidden="true" size={15} className="flex-none" />
           <input className="min-w-0 flex-1 border-0 bg-transparent text-xs outline-none" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="搜索服务或工具…" aria-label="搜索 MCP 服务和能力" />
-          {query && <button type="button" className="grid size-6 flex-none place-items-center rounded text-muted hover:bg-surface-muted hover:text-ink" onClick={() => onQueryChange("")} aria-label="清除服务搜索" title="清除搜索"><X aria-hidden="true" size={14} /></button>}
+          {query && <Button variant="ghost" size="xs" iconOnly className="flex-none" onClick={() => onQueryChange("")} aria-label="清除服务搜索" title="清除搜索"><X aria-hidden="true" size={14} /></Button>}
           <ServiceSourceFilter value={source} options={sourceOptionsWithCounts} onChange={setSource} />
         </div>
       </div>
@@ -173,7 +174,7 @@ export function ServicesSidebarSection({
       {source !== "all" && <div className="mb-2 flex h-7 min-w-0 items-center gap-1 rounded-ui bg-accent-soft px-2 text-[11px] text-accent">
         <span className="min-w-0 flex-1 truncate" title={selectedSourceLabel}>来源：{selectedSourceLabel}</span>
         <span className="flex-none tabular-nums">{filteredServices.length}</span>
-        <button type="button" onClick={() => setSource("all")} aria-label="清除来源筛选" title="清除来源筛选" className="grid size-5 flex-none place-items-center rounded hover:bg-accent/10 focus-visible:outline-2 focus-visible:outline-accent"><X aria-hidden="true" size={12} /></button>
+        <Button variant="ghost" size="xs" iconOnly className="flex-none" onClick={() => setSource("all")} aria-label="清除来源筛选" title="清除来源筛选"><X aria-hidden="true" size={12} /></Button>
       </div>}
       {query.trim() && source === "all" && <div className="mb-1 px-1 text-[11px] text-muted">找到 {filteredServices.length} / {items.length} 个服务</div>}
     </>}
@@ -181,7 +182,7 @@ export function ServicesSidebarSection({
       {visibleServices.map((item) => <ServiceRow key={item.id} item={item} selected={selectedId === item.id} collapsed={collapsed} onSelect={onSelect} />)}
       {!collapsed && !filteredServices.length && <div className="px-3 py-8 text-center text-[13px] text-muted">
         <p>{!items.length ? "还没有可访问的服务" : filter === "error" && !query.trim() ? "当前没有异常服务" : "没有匹配的服务"}</p>
-        {(query.trim() || filter !== "all" || source !== "all") && <button type="button" className="secondary-button compact mt-3" onClick={() => { onQueryChange(""); setFilter("all"); setSource("all"); }}>清除筛选</button>}
+        {(query.trim() || filter !== "all" || source !== "all") && <Button type="button" size="sm" className="mt-3" onClick={() => { onQueryChange(""); setFilter("all"); setSource("all"); }}>清除筛选</Button>}
       </div>}
     </nav>
   </>;

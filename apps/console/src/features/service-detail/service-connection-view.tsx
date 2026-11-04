@@ -12,6 +12,7 @@ import { ServiceOverview } from "./service-overview";
 import { catalogDeletionGuidance } from "../service-catalog";
 import { useDownstreamAuthentication } from "./use-downstream-authentication";
 import { useServiceRemoval } from "./service-removal";
+import { Button } from "../../components/button";
 
 const inputClass = "h-10 w-full rounded-control border border-border bg-surface px-3 text-[13px] text-ink outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/30";
 
@@ -60,7 +61,7 @@ export function ServiceConnectionView({ server, catalog, api, platformMode, canM
       <section className="col-span-full flex min-w-0 items-center gap-3 rounded-card border border-border bg-surface p-4 shadow-card max-sm:flex-wrap">
         <span className="grid size-10 flex-none place-items-center rounded-ui bg-surface-muted text-copy"><KeyRound size={18} /></span>
         <div className="min-w-0 flex-1"><span className="section-kicker">下游认证</span><h2 className="text-[14px] font-semibold">平台访问下游 MCP 的凭据</h2><p className="mt-0.5 truncate text-xs text-copy">{!savedAuthentication ? "当前无认证" : savedAuthentication.type === "bearer" ? `Bearer Token · ${savedAuthentication.secretRef}` : `API Key · ${savedAuthentication.header} · ${savedAuthentication.secretRef}`}</p></div>
-        <button className="secondary-button flex-none max-sm:w-full" onClick={() => { onOpenAuthentication(); setAuthenticationOpen(true); }}>配置凭据</button>
+        <Button className="flex-none max-sm:w-full" onClick={() => { onOpenAuthentication(); setAuthenticationOpen(true); }}>配置凭据</Button>
       </section>
       <FormDialog
         open={authenticationOpen}
@@ -71,7 +72,7 @@ export function ServiceConnectionView({ server, catalog, api, platformMode, canM
         closeLabel="关闭下游认证配置"
         panelClassName="max-w-[640px]"
         bodyClassName="grid gap-4"
-        footer={<><button className="secondary-button" onClick={() => setAuthenticationOpen(false)} disabled={busy}>取消</button><button className="primary-button" onClick={() => { void onSaveAuthentication().then((saved) => { if (saved) setAuthenticationOpen(false); }); }} disabled={busy}>{busy ? "连接中…" : "保存并测试"}</button></>}
+        footer={<><Button onClick={() => setAuthenticationOpen(false)} disabled={busy}>取消</Button><Button variant="primary" onClick={() => { void onSaveAuthentication().then((saved) => { if (saved) setAuthenticationOpen(false); }); }} disabled={busy}>{busy ? "连接中…" : "保存并测试"}</Button></>}
       >
               {authenticationError && <InlineNotice tone="danger">{authenticationError}</InlineNotice>}
               <div className="flex min-w-0 flex-col gap-2 text-[13px] font-medium text-copy"><span>认证方式</span><SelectControl value={authenticationType} options={[{ value: "none", label: "无认证" }, { value: "bearer", label: "Bearer Token" }, { value: "api-key", label: "API Key Header" }]} onChange={onAuthenticationTypeChange} disabled={busy} ariaLabel="下游认证方式" /></div>

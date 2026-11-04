@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Globe, KeyRound, Plus, Trash2 } from "lucide-react";
-import { cx, SelectControl, ToggleField } from "../../components/common";
+import { SelectControl, ToggleField } from "../../components/common";
 import { FormDialog } from "../../components/form-dialog";
 import { TextField } from "../../components/form-fields";
 import { InlineNotice } from "../../components/inline-notice";
 import type { ApiClient, DownstreamAuthentication, ExternalServerEntry, HttpServerConfig, ServerSnapshot } from "../../model";
 import { headerRowsError, parseHeaderRows, serializeHeaderRows, type HeaderRow } from "./header-rows";
+import { Button } from "../../components/button";
 
 const ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 const inputClass = "form-field__control";
@@ -82,7 +83,7 @@ export function ExternalServerForm({ api, id, entry, onCancel, onSaved, onError,
     } finally { setBusy(false); }
   };
 
-  return <FormDialog open onClose={() => { if (!busy) onCancel(); }} icon={Globe} title={creating ? "注册外部 MCP 服务" : `编辑外部服务 ${draftId}`} description="连接已有的 Streamable HTTP MCP 服务。" closeLabel="返回外部服务列表" panelClassName="max-w-[780px]" bodyClassName="space-y-4" footer={loaded ? <><button className="secondary-button" onClick={onCancel} disabled={busy}>取消</button><button className="primary-button" onClick={save} disabled={busy}>{busy ? "保存中…" : creating ? "注册并连接" : "保存并重连"}</button></> : undefined}>
+  return <FormDialog open onClose={() => { if (!busy) onCancel(); }} icon={Globe} title={creating ? "注册外部 MCP 服务" : `编辑外部服务 ${draftId}`} description="连接已有的 Streamable HTTP MCP 服务。" closeLabel="返回外部服务列表" panelClassName="max-w-[780px]" bodyClassName="space-y-4" footer={loaded ? <><Button onClick={onCancel} disabled={busy}>取消</Button><Button variant="primary" onClick={save} disabled={busy}>{busy ? "保存中…" : creating ? "注册并连接" : "保存并重连"}</Button></> : undefined}>
       {!loaded ? <InlineNotice tone="danger">找不到外部服务 {id}，请返回列表刷新。</InlineNotice> : <>
         {error && <InlineNotice tone="danger">{error}</InlineNotice>}
         <div className="flex flex-col gap-4">
@@ -98,14 +99,14 @@ export function ExternalServerForm({ api, id, entry, onCancel, onSaved, onError,
           </div>
 
           <section className="flex flex-col gap-2">
-            <div className="flex items-center justify-between"><strong className="text-[13px] text-ink">请求头</strong><button className="secondary-button compact" onClick={() => setRows((current) => [...current, { name: "", value: "", secret: false }])} disabled={busy}><Plus size={14} />添加请求头</button></div>
+            <div className="flex items-center justify-between"><strong className="text-[13px] text-ink">请求头</strong><Button size="sm" onClick={() => setRows((current) => [...current, { name: "", value: "", secret: false }])} disabled={busy}><Plus size={14} />添加请求头</Button></div>
             {rows.length === 0 ? <p className="text-xs text-muted">暂无请求头。</p>
               : <div className="flex flex-col gap-2">{rows.map((row, index) => (
                 <div className="grid grid-cols-[1fr_1.4fr_auto_auto] gap-2 max-sm:grid-cols-[1fr_1fr_auto_auto]" key={index}>
                   <input className={inputClass} value={row.name} aria-label={`请求头 ${index + 1} 名称`} placeholder="Header 名（如 X-API-Key）" onChange={(event) => setRow(index, { name: event.target.value })} disabled={busy} />
                   <input className={inputClass} value={row.value} aria-label={`请求头 ${index + 1} 值`} placeholder={row.secret ? "env:TOKEN_NAME / 密钥名" : "值（字面量）"} onChange={(event) => setRow(index, { value: event.target.value })} disabled={busy} />
-                  <button type="button" className={cx("inline-flex items-center gap-1 rounded-control border bg-transparent px-3 text-xs text-copy", row.secret ? "border-[var(--ui-action-primary)] bg-[var(--ui-action-primary-text)] text-[var(--ui-action-primary)]" : "border-border")} onClick={() => setRow(index, { secret: !row.secret })} disabled={busy} aria-pressed={row.secret} aria-label={`请求头 ${index + 1} 使用 Secret 引用`} title="切换为 Secret 引用"><KeyRound size={14} /><span>{row.secret ? "Secret" : "字面量"}</span></button>
-                  <button type="button" className="icon-button" onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))} disabled={busy} aria-label={`删除请求头 ${index + 1}`}><Trash2 size={14} /></button>
+                  <Button size="sm" className={row.secret ? "border-accent text-accent" : undefined} onClick={() => setRow(index, { secret: !row.secret })} disabled={busy} aria-pressed={row.secret} aria-label={`请求头 ${index + 1} 使用 Secret 引用`} title="切换为 Secret 引用"><KeyRound size={14} /><span>{row.secret ? "Secret" : "字面量"}</span></Button>
+                  <Button type="button" variant="icon" onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))} disabled={busy} aria-label={`删除请求头 ${index + 1}`}><Trash2 size={14} /></Button>
                 </div>
               ))}</div>}
           </section>

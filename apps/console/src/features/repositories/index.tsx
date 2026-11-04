@@ -52,11 +52,11 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
 
   return <PageBody className="overflow-hidden max-lg:overflow-visible">
     {error && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
-    {runtimeError && <InlineNotice className="mb-4" tone="danger">读取任务状态失败：{runtimeError}{runtimeLoaded && "。当前显示上次成功读取的数据。"}<button type="button" className="secondary-button compact ml-3" onClick={() => void loadRuntime()} disabled={runtimeBusy}>重新读取</button></InlineNotice>}
+    {runtimeError && <InlineNotice className="mb-4" tone="danger">读取任务状态失败：{runtimeError}{runtimeLoaded && "。当前显示上次成功读取的数据。"}<Button type="button" size="sm" className="ml-3" onClick={() => void loadRuntime()} disabled={runtimeBusy}>重新读取</Button></InlineNotice>}
     {!selected ? <><PageIntro className="mb-4" title="仓库列表" description="从 Git 仓库同步 MCP 源码，检查版本、构建和部署状态。" />
       {repoId ? <EmptyState icon={BookOpen} title="仓库不存在" text={`找不到仓库 ${repoId}，它可能已被移除。请从侧栏选择其他仓库，或查看仓库配置。`}
-        action={<>{onChooseRepository && repos.length > 0 && <button className="primary-button" onClick={onChooseRepository}>选择其他仓库</button>}<button className="secondary-button" onClick={onOpenSettings}>{repositoriesManaged ? "查看仓库配置" : "管理仓库"}</button></>} />
-        : <EmptyState icon={BookOpen} title="还没有仓库" text={repositoriesManaged ? "仓库由配置文件管理。配置并重启 Manager 后，在这里同步仓库。" : "先在平台设置中注册 Git 仓库，之后这里会列出扫描到的 MCP。"} action={<><button className="primary-button" onClick={onOpenSettings}>{repositoriesManaged ? "查看仓库配置" : "注册仓库"}</button><button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button></>} />}
+        action={<>{onChooseRepository && repos.length > 0 && <Button variant="primary" onClick={onChooseRepository}>选择其他仓库</Button>}<Button onClick={onOpenSettings}>{repositoriesManaged ? "查看仓库配置" : "管理仓库"}</Button></>} />
+        : <EmptyState icon={BookOpen} title="还没有仓库" text={repositoriesManaged ? "仓库由配置文件管理。配置并重启 Manager 后，在这里同步仓库。" : "先在平台设置中注册 Git 仓库，之后这里会列出扫描到的 MCP。"} action={<><Button variant="primary" onClick={onOpenSettings}>{repositoriesManaged ? "查看仓库配置" : "注册仓库"}</Button><Button onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</Button></>} />}
     </> : <>
       <PageIntro
         className="pb-1"
@@ -108,7 +108,7 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
                   ["自动同步", selected.spec.enabled ? "已启用" : "已停用", false],
                 ] as const).map(([label, value, mono]) => <div key={label} className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-5 gap-y-1 max-sm:grid-cols-1"><dt className="text-muted">{label}</dt><dd className={`min-w-0 break-all text-ink${mono ? " font-mono" : ""}`}>{value}</dd></div>)}
               </dl>
-              <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle px-6 py-4 max-sm:px-4"><button className="secondary-button" onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</button><button className="primary-button" onClick={onOpenSettings}><Settings2 size={15} />{repositoriesManaged ? "查看仓库配置" : "管理仓库"}</button></div>
+              <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle px-6 py-4 max-sm:px-4"><Button onClick={() => setSpecOpen(true)}><BookOpen size={15} />查看接入规范</Button><Button variant="primary" onClick={onOpenSettings}><Settings2 size={15} />{repositoriesManaged ? "查看仓库配置" : "管理仓库"}</Button></div>
             </section>
           </PageTabPanel>
         </PageTabPanels>

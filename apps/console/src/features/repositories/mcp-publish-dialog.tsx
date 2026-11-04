@@ -7,6 +7,7 @@ import { LOG_DIALOG_PANEL_CLASS } from "../../components/log-dialog";
 import { StatePill } from "./state-pill";
 import { PIP_INDEX_PRESETS, type PipIndexPreset } from "./pip-index";
 import { resourceInputErrors } from "./deployment-inputs";
+import { Button } from "../../components/button";
 
 /**
  * Publish workspace for one repository MCP. Selecting a service card opens this
@@ -85,9 +86,9 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
     panelClassName={LOG_DIALOG_PANEL_CLASS}
     footer={<>
       <span className="mr-auto hidden text-xs text-muted sm:block">构建和部署任务在弹窗关闭后仍会继续执行。</span>
-      <button className="secondary-button" onClick={build} disabled={busy || !mcp.dockerfilePresent}><Hammer aria-hidden="true" size={15} />仅构建</button>
-      <button className="secondary-button" onClick={deploy} disabled={busy || !deployTag.trim() || !environmentValid || !volumeSizesValid || !resourcesValid} title={!deployTag.trim() ? "请先填写已有镜像 Tag" : !environmentValid ? "请填写完整的 Secret 引用" : !volumeSizesValid ? "请修正卷容量格式" : !resourcesValid ? "请修正 CPU 或内存配置" : undefined}><Rocket aria-hidden="true" size={15} />部署已有镜像</button>
-      <button className="primary-button min-w-32" onClick={oneClick} disabled={busy || !mcp.dockerfilePresent || !environmentValid || !volumeSizesValid || !resourcesValid} title={!environmentValid ? "请填写完整的 Secret 引用" : !volumeSizesValid ? "请修正卷容量格式" : !resourcesValid ? "请修正 CPU 或内存配置" : "构建当前源码并部署"}><Zap aria-hidden="true" size={15} />构建并部署</button>
+      <Button onClick={build} disabled={busy || !mcp.dockerfilePresent}><Hammer aria-hidden="true" size={15} />仅构建</Button>
+      <Button onClick={deploy} disabled={busy || !deployTag.trim() || !environmentValid || !volumeSizesValid || !resourcesValid} title={!deployTag.trim() ? "请先填写已有镜像 Tag" : !environmentValid ? "请填写完整的 Secret 引用" : !volumeSizesValid ? "请修正卷容量格式" : !resourcesValid ? "请修正 CPU 或内存配置" : undefined}><Rocket aria-hidden="true" size={15} />部署已有镜像</Button>
+      <Button variant="primary" className="min-w-32" onClick={oneClick} disabled={busy || !mcp.dockerfilePresent || !environmentValid || !volumeSizesValid || !resourcesValid} title={!environmentValid ? "请填写完整的 Secret 引用" : !volumeSizesValid ? "请修正卷容量格式" : !resourcesValid ? "请修正 CPU 或内存配置" : "构建当前源码并部署"}><Zap aria-hidden="true" size={15} />构建并部署</Button>
     </>}
   >
           <div className="rounded-ui border border-border-subtle bg-surface-subtle px-4 py-3">
@@ -135,7 +136,7 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
           <section className="mt-5 border-t border-border-subtle pt-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><div className="text-[13px] font-medium text-ink">环境变量</div><p className="mt-1 text-xs text-muted">仓库声明 {Object.keys(declaredEnv).length} · 部署覆盖 {Object.keys(envOverrides).length} · 最终注入 {environmentNames.filter((name) => envOverrides[name]?.kind !== "remove").length}</p></div>
-              <button className="secondary-button compact" type="button" onClick={() => setValuesVisible((visible) => !visible)}>{valuesVisible ? <EyeOff size={14} /> : <Eye size={14} />}{valuesVisible ? "隐藏值" : "显示值"}</button>
+              <Button size="sm" type="button" onClick={() => setValuesVisible((visible) => !visible)}>{valuesVisible ? <EyeOff size={14} /> : <Eye size={14} />}{valuesVisible ? "隐藏值" : "显示值"}</Button>
             </div>
 
             <div className="mt-3 overflow-hidden rounded-ui border border-border-subtle bg-surface">
@@ -152,8 +153,8 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
                   {removed ? <span className="text-xs text-muted">不注入</span> : <select aria-label={`${name} 值类型`} className="h-9 rounded-control border border-border bg-surface px-2 text-xs text-ink" value={kind} onChange={(event) => setOverride(name, event.target.value === "secret" ? { kind: "secret", secretRef: "" } : { kind: "literal", value })}><option value="literal">普通值</option><option value="secret">Secret 引用</option></select>}
                   {removed ? <span className="text-xs text-muted">该变量不会传入容器</span> : <input aria-label={`${name} ${kind === "secret" ? "Secret 引用" : "变量值"}`} className="h-9 min-w-0 rounded-control border border-border bg-surface px-3 font-mono text-xs text-ink outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/30" type={valuesVisible ? "text" : "password"} value={value} placeholder={kind === "secret" ? "env:NAME / file:/path / secret-name" : "变量值"} onChange={(event) => setOverride(name, kind === "secret" ? { kind: "secret", secretRef: event.target.value } : { kind: "literal", value: event.target.value })} spellCheck={false} />}
                   <div className="flex justify-end gap-1">
-                    {override && <button className="icon-button compact" type="button" onClick={() => restoreVariable(name)} title={declared !== undefined ? "恢复 mcp.yaml 声明" : "删除变量"} aria-label={declared !== undefined ? `恢复 ${name}` : `删除 ${name}`}>{declared !== undefined ? <RotateCcw size={14} /> : <Trash2 size={14} />}</button>}
-                    {!removed && declared !== undefined && <button className="icon-button compact" type="button" onClick={() => setOverride(name, { kind: "remove" })} title="本次部署不注入" aria-label={`移除 ${name}`}><Trash2 size={14} /></button>}
+                    {override && <Button variant="icon" size="sm" type="button" onClick={() => restoreVariable(name)} title={declared !== undefined ? "恢复 mcp.yaml 声明" : "删除变量"} aria-label={declared !== undefined ? `恢复 ${name}` : `删除 ${name}`}>{declared !== undefined ? <RotateCcw size={14} /> : <Trash2 size={14} />}</Button>}
+                    {!removed && declared !== undefined && <Button variant="icon" size="sm" type="button" onClick={() => setOverride(name, { kind: "remove" })} title="本次部署不注入" aria-label={`移除 ${name}`}><Trash2 size={14} /></Button>}
                   </div>
                 </div>;
               })}
@@ -161,7 +162,7 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
 
             <div className="mt-3 flex gap-2">
               <input aria-label="新增环境变量名" className="h-9 min-w-0 flex-1 rounded-control border border-border bg-surface px-3 font-mono text-xs text-ink outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/30" value={newVariable} onChange={(event) => setNewVariable(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addVariable(); } }} placeholder="新增变量名，例如 LOG_LEVEL" spellCheck={false} />
-              <button className="secondary-button compact" type="button" onClick={addVariable} disabled={!ENVIRONMENT_NAME.test(newVariable.trim()) || environmentNames.includes(newVariable.trim())}><Plus size={14} />新增</button>
+              <Button size="sm" type="button" onClick={addVariable} disabled={!ENVIRONMENT_NAME.test(newVariable.trim()) || environmentNames.includes(newVariable.trim())}><Plus size={14} />新增</Button>
             </div>
             {newVariable && !ENVIRONMENT_NAME.test(newVariable.trim()) && <p className="mt-2 text-xs text-danger">变量名必须以字母或下划线开头，只能包含字母、数字和下划线。</p>}
             {!environmentValid && <p className="mt-2 text-xs text-danger">Secret 引用不能为空。</p>}

@@ -2,6 +2,7 @@ import { Activity, Boxes, GitBranch, PanelLeftClose, PanelLeftOpen, Server, Sett
 import type { PlatformMode, RepositoryView, ServerSnapshot, ServiceCatalogEntry } from "../../model";
 import { cx } from "../../components/common";
 import { PlatformLogo } from "./platform-logo";
+import { Button } from "../../components/button";
 import { RepositoriesSidebarSection } from "./repositories-sidebar-section";
 import { ServicesSidebarSection } from "./services-sidebar-section";
 
@@ -42,10 +43,10 @@ const WORKSPACE_ITEMS = [
 function SidebarHeader({ collapsed, mobile, onToggle }: { collapsed: boolean; mobile: boolean; onToggle?: () => void }) {
   if (collapsed) {
     return <div className="flex h-[var(--topbar-h)] flex-none items-center justify-center">
-      <button className="group relative grid size-8 place-items-center rounded-ui border-0 bg-transparent hover:bg-surface-muted" onClick={onToggle} aria-label="展开侧边栏" title="展开侧边栏">
+      <Button variant="ghost" size="sm" iconOnly className="group relative" onClick={onToggle} aria-label="展开侧边栏" title="展开侧边栏">
         <PlatformLogo className="size-6 transition-opacity group-hover:opacity-20 group-focus-visible:opacity-20 motion-reduce:transition-none" />
         <PanelLeftOpen aria-hidden="true" className="absolute opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none" size={18} />
-      </button>
+      </Button>
     </div>;
   }
 
@@ -55,9 +56,9 @@ function SidebarHeader({ collapsed, mobile, onToggle }: { collapsed: boolean; mo
       <strong className="truncate text-[13px] font-semibold tracking-[-0.01em] text-ink" translate="no">MCP Platform</strong>
       <small className="text-[11px] leading-4 text-muted">管理控制台</small>
     </div>
-    {onToggle && <button className="grid size-8 flex-none place-items-center rounded-ui border-0 bg-transparent text-muted hover:bg-surface-muted hover:text-ink" onClick={onToggle} aria-label={mobile ? "关闭主导航" : "收起侧边栏"} title={mobile ? "关闭" : "收起侧边栏"}>
+    {onToggle && <Button variant="ghost" size="sm" iconOnly className="flex-none" onClick={onToggle} aria-label={mobile ? "关闭主导航" : "收起侧边栏"} title={mobile ? "关闭" : "收起侧边栏"}>
       {mobile ? <X aria-hidden="true" size={17} /> : <PanelLeftClose aria-hidden="true" size={17} />}
-    </button>}
+    </Button>}
   </div>;
 }
 

@@ -6,6 +6,7 @@ import { EmptyState } from "../../components/empty-state";
 import { MetricStrip } from "../../components/metric-strip";
 import { FormDialog } from "../../components/form-dialog";
 import { SectionHeading } from "../../components/section-heading";
+import { Button } from "../../components/button";
 
 type Filter = "all" | DeclarationStatus;
 
@@ -59,7 +60,7 @@ function ToolAuditCard({ audit, onViewDeclaration }: { audit: ToolDeclarationAud
           </li>)}
         </ul>
       </details>}
-      <button type="button" className="secondary-button compact ml-auto flex-none" onClick={onViewDeclaration}><Code2 aria-hidden="true" size={14} />查看声明</button>
+      <Button type="button" size="sm" className="ml-auto flex-none" onClick={onViewDeclaration}><Code2 aria-hidden="true" size={14} />查看声明</Button>
     </div>
   </article>;
 }
@@ -115,7 +116,7 @@ export function ToolDeclarationsView({ report, serviceCheck }: { report: ToolDec
       {filtered.map((entry, index) => <ToolAuditCard key={`${entry.tool.name}-${index}`} audit={entry} onViewDeclaration={() => setSelectedAudit(entry)} />)}
       {!filtered.length && <EmptyState icon={Search} title="没有符合条件的工具" text="试试其他筛选条件或搜索词。" />}
     </div>
-    <FormDialog open={Boolean(activeAudit)} onClose={() => setSelectedAudit(undefined)} icon={Code2} title="工具声明" description={activeAudit?.tool.name ?? ""} closeLabel="关闭工具声明" panelClassName="max-w-[720px]" footer={<button type="button" className="secondary-button" onClick={() => setSelectedAudit(undefined)}>关闭</button>}>
+    <FormDialog open={Boolean(activeAudit)} onClose={() => setSelectedAudit(undefined)} icon={Code2} title="工具声明" description={activeAudit?.tool.name ?? ""} closeLabel="关闭工具声明" panelClassName="max-w-[720px]" footer={<Button type="button" onClick={() => setSelectedAudit(undefined)}>关闭</Button>}>
       <p className="mb-3 text-xs leading-5 text-muted">平台同步到的工具声明，包括说明、输入与输出 Schema、行为注解及元数据。</p>
       <pre className="m-0 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-ui border border-border-subtle bg-surface-subtle p-4 font-mono text-xs leading-5 text-copy">{activeAudit ? JSON.stringify(activeAudit.tool, null, 2) : ""}</pre>
     </FormDialog>

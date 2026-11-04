@@ -4,6 +4,7 @@ import { SelectBox } from "../../components/common";
 import { EmptyState } from "../../components/empty-state";
 import { ResourceContentViewer } from "./resource-content-viewer";
 import type { Resource } from "../../model";
+import { Button } from "../../components/button";
 
 type ResourcePlaygroundPanelProps = {
   resources: Resource[];
@@ -32,7 +33,7 @@ export function ResourcePlaygroundPanel({
       <div className="mt-4 overflow-x-auto rounded-ui bg-surface-subtle px-3 py-2 font-mono text-xs leading-[18px] text-copy">{selectedResource?.uri}</div>
       <p className="mt-3 text-[13px] leading-5 text-copy">{selectedResource?.description ?? "该资源没有提供说明。"}</p>
       <div className="mt-2 text-xs text-muted">{selectedResource?.mimeType ?? "内容类型将在读取后识别"}</div>
-      <button className="primary-button mt-5" onClick={onReadResource} disabled={busy}><ExternalLink size={16} />{resourceBusy ? "读取中…" : "读取资源"}</button>
+      <Button variant="primary" className="mt-5" onClick={onReadResource} disabled={busy}><ExternalLink size={16} />{resourceBusy ? "读取中…" : "读取资源"}</Button>
     </section>
     <section className="min-h-[430px] rounded-card border border-border bg-surface p-6 shadow-card max-sm:p-4">
       <span className="section-kicker">内容</span>

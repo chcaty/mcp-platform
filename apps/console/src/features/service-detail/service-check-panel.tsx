@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, RefreshCw, XCircle } from "lucide-react";
 import type { ApiClient, McpServiceCheckReport, ServerSnapshot } from "../../model";
 import { SectionHeading } from "../../components/section-heading";
+import { Button } from "../../components/button";
 export function ServiceCheckPanel({ server, api }: { server: ServerSnapshot; api: ApiClient }) {
   const [report, setReport] = useState<McpServiceCheckReport>();
   const [checking, setChecking] = useState(false);
@@ -37,7 +38,7 @@ export function ServiceCheckPanel({ server, api }: { server: ServerSnapshot; api
     <SectionHeading eyebrow="协议与兼容性" title="服务检查" aside={
       <div className="flex flex-wrap items-center gap-2">
         {report && <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${badge}`}>{report.status === "pass" ? "检查通过" : report.status === "fail" ? "需要修复" : "可以完善"}</span>}
-        <button className="secondary-button" onClick={() => void load(true)} disabled={checking}><RefreshCw className={checking ? "animate-spin" : ""} size={15} />{checking ? "检查中…" : "重新检查"}</button>
+        <Button onClick={() => void load(true)} disabled={checking}><RefreshCw className={checking ? "animate-spin" : ""} size={15} />{checking ? "检查中…" : "重新检查"}</Button>
       </div>
     } />
     <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border-subtle pt-3 text-xs text-copy">
@@ -50,7 +51,7 @@ export function ServiceCheckPanel({ server, api }: { server: ServerSnapshot; api
         <div className="flex min-w-0 gap-1"><dt className="flex-none text-muted">服务身份</dt><dd className="min-w-0 truncate font-mono" title={protocol?.serverInfo ? `${protocol.serverInfo.name}@${protocol.serverInfo.version}` : undefined}>{protocol?.serverInfo ? `${protocol.serverInfo.name}@${protocol.serverInfo.version}` : "—"}</dd></div>
         <div className="flex gap-1"><dt className="text-muted">Discover</dt><dd>{protocol?.supportedVersions.length ? `${protocol.supportedVersions.length} 个版本` : "未提供"}</dd></div>
       </dl>
-      {report?.status === "pass" && <button className="secondary-button compact" onClick={() => setDetailsOpen((open) => !open)} aria-expanded={detailsOpen}>{detailsOpen ? "收起检查项" : "查看检查项"}</button>}
+      {report?.status === "pass" && <Button size="sm" onClick={() => setDetailsOpen((open) => !open)} aria-expanded={detailsOpen}>{detailsOpen ? "收起检查项" : "查看检查项"}</Button>}
     </div>
     {report && showChecks && <div className="mt-4 grid gap-x-4 gap-y-3 border-t border-border-subtle pt-4 sm:grid-cols-2">
         {report.checks.map((check) => {

@@ -2,6 +2,7 @@ import { GitBranch, Search, Settings2, X } from "lucide-react";
 import type { RepositoryView } from "../../model";
 import { cx } from "../../components/common";
 import { selectedSidebarItemClass, sidebarIconClass, sidebarItemClass, statusDotClass } from "./sidebar-presenters";
+import { Button } from "../../components/button";
 
 export function RepositoriesSidebarSection({
   repos,
@@ -28,12 +29,12 @@ export function RepositoriesSidebarSection({
     {!collapsed && <>
       <div className="mb-3 flex items-center justify-between gap-2">
         <div><h2 className="text-sm font-semibold leading-5 text-ink">Git 仓库</h2><p className="text-xs leading-5 text-muted">{repos.length} 个仓库</p></div>
-        {canManage && <button className="grid size-8 flex-none place-items-center rounded-ui border-0 bg-transparent text-muted hover:bg-surface-muted hover:text-ink" onClick={onManage} aria-label="仓库接入设置" title="仓库接入设置"><Settings2 aria-hidden="true" size={15} /></button>}
+        {canManage && <Button variant="ghost" size="sm" iconOnly className="flex-none" onClick={onManage} aria-label="仓库接入设置" title="仓库接入设置"><Settings2 aria-hidden="true" size={15} /></Button>}
       </div>
       <div role="search" className="mb-3 flex h-10 min-w-0 items-center gap-2 rounded-control border border-border bg-surface-subtle px-3 text-muted focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/20">
         <Search aria-hidden="true" size={15} />
         <input className="min-w-0 flex-1 border-0 bg-transparent text-xs outline-none" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="搜索仓库…" aria-label="搜索仓库" />
-        {query && <button type="button" className="grid size-6 flex-none place-items-center rounded text-muted hover:bg-surface-muted hover:text-ink" onClick={() => onQueryChange("")} aria-label="清除仓库搜索"><X aria-hidden="true" size={14} /></button>}
+        {query && <Button variant="ghost" size="xs" iconOnly className="flex-none" onClick={() => onQueryChange("")} aria-label="清除仓库搜索"><X aria-hidden="true" size={14} /></Button>}
       </div>
     </>}
     <nav className="min-h-0 flex-1 overflow-y-auto" aria-label="Git 仓库">
@@ -65,7 +66,7 @@ export function RepositoriesSidebarSection({
           </>}
         </button>;
       })}
-      {!filteredRepos.length && <div className="px-3 py-8 text-center text-[13px] text-muted"><p>{repos.length ? "没有匹配的仓库" : "还没有可访问的仓库"}</p>{query && <button type="button" className="secondary-button compact mt-3" onClick={() => onQueryChange("")}>清除搜索</button>}</div>}
+      {!filteredRepos.length && <div className="px-3 py-8 text-center text-[13px] text-muted"><p>{repos.length ? "没有匹配的仓库" : "还没有可访问的仓库"}</p>{query && <Button type="button" size="sm" className="mt-3" onClick={() => onQueryChange("")}>清除搜索</Button>}</div>}
     </nav>
   </>;
 }

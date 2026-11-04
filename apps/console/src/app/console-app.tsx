@@ -92,7 +92,7 @@ export default function App() {
         title={section === "servers" ? workspace.selected?.config.displayName ?? selectedCatalog?.displayName ?? sectionTitles.servers : sectionTitles[section]}
         status={section === "servers" ? workspace.selected?.status : undefined} onOpenNavigation={() => layout.setMobileOpen(true)}
         actions={section === "servers" && workspace.selected && ["app", "tools", "resources", "prompts"].includes(workspace.serviceTab) ?
-          <Button size="sm" className="max-w-[min(320px,40vw)] border-0 bg-transparent shadow-none hover:bg-surface-muted max-sm:px-2" onClick={identity.openDialog} aria-label={`配置模拟用户，当前为 ${identity.label}`} aria-haspopup="dialog"
+          <Button variant="ghost" size="sm" className="max-w-[min(320px,40vw)]" onClick={identity.openDialog} aria-label={`配置模拟用户，当前为 ${identity.label}`} aria-haspopup="dialog"
             title={identity.identity.status === "error" ? `身份查询失败：${identity.identity.message}` : "配置 Playground 模拟用户"}>
             <UserRound aria-hidden="true" size={15} className="flex-none text-muted" /><span className="flex-none text-xs text-muted max-sm:hidden">模拟用户</span><span className="min-w-0 truncate max-sm:hidden">{identity.label}</span>
             <ChevronDown aria-hidden="true" size={14} className="flex-none text-muted" />

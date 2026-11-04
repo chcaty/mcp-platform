@@ -19,7 +19,7 @@ button, [role="button"], a { touch-action: manipulation; }
 @layer components {
 .primary-tab-list { padding-block: 4px; scrollbar-width: none; }
 .primary-tab-list::-webkit-scrollbar { display: none; }
-.secondary-button > svg, .primary-button > svg, .text-button > svg, .icon-button > svg { flex-shrink: 0; }
+.secondary-button > svg, .primary-button > svg, .text-button > svg, .ghost-button > svg, .icon-button > svg { flex-shrink: 0; }
 svg.lucide { stroke-width: 1.8; }
 :where(input[type="checkbox"], input[type="radio"]) { width: 1rem; height: 1rem; accent-color: var(--ui-accent); }
 input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="file"]), select, textarea {
@@ -64,6 +64,7 @@ textarea { @apply min-h-20 py-2 leading-5; }
 .secondary-button,
 .primary-button,
 .text-button,
+.ghost-button,
 .icon-button {
   display: inline-flex;
   height: var(--ui-control-md);
@@ -82,6 +83,10 @@ textarea { @apply min-h-20 py-2 leading-5; }
 .secondary-button:active:not(:disabled) { background: var(--ui-surface-3); }
 .text-button { border-color: transparent; background: transparent; color: var(--ui-accent); padding: 0; }
 .text-button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
+.ghost-button { border-color: transparent; background: transparent; color: var(--ui-text-secondary); padding-inline: var(--s2); }
+.ghost-button:hover:not(:disabled) { background: var(--ui-surface-2); color: var(--ui-text-primary); }
+.ghost-button:active:not(:disabled) { background: var(--ui-surface-3); }
+.ghost-button[aria-pressed="true"] { color: var(--ui-accent); background: var(--ui-accent-soft); }
 .secondary-button,
 .primary-button { padding: 0 var(--s4); }
 .primary-button {
@@ -92,10 +97,15 @@ textarea { @apply min-h-20 py-2 leading-5; }
 .primary-button:hover:not(:disabled) { background: var(--ui-action-primary-hover); }
 .primary-button:active:not(:disabled) { background: var(--ui-action-primary-pressed); }
 .primary-button.compact,
-.secondary-button.compact { height: var(--ui-control-sm); padding-inline: var(--s3); }
+.secondary-button.compact,
+.ghost-button.compact { height: var(--ui-control-sm); padding-inline: var(--s3); }
 .text-button.compact { height: var(--ui-control-sm); }
 .icon-button.compact { width: var(--ui-control-sm); height: var(--ui-control-sm); }
 .icon-button { width: var(--ui-control-md); padding: 0; }
+.primary-button.tiny, .secondary-button.tiny, .text-button.tiny, .ghost-button.tiny, .icon-button.tiny { height: var(--s5); }
+.button-icon-only { width: var(--ui-control-md); padding: 0; }
+.button-icon-only.compact { width: var(--ui-control-sm); padding: 0; }
+.button-icon-only.tiny { width: var(--s5); padding: 0; }
 
 .panel {
   min-width: 0;

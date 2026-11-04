@@ -1,6 +1,7 @@
 import { AlertTriangle, Boxes, Cable, CircleAlert, Clock3, GitBranch, HardDrive, Server, Settings } from "lucide-react";
 import type { ServiceCatalogEntry, ServiceCatalogOrigin } from "../../model";
 import { cx } from "../../components/common";
+import { Button } from "../../components/button";
 
 export const CATALOG_OBSERVED_LABEL: Record<ServiceCatalogEntry["observedState"], string> = {
   discovered: "已发现", starting: "启动中", connected: "已连接", degraded: "等待连接",
@@ -75,7 +76,7 @@ export function ServiceCatalogDetail({ entry, canManage, onOpenRepository, onOpe
   return <article className="panel min-h-0 overflow-auto">
     <div className="flex items-start justify-between gap-4 max-sm:flex-col">
       <div className="min-w-0"><div className="flex items-center gap-2"><span className={cx("size-2 rounded-full", catalogStatusTone(entry))} /><span className="text-xs font-medium text-copy">{entry.conflicts.length ? "来源冲突" : CATALOG_OBSERVED_LABEL[entry.observedState]}</span></div><h2 className="mt-2 text-base font-semibold">服务状态</h2><code className="mt-1 block truncate font-mono text-xs text-muted">{entry.id}</code></div>
-      <div className="flex flex-none gap-2">{repository ? <button className="primary-button" onClick={() => onOpenRepository(repository.repoId)}><GitBranch size={15} />查看仓库</button> : canManage ? <button className="secondary-button" onClick={onOpenSettings}><Settings size={15} />管理来源</button> : null}</div>
+      <div className="flex flex-none gap-2">{repository ? <Button variant="primary" onClick={() => onOpenRepository(repository.repoId)}><GitBranch size={15} />查看仓库</Button> : canManage ? <Button onClick={onOpenSettings}><Settings size={15} />管理来源</Button> : null}</div>
     </div>
 
     {(entry.error || entry.conflicts.length > 0) && <div className={cx("mt-5 rounded-ui border px-4 py-3 text-[13px]", entry.conflicts.length ? "border-warning-border bg-warning-soft text-warning" : "border-danger-border bg-danger-soft text-danger")}>{entry.conflicts.map((message) => <p key={message} className="flex items-start gap-2"><AlertTriangle className="mt-0.5 flex-none" size={15} />{message}</p>)}{entry.error && <p className="flex items-start gap-2"><CircleAlert className="mt-0.5 flex-none" size={15} />{entry.error}</p>}</div>}

@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Info, XCircle, X } from "lucide-react";
 import { cx } from "./common";
+import { Button } from "./button";
 
 export type NoticeTone = "info" | "success" | "warning" | "danger";
 
@@ -39,6 +40,6 @@ export function InlineNotice({ tone = "info", children, onDismiss, autoDismissMs
   >
     <Icon aria-hidden="true" className="mt-0.5 flex-none" size={16} />
     <div className="min-w-0 flex-1">{children}</div>
-    {onDismiss && <button type="button" className="-mr-1 grid size-6 flex-none place-items-center rounded-ui text-current opacity-70 hover:bg-black/5 hover:opacity-100" onClick={onDismiss} aria-label="关闭通知"><X aria-hidden="true" size={14} /></button>}
+    {onDismiss && <Button variant="ghost" size="xs" iconOnly className="-mr-1 flex-none" onClick={onDismiss} aria-label="关闭通知"><X aria-hidden="true" size={14} /></Button>}
   </div>;
 }

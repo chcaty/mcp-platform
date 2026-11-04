@@ -3,6 +3,7 @@ import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from "@headlessui/re
 import { X } from "lucide-react";
 import { cx } from "./common";
 import { LogPane } from "./log-pane";
+import { Button } from "./button";
 
 /**
  * One size for every log popup: 840×600, clamped only when the viewport is
@@ -49,7 +50,7 @@ export function LogDialogBody({ kicker, title, subtitle, status, lines, busy, pl
         <div className="flex min-w-0 flex-wrap items-center gap-2 [&>h2]:min-w-0 [&>h2]:truncate [&>h2]:text-[15px] [&>h2]:font-semibold">{title}{status}</div>
         {subtitle && <p className="mono truncate" title={subtitle}>{subtitle}</p>}
       </div>
-      <button className="icon-button compact" onClick={onClose} aria-label={`关闭${kicker}`} title="关闭"><X size={16} /></button>
+      <Button variant="icon" size="sm" onClick={onClose} aria-label={`关闭${kicker}`} title="关闭"><X size={16} /></Button>
     </header>
     <LogPane
       testId="log-dialog-pane"
@@ -62,7 +63,7 @@ export function LogDialogBody({ kicker, title, subtitle, status, lines, busy, pl
       </div>}
       <div className="flex flex-wrap items-center gap-2">
         {controls}
-        <button className="secondary-button ml-auto" onClick={onClose}>关闭</button>
+        <Button className="ml-auto" onClick={onClose}>关闭</Button>
       </div>
     </footer>
   </>;

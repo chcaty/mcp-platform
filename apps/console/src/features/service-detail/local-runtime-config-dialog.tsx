@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Settings2 } from "lucide-react";
 import type { ApiClient, DeploymentEnvOverrides, LocalRuntimeConfig, ServerSnapshot } from "../../model";
 import { FormDialog } from "../../components/form-dialog";
+import { Button } from "../../components/button";
 
 export function LocalRuntimeConfigDialog({ open, server, api, onClose }: {
   open: boolean;
@@ -93,13 +94,13 @@ export function LocalRuntimeConfigDialog({ open, server, api, onClose }: {
     closeLabel="关闭本地运行环境配置"
     panelClassName="h-[min(760px,calc(100vh-40px))] max-w-[780px]"
     bodyClassName="flex min-w-0 flex-col gap-3 overflow-x-hidden"
-    footer={<><button className="secondary-button" onClick={onClose} disabled={busy}>取消</button><button className="primary-button" onClick={() => void save()} disabled={busy || !config}>{busy ? "应用中…" : "保存并重启"}</button></>}
+    footer={<><Button onClick={onClose} disabled={busy}>取消</Button><Button variant="primary" onClick={() => void save()} disabled={busy || !config}>{busy ? "应用中…" : "保存并重启"}</Button></>}
   >
     {error && <p className="rounded-ui bg-danger-soft px-3 py-2 text-xs text-danger">{error}</p>}
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-ui border border-border bg-surface">
       <div className="flex flex-none items-center justify-between border-b border-border bg-surface-subtle px-4 py-2">
         <span className="font-mono text-xs text-copy">runtime.env.json</span>
-        <button type="button" className="min-h-8 rounded-ui px-2 text-xs text-copy hover:bg-surface-muted hover:text-ink disabled:opacity-50" onClick={formatJson} disabled={busy || !config}>格式化</button>
+        <Button variant="ghost" size="sm" onClick={formatJson} disabled={busy || !config}>格式化</Button>
       </div>
       <textarea className="block min-h-[300px] min-w-0 flex-1 resize-none overflow-auto bg-surface p-4 font-mono text-xs leading-5 text-ink outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/30" value={jsonDraft} onChange={(event) => setJsonDraft(event.target.value)} spellCheck={false} disabled={busy || !config} aria-label="本地运行环境 JSON" />
     </div>

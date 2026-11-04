@@ -39,6 +39,6 @@ function ToastCard({ entry, onDismiss }: { entry: ToastEntry; onDismiss: () => v
     <Icon aria-hidden="true" size={16} className={cx("mt-0.5 flex-none", tone === "danger" ? "text-danger" : tone === "success" ? "text-success" : "text-copy")} />
     <div className="min-w-0 flex-1 text-[13px]"><p className="break-words font-medium text-ink">{entry.title}</p>
       {entry.description && <p className="mt-0.5 break-words text-xs text-copy">{entry.description}</p>}</div>
-    <Button variant="icon" size="sm" className="size-6 flex-none border-0 bg-transparent" onClick={onDismiss} aria-label="关闭通知"><X aria-hidden="true" size={14} /></Button>
+    <Button variant="ghost" size="xs" iconOnly className="flex-none" onClick={onDismiss} aria-label="关闭通知"><X aria-hidden="true" size={14} /></Button>
   </div>;
 }

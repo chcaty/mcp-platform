@@ -141,7 +141,7 @@ export function RepositorySettings({ api, repositoriesManaged, onRepositoriesCha
     <PageIntro id="repository-settings" className="mb-4" eyebrow="源码部署 · Git 仓库" title="仓库列表" actions={<><Button onClick={() => void loadRepos()} disabled={busy || loading}><RefreshCw aria-hidden="true" size={15} />刷新</Button>{!repositoriesManaged && <Button variant="primary" onClick={startCreate} disabled={busy}><Plus aria-hidden="true" size={15} />新增仓库</Button>}</>} />
     {repositoriesManaged && <InlineNotice tone="info">仓库定义由配置文件管理。修改文件并重启 Manager 后生效；这里仍可手动同步。</InlineNotice>}
 
-    <FormDialog open={repositoryEditorOpen} onClose={() => { if (!busy) reset(); }} icon={GitBranch} title={editingId ? `编辑仓库 ${editingId}` : "新增源码仓库"} description="配置代码来源、访问凭据和自动同步。" closeLabel="关闭仓库配置" panelClassName="max-w-[760px]" footer={<><button type="button" className="secondary-button" onClick={reset} disabled={busy}>取消</button><button type="button" className="primary-button" onClick={() => void save()} disabled={busy}>{busy ? "处理中…" : editingId ? "保存更新" : "注册仓库"}</button></>}>
+    <FormDialog open={repositoryEditorOpen} onClose={() => { if (!busy) reset(); }} icon={GitBranch} title={editingId ? `编辑仓库 ${editingId}` : "新增源码仓库"} description="配置代码来源、访问凭据和自动同步。" closeLabel="关闭仓库配置" panelClassName="max-w-[760px]" footer={<><Button type="button" onClick={reset} disabled={busy}>取消</Button><Button type="button" variant="primary" onClick={() => void save()} disabled={busy}>{busy ? "处理中…" : editingId ? "保存更新" : "注册仓库"}</Button></>}>
           <form onSubmit={(event) => { event.preventDefault(); void save(); }}><fieldset disabled={busy} className="grid min-w-0 grid-cols-2 items-start gap-4 border-0 p-0 max-sm:grid-cols-1">
             {error && <InlineNotice className="col-span-full max-sm:col-span-1" tone="danger">{error}</InlineNotice>}
             <TextField label="仓库 ID" indicator="必填" value={draft.id} placeholder="my-mcps" onChange={(event) => setField({ id: event.target.value })} disabled={Boolean(editingId)} />
@@ -187,16 +187,16 @@ export function RepositorySettings({ api, repositoriesManaged, onRepositoriesCha
     </FormDialog>
 
     {loadError && entries.length > 0 && <InlineNotice className="mb-4" tone="danger">刷新仓库失败：{loadError}</InlineNotice>}
-    {entries.length === 0 ? loading ? <p className="inline-note">正在加载仓库…</p> : loadError ? <EmptyState icon={GitBranch} title="仓库加载失败" text={loadError} action={<button className="secondary-button" onClick={() => void loadRepos()}>重试加载</button>} /> : <EmptyState icon={GitBranch} title={repositoriesManaged ? "配置文件中暂无仓库" : "还没有注册的仓库"} text={repositoriesManaged ? "在仓库配置文件中添加仓库并重启 Manager。" : "注册 Git 仓库后，可在这里查看连接与同步状态。"} /> : <section className="flex flex-col gap-3">
+    {entries.length === 0 ? loading ? <p className="inline-note">正在加载仓库…</p> : loadError ? <EmptyState icon={GitBranch} title="仓库加载失败" text={loadError} action={<Button onClick={() => void loadRepos()}>重试加载</Button>} /> : <EmptyState icon={GitBranch} title={repositoriesManaged ? "配置文件中暂无仓库" : "还没有注册的仓库"} text={repositoriesManaged ? "在仓库配置文件中添加仓库并重启 Manager。" : "注册 Git 仓库后，可在这里查看连接与同步状态。"} /> : <section className="flex flex-col gap-3">
       {entries.map(({ spec }) => (
         <EntityCard key={spec.id} className={editingId === spec.id ? "border-border-strong" : undefined}
           eyebrow={spec.auth === "ssh-key" ? "SSH Key" : "HTTPS Token"}
           title={spec.displayName ?? spec.id}
           description={<span className="mono">{spec.url} · 分支 {spec.ref}</span>}
           actions={<>
-              {!repositoriesManaged && <button className="secondary-button" onClick={() => startEdit(spec)} disabled={busy}>{editingId === spec.id ? "编辑中" : "编辑"}</button>}
-              <button className="secondary-button" onClick={() => void sync(spec.id)} disabled={busy || !spec.enabled}>同步</button>
-              {!repositoriesManaged && <button className="secondary-button danger" onClick={() => setPendingDelete(spec.id)} disabled={busy}>删除</button>}
+              {!repositoriesManaged && <Button onClick={() => startEdit(spec)} disabled={busy}>{editingId === spec.id ? "编辑中" : "编辑"}</Button>}
+              <Button onClick={() => void sync(spec.id)} disabled={busy || !spec.enabled}>同步</Button>
+              {!repositoriesManaged && <Button tone="danger" onClick={() => setPendingDelete(spec.id)} disabled={busy}>删除</Button>}
             </>}
           meta={<>
             {/* ssh-key never reports a secretRef: the server ignores it for this mode,
