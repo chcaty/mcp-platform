@@ -3,7 +3,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { BuildJob } from "../../../src/model";
-import { BuildsPanel } from "../../../src/features/repositories/builds-panel";
+import { BuildsPanel } from "../../../src/features/repositories/builds/builds-panel";
 import type { LogSlice } from "../../../src/features/repositories/log-tailing";
 
 let root: Root;

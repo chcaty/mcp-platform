@@ -3,8 +3,8 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { BuildJob, Deployment } from "../../../src/model";
-import { BuildsPanel } from "../../../src/features/repositories/builds-panel";
-import { DeploymentsPanel } from "../../../src/features/repositories/deployments-panel";
+import { BuildsPanel } from "../../../src/features/repositories/builds/builds-panel";
+import { DeploymentsPanel } from "../../../src/features/repositories/deployments/deployments-panel";
 import { TaskDialog } from "../../../src/features/repositories/task-dialog";
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));

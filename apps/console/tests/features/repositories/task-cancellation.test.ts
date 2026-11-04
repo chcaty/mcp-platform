@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "../../../src/api";
 import type { ApiClient, BuildJob, Pipeline } from "../../../src/model";
-import { BuildsPanel } from "../../../src/features/repositories/builds-panel";
+import { BuildsPanel } from "../../../src/features/repositories/builds/builds-panel";
 import { TaskDialog } from "../../../src/features/repositories/task-dialog";
 
 const api = vi.fn();

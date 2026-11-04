@@ -73,15 +73,15 @@ describe("repository log popup", () => {
   });
 
   it("keeps repository activity logs in their designated surfaces", () => {
-    const builds = source("../../src/features/repositories/builds-panel.tsx");
-    expect(builds).toContain('from "../../components/log-dialog"');
+    const builds = source("../../src/features/repositories/builds/builds-panel.tsx");
+    expect(builds).toContain('from "../../../components/log-dialog"');
     expect(builds).toContain("<LogDialog");
 
     // Deployment records open the instance's runtime output in the shared log
     // popup rather than growing a second inline viewer (the `fix ui` rework
     // replaced the “连接与运行” pointer with this button).
-    const deployments = source("../../src/features/repositories/deployments-panel.tsx");
-    expect(deployments).toContain("运行日志");
+    const deployments = source("../../src/features/repositories/deployments/deployments-panel.tsx");
+    expect(source("../../src/features/repositories/deployments/deployment-record.tsx")).toContain("运行日志");
     expect(deployments).toContain("onOpenLog");
     for (const panel of [builds, deployments]) {
       expect(panel).not.toContain("max-h-96 w-full overflow-auto");

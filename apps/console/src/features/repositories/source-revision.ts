@@ -1,5 +1,5 @@
 import type { BuildJob, CatalogMcp, Deployment, RepositoryRuntime } from "../../model";
-import { buildImageRefs } from "./build-image-refs";
+import { indexBuildImages } from "./build-image-refs";
 
 export type SourceRevisionState = "current" | "outdated" | "unknown";
 
@@ -20,18 +20,11 @@ export function sourceRevisionState(mcp: CatalogMcp | undefined, build: BuildJob
 export function legacyRepositorySummary(mcps: CatalogMcp[], builds: BuildJob[], deployments: Deployment[]): RepositoryRuntime["summary"] {
   const sources = new Map(mcps.map((mcp) => [mcp.id, mcp]));
   const currentBuilds = new Set(builds.filter((job) => sourceRevisionState(sources.get(job.mcpId), job) === "current").map((job) => job.mcpId));
-  const artifacts = new Map<string, BuildJob>();
-  for (const job of builds) {
-    if (job.phase !== "done") continue;
-    for (const image of buildImageRefs(job)) {
-      const key = `${job.mcpId}\0${image}`;
-      if (!artifacts.has(key)) artifacts.set(key, job);
-    }
-  }
+  const artifacts = indexBuildImages(builds);
   const current = new Set<string>(); const outdated = new Set<string>(); const unknown = new Set<string>();
   for (const item of deployments) {
     if (item.state === "stopped" || item.state === "error") continue;
-    const job = artifacts.get(`${item.mcpId}\0${item.image}`);
+    const job = artifacts.get(item.mcpId)?.get(item.image);
     const state = sourceRevisionState(sources.get(item.mcpId), job);
     (state === "current" ? current : state === "outdated" ? outdated : unknown).add(item.mcpId);
   }
