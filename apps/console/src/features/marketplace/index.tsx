@@ -1,6 +1,6 @@
 import { useDeferredValue } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowUpRight, RefreshCw, Search, Store } from "lucide-react";
+import { ArrowLeft, RefreshCw, Search, Store } from "lucide-react";
 import { ApiError, apiErrorMessage, type ApiClient } from "../../api";
 import { useManagementScope } from "../../app/management-queries";
 import type { PlatformMode } from "../../model";
@@ -9,14 +9,13 @@ import { Button } from "../../components/button";
 import { SelectControl } from "../../components/common";
 import { ContentLoading } from "../../components/content-loading";
 import { EmptyState } from "../../components/empty-state";
-import { EntityCard } from "../../components/entity-card";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
+import { MarketplaceCard } from "./marketplace-card";
 import { MarketplaceDetail } from "./marketplace-detail";
 import { marketEntryQuery, marketplaceQuery } from "./marketplace-queries";
 import { MarketReleasePanel, supportsMarketReleases } from "./release-panel";
-import { defaultMarketplaceFilters, MARKET_PAGE_SIZE, marketSourceLabel, marketSourceSummary, marketStatusLabel, marketStatusTone, type MarketplaceFilters } from "./model";
-import { PrimaryUsageButton } from "./service-actions";
+import { defaultMarketplaceFilters, MARKET_PAGE_SIZE, marketSourceLabel, type MarketplaceFilters } from "./model";
 
 type Props = {
   api: ApiClient;
@@ -58,10 +57,10 @@ export function MarketplaceView({ api, platformMode, selectedId, filters, onFilt
   const pageEnd = snapshot ? snapshot.offset + snapshot.items.length : 0;
 
   return <div className="flex min-h-0 flex-1 flex-col">
-    <PageIntro className="mb-4 flex-none" title="内部 MCP 能力目录" description="按业务用途查找应用与工具，使用已有服务，查看接入条件和维护信息。"
-      actions={<Button size="sm" disabled={list.isFetching} onClick={() => void list.refetch()}><RefreshCw aria-hidden="true" size={15} className={list.isFetching ? "motion-safe:animate-spin" : undefined} />刷新目录</Button>} />
+    <PageIntro className="mb-4 flex-none" title="发现应用与工具" description="查找内部 MCP 能力，直接使用已运行的服务，查看来源与接入信息。"
+      actions={<Button disabled={list.isFetching} onClick={() => void list.refetch()}><RefreshCw aria-hidden="true" size={15} className={list.isFetching ? "motion-safe:animate-spin" : undefined} />刷新目录</Button>} />
     <div className="mb-4 flex flex-none flex-wrap items-center gap-2">
-      <label className="relative min-w-52 flex-1"><Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-3 text-muted" />
+      <label className="relative min-w-52 flex-1 max-sm:basis-full"><Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-3 text-muted" />
         <input type="search" maxLength={200} value={filters.query} onChange={(event) => update({ query: event.currentTarget.value })} aria-label="搜索 MCP 市场" placeholder="搜索名称、用途或标签…" className="form-field__control h-10 w-full pl-9" />
       </label>
       <SelectControl className="w-40 max-sm:flex-1" value={filters.category} onChange={(category) => update({ category })} ariaLabel="筛选 MCP 分类" options={[{ value: "", label: "全部分类" }, ...categories.map((value) => ({ value, label: value }))]} />
@@ -73,15 +72,7 @@ export function MarketplaceView({ api, platformMode, selectedId, filters, onFilt
       {list.isPending && <ContentLoading label="正在读取 MCP 市场…" />}
       {snapshot && <>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted"><span>共 {snapshot.total} 个 MCP</span>{list.isFetching && <span role="status">正在更新目录…</span>}</div>
-        {snapshot.items.length ? <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">{snapshot.items.map((item) => <EntityCard key={item.id}
-          eyebrow={marketSourceSummary(item)} title={<span className="break-words">{item.displayName}</span>}
-          description={<><span className="mb-2 block truncate font-mono text-xs text-muted">{item.mcpId}</span><span className="line-clamp-3">{item.metadata?.description || "暂未提供用途说明，可查看来源和接入要求。"}</span></>}
-          actions={<><PrimaryUsageButton entry={item} onOpen={onOpenService} /><Button size="sm" onClick={() => onSelect(item.id)}>查看详情<ArrowUpRight aria-hidden="true" size={14} /></Button></>}
-          meta={<div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs"><span className="inline-flex items-center gap-1.5"><span className={`size-1.5 rounded-full ${marketStatusTone(item)}`} />{marketStatusLabel(item)}</span>
-            {item.deploymentCount > 0 && <span>{item.deploymentCount} 个部署实例</span>}
-            {item.metadata?.categories?.slice(0, 2).map((category) => <span key={`category:${category}`} className="max-w-36 truncate rounded bg-accent-soft px-2 py-0.5 text-accent" title={category}>{category}</span>)}
-            {item.metadata?.tags?.slice(0, 3).map((tag) => <span key={`tag:${tag}`} className="max-w-36 truncate text-muted" title={tag}>#{tag}</span>)}
-          </div>} />)}</div>
+        {snapshot.items.length ? <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">{snapshot.items.map((item) => <MarketplaceCard key={item.id} entry={item} onSelect={onSelect} onOpenService={onOpenService} />)}</div>
           : <EmptyState icon={Store} title={changed ? "没有符合条件的 MCP" : filters.page ? "当前页没有 MCP" : "还没有收录 MCP"}
             text={changed ? "调整搜索、分类或来源筛选后重试。" : "目录来自已同步的仓库、本地源码和已登记的外部服务。"}
             action={changed ? <Button onClick={() => onFiltersChange(defaultMarketplaceFilters)}>清除筛选</Button> : filters.page ? <Button onClick={() => onFiltersChange({ ...filters, page: 0 })}>返回第一页</Button> : undefined} />}
