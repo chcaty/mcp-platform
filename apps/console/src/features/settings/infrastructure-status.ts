@@ -8,31 +8,40 @@ export function useInfrastructureStatus(api: ApiClient, enabled: boolean) {
   const [infra, setInfra] = useState<InfraStatus>();
   const [infraBusy, setInfraBusy] = useState(false);
   const [infraError, setInfraError] = useState<string>();
-  const inFlight = useRef(false);
+  const inFlight = useRef<AbortController>(undefined);
 
   const loadInfra = useCallback(async (manual = false) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
+    if (!enabled || inFlight.current) return;
+    const controller = new AbortController();
+    inFlight.current = controller;
     if (manual) setInfraBusy(true);
     try {
-      const result = await api<InfraStatus>("/api/settings/infra-status");
+      const result = await api<InfraStatus>("/api/settings/infra-status", { signal: controller.signal });
+      if (controller.signal.aborted) return;
       setInfra((previous) => retainUnchangedValue(previous, result));
       setInfraError(undefined);
     } catch (reason) {
-      setInfraError(reason instanceof Error ? reason.message : String(reason));
+      if (!controller.signal.aborted) setInfraError(reason instanceof Error ? reason.message : String(reason));
     } finally {
-      inFlight.current = false;
-      if (manual) setInfraBusy(false);
+      if (inFlight.current === controller) {
+        inFlight.current = undefined;
+        if (manual) setInfraBusy(false);
+      }
     }
-  }, [api]);
+  }, [api, enabled]);
 
   useEffect(() => {
+    setInfra(undefined); setInfraError(undefined); setInfraBusy(false);
     if (!enabled) return;
     void loadInfra();
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void loadInfra();
     }, 5_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      inFlight.current?.abort();
+      inFlight.current = undefined;
+    };
   }, [enabled, loadInfra]);
 
   return { infra, infraBusy, infraError, loadInfra };

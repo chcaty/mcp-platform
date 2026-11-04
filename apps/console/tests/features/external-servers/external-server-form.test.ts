@@ -46,6 +46,21 @@ describe("external server editing", () => {
     expect(api).not.toHaveBeenCalled();
   });
 
+  it("reports a saved service when the following overview refresh fails", async () => {
+    const api = vi.fn(async () => ({ status: "connected", tools: [] }));
+    const notify = vi.fn();
+    const onError = vi.fn();
+    await act(async () => root.render(React.createElement(ExternalServerForm, {
+      api: api as ApiClient, id: "external", entry,
+      onCancel: () => undefined, onSaved: async () => { throw new Error("overview offline"); }, onError, notify,
+    })));
+    const save = [...document.querySelectorAll("button")].find((button) => button.textContent === "保存并重连");
+    await act(async () => save!.click());
+    expect(api).toHaveBeenCalledOnce();
+    expect(notify).toHaveBeenLastCalledWith("已保存 external，MCP 连接成功（0 个工具）。 刷新服务列表失败：overview offline", "warning");
+    expect(onError.mock.calls).toEqual([[undefined]]);
+  });
+
   it("shows a retryable read error instead of claiming the list is empty", async () => {
     const api = vi.fn(async () => { throw new Error("offline"); });
     await act(async () => root.render(React.createElement(ExternalServersPanel, { api: api as ApiClient, onChanged: () => undefined })));

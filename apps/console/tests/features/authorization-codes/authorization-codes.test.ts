@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiClient } from "../../../src/api";
 import type { RepositoryView, ServiceCatalogEntry } from "../../../src/model";
 import { AuthorizationCodesView, authorizationMcpOptions, type ModelAuthorization } from "../../../src/features/authorization-codes";
+import { managementQueries } from "../../helpers/management-queries";
 
 const authorization: ModelAuthorization = { id: "code-1", name: "部署助手", mcpIds: ["weather"], permissions: ["deploy"], enabled: true, createdAt: "2026-10-01T00:00:00Z" };
 const catalog = [{ id: "weather", displayName: "天气服务", origins: [] }] as unknown as ServiceCatalogEntry[];
@@ -32,7 +33,7 @@ async function selectMcp() {
   expect(checkbox).toBeDefined();
   await act(async () => checkbox!.click());
 }
-const mount = async () => { await act(async () => root.render(React.createElement(AuthorizationCodesView, { api: api as ApiClient }))); };
+const mount = async () => { await act(async () => root.render(managementQueries(React.createElement(AuthorizationCodesView, { api: api as ApiClient })))); };
 beforeEach(() => {
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
@@ -129,6 +130,48 @@ describe("model authorization codes", () => {
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("创建失败，请重试");
     expect([...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].some((item) => item.checked && item.closest("label")?.textContent?.includes("天气服务"))).toBe(true);
     expect(document.querySelector('textarea[aria-label="新授权码"]')).toBeNull();
+  });
+
+  it("distinguishes an unreadable authorization list from an empty one and retries", async () => {
+    const respond = api.getMockImplementation()!;
+    let failed = false;
+    api.mockImplementation((path: string, options?: RequestInit) => {
+      if (path === "/api/authorization-codes" && !options?.method && !failed) {
+        failed = true;
+        return Promise.reject(new Error("authorization list offline"));
+      }
+      return respond(path, options);
+    });
+    await mount();
+    expect(host.textContent).toContain("授权码加载失败");
+    expect(host.textContent).not.toContain("还没有授权码");
+    await click("重试加载");
+    expect(host.textContent).toContain("部署助手");
+    expect(host.textContent).not.toContain("授权码加载失败");
+  });
+
+  it("does not erase a newly created authorization when an older list arrives later", async () => {
+    const respond = api.getMockImplementation()!;
+    let finishInitial!: (items: ModelAuthorization[]) => void;
+    let signal: AbortSignal | null | undefined;
+    let initialRequested = false;
+    const initial = new Promise<ModelAuthorization[]>((resolve) => { finishInitial = resolve; });
+    api.mockImplementation((path: string, options?: RequestInit) => {
+      if (path === "/api/authorization-codes" && !options?.method && !initialRequested) {
+        initialRequested = true;
+        signal = options?.signal;
+        return initial;
+      }
+      return respond(path, options);
+    });
+    await mount();
+    await click("创建授权码"); await input("授权名称", "模型天气助手"); await selectMcp();
+    await click("生成授权码");
+    expect(signal?.aborted).toBe(true);
+    await click("我已保存");
+    await act(async () => finishInitial([authorization]));
+    expect(host.textContent).toContain("模型天气助手");
+    expect(host.textContent).not.toContain(rawCode);
   });
 });
 

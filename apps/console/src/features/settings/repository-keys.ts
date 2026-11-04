@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, type ApiClient } from "../../api";
-import { copyText } from "../../lib/clipboard";
+import { useCopyFeedback } from "../../lib/use-copy-feedback";
 import type { RepositorySshKeyResult, SshPublicKeyResult } from "../../model";
 
 export const REPOSITORY_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
@@ -11,7 +11,6 @@ type RepositoryKeyState = {
   busy: boolean;
   error?: string;
   notice?: string;
-  copied: boolean;
 };
 
 /** Keeps a deploy key attached to the repository id it belongs to. */
@@ -24,7 +23,8 @@ export function useRepositoryKeys(api: ApiClient, repoId: string, sshEnabled: bo
   const [platformKey, setPlatformKey] = useState<SshPublicKeyResult>();
   const [platformKeyBusy, setPlatformKeyBusy] = useState(false);
   const [platformKeyError, setPlatformKeyError] = useState<string>();
-  const [platformCopied, setPlatformCopied] = useState(false);
+  const repoCopy = useCopyFeedback(JSON.stringify([repoId, editorOpen, sshEnabled, visible?.key?.publicKey]));
+  const platformCopy = useCopyFeedback(JSON.stringify([repoId, editorOpen, sshEnabled, platformKey?.publicKey]));
 
   const clearRepoKey = useCallback(() => {
     ticket.current++;
@@ -34,18 +34,18 @@ export function useRepositoryKeys(api: ApiClient, repoId: string, sshEnabled: bo
   useEffect(() => {
     if (!sshEnabled || !registered) return;
     const request = ++ticket.current;
-    setState({ id: repoId, busy: true, copied: false });
+    setState({ id: repoId, busy: true });
     void api<RepositorySshKeyResult>(`/api/repositories/${encodeURIComponent(repoId)}/ssh-key`)
       .then((key) => {
         if (ticket.current === request && currentId.current === repoId) {
-          setState({ id: repoId, key, busy: false, copied: false });
+          setState({ id: repoId, key, busy: false });
         }
       }).catch((reason) => {
         if (ticket.current !== request || currentId.current !== repoId) return;
         // A missing dedicated key is normal; other failures need to be visible.
         const error = reason instanceof ApiError && reason.status === 404 ? undefined
           : reason instanceof Error ? reason.message : String(reason);
-        setState({ id: repoId, busy: false, error, copied: false });
+        setState({ id: repoId, busy: false, error });
       });
     return () => { ticket.current++; };
   }, [api, registered, repoId, sshEnabled]);
@@ -55,7 +55,6 @@ export function useRepositoryKeys(api: ApiClient, repoId: string, sshEnabled: bo
     let active = true;
     setPlatformKeyBusy(true);
     setPlatformKeyError(undefined);
-    setPlatformCopied(false);
     void api<SshPublicKeyResult>("/api/settings/ssh-public-key", { method: "GET" })
       .then((key) => { if (active) setPlatformKey(key); })
       .catch((reason) => {
@@ -68,24 +67,24 @@ export function useRepositoryKeys(api: ApiClient, repoId: string, sshEnabled: bo
 
   const generateRepoKey = async (regenerate: boolean) => {
     if (!REPOSITORY_ID_PATTERN.test(repoId)) {
-      setState({ id: repoId, busy: false, error: "请先填写合法的仓库 ID（字母/数字开头，可含 - 和 _）。", copied: false });
+      setState({ id: repoId, busy: false, error: "请先填写合法的仓库 ID（字母/数字开头，可含 - 和 _）。" });
       return;
     }
     const request = ++ticket.current;
-    setState({ id: repoId, key: visible?.key, busy: true, copied: false });
+    setState({ id: repoId, key: visible?.key, busy: true });
     try {
       const key = await api<RepositorySshKeyResult>(`/api/repositories/${encodeURIComponent(repoId)}/ssh-key`, {
         method: "POST", body: JSON.stringify({ regenerate }),
       });
       if (ticket.current !== request || currentId.current !== repoId) return;
       setState({
-        id: repoId, key, busy: false, copied: false,
+        id: repoId, key, busy: false,
         notice: regenerate ? "已生成新的密钥对：Git 服务上该仓库的旧公钥已失效，请粘贴下面的新公钥。"
           : key.created === false ? "该仓库已有专属密钥，已直接复用；如需更换请点“重新生成”。" : undefined,
       });
     } catch (reason) {
       if (ticket.current === request && currentId.current === repoId) {
-        setState({ id: repoId, key: visible?.key, busy: false, copied: false,
+        setState({ id: repoId, key: visible?.key, busy: false,
           error: reason instanceof Error ? reason.message : String(reason) });
       }
     }
@@ -93,28 +92,22 @@ export function useRepositoryKeys(api: ApiClient, repoId: string, sshEnabled: bo
 
   const copyRepoKey = async () => {
     if (!visible?.key?.publicKey) return;
-    if (await copyText(visible.key.publicKey)) {
-      setState((current) => current?.id === repoId ? { ...current, copied: true } : current);
-      setTimeout(() => setState((current) => current?.id === repoId ? { ...current, copied: false } : current), 1500);
-    } else {
+    if (await repoCopy.copy(visible.key.publicKey) === false) {
       setState((current) => current?.id === repoId ? { ...current, error: "浏览器不允许自动复制，请手动选中公钥文本复制。" } : current);
     }
   };
 
   const copyPlatformKey = async () => {
     if (!platformKey?.publicKey) return;
-    if (await copyText(platformKey.publicKey)) {
-      setPlatformCopied(true);
-      setTimeout(() => setPlatformCopied(false), 1500);
-    } else {
+    if (await platformCopy.copy(platformKey.publicKey) === false) {
       setPlatformKeyError("浏览器不允许自动复制，请手动选中公钥文本复制。");
     }
   };
 
   return {
     repoKey: visible?.key, repoKeyBusy: visible?.busy ?? false, repoKeyError: visible?.error,
-    repoKeyNotice: visible?.notice, repoKeyCopied: visible?.copied ?? false,
-    platformKey, platformKeyBusy, platformKeyError, platformCopied,
+    repoKeyNotice: visible?.notice, repoKeyCopied: repoCopy.state === "copied",
+    platformKey, platformKeyBusy, platformKeyError, platformCopied: platformCopy.state === "copied",
     clearRepoKey, generateRepoKey, copyRepoKey, copyPlatformKey,
   };
 }

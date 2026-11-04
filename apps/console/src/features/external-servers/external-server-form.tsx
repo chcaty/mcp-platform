@@ -75,9 +75,15 @@ export function ExternalServerForm({ api, id, entry, onCancel, onSaved, onError,
       const snapshot = await api<ServerSnapshot>(`/api/servers/${encodeURIComponent(targetId)}`, {
         method: "PUT", body: JSON.stringify(config),
       });
-      await onSaved(targetId);
-      if (snapshot.status === "error") notify(`已保存 ${targetId}，但连接测试失败：${snapshot.error ?? "未知错误"}`, "warning");
-      else notify(`已保存 ${targetId}，MCP 连接成功（${snapshot.tools.length} 个工具）。`);
+      const message = snapshot.status === "error"
+        ? `已保存 ${targetId}，但连接测试失败：${snapshot.error ?? "未知错误"}`
+        : `已保存 ${targetId}，MCP 连接成功（${snapshot.tools.length} 个工具）。`;
+      try {
+        await onSaved(targetId);
+        notify(message, snapshot.status === "error" ? "warning" : "success");
+      } catch (reason) {
+        notify(`${message} 刷新服务列表失败：${reason instanceof Error ? reason.message : String(reason)}`, "warning");
+      }
     } catch (reason) {
       onError(reason instanceof Error ? reason.message : String(reason));
     } finally { setBusy(false); }

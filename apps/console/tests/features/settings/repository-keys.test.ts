@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient } from "../../../src/api";
 import { useRepositoryKeys } from "../../../src/features/settings/repository-keys";
 import type { RepositorySshKeyResult } from "../../../src/model";
+
+const { copyText } = vi.hoisted(() => ({ copyText: vi.fn() }));
+vi.mock("../../../src/lib/clipboard", () => ({ copyText }));
 
 let root: Root;
 let host: HTMLDivElement;
 
 beforeEach(() => {
+  copyText.mockReset().mockResolvedValue(true);
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div");
   document.body.append(host);
@@ -19,6 +23,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
+  vi.useRealTimers();
 });
 
 describe("repository deploy key ownership", () => {
@@ -58,5 +63,30 @@ describe("repository deploy key ownership", () => {
     expect(current!.repoKeyError).toBeUndefined();
     await act(async () => root.render(React.createElement(Probe, { id: "broken" })));
     expect(current!.repoKeyError).toBe("server failed");
+  });
+
+  it.each(["repository", "platform"])("discards a delayed %s key copy after closing and reopening the editor", async (kind) => {
+    vi.useFakeTimers();
+    let finishCopy!: (success: boolean) => void;
+    copyText.mockReturnValueOnce(new Promise<boolean>((resolve) => { finishCopy = resolve; }));
+    const api = (async <T,>(): Promise<T> => ({ repoId: "repo", publicKey: "public key", created: true }) as T) as ApiClient;
+    let current!: ReturnType<typeof useRepositoryKeys>;
+    function Probe({ open }: { open: boolean }) {
+      current = useRepositoryKeys(api, "repo", true, kind === "repository", open);
+      return React.createElement("div", null, current.repoKeyError ?? current.platformKeyError ?? (current.repoKeyCopied || current.platformCopied ? "copied" : "ready"));
+    }
+    await act(async () => root.render(React.createElement(Probe, { open: true })));
+    let operation!: Promise<void>;
+    await act(async () => { operation = kind === "repository" ? current.copyRepoKey() : current.copyPlatformKey(); });
+    await act(async () => root.render(React.createElement(Probe, { open: false })));
+    await act(async () => root.render(React.createElement(Probe, { open: true })));
+    await act(async () => finishCopy(false));
+    await operation;
+    expect(host.textContent).toBe("ready");
+    await act(async () => { await (kind === "repository" ? current.copyRepoKey() : current.copyPlatformKey()); });
+    expect(host.textContent).toBe("copied");
+    await act(async () => root.render(React.createElement(Probe, { open: false })));
+    expect(host.textContent).toBe("ready");
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
