@@ -84,6 +84,9 @@ func (r *statusRecorder) Write(data []byte) (int, error) {
 // Flush keeps the SSE stream working through the recording wrapper.
 func (r *statusRecorder) Flush() {
 	if flusher, ok := r.ResponseWriter.(http.Flusher); ok {
+		if !r.written {
+			r.WriteHeader(http.StatusOK)
+		}
 		flusher.Flush()
 	}
 }
