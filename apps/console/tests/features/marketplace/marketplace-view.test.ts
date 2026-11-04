@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient } from "../../../src/api";
 import type { MarketEntry, MarketplaceList } from "../../../src/model";
 import { MarketplaceView } from "../../../src/features/marketplace";
-import { defaultMarketplaceFilters, type MarketplaceFilters } from "../../../src/features/marketplace/model";
+import { defaultMarketplaceFilters, type MarketplaceFilters, type MarketService } from "../../../src/features/marketplace/model";
 import { managementQueries } from "../../helpers/management-queries";
 import { gitMode, marketEntry, marketList } from "./fixtures";
 
@@ -79,6 +79,20 @@ it("uses server-side facets, search and pagination and keeps filters when return
   expect(host.querySelector<HTMLInputElement>('[aria-label="搜索 MCP 市场"]')?.value).toBe("server search");
   expect(host.querySelector('[aria-label="筛选 MCP 分类"]')?.textContent).toContain("财务");
   expect(host.querySelector('[aria-label="筛选 MCP 来源"]')?.textContent).toContain("Git 仓库");
+});
+
+it("opens a single connected App directly but leaves multiple services for explicit detail selection", async () => {
+  const service: MarketService = { id: "invoice-prod", observedState: "connected", capabilities: { known: true, tools: 2, apps: 1, playgroundTools: 0, resources: 1, prompts: 0 } };
+  const entry = marketEntry({ services: [service] });
+  let entries = [entry];
+  const api = vi.fn(async () => marketList(entries));
+  await render(api as ApiClient);
+  await click("打开 App");
+  expect(openService).toHaveBeenLastCalledWith("invoice-prod", "app");
+  entries = [{ ...entry, services: [service, { ...service, id: "invoice-dev" }] }];
+  await click("刷新目录");
+  expect([...host.querySelectorAll("button")].some((button) => button.textContent === "打开 App")).toBe(false);
+  expect([...host.querySelectorAll("button")].some((button) => button.textContent === "查看详情")).toBe(true);
 });
 
 it("ignores late responses from an earlier search", async () => {

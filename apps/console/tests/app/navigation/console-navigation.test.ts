@@ -88,6 +88,19 @@ describe("Console explicit and default navigation", () => {
     expect(callbacks.navigated).toHaveBeenCalledTimes(4);
   });
 
+  it("opens a requested service panel after the current App has stopped", async () => {
+    const stop = deferred(); callbacks.stopApp.mockReturnValue(stop.promise);
+    await render({ start: { section: "marketplace", mcpId: "directory-entry" } });
+    let navigation!: Promise<void>;
+    await act(async () => { navigation = current.selectService("invoice", "connection"); });
+    expect(current.location.section).toBe("marketplace");
+    expect(callbacks.requestTab).not.toHaveBeenCalled();
+    await act(async () => stop.resolve()); await navigation;
+    expect(current.location).toMatchObject({ section: "servers", serviceId: "invoice", tab: "connection" });
+    expect(callbacks.requestTab).toHaveBeenCalledWith("connection", "invoice");
+    expect(new URLSearchParams(window.location.search).get("tab")).toBe("connection");
+  });
+
   it("shows the cached service workspace before its background refresh completes", async () => {
     const refresh = deferred(); callbacks.refresh.mockReturnValue(refresh.promise);
     await render({ start: { section: "settings", serviceId: "cached" } });

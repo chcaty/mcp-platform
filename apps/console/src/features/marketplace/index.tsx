@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUpRight, RefreshCw, Search, Store } from "lucide-react"
 import { ApiError, apiErrorMessage, type ApiClient } from "../../api";
 import { useManagementScope } from "../../app/management-queries";
 import type { PlatformMode } from "../../model";
+import type { ServiceTab } from "../../app/navigation/console-location";
 import { Button } from "../../components/button";
 import { SelectControl } from "../../components/common";
 import { ContentLoading } from "../../components/content-loading";
@@ -15,6 +16,7 @@ import { MarketplaceDetail } from "./marketplace-detail";
 import { marketEntryQuery, marketplaceQuery } from "./marketplace-queries";
 import { MarketReleasePanel, supportsMarketReleases } from "./release-panel";
 import { defaultMarketplaceFilters, MARKET_PAGE_SIZE, marketSourceLabel, marketSourceSummary, marketStatusLabel, marketStatusTone, type MarketplaceFilters } from "./model";
+import { PrimaryUsageButton } from "./service-actions";
 
 type Props = {
   api: ApiClient;
@@ -23,7 +25,7 @@ type Props = {
   filters: MarketplaceFilters;
   onFiltersChange: (filters: MarketplaceFilters) => void;
   onSelect: (id?: string) => void;
-  onOpenService: (id: string) => void;
+  onOpenService: (id: string, tab?: ServiceTab) => void;
   onOpenRepository: (id: string) => void;
 };
 
@@ -56,7 +58,7 @@ export function MarketplaceView({ api, platformMode, selectedId, filters, onFilt
   const pageEnd = snapshot ? snapshot.offset + snapshot.items.length : 0;
 
   return <div className="flex min-h-0 flex-1 flex-col">
-    <PageIntro className="mb-4 flex-none" title="发现与接入 MCP" description="了解 MCP 的用途、配置要求和来源，再进入对应的部署或服务流程。"
+    <PageIntro className="mb-4 flex-none" title="内部 MCP 能力目录" description="按业务用途查找应用与工具，使用已有服务，查看接入条件和维护信息。"
       actions={<Button size="sm" disabled={list.isFetching} onClick={() => void list.refetch()}><RefreshCw aria-hidden="true" size={15} className={list.isFetching ? "motion-safe:animate-spin" : undefined} />刷新目录</Button>} />
     <div className="mb-4 flex flex-none flex-wrap items-center gap-2">
       <label className="relative min-w-52 flex-1"><Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-3 text-muted" />
@@ -74,7 +76,7 @@ export function MarketplaceView({ api, platformMode, selectedId, filters, onFilt
         {snapshot.items.length ? <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">{snapshot.items.map((item) => <EntityCard key={item.id}
           eyebrow={marketSourceSummary(item)} title={<span className="break-words">{item.displayName}</span>}
           description={<><span className="mb-2 block truncate font-mono text-xs text-muted">{item.mcpId}</span><span className="line-clamp-3">{item.metadata?.description || "暂未提供用途说明，可查看来源和接入要求。"}</span></>}
-          actions={<Button size="sm" onClick={() => onSelect(item.id)}>查看详情<ArrowUpRight aria-hidden="true" size={14} /></Button>}
+          actions={<><PrimaryUsageButton entry={item} onOpen={onOpenService} /><Button size="sm" onClick={() => onSelect(item.id)}>查看详情<ArrowUpRight aria-hidden="true" size={14} /></Button></>}
           meta={<div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs"><span className="inline-flex items-center gap-1.5"><span className={`size-1.5 rounded-full ${marketStatusTone(item)}`} />{marketStatusLabel(item)}</span>
             {item.deploymentCount > 0 && <span>{item.deploymentCount} 个部署实例</span>}
             {item.metadata?.categories?.slice(0, 2).map((category) => <span key={`category:${category}`} className="max-w-36 truncate rounded bg-accent-soft px-2 py-0.5 text-accent" title={category}>{category}</span>)}

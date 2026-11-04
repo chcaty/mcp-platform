@@ -94,7 +94,7 @@ export function useConsoleNavigation(options: Options) {
   }, [platformMode, section, serviceId, setSection]);
 
   const selectSection = useCallback((next: ConsoleSection) => navigate({ section: next, serviceId, repoId, mcpId, tab: serviceTab }), [navigate, serviceId, repoId, mcpId, serviceTab]);
-  const selectService = useCallback((id: string) => navigate({ section: "servers", serviceId: id }), [navigate]);
+  const selectService = useCallback((id: string, tab?: ServiceTab) => navigate({ section: "servers", serviceId: id, tab }), [navigate]);
   const selectRepository = useCallback((id: string) => navigate({ section: "repositories", repoId: id }), [navigate]);
   const selectMarketEntry = useCallback((id?: string) => navigate({ section: "marketplace", mcpId: id }), [navigate]);
   return { selectSection, selectService, selectRepository, selectMarketEntry };

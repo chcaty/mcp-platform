@@ -1,28 +1,24 @@
-import { ArrowLeft, ExternalLink, GitBranch, RefreshCw, Server } from "lucide-react";
+import { ArrowLeft, ExternalLink, GitBranch, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
+import type { ServiceTab } from "../../app/navigation/console-location";
 import type { MarketEntry, PlatformMode } from "../../model";
 import { Button, buttonClass } from "../../components/button";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
 import { SectionHeading } from "../../components/section-heading";
-import { documentationHref, marketSourceLabel, marketStateLabel, marketStatusLabel, marketStatusTone } from "./model";
+import { documentationHref, marketServices, marketSourceLabel, marketStateLabel, marketStatusLabel, marketStatusTone } from "./model";
+import { ServiceActions } from "./service-actions";
 
 type Props = {
   entry: MarketEntry;
   platformMode?: PlatformMode;
   onBack: () => void;
-  onOpenService: (id: string) => void;
+  onOpenService: (id: string, tab?: ServiceTab) => void;
   onOpenRepository: (id: string) => void;
   onRefresh?: () => void;
   refreshing?: boolean;
   releases?: ReactNode;
 };
-
-function ServiceActions({ ids, onOpen }: { ids: string[]; onOpen: (id: string) => void }) {
-  return <div className="flex flex-wrap gap-2">{ids.map((id) => <Button key={id} size="sm" onClick={() => onOpen(id)}>
-    <Server aria-hidden="true" size={14} /><span className="max-w-64 truncate">打开服务 · {id}</span>
-  </Button>)}</div>;
-}
 
 export function MarketplaceDetail({ entry, platformMode, onBack, onOpenService, onOpenRepository, onRefresh, refreshing, releases }: Props) {
   const metadata = entry.metadata;
@@ -34,7 +30,7 @@ export function MarketplaceDetail({ entry, platformMode, onBack, onOpenService, 
   const href = documentationHref(metadata?.documentationUrl);
   const repositoryEnabled = platformMode?.capabilities.repositories === true;
   const undeployed = Boolean(repository && entry.deploymentCount === 0);
-  const directServiceIds = repository || instances.length > 0 ? [] : entry.serviceIds;
+  const services = marketServices(entry);
 
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="mb-4 flex-none"><Button size="sm" onClick={onBack}><ArrowLeft aria-hidden="true" size={14} />返回市场</Button></div>
@@ -63,6 +59,11 @@ export function MarketplaceDetail({ entry, platformMode, onBack, onOpenService, 
         </div>
       </section>
 
+      <section className="panel"><SectionHeading title="使用入口" level={3} description="选择已关联服务，打开应用、使用工具或查看连接信息。" />
+        {services.length ? <div className="mt-4"><ServiceActions services={services} onOpen={onOpenService} legacy={!entry.services} /></div>
+          : <p className="mt-3 text-[13px] leading-6 text-muted">暂无已确认归属的运行服务，请从来源对应的部署或连接流程接入。</p>}
+      </section>
+
       <div className="grid gap-5 xl:grid-cols-2">
         <section className="panel"><SectionHeading title="接入要求" level={3} />
           <p className="mt-3 whitespace-pre-wrap break-words text-[13px] leading-6 text-copy">{metadata?.setupInstructions || "暂未提供额外配置说明，请在接入前确认所需凭据和运行依赖。"}</p>
@@ -70,7 +71,7 @@ export function MarketplaceDetail({ entry, platformMode, onBack, onOpenService, 
           {repoId && !repositoryEnabled && <p className="mt-2 text-xs text-warning">当前托管模式未启用仓库构建与部署。</p>}
         </section>
         <section className="panel"><SectionHeading title="已发现的能力" level={3} description="来自已关联运行服务的能力快照，不代表当前源码或未连接端点的全部能力。" />
-          {entry.capabilities.known ? <dl className="mt-4 grid grid-cols-3 gap-3">{[["工具", entry.capabilities.tools], ["资源", entry.capabilities.resources], ["提示词", entry.capabilities.prompts]].map(([label, count]) => <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{count}</dd></div>)}</dl>
+          {entry.capabilities.known ? <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{[["应用", entry.capabilities.apps ?? "待确认"], ["工具", entry.capabilities.playgroundTools ?? entry.capabilities.tools], ["资源", entry.capabilities.resources], ["提示词", entry.capabilities.prompts]].map(([label, count]) => <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{count}</dd></div>)}</dl>
             : <p className="mt-3 text-[13px] leading-6 text-muted">尚未读取到能力快照；成功连接后可查看工具、资源和提示词数量。</p>}
         </section>
       </div>
@@ -94,12 +95,9 @@ export function MarketplaceDetail({ entry, platformMode, onBack, onOpenService, 
         <div className="mt-3 divide-y divide-border-subtle">{instances.map((instance) => <div key={instance.id} className="space-y-3 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><strong className="break-all font-mono text-[13px] font-medium">{instance.id}</strong><span className="text-xs text-muted">{marketStateLabel(instance.state)}</span></div>
           <dl className="grid gap-2 text-xs sm:grid-cols-[100px_minmax(0,1fr)]"><dt className="text-muted">实例提交</dt><dd className="break-all font-mono text-copy">{instance.commit || "尚未记录"}</dd><dt className="text-muted">镜像摘要</dt><dd className="break-all font-mono text-copy">{instance.imageDigest || "尚未记录"}</dd></dl>
-          <ServiceActions ids={instance.serviceIds} onOpen={onOpenService} />
+          {instance.serviceIds.length > 0 && <p className="break-all text-xs text-muted">关联服务 · {instance.serviceIds.join("、")}</p>}
           {!instance.serviceIds.length && <p className="text-xs text-muted">该实例暂无关联服务路由，请在仓库中查看部署状态。</p>}
         </div>)}</div>
-      </section>}
-      {directServiceIds.length > 0 && <section className="panel"><SectionHeading title={local ? "本地运行与调试" : external ? "服务连接与调用" : "关联服务"} level={3} />
-        <div className="mt-3"><ServiceActions ids={directServiceIds} onOpen={onOpenService} /></div>
       </section>}
       {!repository && !entry.serviceIds.length && <InlineNotice>暂无关联服务路由，刷新目录后再查看运行状态。</InlineNotice>}
     </div>

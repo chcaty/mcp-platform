@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { documentationHref, marketplacePath } from "../../../src/features/marketplace/model";
+import { documentationHref, marketplacePath, marketServices, primaryUsageAction, serviceUsageActions, type MarketService } from "../../../src/features/marketplace/model";
 import { marketEntryQuery } from "../../../src/features/marketplace/marketplace-queries";
+import { marketEntry } from "./fixtures";
 
 describe("Marketplace requests and public links", () => {
   it("sends search, facets and pagination to the Manager without treating the source key as an MCP ID", () => {
@@ -18,5 +19,27 @@ describe("Marketplace requests and public links", () => {
   it("allows normal HTTP and HTTPS documentation links", () => {
     expect(documentationHref("https://docs.example.com/setup?q=one#install")).toBe("https://docs.example.com/setup?q=one#install");
     expect(documentationHref("http://docs.internal/setup")).toBe("http://docs.internal/setup");
+  });
+});
+
+describe("Marketplace service usage", () => {
+  const service: MarketService = { id: "invoice", observedState: "connected", capabilities: { known: true, tools: 4, apps: 1, playgroundTools: 1, resources: 1, prompts: 0 } };
+
+  it("uses only each route's connected capability snapshot for App and tool navigation", () => {
+    expect(serviceUsageActions(service)).toEqual([{ label: "打开 App", tab: "app" }, { label: "使用工具", tab: "tools" }]);
+    expect(serviceUsageActions({ ...service, observedState: "error" })).toEqual([]);
+    expect(serviceUsageActions({ ...service, capabilities: { ...service.capabilities, known: false } })).toEqual([]);
+    expect(serviceUsageActions({ ...service, capabilities: { ...service.capabilities, playgroundTools: 0 } })).not.toContainEqual({ label: "使用工具", tab: "tools" });
+  });
+
+  it("does not choose an endpoint when a listing contains multiple existing routes", () => {
+    expect(primaryUsageAction(marketEntry({ services: [service] }))?.service.id).toBe("invoice");
+    expect(primaryUsageAction(marketEntry({ services: [service, { ...service, id: "invoice-dev" }] }))).toBeUndefined();
+  });
+
+  it("keeps legacy route navigation without attributing aggregate capabilities to a route", () => {
+    const entry = marketEntry({ serviceIds: ["invoice"], capabilities: { known: true, tools: 9, apps: 3, playgroundTools: 2, resources: 1, prompts: 0 } });
+    expect(marketServices(entry)[0]?.capabilities.known).toBe(false);
+    expect(primaryUsageAction(entry)).toBeUndefined();
   });
 });

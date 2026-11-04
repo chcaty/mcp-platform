@@ -102,7 +102,7 @@ export default function App() {
         {showContent && <Suspense fallback={<ContentLoading />}>
           {section === "marketplace" && <MarketplaceView api={api} platformMode={platformMode} selectedId={marketMcpId}
             filters={marketFilters} onFiltersChange={setMarketFilters} onSelect={(id) => { void selectMarketEntry(id); }}
-            onOpenService={(id) => { void selectService(id); }} onOpenRepository={(id) => { void selectRepository(id); }} />}
+            onOpenService={(id, tab) => { void selectService(id, tab); }} onOpenRepository={(id) => { void selectRepository(id); }} />}
           {section === "servers" && <ServiceWorkspaceView workspace={workspace} selectedCatalog={selectedCatalog} api={api} playgroundApi={identity.api} platformMode={platformMode} canManage
             onServicesChanged={connect} onServiceRemoved={serviceRemoved} onOpenRepository={(id) => { void selectRepository(id); }}
             onOpenSettings={() => openSettings("services")} onManageRepositories={() => openSettings("repositories")} onOpenExternal={() => setExternalOpen(true)} />}

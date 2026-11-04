@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import React, { act } from "react";
-import { JSDOM } from "jsdom";
+import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { McpAppFrame } from "../../../src/features/mcp-app/mcp-app-frame";
 import type { connectAppBridge } from "../../../src/features/mcp-app/mcp-app-bridge";
@@ -16,13 +17,8 @@ vi.mock("../../../src/features/mcp-app/mcp-app-bridge", () => ({
 afterEach(() => vi.unstubAllGlobals());
 
 it("launches an App through the existing tool API and loads HTML without a signed proxy", async () => {
-  const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost" });
-  vi.stubGlobal("window", dom.window);
-  vi.stubGlobal("document", dom.window.document);
-  vi.stubGlobal("navigator", dom.window.navigator);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  dom.window.matchMedia = vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
-  const { createRoot } = await import("react-dom/client");
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   const tool: Tool = { name: "open_entry", _meta: { ui: { resourceUri: "ui://entry/view.html" } } };
   const server: ServerSnapshot = {
     id: "entry", config: { displayName: "Entry", transport: "http", enabled: true, expose: false },
@@ -51,6 +47,5 @@ it("launches an App through the existing tool API and loads HTML without a signe
   } finally {
     await act(async () => root.unmount());
     container.remove();
-    dom.window.close();
   }
 }, 30_000);

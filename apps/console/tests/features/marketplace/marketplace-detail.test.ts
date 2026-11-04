@@ -35,6 +35,21 @@ it("routes an undeployed repository MCP to its existing repository and keeps unk
   expect(host.querySelector("dl")?.textContent).not.toContain("工具0");
 });
 
+it("opens App, tools and connection panels on the exact existing service", async () => {
+  await render(marketEntry({ serviceIds: ["invoice"], services: [{ id: "invoice", observedState: "connected", capabilities: { known: true, tools: 3, apps: 1, playgroundTools: 1, resources: 1, prompts: 0 } }] }));
+  await click("打开 App"); expect(openService).toHaveBeenLastCalledWith("invoice", "app");
+  await click("使用工具"); expect(openService).toHaveBeenLastCalledWith("invoice", "tools");
+  await click("连接信息"); expect(openService).toHaveBeenLastCalledWith("invoice", "connection");
+});
+
+it("keeps offline services inspectable without offering App or tool execution", async () => {
+  await render(marketEntry({ services: [{ id: "invoice", observedState: "error", capabilities: { known: true, tools: 3, apps: 1, playgroundTools: 1, resources: 1, prompts: 0 } }] }));
+  expect([...host.querySelectorAll("button")].some((button) => button.textContent === "打开 App")).toBe(false);
+  expect([...host.querySelectorAll("button")].some((button) => button.textContent === "使用工具")).toBe(false);
+  await click("连接信息"); expect(openService).toHaveBeenLastCalledWith("invoice", "connection");
+  await click("服务检查"); expect(openService).toHaveBeenLastCalledWith("invoice", "declarations");
+});
+
 it("offers specific services for each deployment and distinguishes source from installed revisions", async () => {
   await render(marketEntry({ deploymentCount: 2, serviceIds: ["invoice-prod", "invoice-dev"], instances: [
     { id: "prod", state: "healthy", commit: "installed-commit", imageDigest: "sha256:production", serviceIds: ["invoice-prod"] },

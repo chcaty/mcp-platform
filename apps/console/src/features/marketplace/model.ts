@@ -1,4 +1,31 @@
 import type { MarketEntry } from "../../model";
+import type { ServiceTab } from "../../app/navigation/console-location";
+
+export type MarketService = NonNullable<MarketEntry["services"]>[number];
+export type UsageAction = { label: string; tab: ServiceTab };
+
+/** Legacy responses identify routes but cannot attribute capability counts to them. */
+export function marketServices(entry: MarketEntry): MarketService[] {
+  return entry.services ?? entry.serviceIds.map((id) => ({ id, observedState: "discovered", capabilities: { known: false, tools: 0, resources: 0, prompts: 0 } }));
+}
+
+export function serviceUsageActions(service: MarketService): UsageAction[] {
+  if (service.observedState !== "connected" || !service.capabilities.known) return [];
+  const actions: UsageAction[] = [];
+  if ((service.capabilities.apps ?? 0) > 0) actions.push({ label: "打开 App", tab: "app" });
+  if ((service.capabilities.playgroundTools ?? 0) > 0) actions.push({ label: "使用工具", tab: "tools" });
+  if (actions.length === 0 && service.capabilities.resources > 0) actions.push({ label: "查看资源", tab: "resources" });
+  if (actions.length === 0 && service.capabilities.prompts > 0) actions.push({ label: "使用提示词", tab: "prompts" });
+  return actions;
+}
+
+export function primaryUsageAction(entry: MarketEntry): { service: MarketService; action: UsageAction } | undefined {
+  const services = marketServices(entry);
+  if (services.length !== 1) return;
+  const service = services[0]!;
+  const action = serviceUsageActions(service)[0];
+  return action ? { service, action } : undefined;
+}
 
 export const MARKET_PAGE_SIZE = 24;
 
