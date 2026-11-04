@@ -49,7 +49,7 @@ textarea { @apply min-h-20 py-2 leading-5; }
 }
 .status-badge[data-status="connected"] { border-color: var(--ui-success-border); background: var(--ui-success-soft); color: var(--ui-success); }
 .status-badge[data-status="error"] { border-color: var(--ui-danger-border); background: var(--ui-danger-soft); color: var(--ui-danger); }
-.empty-state{display:flex;min-height:288px;flex-direction:column;align-items:center;justify-content:center;padding:var(--s6);color:var(--ui-text-secondary);text-align:center}.empty-icon,.modal-icon{width:var(--ui-control-lg);height:var(--ui-control-lg);margin-bottom:var(--s4)}.empty-state strong{color:var(--ui-text-primary);font-size:var(--type-object-size);font-weight:var(--font-weight-medium)}.empty-state p{max-width:520px;margin:var(--s2) 0 0;font-size:var(--type-secondary-size)}
+.empty-state{display:flex;min-height:288px;flex-direction:column;align-items:center;justify-content:center;padding:var(--s6);color:var(--ui-text-secondary);text-align:center}.empty-state strong{color:var(--ui-text-primary);font-size:var(--type-object-size);font-weight:var(--font-weight-medium)}.empty-state p{max-width:520px;margin:var(--s2) 0 0;font-size:var(--type-secondary-size)}
 
 .section-kicker {
   display: flex;

@@ -26,10 +26,8 @@ export type HttpServerConfig = components["schemas"]["HttpServerConfig"];
 
 export type ExternalServerEntry = components["schemas"]["ExternalServerEntry"];
 
-export type McpCacheHint = components["schemas"]["McpCacheHint"];
 export type McpProtocolDiagnostics = components["schemas"]["McpProtocolDiagnostics"];
 export type McpServiceCheckReport = components["schemas"]["McpServiceCheckReport"];
-export type McpConformanceReport = components["schemas"]["McpConformanceReport"];
 
 export type ServerSnapshot = {
   id: string;
@@ -110,10 +108,6 @@ export type ServiceCatalogEntry = components["schemas"]["ServiceCatalogEntry"];
 
 export type MarketEntry = components["schemas"]["MarketEntry"];
 export type MarketplaceList = components["schemas"]["MarketList"];
-export type MarketRelease = components["schemas"]["MarketRelease"];
-export type MarketReleaseList = components["schemas"]["MarketReleaseList"];
-export type MarketReleaseCandidate = components["schemas"]["MarketReleaseCandidate"];
-export type MarketReleaseQuality = components["schemas"]["MarketReleaseQuality"];
 
 export type PlatformMode = {
   mode: "local" | "git";
@@ -144,8 +138,6 @@ export type PlatformMode = {
 // this module, but do not hand-copy wire models that the generator already
 // exposes or the Console can silently drift from the Manager response.
 export type ToolPublicationDraftBinding = components["schemas"]["ToolPublicationDraftBinding"];
-export type ToolPublicationBinding = components["schemas"]["ToolPublicationBinding"];
-export type ToolPublicationRevision = components["schemas"]["ToolPublicationRevision"];
 export type ToolPublication = components["schemas"]["ToolPublication"];
 
 export type JsonSchema = {
@@ -169,15 +161,11 @@ export type JsonSchema = {
 
 // ---- v2: git catalog, image builds and containerized deployments ----
 
-export type RepositoryAuth = components["schemas"]["RepositoryAuth"];
 export type RepositorySpec = components["schemas"]["RepositorySpec"];
 export type CatalogMcp = components["schemas"]["CatalogMcp"];
-export type McpBuildSpec = components["schemas"]["McpBuildSpec"];
-export type McpRuntimeSpec = components["schemas"]["McpRuntimeSpec"];
 export type DeploymentEnvOverride = components["schemas"]["DeploymentEnvOverride"];
 export type DeploymentEnvOverrides = components["schemas"]["DeploymentEnvOverrides"];
 export type LocalRuntimeConfig = components["schemas"]["LocalRuntimeConfig"];
-export type McpEndpoint = components["schemas"]["McpEndpoint"];
 
 export type SshPublicKeyResult = {
   secretRef: string;
@@ -220,7 +208,6 @@ export type InfraStatus = {
   buildkit: InfraBuildkit;
 };
 
-export type RepositoryCheckout = components["schemas"]["RepositoryCheckout"];
 export type RepositoryView = components["schemas"]["RepositoryView"];
 export type RepositoryRuntime = components["schemas"]["RepositoryRuntime"];
 export type RepositoryChangeEvent = components["schemas"]["RepositoryChangeEvent"];
@@ -228,8 +215,6 @@ export type RepositoryServiceRuntime = components["schemas"]["RepositoryServiceR
 
 export type BuildPhase = components["schemas"]["BuildPhase"];
 export type BuildJob = components["schemas"]["BuildJob"];
-export type DeploymentState = components["schemas"]["DeploymentState"];
 export type Deployment = components["schemas"]["Deployment"];
 
-export type PipelinePhase = components["schemas"]["PipelinePhase"];
 export type Pipeline = components["schemas"]["Pipeline"];

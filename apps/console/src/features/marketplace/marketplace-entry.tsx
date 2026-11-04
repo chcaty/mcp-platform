@@ -9,7 +9,6 @@ import { ContentLoading } from "../../components/content-loading";
 import { InlineNotice } from "../../components/inline-notice";
 import { MarketplaceDetail } from "./marketplace-detail";
 import { marketEntryQuery } from "./marketplace-queries";
-import { MarketReleasePanel, supportsMarketReleases } from "./release-panel";
 
 type Props = {
   api: ApiClient;
@@ -33,7 +32,6 @@ export function MarketplaceEntryView({ api, platformMode, selectedId, onSelect, 
       <div className="mt-2 flex gap-2"><Button size="sm" onClick={() => onSelect()}><ArrowLeft aria-hidden="true" size={14} />返回市场</Button><Button size="sm" disabled={detail.isFetching} onClick={() => void detail.refetch()}>重试</Button></div>
     </InlineNotice>}
     {entry && <MarketplaceDetail entry={entry} platformMode={platformMode} onBack={() => onSelect()} onOpenService={onOpenService} onOpenRepository={onOpenRepository}
-      refreshing={detail.isFetching} onRefresh={() => void detail.refetch()}
-      releases={supportsMarketReleases(entry) ? <MarketReleasePanel key={entry.id} api={api} entry={entry} platformMode={platformMode} onOpenRepository={onOpenRepository} onOpenService={onOpenService} /> : undefined} />}
+      refreshing={detail.isFetching} onRefresh={() => void detail.refetch()} />}
   </>;
 }

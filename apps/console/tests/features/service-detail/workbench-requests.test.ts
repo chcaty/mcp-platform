@@ -102,7 +102,6 @@ describe("workbench request lifetime", () => {
     const first = deferred();
     let signal: AbortSignal | undefined;
     const api = vi.fn((_path: string, options: RequestInit) => { signal = options.signal as AbortSignal; return first.promise; }) as unknown as ApiClient;
-    const onError = vi.fn();
     await act(async () => root.render(React.createElement(PromptWorkbench, { serverId: server.id, prompts: server.prompts, api, busy: false })));
     await act(async () => { [...host.querySelectorAll("button")].find((button) => button.textContent === "生成消息")!.click(); });
     await act(async () => { host.querySelector("button[aria-haspopup='listbox']")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });

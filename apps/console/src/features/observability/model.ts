@@ -3,8 +3,6 @@ import type { components } from "../../generated/manager-api";
 export type ToolMetricsView = components["schemas"]["ToolMetricsView"];
 export type ToolMetricAggregate = ToolMetricsView["series"][number];
 export type ToolMetricMinute = ToolMetricsView["recent"][number];
-export type ToolMetricCall = ToolMetricsView["calls"][number];
-export type ToolMetricNode = ToolMetricsView["nodes"][number];
 export type WindowMinutes = "15" | "30" | "60";
 export type CallStatus = "all" | "success" | "error";
 export type MinimumDuration = "0" | "1000" | "5000" | "10000";

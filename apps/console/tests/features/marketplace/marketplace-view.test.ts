@@ -55,7 +55,6 @@ function deferred<T>() {
 it("uses server-side facets, search and pagination and keeps filters when returning from a detail", async () => {
   const entry = marketEntry();
   const api = vi.fn(async (path: string) => {
-    if (path.includes("/releases?")) return { items: [], total: 0, offset: 0, limit: 24 };
     if (!path.includes("?")) return entry;
     const params = new URL(path, "https://manager.test").searchParams;
     return marketList([entry], { total: 49, offset: Number(params.get("offset") ?? 0) });
@@ -145,8 +144,7 @@ it("offers a path back to the market after a source entry was removed", async ()
 it("keeps a cached detail during a temporary outage but removes its actions when the source is deleted", async () => {
   let status = 200;
   const entry = marketEntry();
-  const api = vi.fn(async (path: string) => {
-    if (path.includes("/releases?")) return { items: [], total: 0, offset: 0, limit: 24 };
+  const api = vi.fn(async () => {
     if (status !== 200) throw new ApiError("Unavailable", status);
     return entry;
   });
@@ -162,4 +160,31 @@ it("keeps a cached detail during a temporary outage but removes its actions when
   expect(host.textContent).not.toContain(entry.displayName);
   expect([...host.querySelectorAll("button")].some((button) => button.textContent === "前往仓库部署")).toBe(false);
   expect(host.querySelector('[aria-label="MCP 发行版本"]')).toBeNull();
+});
+
+it("keeps historical sources read-only while offering their existing service and repository routes", async () => {
+  const entry = marketEntry({
+    id: "release:finance:invoice",
+    origins: [{ type: "release", repoId: "finance", mcpId: "invoice" }],
+    deploymentCount: 1,
+    serviceIds: ["invoice-prod"],
+    services: [{ id: "invoice-prod", observedState: "connected", capabilities: { known: true, tools: 3, apps: 0, playgroundTools: 3, resources: 0, prompts: 0 } }],
+    instances: [{ id: "invoice-production", state: "healthy", commit: "installed-commit", imageDigest: "sha256:installed", serviceIds: ["invoice-prod"] }],
+  });
+  const detailPath = `/api/marketplace/${encodeURIComponent(entry.id)}`;
+  const api = vi.fn(async (path: string, options?: RequestInit) => {
+    if (path !== detailPath || options?.method) throw new Error(`Unexpected market request: ${path}`);
+    return entry;
+  });
+  await render(api as ApiClient, entry.id);
+  expect(host.textContent).toContain("历史来源");
+  expect(host.textContent).toContain("installed-commit");
+  expect(host.textContent).toContain("sha256:installed");
+  expect(host.textContent).not.toContain("发行版本");
+  expect([...host.querySelectorAll("button")].some((button) => ["发布新版本", "撤回上架", "检查发布条件"].includes(button.textContent ?? ""))).toBe(false);
+  await click("使用工具");
+  expect(openService).toHaveBeenLastCalledWith("invoice-prod", "tools");
+  await click("查看源码仓库");
+  expect(openRepository).toHaveBeenLastCalledWith("finance");
+  expect(api.mock.calls.map(([path]) => path)).toEqual([detailPath]);
 });

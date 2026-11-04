@@ -41,7 +41,7 @@ export function marketplacePath(filters: MarketplaceFilters): string {
 }
 
 const sourceLabels: Record<string, string> = {
-  repository: "Git 仓库", local: "本地源码", external: "外部 HTTP", deployment: "平台实例", release: "发行记录", unknown: "未关联来源",
+  repository: "Git 仓库", local: "本地源码", external: "外部 HTTP", deployment: "平台实例", release: "历史来源", unknown: "未关联来源",
 };
 const stateLabels: Record<string, string> = {
   discovered: "已收录", starting: "启动中", connected: "已连接", degraded: "运行降级", error: "异常", disabled: "已停用", stopped: "已停止",
@@ -54,8 +54,8 @@ export const marketStateLabel = (state: string) => stateLabels[state] ?? state;
 export function marketSourceSummary(entry: MarketEntry): string {
   const repositories = entry.origins.filter((origin) => origin.type === "repository" && origin.repoId).map((origin) => origin.repoId!);
   if (repositories.length) return `Git 仓库 · ${[...new Set(repositories)].join("、")}`;
-  const releasedRepositories = entry.origins.filter((origin) => origin.type === "release" && origin.repoId).map((origin) => origin.repoId!);
-  if (releasedRepositories.length) return `发行记录 · ${[...new Set(releasedRepositories)].join("、")}`;
+  const historicalRepositories = entry.origins.filter((origin) => origin.type === "release" && origin.repoId).map((origin) => origin.repoId!);
+  if (historicalRepositories.length) return `历史来源 · ${[...new Set(historicalRepositories)].join("、")}`;
   return [...new Set(entry.origins.map((origin) => marketSourceLabel(origin.type)))].join(" · ") || "未关联来源";
 }
 
