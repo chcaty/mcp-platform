@@ -3,6 +3,7 @@ import { Globe, Plus, RefreshCw } from "lucide-react";
 import { FormDialog } from "../../components/form-dialog";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { EntityCard } from "../../components/entity-card";
+import { Button } from "../../components/button";
 import { EmptyState } from "../../components/empty-state";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
@@ -122,7 +123,7 @@ export function ExternalServersDialog({ open, onClose, api, onChanged, inline = 
         className="mb-4"
         eyebrow={eyebrow}
         title="接入方式"
-        actions={<><button className="secondary-button" onClick={() => void loadEntries()} disabled={busy || loading}><RefreshCw aria-hidden="true" size={15} />刷新</button><button className="primary-button" onClick={beginNew} disabled={busy}><Plus aria-hidden="true" size={15} />注册外部服务</button></>}
+        actions={<><Button onClick={() => void loadEntries()} disabled={busy || loading}><RefreshCw aria-hidden="true" size={15} />刷新</Button><Button variant="primary" onClick={beginNew} disabled={busy}><Plus aria-hidden="true" size={15} />注册外部服务</Button></>}
       />
       {error && editingId === undefined && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
       {loadError && entries.length > 0 && <InlineNotice className="mb-4" tone="danger">刷新外部服务失败：{loadError}</InlineNotice>}
@@ -145,7 +146,7 @@ export function ExternalServersDialog({ open, onClose, api, onChanged, inline = 
       {notice && <InlineNotice className="mb-3 flex-none" tone={noticeTone} onDismiss={dismissNotice} autoDismissMs={noticeTone === "success" ? 4_000 : undefined}>{notice}</InlineNotice>}
 
       {(entries.length > 0 || loading) && <div className="mb-3 flex flex-none items-center justify-between">
-        {entries.length > 0 ? <><span className="text-xs text-muted">共 {entries.length} 个服务</span><div className="flex gap-2"><button className="secondary-button compact" onClick={() => void loadEntries()} disabled={busy || loading}><RefreshCw aria-hidden="true" size={14} />刷新</button><button className="primary-button" onClick={beginNew} disabled={busy}><Plus size={15} />注册外部服务</button></div></> : <span />}
+        {entries.length > 0 ? <><span className="text-xs text-muted">共 {entries.length} 个服务</span><div className="flex gap-2"><Button size="sm" onClick={() => void loadEntries()} disabled={busy || loading}><RefreshCw aria-hidden="true" size={14} />刷新</Button><Button variant="primary" onClick={beginNew} disabled={busy}><Plus size={15} />注册外部服务</Button></div></> : <span />}
         {loading && <span className="inline-note">加载中…</span>}
       </div>}
 

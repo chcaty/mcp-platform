@@ -4,6 +4,7 @@ import { BookOpen, Boxes, Hammer, RefreshCw, Rocket, Settings2 } from "lucide-re
 import { primaryTabClass, primaryTabCountClass } from "../../components/common";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
+import { Button } from "../../components/button";
 import { PageBody } from "../../components/page-shell";
 import { PageTabBar, PageTabGroup, PageTabPanel, PageTabPanels } from "../../components/page-tabs";
 import { EmptyState } from "../../components/empty-state";
@@ -62,7 +63,7 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
         eyebrow={<>{selected.spec.auth === "ssh-key" ? "SSH Key" : "HTTPS Token"} · {selected.spec.ref}</>}
         title={selected.spec.displayName ?? selected.spec.id}
         description={<p className="mono truncate" title={selected.spec.url}>{[selected.spec.url, selected.spec.username && `@${selected.spec.username}`].filter(Boolean).join("")}</p>}
-        actions={<button className="secondary-button" onClick={() => void sync(selected.spec.id)} disabled={busy || !selected.spec.enabled}><RefreshCw aria-hidden="true" className={syncing ? "animate-spin" : undefined} size={15} />{syncing ? "检查中…" : "检查更新"}</button>}
+        actions={<Button onClick={() => void sync(selected.spec.id)} disabled={busy || !selected.spec.enabled}><RefreshCw aria-hidden="true" className={syncing ? "animate-spin" : undefined} size={15} />{syncing ? "检查中…" : "检查更新"}</Button>}
       />
 
       <section className="mt-4" aria-label="仓库版本概览">

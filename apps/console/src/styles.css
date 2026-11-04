@@ -19,7 +19,7 @@ button, [role="button"], a { touch-action: manipulation; }
 @layer components {
 .primary-tab-list { padding-block: 4px; scrollbar-width: none; }
 .primary-tab-list::-webkit-scrollbar { display: none; }
-.secondary-button > svg, .primary-button > svg, .icon-button > svg { flex-shrink: 0; }
+.secondary-button > svg, .primary-button > svg, .text-button > svg, .icon-button > svg { flex-shrink: 0; }
 svg.lucide { stroke-width: 1.8; }
 :where(input[type="checkbox"], input[type="radio"]) { width: 1rem; height: 1rem; accent-color: var(--ui-accent); }
 input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="file"]), select, textarea {
@@ -31,7 +31,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type=
 textarea { @apply min-h-20 py-2 leading-5; }
 .primary-button.danger-solid { background: var(--ui-danger-solid); color: var(--ui-text-inverse); }
 .primary-button.danger-solid:hover:not(:disabled) { background: var(--ui-danger-solid); filter: brightness(.92); }
-.secondary-button.danger:hover:not(:disabled) { border-color: var(--ui-danger-border); background: var(--ui-danger-soft); }
+.secondary-button.danger:hover:not(:disabled),
+.secondary-button.danger:active:not(:disabled) { border-color: var(--ui-danger-border); background: var(--ui-danger-soft); }
 .status-badge {
   display: inline-flex;
   min-height: 26px;
@@ -62,6 +63,7 @@ textarea { @apply min-h-20 py-2 leading-5; }
 
 .secondary-button,
 .primary-button,
+.text-button,
 .icon-button {
   display: inline-flex;
   height: var(--ui-control-md);
@@ -73,10 +75,13 @@ textarea { @apply min-h-20 py-2 leading-5; }
   font-size: var(--type-secondary-size);
   font-weight: var(--font-weight-medium);
 }
-.secondary-button,
+.secondary-button { border-color: var(--ui-border-strong); background: var(--ui-surface-card); color: var(--ui-text-primary); }
 .icon-button { background: transparent; color: var(--ui-text-primary); }
 .secondary-button:hover:not(:disabled),
 .icon-button:hover:not(:disabled) { border-color: var(--ui-border-strong); background: var(--ui-surface-2); }
+.secondary-button:active:not(:disabled) { background: var(--ui-surface-3); }
+.text-button { border-color: transparent; background: transparent; color: var(--ui-accent); padding: 0; }
+.text-button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
 .secondary-button,
 .primary-button { padding: 0 var(--s4); }
 .primary-button {
@@ -88,6 +93,7 @@ textarea { @apply min-h-20 py-2 leading-5; }
 .primary-button:active:not(:disabled) { background: var(--ui-action-primary-pressed); }
 .primary-button.compact,
 .secondary-button.compact { height: var(--ui-control-sm); padding-inline: var(--s3); }
+.text-button.compact { height: var(--ui-control-sm); }
 .icon-button.compact { width: var(--ui-control-sm); height: var(--ui-control-sm); }
 .icon-button { width: var(--ui-control-md); padding: 0; }
 

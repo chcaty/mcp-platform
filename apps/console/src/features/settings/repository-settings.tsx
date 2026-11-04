@@ -4,6 +4,7 @@ import { SelectControl, ToggleField } from "../../components/common";
 import { FormDialog } from "../../components/form-dialog";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { EntityCard } from "../../components/entity-card";
+import { Button } from "../../components/button";
 import { EmptyState } from "../../components/empty-state";
 import { TextField } from "../../components/form-fields";
 import { InlineNotice } from "../../components/inline-notice";
@@ -137,7 +138,7 @@ export function RepositorySettings({ api, repositoriesManaged, onRepositoriesCha
 
   return <>
     {error && !repositoryEditorOpen && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
-    <PageIntro id="repository-settings" className="mb-4" eyebrow="源码部署 · Git 仓库" title="仓库列表" actions={<><button className="secondary-button" onClick={() => void loadRepos()} disabled={busy || loading}><RefreshCw aria-hidden="true" size={15} />刷新</button>{!repositoriesManaged && <button className="primary-button" onClick={startCreate} disabled={busy}><Plus aria-hidden="true" size={15} />新增仓库</button>}</>} />
+    <PageIntro id="repository-settings" className="mb-4" eyebrow="源码部署 · Git 仓库" title="仓库列表" actions={<><Button onClick={() => void loadRepos()} disabled={busy || loading}><RefreshCw aria-hidden="true" size={15} />刷新</Button>{!repositoriesManaged && <Button variant="primary" onClick={startCreate} disabled={busy}><Plus aria-hidden="true" size={15} />新增仓库</Button>}</>} />
     {repositoriesManaged && <InlineNotice tone="info">仓库定义由配置文件管理。修改文件并重启 Manager 后生效；这里仍可手动同步。</InlineNotice>}
 
     <FormDialog open={repositoryEditorOpen} onClose={() => { if (!busy) reset(); }} icon={GitBranch} title={editingId ? `编辑仓库 ${editingId}` : "新增源码仓库"} description="配置代码来源、访问凭据和自动同步。" closeLabel="关闭仓库配置" panelClassName="max-w-[760px]" footer={<><button type="button" className="secondary-button" onClick={reset} disabled={busy}>取消</button><button type="button" className="primary-button" onClick={() => void save()} disabled={busy}>{busy ? "处理中…" : editingId ? "保存更新" : "注册仓库"}</button></>}>

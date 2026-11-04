@@ -1,7 +1,7 @@
 import { Button as HeadlessButton, type ButtonProps as HeadlessButtonProps } from "@headlessui/react";
 import { cx } from "./common";
 
-type Style = { variant?: "primary" | "secondary" | "icon"; size?: "md" | "sm"; tone?: "default" | "danger" };
+type Style = { variant?: "primary" | "secondary" | "text" | "icon"; size?: "md" | "sm"; tone?: "default" | "danger" };
 export function buttonClass({ variant = "secondary", size, tone }: Style = {}, className?: string): string {
   return cx(`${variant}-button`, size === "sm" && "compact", tone === "danger" && (variant === "primary" ? "danger-solid" : "danger"), className);
 }
