@@ -141,3 +141,25 @@ it("offers a path back to the market after a source entry was removed", async ()
   expect(host.textContent).toContain("该 MCP 目录条目已不存在");
   expect([...host.querySelectorAll("button")].some((button) => button.textContent === "返回市场")).toBe(true);
 });
+
+it("keeps a cached detail during a temporary outage but removes its actions when the source is deleted", async () => {
+  let status = 200;
+  const entry = marketEntry();
+  const api = vi.fn(async (path: string) => {
+    if (path.includes("/releases?")) return { items: [], total: 0, offset: 0, limit: 24 };
+    if (status !== 200) throw new ApiError("Unavailable", status);
+    return entry;
+  });
+  await render(api as ApiClient, entry.id);
+  expect(host.textContent).toContain(entry.displayName);
+  status = 503;
+  await click("刷新资料");
+  expect(host.textContent).toContain(entry.displayName);
+  expect([...host.querySelectorAll("button")].some((button) => button.textContent === "前往仓库部署")).toBe(true);
+  status = 404;
+  await click("刷新资料");
+  expect(host.textContent).toContain("该 MCP 目录条目已不存在");
+  expect(host.textContent).not.toContain(entry.displayName);
+  expect([...host.querySelectorAll("button")].some((button) => button.textContent === "前往仓库部署")).toBe(false);
+  expect(host.querySelector('[aria-label="MCP 发行版本"]')).toBeNull();
+});
