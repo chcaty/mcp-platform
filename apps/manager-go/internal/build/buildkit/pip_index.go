@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/moby/buildkit/frontend/dockerfile/parser"
@@ -25,6 +24,14 @@ func injectPipIndexEnv(dockerfile, indexURL string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("parse Dockerfile: %w", err)
 	}
+	// ENV values use Dockerfile quoting and the file's escape directive.
+	// Escape variable references too, so base-image variables cannot alter URLs.
+	escape := string(parsed.EscapeToken)
+	quotedURL := `"` + strings.NewReplacer(
+		escape, escape+escape,
+		"$", escape+"$",
+		`"`, escape+`"`,
+	).Replace(indexURL) + `"`
 	fromEnds := make(map[int]bool)
 	for _, instruction := range parsed.AST.Children {
 		if strings.EqualFold(instruction.Value, "from") {
@@ -42,7 +49,7 @@ func injectPipIndexEnv(dockerfile, indexURL string) (string, error) {
 			rendered.WriteString(newline)
 		}
 		rendered.WriteString("ENV PIP_INDEX_URL=")
-		rendered.WriteString(strconv.Quote(indexURL))
+		rendered.WriteString(quotedURL)
 		rendered.WriteString(newline)
 		stages++
 	}
