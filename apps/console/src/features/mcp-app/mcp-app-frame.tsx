@@ -15,6 +15,7 @@ import { teardownApp } from "./mcp-app-lifecycle";
 import { connectAppBridge } from "./mcp-app-bridge";
 import { SchemaArgumentsForm } from "../service-playground/schema-arguments-form";
 import { Button } from "../../components/button";
+import { InlineNotice } from "../../components/inline-notice";
 
 type AppEvent = { at: string; label: string; detail?: string };
 const APP_LAUNCH_TIMEOUT_MS = 60_000;
@@ -217,14 +218,14 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
     </div>
 
     {!launched ? launchFieldCount === 0 ? <div className="flex min-h-36 flex-col items-center justify-center gap-3 px-5 py-6 text-center">
-      {resourceError ? <div className="w-full rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert"><span className="font-medium">UI 资源读取失败：</span>{resourceError}</div>
-        : launchError ? <><p className="w-full rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert">{launchError}</p><Button size="sm" onClick={() => void launch()}><Play size={14} />重新启动</Button></>
+      {resourceError ? <InlineNotice className="w-full text-left" tone="danger"><span className="font-medium">UI 资源读取失败：</span>{resourceError}</InlineNotice>
+        : launchError ? <><InlineNotice className="w-full text-left" tone="danger">{launchError}</InlineNotice><Button size="sm" onClick={() => void launch()}><Play size={14} />重新启动</Button></>
           : <span className="text-xs text-muted">{status === "idle" && (autoLaunchAttemptedRef.current || !autoLaunch) ? "应用已停止，点击启动 App 可重新运行。" : "正在启动应用…"}</span>}
     </div> : <div className="flex flex-col gap-3 p-4">
-      {resourceError && <div className="rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert"><span className="font-medium">UI 资源读取失败：</span>{resourceError}</div>}
+      {resourceError && <InlineNotice tone="danger"><span className="font-medium">UI 资源读取失败：</span>{resourceError}</InlineNotice>}
       {auditSummary}
       <div className="max-w-4xl rounded-ui border border-border-subtle bg-surface-subtle p-3"><div className="mb-2 text-xs font-medium text-copy">启动参数</div><SchemaArgumentsForm tool={selectedTool} fileInputs={selectedTool ? server.playground?.tools[selectedTool.name]?.fileInputs : undefined} value={launchDraft} onChange={setLaunchDraft} /></div>
-      {launchError && <p className="rounded-ui border border-danger-border bg-danger-soft px-3 py-2 text-xs leading-5 text-danger" role="alert">{launchError}</p>}
+      {launchError && <InlineNotice tone="danger">{launchError}</InlineNotice>}
     </div> : <>
       <div className={frameClass}>
         <iframe ref={frameRef} className="block w-full border-0 bg-surface" style={{ height: fullscreen ? "100%" : frameHeight }} title={`${server.config.displayName} MCP App`} srcDoc={documentReady ? securedHtml : undefined} sandbox="allow-scripts allow-downloads allow-forms" allow={allow || undefined} />

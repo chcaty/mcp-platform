@@ -1,6 +1,6 @@
 import { useDeferredValue } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, RefreshCw, Search, Store } from "lucide-react";
+import { ArrowLeft, RefreshCw, Store } from "lucide-react";
 import { ApiError, apiErrorMessage, type ApiClient } from "../../api";
 import { useManagementScope } from "../../app/management-queries";
 import type { PlatformMode } from "../../model";
@@ -11,6 +11,9 @@ import { ContentLoading } from "../../components/content-loading";
 import { EmptyState } from "../../components/empty-state";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
+import { SearchField } from "../../components/search-field";
+import { PageBody } from "../../components/page-shell";
+import { Pagination } from "../../components/pagination";
 import { MarketplaceCard } from "./marketplace-card";
 import { MarketplaceDetail } from "./marketplace-detail";
 import { marketEntryQuery, marketplaceQuery } from "./marketplace-queries";
@@ -56,13 +59,11 @@ export function MarketplaceView({ api, platformMode, selectedId, filters, onFilt
   const pageStart = snapshot && snapshot.total > 0 ? snapshot.offset + 1 : 0;
   const pageEnd = snapshot ? snapshot.offset + snapshot.items.length : 0;
 
-  return <div className="flex min-h-0 flex-1 flex-col">
+  return <PageBody>
     <PageIntro className="mb-4 flex-none" title="发现应用与工具" description="查找内部 MCP 能力，直接使用已运行的服务，查看来源与接入信息。"
       actions={<Button disabled={list.isFetching} onClick={() => void list.refetch()}><RefreshCw aria-hidden="true" size={15} className={list.isFetching ? "motion-safe:animate-spin" : undefined} />刷新目录</Button>} />
     <div className="mb-4 flex flex-none flex-wrap items-center gap-2">
-      <label className="relative min-w-52 flex-1 max-sm:basis-full"><Search aria-hidden="true" size={16} className="pointer-events-none absolute left-3 top-3 text-muted" />
-        <input type="search" maxLength={200} value={filters.query} onChange={(event) => update({ query: event.currentTarget.value })} aria-label="搜索 MCP 市场" placeholder="搜索名称、用途或标签…" className="form-field__control h-10 w-full pl-9" />
-      </label>
+      <SearchField className="min-w-52 flex-1 max-sm:basis-full" label="搜索 MCP 市场" type="search" maxLength={200} value={filters.query} onChange={(event) => update({ query: event.currentTarget.value })} placeholder="搜索名称、用途或标签…" />
       <SelectControl className="w-40 max-sm:flex-1" value={filters.category} onChange={(category) => update({ category })} ariaLabel="筛选 MCP 分类" options={[{ value: "", label: "全部分类" }, ...categories.map((value) => ({ value, label: value }))]} />
       <SelectControl className="w-40 max-sm:flex-1" value={filters.source} onChange={(source) => update({ source })} ariaLabel="筛选 MCP 来源" options={[{ value: "", label: "全部来源" }, ...sources.map((value) => ({ value, label: marketSourceLabel(value) }))]} />
       {changed && <Button size="sm" onClick={() => onFiltersChange(defaultMarketplaceFilters)}>清除筛选</Button>}
@@ -76,10 +77,11 @@ export function MarketplaceView({ api, platformMode, selectedId, filters, onFilt
           : <EmptyState icon={Store} title={changed ? "没有符合条件的 MCP" : filters.page ? "当前页没有 MCP" : "还没有收录 MCP"}
             text={changed ? "调整搜索、分类或来源筛选后重试。" : "目录来自已同步的仓库、本地源码和已登记的外部服务。"}
             action={changed ? <Button onClick={() => onFiltersChange(defaultMarketplaceFilters)}>清除筛选</Button> : filters.page ? <Button onClick={() => onFiltersChange({ ...filters, page: 0 })}>返回第一页</Button> : undefined} />}
-        {snapshot.total > MARKET_PAGE_SIZE && <nav className="mt-5 flex items-center justify-between gap-3 border-t border-border-subtle pt-4 text-xs text-muted" aria-label="市场目录分页">
-          <span>{pageStart}–{pageEnd} / {snapshot.total}</span><div className="flex gap-2"><Button size="sm" disabled={list.isFetching || filters.page === 0} onClick={() => onFiltersChange({ ...filters, page: filters.page - 1 })}>上一页</Button><Button size="sm" disabled={list.isFetching || snapshot.offset + snapshot.items.length >= snapshot.total} onClick={() => onFiltersChange({ ...filters, page: filters.page + 1 })}>下一页</Button></div>
-        </nav>}
+        {snapshot.total > MARKET_PAGE_SIZE && <Pagination className="mt-5 justify-between border-t border-border-subtle pt-4" label="市场目录分页"
+          summary={<span>{pageStart}–{pageEnd} / {snapshot.total}</span>}
+          previousDisabled={list.isFetching || filters.page === 0} nextDisabled={list.isFetching || snapshot.offset + snapshot.items.length >= snapshot.total}
+          onPrevious={() => onFiltersChange({ ...filters, page: filters.page - 1 })} onNext={() => onFiltersChange({ ...filters, page: filters.page + 1 })} />}
       </>}
     </div>
-  </div>;
+  </PageBody>;
 }

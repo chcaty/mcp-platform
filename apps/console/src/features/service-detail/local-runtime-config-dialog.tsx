@@ -3,6 +3,7 @@ import { Settings2 } from "lucide-react";
 import type { ApiClient, DeploymentEnvOverrides, LocalRuntimeConfig, ServerSnapshot } from "../../model";
 import { FormDialog } from "../../components/form-dialog";
 import { Button } from "../../components/button";
+import { InlineNotice } from "../../components/inline-notice";
 
 export function LocalRuntimeConfigDialog({ open, server, api, onClose }: {
   open: boolean;
@@ -96,7 +97,7 @@ export function LocalRuntimeConfigDialog({ open, server, api, onClose }: {
     bodyClassName="flex min-w-0 flex-col gap-3 overflow-x-hidden"
     footer={<><Button onClick={onClose} disabled={busy}>取消</Button><Button variant="primary" onClick={() => void save()} disabled={busy || !config}>{busy ? "应用中…" : "保存并重启"}</Button></>}
   >
-    {error && <p className="rounded-ui bg-danger-soft px-3 py-2 text-xs text-danger">{error}</p>}
+    {error && <InlineNotice tone="danger">{error}</InlineNotice>}
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-ui border border-border bg-surface">
       <div className="flex flex-none items-center justify-between border-b border-border bg-surface-subtle px-4 py-2">
         <span className="font-mono text-xs text-copy">runtime.env.json</span>

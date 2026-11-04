@@ -5,6 +5,8 @@ import type { MarketEntry, PlatformMode } from "../../model";
 import { Button, buttonClass } from "../../components/button";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
+import { PageBody } from "../../components/page-shell";
+import { MetricStrip } from "../../components/metric-strip";
 import { SectionHeading } from "../../components/section-heading";
 import { documentationHref, marketServices, marketSourceLabel, marketStateLabel, marketStatusLabel, marketStatusTone } from "./model";
 import { ServiceActions } from "./service-actions";
@@ -32,7 +34,7 @@ export function MarketplaceDetail({ entry, platformMode, onBack, onOpenService, 
   const undeployed = Boolean(repository && entry.deploymentCount === 0);
   const services = marketServices(entry);
 
-  return <div className="flex min-h-0 flex-1 flex-col">
+  return <PageBody>
     <div className="mb-4 flex-none"><Button size="sm" onClick={onBack}><ArrowLeft aria-hidden="true" size={14} />返回市场</Button></div>
     <PageIntro className="mb-5 flex-none" title={entry.displayName}
       description={<span className="font-mono text-xs text-muted">{entry.mcpId}</span>}
@@ -71,7 +73,12 @@ export function MarketplaceDetail({ entry, platformMode, onBack, onOpenService, 
           {repoId && !repositoryEnabled && <p className="mt-2 text-xs text-warning">当前托管模式未启用仓库构建与部署。</p>}
         </section>
         <section className="panel"><SectionHeading title="已发现的能力" level={3} description="来自已关联运行服务的能力快照，不代表当前源码或未连接端点的全部能力。" />
-          {entry.capabilities.known ? <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{[["应用", entry.capabilities.apps ?? "待确认"], ["工具", entry.capabilities.playgroundTools ?? entry.capabilities.tools], ["资源", entry.capabilities.resources], ["提示词", entry.capabilities.prompts]].map(([label, count]) => <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{count}</dd></div>)}</dl>
+          {entry.capabilities.known ? <MetricStrip className="mt-4" label="已发现的 MCP 能力" bordered={false} items={[
+            { label: "应用", value: entry.capabilities.apps ?? "待确认" },
+            { label: "工具", value: entry.capabilities.playgroundTools ?? entry.capabilities.tools },
+            { label: "资源", value: entry.capabilities.resources },
+            { label: "提示词", value: entry.capabilities.prompts },
+          ]} />
             : <p className="mt-3 text-[13px] leading-6 text-muted">尚未读取到能力快照；成功连接后可查看工具、资源和提示词数量。</p>}
         </section>
       </div>
@@ -101,5 +108,5 @@ export function MarketplaceDetail({ entry, platformMode, onBack, onOpenService, 
       </section>}
       {!repository && !entry.serviceIds.length && <InlineNotice>暂无关联服务路由，刷新目录后再查看运行状态。</InlineNotice>}
     </div>
-  </div>;
+  </PageBody>;
 }

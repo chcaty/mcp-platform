@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { SelectControl } from "../../components/common";
 import { SectionHeading } from "../../components/section-heading";
 import { InlineNotice } from "../../components/inline-notice";
+import { EmptyState } from "../../components/empty-state";
 import { ToolCallChart } from "./tool-call-chart";
 import { formatDuration, formatRate, number, type ToolMetricAggregate, type ToolMetricsView } from "./model";
 
@@ -25,7 +26,7 @@ export function MetricOverview({ snapshot, serviceNames }: { snapshot: ToolMetri
           <th className="px-3 py-2 text-right font-medium">错误</th><th className="px-3 py-2 text-right font-medium">错误率</th>
           <th className="px-3 py-2 text-right font-medium">平均耗时</th><th className="py-2 pl-3 text-right font-medium">平均每分钟</th>
         </tr></thead><tbody>{rows.map((row) => <ToolRow key={JSON.stringify([row.serverId, row.tool])} row={row} serviceName={serviceNames.get(row.serverId) ?? row.serverId} />)}</tbody>
-      </table></div> : <p className="py-10 text-center text-sm text-muted">{hasMinuteData ? "所选范围内没有工具调用。" : "暂无可用的分钟统计。"}</p>}
+      </table></div> : <EmptyState className="min-h-0 py-10" title={hasMinuteData ? "所选范围内没有工具调用。" : "暂无可用的分钟统计。"} />}
     </section>
     <p className="border-t border-border-subtle pt-3 text-xs leading-5 text-muted">同一筛选范围内，当前节点启动以来累计调用 {number.format(snapshot.cumulative.count)} 次，错误 {number.format(snapshot.cumulative.error)} 次；节点重启后累计值清零。</p>
   </div>;

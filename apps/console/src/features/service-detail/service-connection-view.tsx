@@ -3,6 +3,7 @@ import { KeyRound } from "lucide-react";
 import type { ApiClient, PlatformMode, ServerSnapshot, ServiceCatalogEntry } from "../../model";
 import { SelectControl } from "../../components/common";
 import { FormDialog } from "../../components/form-dialog";
+import { TextField } from "../../components/form-fields";
 import { InlineNotice } from "../../components/inline-notice";
 import { GatewayAccessPanel } from "./gateway-access-panel";
 import { RemoveServerPanel } from "./remove-server-panel";
@@ -13,8 +14,6 @@ import { catalogDeletionGuidance } from "../service-catalog";
 import { useDownstreamAuthentication } from "./use-downstream-authentication";
 import { useServiceRemoval } from "./service-removal";
 import { Button } from "../../components/button";
-
-const inputClass = "h-10 w-full rounded-control border border-border bg-surface px-3 text-[13px] text-ink outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/30";
 
 export function ServiceConnectionView({ server, catalog, api, platformMode, canManage, onChanged, onRemoved, onError }: {
   server: ServerSnapshot;
@@ -74,10 +73,10 @@ export function ServiceConnectionView({ server, catalog, api, platformMode, canM
         bodyClassName="grid gap-4"
         footer={<><Button onClick={() => setAuthenticationOpen(false)} disabled={busy}>取消</Button><Button variant="primary" onClick={() => { void onSaveAuthentication().then((saved) => { if (saved) setAuthenticationOpen(false); }); }} disabled={busy}>{busy ? "连接中…" : "保存并测试"}</Button></>}
       >
-              {authenticationError && <InlineNotice tone="danger">{authenticationError}</InlineNotice>}
-              <div className="flex min-w-0 flex-col gap-2 text-[13px] font-medium text-copy"><span>认证方式</span><SelectControl value={authenticationType} options={[{ value: "none", label: "无认证" }, { value: "bearer", label: "Bearer Token" }, { value: "api-key", label: "API Key Header" }]} onChange={onAuthenticationTypeChange} disabled={busy} ariaLabel="下游认证方式" /></div>
-              {authenticationType !== "none" && <label className="flex min-w-0 flex-col gap-2 text-[13px] font-medium text-copy"><span>Secret 引用</span><input className={inputClass} value={secretRef} onChange={(event) => onSecretRefChange(event.target.value)} placeholder="env:EXCEL_MCP_TOKEN 或密钥名" disabled={busy} /></label>}
-              {authenticationType === "api-key" && <label className="flex min-w-0 flex-col gap-2 text-[13px] font-medium text-copy"><span>Header 名称</span><input className={inputClass} value={header} onChange={(event) => onHeaderChange(event.target.value)} placeholder="X-API-Key" disabled={busy} /></label>}
+        {authenticationError && <InlineNotice tone="danger">{authenticationError}</InlineNotice>}
+        <div className="form-field"><span className="form-field__label">认证方式</span><SelectControl value={authenticationType} options={[{ value: "none", label: "无认证" }, { value: "bearer", label: "Bearer Token" }, { value: "api-key", label: "API Key Header" }]} onChange={onAuthenticationTypeChange} disabled={busy} ariaLabel="下游认证方式" /></div>
+        {authenticationType !== "none" && <TextField label="Secret 引用" value={secretRef} onChange={(event) => onSecretRefChange(event.target.value)} placeholder="env:EXCEL_MCP_TOKEN 或密钥名" disabled={busy} />}
+        {authenticationType === "api-key" && <TextField label="Header 名称" value={header} onChange={(event) => onHeaderChange(event.target.value)} placeholder="X-API-Key" disabled={busy} />}
       </FormDialog>
     </>}
 

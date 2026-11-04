@@ -69,7 +69,8 @@ describe("Settings runtime status strip", () => {
   it("keeps healthy node details collapsed until requested", () => {
     const html = render({ infra: { ...infra, gateway: { nodes: [infra.gateway.nodes[0]!] } } });
     expect(html).toContain("查看详情");
-    expect(html).not.toContain("runtime-status-details\" class=");
+    expect(html).not.toContain('id="runtime-status-details"');
+    expect(html).toContain('aria-expanded="false"');
     expect(html).toContain("1/1");
   });
 });

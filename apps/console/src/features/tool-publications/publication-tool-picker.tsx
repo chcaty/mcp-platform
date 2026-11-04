@@ -1,12 +1,11 @@
 import { useDeferredValue, useMemo } from "react";
-import { Check, ChevronDown, Code2, RefreshCw, Search, Sparkles } from "lucide-react";
+import { Check, ChevronDown, Code2, RefreshCw, Sparkles } from "lucide-react";
 import type { ServerSnapshot, ToolPublicationDraftBinding } from "../../model";
 import { appResourceUri } from "../../lib/mcp-capabilities";
-import { cx } from "../../components/common";
 import { EmptyState } from "../../components/empty-state";
 import { Button } from "../../components/button";
-
-const inputClass = "h-10 w-full rounded-control border border-border bg-surface px-3 text-[13px] text-ink outline-none focus-visible:border-border-strong focus-visible:ring-2 focus-visible:ring-accent/30";
+import { SearchField } from "../../components/search-field";
+import { SectionHeading } from "../../components/section-heading";
 
 export function PublicationToolPicker({ servers, draft, query, selectedOnly, busy, onQueryChange, onSelectedOnlyChange, onRefresh, onToggle }: {
   servers: ServerSnapshot[];
@@ -35,9 +34,9 @@ export function PublicationToolPicker({ servers, draft, query, selectedOnly, bus
   }, [deferredQuery, draft, servers, selectedOnly]);
 
   return <div>
-    <div className="mb-3 flex items-end justify-between gap-4"><div><span className="section-kicker">工具来源</span><h3 className="text-sm font-semibold">选择 MCP 工具</h3></div><Button size="sm" onClick={onRefresh} disabled={busy}><RefreshCw aria-hidden="true" size={13} />刷新能力</Button></div>
+    <SectionHeading className="mb-3" eyebrow="工具来源" title="选择 MCP 工具" level={3} aside={<Button size="sm" onClick={onRefresh} disabled={busy}><RefreshCw aria-hidden="true" size={13} />刷新能力</Button>} />
     {servers.length === 0 ? <EmptyState icon={Code2} title="没有可选择的工具" text="请先连接至少一个包含普通工具的 MCP 服务，然后刷新能力。" />
-      : <><div className="mb-3 flex flex-wrap items-center gap-2"><label className="relative min-w-0 basis-56 flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" size={14} /><input className={`${inputClass} pl-9`} name="publication-tool-search" autoComplete="off" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="搜索服务、工具名称或说明…" aria-label="搜索可发布工具" disabled={busy} /></label><Button className={cx(selectedOnly && "border-accent text-accent")} onClick={onSelectedOnlyChange} aria-pressed={selectedOnly} disabled={busy}><Check aria-hidden="true" size={14} />仅看已选 ({draft.length})</Button></div>
+      : <><div className="mb-3 flex flex-wrap items-center gap-2"><SearchField className="basis-56 flex-1" label="搜索可发布工具" name="publication-tool-search" autoComplete="off" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="搜索服务、工具名称或说明…" disabled={busy} /><Button onClick={onSelectedOnlyChange} aria-pressed={selectedOnly} disabled={busy}><Check aria-hidden="true" size={14} />仅看已选 ({draft.length})</Button></div>
       {visibleServers.length === 0 ? <EmptyState className="py-8" title="没有匹配的工具" text="当前搜索或已选范围内没有工具。" action={<Button size="sm" onClick={() => { onQueryChange(""); if (selectedOnly) onSelectedOnlyChange(); }} disabled={busy}>清除筛选</Button>} />
         : <div className="space-y-2" aria-busy={query !== deferredQuery}>{visibleServers.map((server) => {
           const sourceServer = servers.find((item) => item.id === server.id)!;

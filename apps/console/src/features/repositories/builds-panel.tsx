@@ -8,6 +8,7 @@ import { EmptyState } from "../../components/empty-state";
 import { appendLogWindow, LOG_WINDOW_NOTICE, readLogPages, type ByteLogCursor, type LogSlice } from "./log-tailing";
 import { PHASE_LABELS, statusPillClass } from "./repository-status";
 import { Button } from "../../components/button";
+import { InlineNotice } from "../../components/inline-notice";
 
 const TERMINAL_BUILD_PHASES: ReadonlySet<string> = new Set(["done", "failed", "canceled"]);
 /** Log tail cadence while the record is still running (same as the task popup). */
@@ -136,7 +137,7 @@ export function BuildsPanel({ jobs, busy, onDeploy, onRetry, onCancel, readLog, 
             {check.detail && <dd className="mt-1 break-all font-mono leading-5 text-muted">{check.detail}</dd>}
           </div>)}</dl>
         </details>}
-        {job.error && <div className="border-t border-danger-border bg-danger-soft px-5 py-3 max-sm:px-4 [&>strong]:mb-1 [&>strong]:block [&>strong]:text-xs [&>strong]:font-medium [&>strong]:text-danger [&>pre]:m-0 [&>pre]:max-h-40 [&>pre]:overflow-auto [&>pre]:whitespace-pre-wrap [&>pre]:break-all [&>pre]:font-mono [&>pre]:text-xs [&>pre]:leading-5 [&>pre]:text-danger"><strong>构建失败</strong><pre>{job.error}</pre></div>}
+        {job.error && <InlineNotice tone="danger" className="rounded-none border-x-0 border-b-0 px-5 py-3 max-sm:px-4"><strong className="mb-1 block text-xs font-medium">构建失败</strong><pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-xs leading-5">{job.error}</pre></InlineNotice>}
       </section>
     ))}
     <LogDialog

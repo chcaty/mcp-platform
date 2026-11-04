@@ -1,5 +1,6 @@
-import { RefreshCw, ServerCrash } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "../components/button";
+import { InlineNotice } from "../components/inline-notice";
 
 export function PlatformConnectionState({ connecting, error, hasContent, onRetry }: {
   connecting: boolean;
@@ -8,15 +9,14 @@ export function PlatformConnectionState({ connecting, error, hasContent, onRetry
   onRetry: () => void;
 }) {
   if (error) {
-    return <div className="mb-4 flex items-start gap-3 rounded-card border border-danger-border bg-danger-soft p-4 text-danger" role="alert">
-      <span className="grid size-9 flex-none place-items-center rounded-ui bg-surface"><ServerCrash size={17} /></span>
+    return <InlineNotice className="mb-4" tone="danger"><div className="flex flex-wrap items-start gap-3">
       <div className="min-w-0 flex-1">
         <strong className="text-[13px] font-semibold">平台连接失败</strong>
         <p className="mt-1 break-words text-xs leading-5">{error}</p>
         {hasContent && <p className="mt-1 text-xs leading-5">当前继续显示上一次成功加载的数据。</p>}
       </div>
       <Button className="flex-none" onClick={onRetry} disabled={connecting}><RefreshCw size={15} className={connecting ? "spin" : ""} />{connecting ? "连接中…" : "重新连接"}</Button>
-    </div>;
+    </div></InlineNotice>;
   }
 
   if (connecting && !hasContent) {

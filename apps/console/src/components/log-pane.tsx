@@ -31,7 +31,7 @@ export function LogPane({ text, className, testId }: { text: string; className: 
           {following ? <Pause aria-hidden="true" size={14} /> : <ArrowDownToLine aria-hidden="true" size={14} />}
           {following ? "暂停跟随" : "跳到最新"}
         </Button>
-        <Button type="button" aria-pressed={wrap} size="sm" className={cx(wrap && "bg-surface-muted")} onClick={() => setWrap(!wrap)}>
+        <Button type="button" aria-pressed={wrap} size="sm" onClick={() => setWrap(!wrap)}>
           <WrapText aria-hidden="true" size={14} />自动换行
         </Button>
       </div>

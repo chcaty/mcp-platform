@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
-import { Check, ListFilter, Search } from "lucide-react";
+import { Check, ListFilter } from "lucide-react";
 import { cx } from "../../components/common";
+import { SearchField } from "../../components/search-field";
 
 export type ServiceSourceOption = { value: string; label: string; count: number };
 
@@ -28,10 +29,7 @@ export function ServiceSourceFilter({ value, options, onChange }: {
     </PopoverButton>
     <PopoverPanel anchor="bottom end" className="z-[var(--ui-z-popover)] flex max-h-80 w-[min(280px,calc(100vw-24px))] flex-col rounded-overlay border border-border bg-[var(--ui-surface-overlay)] p-1 shadow-float outline-none [--anchor-gap:8px] [--anchor-padding:12px]">
         <div className="px-2 py-1.5 text-xs font-medium text-ink">按来源筛选</div>
-        {repositories.length >= 6 && <label className="mx-1 mb-1 flex h-8 items-center gap-2 rounded-control border border-border bg-surface px-2 text-muted focus-within:border-border-strong focus-within:ring-2 focus-within:ring-accent/30">
-          <Search aria-hidden="true" size={13} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索仓库…" aria-label="搜索来源仓库" className="min-w-0 flex-1 border-0 bg-transparent text-xs text-ink outline-none" />
-        </label>}
+        {repositories.length >= 6 && <SearchField className="mx-1 mb-1" size="sm" label="搜索来源仓库" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索仓库…" />}
         <div className="min-h-0 overflow-y-auto">
           <SourceOption option={options[0]!} active={value === "all"} onSelect={() => { onChange("all"); close(); }} />
           {repositories.length > 0 && <div className="mt-1 border-t border-border-subtle px-2 pt-2 text-[10px] font-medium text-muted">源码仓库</div>}

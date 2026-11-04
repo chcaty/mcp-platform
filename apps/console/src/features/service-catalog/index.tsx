@@ -1,7 +1,10 @@
-import { AlertTriangle, Boxes, Cable, CircleAlert, Clock3, GitBranch, HardDrive, Server, Settings } from "lucide-react";
+import { Boxes, Cable, Clock3, GitBranch, HardDrive, Server, Settings } from "lucide-react";
 import type { ServiceCatalogEntry, ServiceCatalogOrigin } from "../../model";
 import { cx } from "../../components/common";
 import { Button } from "../../components/button";
+import { InlineNotice } from "../../components/inline-notice";
+import { SectionHeading } from "../../components/section-heading";
+import { MetricStrip } from "../../components/metric-strip";
 
 export const CATALOG_OBSERVED_LABEL: Record<ServiceCatalogEntry["observedState"], string> = {
   discovered: "已发现", starting: "启动中", connected: "已连接", degraded: "等待连接",
@@ -79,7 +82,8 @@ export function ServiceCatalogDetail({ entry, canManage, onOpenRepository, onOpe
       <div className="flex flex-none gap-2">{repository ? <Button variant="primary" onClick={() => onOpenRepository(repository.repoId)}><GitBranch size={15} />查看仓库</Button> : canManage ? <Button onClick={onOpenSettings}><Settings size={15} />管理来源</Button> : null}</div>
     </div>
 
-    {(entry.error || entry.conflicts.length > 0) && <div className={cx("mt-5 rounded-ui border px-4 py-3 text-[13px]", entry.conflicts.length ? "border-warning-border bg-warning-soft text-warning" : "border-danger-border bg-danger-soft text-danger")}>{entry.conflicts.map((message) => <p key={message} className="flex items-start gap-2"><AlertTriangle className="mt-0.5 flex-none" size={15} />{message}</p>)}{entry.error && <p className="flex items-start gap-2"><CircleAlert className="mt-0.5 flex-none" size={15} />{entry.error}</p>}</div>}
+    {entry.conflicts.length > 0 && <InlineNotice className="mt-5" tone="warning">{entry.conflicts.map((message) => <p key={message}>{message}</p>)}</InlineNotice>}
+    {entry.error && <InlineNotice className="mt-5" tone="danger">{entry.error}</InlineNotice>}
 
     <dl className="mt-5 grid gap-3 sm:grid-cols-3">
       <div className="rounded-ui bg-surface-subtle px-4 py-3"><dt className="text-xs text-muted">配置状态</dt><dd className="mt-1 text-sm font-medium">{desiredLabel[entry.desiredState]}</dd></div>
@@ -88,8 +92,12 @@ export function ServiceCatalogDetail({ entry, canManage, onOpenRepository, onOpe
     </dl>
 
     <div className="mt-6 grid grid-cols-2 items-start gap-6 max-lg:grid-cols-1">
-      <section><h3 className="text-base font-semibold">来源记录</h3><div className="mt-2 divide-y divide-border-subtle">{entry.origins.map((origin, index) => <div key={`${origin.type}:${index}`} className="flex min-w-0 items-start gap-3 py-3"><span className="mt-0.5 text-copy"><OriginIcon type={origin.type} /></span><span className="min-w-0 flex-1"><strong className="block text-sm font-medium">{CATALOG_ORIGIN_LABEL[origin.type]}</strong><span className="mt-0.5 block break-all font-mono text-xs leading-5 text-muted">{catalogOriginDetail(origin)}</span></span></div>)}</div></section>
-      <section><div className="flex items-center justify-between gap-3"><h3 className="text-base font-semibold">最近能力快照</h3>{entry.capabilities && <span className="flex items-center gap-1 text-xs text-muted"><Clock3 size={13} />{new Date(entry.capabilities.capturedAt).toLocaleString("zh-CN")}</span>}</div>{entry.capabilities ? <dl className="mt-3 grid grid-cols-3 gap-3 border-y border-border-subtle py-3">{[["工具", entry.capabilities.tools.length], ["资源", entry.capabilities.resources.length], ["提示词", entry.capabilities.prompts.length]].map(([label, value]) => <div key={label}><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd></div>)}</dl> : <p className="mt-2 text-[13px] leading-5 text-muted">服务成功连接后会保留能力数量，暂时无法连接时仍可查看。</p>}</section>
+      <section><SectionHeading level={3} title="来源记录" /><div className="mt-2 divide-y divide-border-subtle">{entry.origins.map((origin, index) => <div key={`${origin.type}:${index}`} className="flex min-w-0 items-start gap-3 py-3"><span className="mt-0.5 text-copy"><OriginIcon type={origin.type} /></span><span className="min-w-0 flex-1"><strong className="block text-sm font-medium">{CATALOG_ORIGIN_LABEL[origin.type]}</strong><span className="mt-0.5 block break-all font-mono text-xs leading-5 text-muted">{catalogOriginDetail(origin)}</span></span></div>)}</div></section>
+      <section><SectionHeading level={3} title="最近能力快照" aside={entry.capabilities && <span className="flex items-center gap-1 text-xs text-muted"><Clock3 size={13} />{new Date(entry.capabilities.capturedAt).toLocaleString("zh-CN")}</span>} />{entry.capabilities ? <MetricStrip className="mt-3 py-3" label="服务能力快照" items={[
+        { label: "工具", value: entry.capabilities.tools.length, valueClassName: "text-lg tabular-nums text-ink" },
+        { label: "资源", value: entry.capabilities.resources.length, valueClassName: "text-lg tabular-nums text-ink" },
+        { label: "提示词", value: entry.capabilities.prompts.length, valueClassName: "text-lg tabular-nums text-ink" },
+      ]} /> : <p className="mt-2 text-[13px] leading-5 text-muted">服务成功连接后会保留能力数量，暂时无法连接时仍可查看。</p>}</section>
     </div>
   </article>;
 }

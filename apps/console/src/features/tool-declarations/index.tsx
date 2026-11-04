@@ -7,6 +7,7 @@ import { MetricStrip } from "../../components/metric-strip";
 import { FormDialog } from "../../components/form-dialog";
 import { SectionHeading } from "../../components/section-heading";
 import { Button } from "../../components/button";
+import { SearchField } from "../../components/search-field";
 
 type Filter = "all" | DeclarationStatus;
 
@@ -107,7 +108,7 @@ export function ToolDeclarationsView({ report, serviceCheck }: { report: ToolDec
           </Tab>)}
         </TabList>
       </TabGroup>
-      <label className="flex h-10 w-full max-w-[300px] items-center gap-2 rounded-control border border-border bg-surface px-3 text-muted focus-within:border-border-strong focus-within:ring-2 focus-within:ring-accent/30 max-sm:max-w-none"><Search size={15} /><input className="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-ink outline-none" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索工具名称或说明…" aria-label="搜索工具声明" /></label>
+      <SearchField className="w-full max-w-[300px] max-sm:max-w-none" label="搜索工具声明" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索工具名称或说明…" />
     </section>
 
     {(report.errorCount > 0 || report.warningCount > 0) && <div className={`flex items-start gap-2 text-[13px] ${callout.style}`} role="status">{callout.icon}<div><strong className="font-medium">{callout.title}</strong><p className="mt-0.5 text-xs leading-[18px] text-copy">{callout.text}</p></div></div>}

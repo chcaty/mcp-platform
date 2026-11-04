@@ -1,5 +1,6 @@
 import { SelectControl } from "../../components/common";
 import { InlineNotice } from "../../components/inline-notice";
+import { EmptyState } from "../../components/empty-state";
 import { SectionHeading } from "../../components/section-heading";
 import { formatDuration, shortTime, type CallStatus, type MinimumDuration, type ToolMetricsView } from "./model";
 
@@ -35,7 +36,7 @@ export function RecentCalls({ snapshot, serviceNames, status, minimumDuration, o
         <td className={`px-3 py-3 ${call.status === "error" ? "text-danger" : "text-copy"}`}>{call.status === "error" ? "错误" : "成功"}</td>
         <td className="py-3 pl-3 text-right tabular-nums">{formatDuration(call.durationMs)}</td>
       </tr>)}</tbody>
-    </table></div> : <p className="py-10 text-center text-sm text-muted">{snapshot.coverage.available > 0 ? "所选条件下没有可显示的近期调用记录。" : "当前没有可用的 Gateway 调用数据，请检查节点状态。"}</p>}
+    </table></div> : <EmptyState className="min-h-0 py-10" title={snapshot.coverage.available > 0 ? "所选条件下没有可显示的近期调用记录。" : "当前没有可用的 Gateway 调用数据，请检查节点状态。"} />}
     <p className="mt-4 text-xs leading-5 text-muted">每个节点保留最近 60 分钟内最多 500 条，列表最多显示最新 200 条。记录保存在内存中，重启后清空，不替代持久审计日志。</p>
   </section>;
 }

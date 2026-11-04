@@ -8,6 +8,7 @@ import { ContentLoading } from "../../components/content-loading";
 import { InlineNotice } from "../../components/inline-notice";
 import { MetricStrip } from "../../components/metric-strip";
 import { PageIntro } from "../../components/page-intro";
+import { PageBody } from "../../components/page-shell";
 import { PageTabBar, PageTabGroup, PageTabPanel, PageTabPanels } from "../../components/page-tabs";
 import { primaryTabClass, SelectControl } from "../../components/common";
 import { GatewayNodes } from "./gateway-nodes";
@@ -30,7 +31,7 @@ export function ObservabilityView({ api, servers }: { api: ApiClient; servers: S
   const tools = snapshot?.options.tools ?? (filters.tool ? [filters.tool] : []);
   const nodeIds = snapshot?.options.nodes ?? (filters.nodeId ? [filters.nodeId] : []);
 
-  return <div className="flex min-h-0 flex-1 flex-col">
+  return <PageBody>
     <PageIntro className="mb-4 flex-none" title="调用趋势与排障" description="查看工具调用趋势、错误与耗时，定位服务和 Gateway 节点问题。"
       actions={<>
         <Button size="sm" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? <Play aria-hidden="true" size={15} /> : <Pause aria-hidden="true" size={15} />}{paused ? "恢复更新" : "暂停更新"}</Button>
@@ -86,5 +87,5 @@ export function ObservabilityView({ api, servers }: { api: ApiClient; servers: S
       </PageTabGroup>
       <p className="mt-3 flex-none text-xs leading-5 text-muted">统计来自 Gateway 的工具请求；Tasks 创建响应不代表异步任务最终结果。趋势与近期记录最多保留 60 分钟，累计计数保留至节点重启。</p>
     </>}
-  </div>;
+  </PageBody>;
 }

@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { ServerSnapshot, ServiceCatalogEntry } from "../../model";
 import { cx } from "../../components/common";
 import { matchesServiceQuery, matchesServiceSource, serviceItems, serviceSourceOptions, type ServiceItem } from "./service-discovery";
@@ -13,6 +13,7 @@ import {
   statusDotClass,
 } from "./sidebar-presenters";
 import { Button } from "../../components/button";
+import { SearchField } from "../../components/search-field";
 
 type ServiceFilter = "all" | "online" | "error";
 
@@ -163,12 +164,9 @@ export function ServicesSidebarSection({
   return <>
     {!collapsed && <>
       <div className="mb-2 flex items-center gap-2">
-        <div role="search" className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-control border border-border bg-surface-subtle pl-3 pr-1 text-muted transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-2 focus-within:ring-accent/20">
-          <Search aria-hidden="true" size={15} className="flex-none" />
-          <input className="min-w-0 flex-1 border-0 bg-transparent text-xs outline-none" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="搜索服务或工具…" aria-label="搜索 MCP 服务和能力" />
-          {query && <Button variant="ghost" size="xs" iconOnly className="flex-none" onClick={() => onQueryChange("")} aria-label="清除服务搜索" title="清除搜索"><X aria-hidden="true" size={14} /></Button>}
+        <SearchField className="flex-1" label="搜索 MCP 服务和能力" value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="搜索服务或工具…" onClear={() => onQueryChange("")} clearLabel="清除服务搜索">
           <ServiceSourceFilter value={source} options={sourceOptionsWithCounts} onChange={setSource} />
-        </div>
+        </SearchField>
       </div>
       <ServiceFilters value={filter} counts={counts} onChange={setFilter} />
       {source !== "all" && <div className="mb-2 flex h-7 min-w-0 items-center gap-1 rounded-ui bg-accent-soft px-2 text-[11px] text-accent">

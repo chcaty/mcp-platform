@@ -1,6 +1,9 @@
 import type { ReadResourceResult } from "@modelcontextprotocol/client";
 import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import { Code2, Download, Eye, File, FileAudio, FileJson, FileText, FileVideo, Image as ImageIcon } from "lucide-react";
+import { buttonClass } from "../../components/button";
+import { EmptyState } from "../../components/empty-state";
+import { InlineNotice } from "../../components/inline-notice";
 
 type ResourceContent = ReadResourceResult["contents"][number];
 
@@ -41,7 +44,7 @@ function JsonPreview({ text }: { text: string }) {
   let formatted = text;
   let invalid = false;
   try { formatted = JSON.stringify(JSON.parse(text), null, 2); } catch { invalid = true; }
-  return <div>{invalid && <div className="border-b border-warning-border bg-warning-soft px-4 py-2 text-xs text-warning">内容声明为 JSON，但解析失败，已按原文显示。</div>}<SourceView text={formatted} /></div>;
+  return <div>{invalid && <InlineNotice tone="warning" className="rounded-none border-x-0 border-t-0">内容声明为 JSON，但解析失败，已按原文显示。</InlineNotice>}<SourceView text={formatted} /></div>;
 }
 
 function HtmlPreview({ html, title }: { html: string; title: string }) {
@@ -69,12 +72,12 @@ function TextPreview({ text, mimeType, title }: { text: string; mimeType: string
 function BinaryPreview({ content, mimeType }: { content: ResourceContent; mimeType: string }) {
   const type = baseMimeType(mimeType);
   const source = dataSource(content, mimeType);
-  if (!source) return <div className="flex min-h-52 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-copy"><File size={20} /><span>该二进制资源无法生成预览</span></div>;
+  if (!source) return <EmptyState icon={File} title="该二进制资源无法生成预览" className="min-h-52 p-6" />;
   if (type.startsWith("image/")) return <div className="grid min-h-64 place-items-center bg-surface-subtle p-4"><img className="max-h-[560px] max-w-full rounded-ui object-contain shadow-sm" src={source} alt={content.uri} /></div>;
   if (type.startsWith("audio/")) return <div className="flex min-h-48 items-center justify-center bg-surface-subtle p-6"><audio className="w-full max-w-2xl" controls preload="metadata" src={source}>浏览器不支持该音频格式。</audio></div>;
   if (type.startsWith("video/")) return <div className="grid min-h-64 place-items-center bg-black p-4"><video className="max-h-[560px] max-w-full" controls preload="metadata" src={source}>浏览器不支持该视频格式。</video></div>;
   if (type === "application/pdf") return <object className="block h-[560px] w-full bg-surface-subtle" data={source} type="application/pdf"><div className="grid h-full place-items-center p-8 text-sm text-copy">浏览器无法内嵌该 PDF，请下载后查看。</div></object>;
-  return <div className="flex min-h-52 flex-col items-center justify-center gap-3 bg-surface-subtle p-6 text-center text-sm text-copy"><File size={22} /><span>该文件类型暂不支持内嵌预览</span><a className="secondary-button" download={downloadName(content.uri, mimeType)} href={source}><Download size={15} />下载资源</a></div>;
+  return <EmptyState icon={File} title="该文件类型暂不支持内嵌预览" className="min-h-52 bg-surface-subtle p-6" action={<a className={buttonClass()} download={downloadName(content.uri, mimeType)} href={source}><Download size={15} />下载资源</a>} />;
 }
 
 function ResourceTypeIcon({ mimeType }: { mimeType: string }) {
@@ -87,7 +90,7 @@ function ResourceTypeIcon({ mimeType }: { mimeType: string }) {
 }
 
 export function ResourceContentViewer({ result }: { result?: ReadResourceResult }) {
-  if (!result) return <div className="grid min-h-80 place-items-center rounded-ui border border-dashed border-border bg-surface-subtle p-8 text-center text-copy"><div><FileJson className="mx-auto mb-3 text-muted" size={22} /><strong className="text-sm font-medium text-ink">等待读取资源</strong></div></div>;
+  if (!result) return <EmptyState icon={FileJson} title="等待读取资源" className="min-h-80 rounded-ui border border-dashed border-border bg-surface-subtle p-8" />;
   return <div className="space-y-3">{result.contents.map((content, index) => {
     const mimeType = content.mimeType ?? "application/octet-stream";
     const text = contentText(content);

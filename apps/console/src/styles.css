@@ -32,7 +32,8 @@ textarea { @apply min-h-20 py-2 leading-5; }
 .primary-button.danger-solid { background: var(--ui-danger-solid); color: var(--ui-text-inverse); }
 .primary-button.danger-solid:hover:not(:disabled) { background: var(--ui-danger-solid); filter: brightness(.92); }
 .secondary-button.danger:hover:not(:disabled),
-.secondary-button.danger:active:not(:disabled) { border-color: var(--ui-danger-border); background: var(--ui-danger-soft); }
+.secondary-button.danger:active:not(:disabled),
+.secondary-button.danger[aria-pressed="true"] { border-color: var(--ui-danger-border); background: var(--ui-danger-soft); color: var(--ui-danger); }
 .status-badge {
   display: inline-flex;
   min-height: 26px;
@@ -81,12 +82,14 @@ textarea { @apply min-h-20 py-2 leading-5; }
 .secondary-button:hover:not(:disabled),
 .icon-button:hover:not(:disabled) { border-color: var(--ui-border-strong); background: var(--ui-surface-2); }
 .secondary-button:active:not(:disabled) { background: var(--ui-surface-3); }
+.secondary-button[aria-pressed="true"] { border-color: var(--ui-accent); color: var(--ui-accent); background: var(--ui-accent-soft); }
 .text-button { border-color: transparent; background: transparent; color: var(--ui-accent); padding: 0; }
 .text-button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
 .ghost-button { border-color: transparent; background: transparent; color: var(--ui-text-secondary); padding-inline: var(--s2); }
 .ghost-button:hover:not(:disabled) { background: var(--ui-surface-2); color: var(--ui-text-primary); }
 .ghost-button:active:not(:disabled) { background: var(--ui-surface-3); }
 .ghost-button[aria-pressed="true"] { color: var(--ui-accent); background: var(--ui-accent-soft); }
+.ghost-button.danger:hover:not(:disabled), .ghost-button.danger:active:not(:disabled), .ghost-button.danger[aria-pressed="true"] { color: var(--ui-danger); background: var(--ui-danger-soft); }
 .secondary-button,
 .primary-button { padding: 0 var(--s4); }
 .primary-button {

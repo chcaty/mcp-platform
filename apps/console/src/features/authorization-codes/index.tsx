@@ -8,7 +8,7 @@ import { ConfirmDialog } from "../../components/confirm-dialog";
 import { EmptyState } from "../../components/empty-state";
 import { EntityCard } from "../../components/entity-card";
 import { FormDialog } from "../../components/form-dialog";
-import { TextField } from "../../components/form-fields";
+import { TextAreaField, TextField } from "../../components/form-fields";
 import { InlineNotice } from "../../components/inline-notice";
 import { PageIntro } from "../../components/page-intro";
 import { SectionHeading } from "../../components/section-heading";
@@ -179,7 +179,7 @@ export function AuthorizationCodesView({ api, repositoriesEnabled = false }: { a
     </FormDialog>
     <FormDialog open={Boolean(created)} onClose={closeCreated} icon={KeyRound} title="授权码已创建" description="完整授权码仅在本次创建后显示，请现在复制并妥善保存。" closeLabel="关闭新授权码"
       footer={<><Button onClick={() => void copyCreated()}><Copy aria-hidden="true" size={15} />{copied ? "已复制" : "复制授权码"}</Button><Button variant="primary" onClick={closeCreated}>我已保存</Button></>}>
-      {created && <>{error && <InlineNotice className="mb-3" tone="danger">{error}</InlineNotice>}<p className="mb-3 text-sm font-medium text-ink">{created.authorization.name}</p><textarea aria-label="新授权码" readOnly spellCheck={false} className="form-field__control min-h-28 resize-none font-mono text-xs" value={created.code} /><p className="mt-3 text-xs leading-5 text-muted">关闭后无法再次查看原码；如遗失，请删除并重新创建。</p></>}
+      {created && <>{error && <InlineNotice className="mb-3" tone="danger">{error}</InlineNotice>}<p className="mb-3 text-sm font-medium text-ink">{created.authorization.name}</p><TextAreaField label="新授权码" aria-label="新授权码" readOnly spellCheck={false} inputClassName="min-h-28 resize-none font-mono text-xs" value={created.code} hint="关闭后无法再次查看原码；如遗失，请删除并重新创建。" /></>}
     </FormDialog>
     <ConfirmDialog open={Boolean(pendingDelete)} title={`删除授权码 ${pendingDelete?.name ?? ""}`} description="删除后，使用该授权码的模型将无法继续部署或发布 MCP。" confirmLabel="删除授权码" busy={busy} onClose={() => { if (!busy) setPendingDelete(undefined); }} onConfirm={() => void remove()} />
   </div>;

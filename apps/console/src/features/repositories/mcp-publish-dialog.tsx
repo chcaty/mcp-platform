@@ -3,6 +3,7 @@ import { Container, Eye, EyeOff, Hammer, Plus, Rocket, RotateCcw, Settings2, Tra
 import type { CatalogMcp, DeploymentEnvOverrides } from "../../model";
 import { FormDialog } from "../../components/form-dialog";
 import { TextField } from "../../components/form-fields";
+import { SelectControl } from "../../components/common";
 import { LOG_DIALOG_PANEL_CLASS } from "../../components/log-dialog";
 import { StatePill } from "./state-pill";
 import { PIP_INDEX_PRESETS, type PipIndexPreset } from "./pip-index";
@@ -109,10 +110,7 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
                 <div className="flex items-center gap-2 text-[13px] font-medium text-ink"><Hammer size={15} />构建依赖源</div>
                 <p className="mt-1 text-xs text-muted">仅影响本次构建；部署已有镜像不使用此设置。</p>
               </div>
-              <select className="form-field__control w-full sm:w-64" aria-label="选择 PyPI 构建依赖源" value={pipIndexPreset} onChange={(event) => setPipIndexPreset(event.target.value as PipIndexPreset | "")}>
-                <option value="">跟随项目配置</option>
-                {PIP_INDEX_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
-              </select>
+              <SelectControl<PipIndexPreset | ""> className="w-full sm:w-64" ariaLabel="选择 PyPI 构建依赖源" value={pipIndexPreset} onChange={setPipIndexPreset} options={[{ value: "", label: "跟随项目配置" }, ...PIP_INDEX_PRESETS.map((preset) => ({ value: preset.id, label: preset.label }))]} />
             </div>
             <p className="mt-2 break-all text-xs leading-5 text-muted">{selectedIndex ? `本次使用 ${selectedIndex.url}` : projectIndex ? `项目配置 ${projectIndex}` : "项目未配置时使用平台 PIP_INDEX_URL，未设置则使用清华 PyPI 镜像源"}。构建时会在每个 FROM 后注入 ENV PIP_INDEX_URL，无需修改仓库中的 Dockerfile。</p>
           </section>
@@ -150,7 +148,7 @@ export function McpPublishDialog({ mcp, pipIndexPreset, setPipIndexPreset, mcpId
                 const source = override ? override.kind === "remove" ? "本次移除" : override.kind === "secret" ? "Secret" : "部署覆盖" : "mcp.yaml";
                 return <div key={name} className="grid grid-cols-[minmax(140px,0.6fr)_110px_minmax(180px,1fr)_auto] items-center gap-2 border-t border-border-subtle px-3 py-2.5 first:border-t-0 max-sm:grid-cols-1">
                   <div className="min-w-0"><strong className="block break-all font-mono text-xs font-medium text-ink">{name}</strong><span className="break-all text-[10px] text-muted">{source}{valuesVisible && override && declared !== undefined && override.kind !== "remove" ? ` · 默认 ${declared}` : ""}</span></div>
-                  {removed ? <span className="text-xs text-muted">不注入</span> : <select aria-label={`${name} 值类型`} className="h-9 rounded-control border border-border bg-surface px-2 text-xs text-ink" value={kind} onChange={(event) => setOverride(name, event.target.value === "secret" ? { kind: "secret", secretRef: "" } : { kind: "literal", value })}><option value="literal">普通值</option><option value="secret">Secret 引用</option></select>}
+                  {removed ? <span className="text-xs text-muted">不注入</span> : <SelectControl<"literal" | "secret"> ariaLabel={`${name} 值类型`} value={kind} onChange={(next) => setOverride(name, next === "secret" ? { kind: "secret", secretRef: "" } : { kind: "literal", value })} options={[{ value: "literal", label: "普通值" }, { value: "secret", label: "Secret 引用" }]} />}
                   {removed ? <span className="text-xs text-muted">该变量不会传入容器</span> : <input aria-label={`${name} ${kind === "secret" ? "Secret 引用" : "变量值"}`} className="h-9 min-w-0 rounded-control border border-border bg-surface px-3 font-mono text-xs text-ink outline-none focus:border-border-strong focus:ring-2 focus:ring-accent/30" type={valuesVisible ? "text" : "password"} value={value} placeholder={kind === "secret" ? "env:NAME / file:/path / secret-name" : "变量值"} onChange={(event) => setOverride(name, kind === "secret" ? { kind: "secret", secretRef: event.target.value } : { kind: "literal", value: event.target.value })} spellCheck={false} />}
                   <div className="flex justify-end gap-1">
                     {override && <Button variant="icon" size="sm" type="button" onClick={() => restoreVariable(name)} title={declared !== undefined ? "恢复 mcp.yaml 声明" : "删除变量"} aria-label={declared !== undefined ? `恢复 ${name}` : `删除 ${name}`}>{declared !== undefined ? <RotateCcw size={14} /> : <Trash2 size={14} />}</Button>}

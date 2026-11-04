@@ -3,6 +3,7 @@ import { CheckCircle2, Eye, EyeOff, UserRound } from "lucide-react";
 import { FormDialog } from "../../components/form-dialog";
 import { playgroundIdentityLabel, resolvedPlaygroundUser } from "./identity";
 import { Button } from "../../components/button";
+import { InlineNotice } from "../../components/inline-notice";
 
 export function SimulatedUserDialog({ open, draft, currentIdentityLabel, identityError, onDraftChange, onClose, onClear, onSave, onTestCurrentUser }: {
   open: boolean;
@@ -75,7 +76,7 @@ export function SimulatedUserDialog({ open, draft, currentIdentityLabel, identit
       <Button size="sm" onClick={() => void testCurrentUser()} disabled={testing}>{testing ? "验证中…" : "验证身份"}</Button>
       {verifiedLabel && <span role="status" className="flex min-w-0 items-center gap-1.5 text-xs text-copy"><CheckCircle2 aria-hidden="true" size={14} className="flex-none text-success" /><span className="break-all">已验证：{verifiedLabel}</span></span>}
     </div>
-    {(testError || identityError) && <p role="alert" className="mt-3 break-words rounded-ui bg-danger-soft px-3 py-2 text-xs leading-5 text-danger">身份查询失败：{testError || identityError}</p>}
+    {(testError || identityError) && <InlineNotice className="mt-3 break-words" tone="danger">身份查询失败：{testError || identityError}</InlineNotice>}
     {testResult !== undefined && <details className="mt-4 border-t border-border-subtle pt-3"><summary className="cursor-pointer text-xs text-copy">查看网关返回详情</summary><pre tabIndex={0} aria-label="身份验证结果" className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap break-all rounded-ui bg-surface-subtle p-3 font-mono text-xs leading-5 text-copy focus-visible:outline-2 focus-visible:outline-accent">{JSON.stringify(testResult, null, 2)}</pre></details>}
   </FormDialog>;
 }

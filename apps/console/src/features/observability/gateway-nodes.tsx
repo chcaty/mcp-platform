@@ -1,4 +1,5 @@
 import { SectionHeading } from "../../components/section-heading";
+import { EmptyState } from "../../components/empty-state";
 import type { ToolMetricsView } from "./model";
 
 export function GatewayNodes({ snapshot, selectedNode }: { snapshot: ToolMetricsView; selectedNode: string }) {
@@ -16,7 +17,7 @@ export function GatewayNodes({ snapshot, selectedNode }: { snapshot: ToolMetrics
         <td className="px-3 py-3">{node.status !== "ok" ? "—" : Array.isArray(node.calls) ? "支持" : "需更新节点"}</td>
         <td className="py-3 pl-3">{node.status !== "ok" || node.prometheusEnabled == null ? "未知" : node.prometheusEnabled ? "已开放" : "未开放"}</td>
       </tr>)}</tbody>
-    </table></div> : <p className="py-10 text-center text-sm text-muted">没有可查询的 Gateway 节点，请检查节点地址配置。</p>}
+    </table></div> : <EmptyState className="min-h-0 py-10" title="没有可查询的 Gateway 节点，请检查节点地址配置。" />}
     <p className="mt-4 text-xs leading-5 text-muted">新版 Gateway 的导出状态不会影响平台调用观测。Prometheus 告警需要另外配置采集及告警规则。</p>
   </section>;
 }

@@ -9,6 +9,7 @@ import { ContentLoading } from "../../components/content-loading";
 import { EmptyState } from "../../components/empty-state";
 import { InlineNotice } from "../../components/inline-notice";
 import { SectionHeading } from "../../components/section-heading";
+import { Pagination } from "../../components/pagination";
 import { ReleaseEditor, ReleaseWithdrawal } from "./release-editor";
 import { RELEASE_PAGE_SIZE, releasesQuery } from "./release-queries";
 import { ReleaseQuality } from "./release-quality";
@@ -80,7 +81,10 @@ function ReleasePanelContent({ api, entry, platformMode, onOpenRepository, onOpe
     {snapshot && <>
       {snapshot.items.length ? <div className="mt-3">{snapshot.items.map((release) => <ReleaseRecord key={release.id} release={release} canOpenRepository={canCreate} busy={Boolean(workflow.busy)} onOpenRepository={onOpenRepository} onWithdraw={workflow.openWithdraw} />)}</div>
         : <EmptyState title={page ? "当前页没有发行版本" : "尚未发布发行版本"} text="构建或部署成功不会自动上架；检查产物后，由管理员确认发布固定版本。" action={page ? <Button size="sm" onClick={() => setPage(0)}>返回第一页</Button> : undefined} />}
-      {(snapshot.total > RELEASE_PAGE_SIZE || page > 0) && <nav className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3 text-xs text-muted" aria-label="发行版本分页"><span>共 {snapshot.total} 个版本 · 第 {page + 1} 页</span><div className="flex gap-2"><Button size="sm" disabled={query.isFetching || page === 0} onClick={() => setPage((current) => current - 1)}>上一页</Button><Button size="sm" disabled={query.isFetching || snapshot.offset + snapshot.items.length >= snapshot.total} onClick={() => setPage((current) => current + 1)}>下一页</Button></div></nav>}
+      {(snapshot.total > RELEASE_PAGE_SIZE || page > 0) && <Pagination className="mt-3 justify-between border-t border-border-subtle pt-3" label="发行版本分页"
+        summary={<span>共 {snapshot.total} 个版本 · 第 {page + 1} 页</span>}
+        previousDisabled={query.isFetching || page === 0} nextDisabled={query.isFetching || snapshot.offset + snapshot.items.length >= snapshot.total}
+        onPrevious={() => setPage((current) => current - 1)} onNext={() => setPage((current) => current + 1)} />}
     </>}
     {!denied && <><ReleaseEditor name={entry.displayName} workflow={workflow} onOpenService={onOpenService} /><ReleaseWithdrawal workflow={workflow} /></>}
   </section>;

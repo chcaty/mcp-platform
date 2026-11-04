@@ -105,7 +105,7 @@ export function ExternalServerForm({ api, id, entry, onCancel, onSaved, onError,
                 <div className="grid grid-cols-[1fr_1.4fr_auto_auto] gap-2 max-sm:grid-cols-[1fr_1fr_auto_auto]" key={index}>
                   <input className={inputClass} value={row.name} aria-label={`请求头 ${index + 1} 名称`} placeholder="Header 名（如 X-API-Key）" onChange={(event) => setRow(index, { name: event.target.value })} disabled={busy} />
                   <input className={inputClass} value={row.value} aria-label={`请求头 ${index + 1} 值`} placeholder={row.secret ? "env:TOKEN_NAME / 密钥名" : "值（字面量）"} onChange={(event) => setRow(index, { value: event.target.value })} disabled={busy} />
-                  <Button size="sm" className={row.secret ? "border-accent text-accent" : undefined} onClick={() => setRow(index, { secret: !row.secret })} disabled={busy} aria-pressed={row.secret} aria-label={`请求头 ${index + 1} 使用 Secret 引用`} title="切换为 Secret 引用"><KeyRound size={14} /><span>{row.secret ? "Secret" : "字面量"}</span></Button>
+                  <Button size="sm" onClick={() => setRow(index, { secret: !row.secret })} disabled={busy} aria-pressed={row.secret} aria-label={`请求头 ${index + 1} 使用 Secret 引用`} title="切换为 Secret 引用"><KeyRound size={14} /><span>{row.secret ? "Secret" : "字面量"}</span></Button>
                   <Button type="button" variant="icon" onClick={() => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index))} disabled={busy} aria-label={`删除请求头 ${index + 1}`}><Trash2 size={14} /></Button>
                 </div>
               ))}</div>}
