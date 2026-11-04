@@ -8,6 +8,27 @@ export interface ServiceItem {
   searchText: string;
 }
 
+export type ServiceFilter = "all" | "online" | "error";
+
+/** Catalog failures override a usable old connection; otherwise the live state wins. */
+export function serviceItemState(item: ServiceItem): string {
+  const observed = item.catalog?.observedState;
+  return observed === "error" || observed === "degraded"
+    ? observed : item.live?.status ?? observed ?? "disabled";
+}
+
+/** Deliberate stops and disabled entries are lifecycle states, not failures. */
+function isServiceAbnormal(item: ServiceItem): boolean {
+  const state = serviceItemState(item);
+  return Boolean(item.catalog?.conflicts.length) || state === "error" || state === "degraded";
+}
+
+export function matchesServiceStatus(item: ServiceItem, filter: ServiceFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "error") return isServiceAbnormal(item);
+  return !isServiceAbnormal(item) && serviceItemState(item) === "connected";
+}
+
 function searchableText(item: Omit<ServiceItem, "searchText">): string {
   const live = item.live;
   const catalog = item.catalog?.capabilities;

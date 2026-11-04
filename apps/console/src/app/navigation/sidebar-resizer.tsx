@@ -22,6 +22,13 @@ export function SidebarResizer({ width, rootRef, onChange }: {
     drag.current = null;
   };
 
+  const cancelDrag = (element: HTMLElement) => {
+    if (!drag.current) return;
+    rootRef.current?.style.setProperty("--sidebar-current-w", `${width}px`);
+    element.setAttribute("aria-valuenow", String(width));
+    clearDrag();
+  };
+
   useEffect(() => () => {
     if (drag.current) {
       rootRef.current?.style.setProperty("--sidebar-current-w", `${width}px`);
@@ -61,15 +68,8 @@ export function SidebarResizer({ width, rootRef, onChange }: {
       clearDrag();
       onChange(nextWidth);
     }}
-    onPointerCancel={() => {
-      rootRef.current?.style.setProperty("--sidebar-current-w", `${width}px`);
-      clearDrag();
-    }}
-    onLostPointerCapture={() => {
-      if (!drag.current) return;
-      rootRef.current?.style.setProperty("--sidebar-current-w", `${width}px`);
-      clearDrag();
-    }}
+    onPointerCancel={(event) => cancelDrag(event.currentTarget)}
+    onLostPointerCapture={(event) => cancelDrag(event.currentTarget)}
     onDoubleClick={() => onChange(DEFAULT_SIDEBAR_WIDTH)}
     onKeyDown={(event) => {
       const nextWidth = event.key === "ArrowLeft" ? width - 10

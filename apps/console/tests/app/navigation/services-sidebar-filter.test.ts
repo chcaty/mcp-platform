@@ -115,3 +115,21 @@ it("clears only the service search from its inline clear button", async () => {
   expect(visibleServices()).toContain("invoice-ready");
   expect(visibleServices()).toContain("weather");
 });
+
+it("does not keep a hidden source query after the live repository list becomes too short to search", async () => {
+  const catalogEntries = Array.from({ length: 6 }, (_, index) => entry(`service-${index}`, `repo-${index}`));
+  await render(catalogEntries);
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label^="按来源筛选服务"]')!.click());
+  const input = document.querySelector<HTMLInputElement>('[aria-label="搜索来源仓库"]')!;
+  expect(input).not.toBeNull();
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "missing");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(document.body.textContent).toContain("没有匹配的仓库");
+  await render(catalogEntries.slice(0, 5));
+  expect(document.querySelector('[aria-label="搜索来源仓库"]')).toBeNull();
+  expect(document.body.textContent).not.toContain("没有匹配的仓库");
+  expect(button("仓库 · repo-0")).toBeDefined();
+  expect(button("仓库 · repo-4")).toBeDefined();
+});
