@@ -37,7 +37,7 @@ it("hides unnecessary pagination but keeps a way back from an empty later page",
 it("shows every configuration issue even when no valid service was scanned", async () => {
   const issues = Array.from({ length: 8 }, (_, index) => ({ subdir: `service-${index}`, message: `Invalid configuration ${index}` }));
   await act(async () => root.render(React.createElement(McpWorkspace, {
-    repoMcps: [], builds: [], deployments: [], issues, onSelect: vi.fn(),
+    repoMcps: [], builds: [], deployments: [], issues, onSelect: vi.fn(), onPublish: vi.fn(),
   })));
   expect(host.textContent).toContain("还没有扫描到 MCP");
   expect(host.querySelector("details")?.open).toBe(true);
