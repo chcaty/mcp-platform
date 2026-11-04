@@ -23,6 +23,8 @@ export interface LogDialogProps {
   subtitle?: string;
   /** Status pill rendered next to the title. */
   status?: ReactNode;
+  leading?: ReactNode;
+  description?: ReactNode;
   lines: string[];
   /** True while the log is being (re)read; shown as a hint in the footer. */
   busy?: boolean;
@@ -32,6 +34,9 @@ export interface LogDialogProps {
   footer?: ReactNode;
   /** Optional log-specific controls rendered before the close button. */
   controls?: ReactNode;
+  notice?: ReactNode;
+  closeText?: string;
+  paneTestId?: string;
   onClose: () => void;
 }
 
@@ -40,30 +45,33 @@ export interface LogDialogProps {
  * Headless UI shell because `<Dialog>` portals its children and therefore
  * renders nothing under `react-dom/server` — this half stays directly testable.
  */
-export function LogDialogBody({ kicker, title, subtitle, status, lines, busy, placeholder, footer, controls, onClose }: LogDialogProps) {
+export function LogDialogBody({ kicker, title, subtitle, status, leading, description, lines, busy, placeholder, footer, controls, notice, closeText = "关闭", paneTestId = "log-dialog-pane", onClose }: LogDialogProps) {
   const text = lines.length ? lines.join("\n") : placeholder;
 
   return <>
     <header className="flex flex-none items-start gap-3 border-b border-border-subtle px-5 py-3.5 max-sm:px-4">
+      {leading}
       <div className="flex min-w-0 flex-1 flex-col gap-1 [&>p]:m-0 [&>p]:text-xs [&>p]:leading-[18px] [&>p]:text-copy">
         <span className="section-kicker">{kicker}</span>
         <div className="flex min-w-0 flex-wrap items-center gap-2 [&>h2]:min-w-0 [&>h2]:truncate [&>h2]:text-[15px] [&>h2]:font-semibold">{title}{status}</div>
         {subtitle && <p className="mono truncate" title={subtitle}>{subtitle}</p>}
+        {description && <p>{description}</p>}
       </div>
       <Button variant="icon" size="sm" onClick={onClose} aria-label={`关闭${kicker}`} title="关闭"><X size={16} /></Button>
     </header>
     <LogPane
-      testId="log-dialog-pane"
+      testId={paneTestId}
       text={text}
       className="m-0 min-h-0 flex-1 overflow-auto bg-surface-muted px-5 py-4 font-mono text-xs leading-5 text-ink [tab-size:2] max-sm:px-4"
     />
+    {notice}
     <footer className="flex flex-none flex-col gap-2 border-t border-border-subtle bg-surface-subtle px-5 py-2.5 max-sm:px-4">
       {(busy || footer) && <div className="max-h-16 overflow-auto break-words text-xs leading-5 text-muted">
         {busy && <span role="status" className="mr-2">读取中…</span>}{footer}
       </div>}
       <div className="flex flex-wrap items-center gap-2">
         {controls}
-        <Button className="ml-auto" onClick={onClose}>关闭</Button>
+        <Button className="ml-auto" onClick={onClose}>{closeText}</Button>
       </div>
     </footer>
   </>;

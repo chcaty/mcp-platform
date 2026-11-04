@@ -1,6 +1,6 @@
 import { deploymentActions } from "./actions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, RefreshCw, Rocket, ScrollText } from "lucide-react";
+import { RefreshCw, Rocket, ScrollText } from "lucide-react";
 import { apiErrorMessage, useApi } from "../../api";
 import type { BuildJob, CatalogMcp, Deployment } from "../../model";
 import { cx } from "../../components/common";
@@ -13,6 +13,8 @@ import { STATE_LABELS, statusPillClass } from "./repository-status";
 import { sourceRevisionState } from "./source-revision";
 import { buildImageRefs } from "./build-image-refs";
 import { Button } from "../../components/button";
+import { RuntimeLogControls } from "../../components/runtime-log-controls";
+import { InlineNotice } from "../../components/inline-notice";
 
 const RUNNING_DEPLOYMENT_STATES: ReadonlySet<string> = new Set(["starting", "healthy", "unhealthy"]);
 
@@ -67,7 +69,7 @@ function DeploymentRecordCard({ item, sourceBuild, currentMcp, busy, act, onRetr
           : endpoint.error ? <span className="ml-2 break-all">{endpoint.error}</span> : null}
       </li>)}</ul>
     </div>}
-    {item.error ? <div className="border-t border-danger-border bg-danger-soft px-5 py-3 max-sm:px-4 [&>strong]:mb-1 [&>strong]:block [&>strong]:text-xs [&>strong]:font-medium [&>strong]:text-danger [&>pre]:m-0 [&>pre]:max-h-40 [&>pre]:overflow-auto [&>pre]:whitespace-pre-wrap [&>pre]:break-all [&>pre]:font-mono [&>pre]:text-xs [&>pre]:leading-5 [&>pre]:text-danger"><strong>失败原因</strong><pre>{item.error}</pre></div>
+    {item.error ? <InlineNotice tone="danger" className="rounded-none border-x-0 border-b-0"><strong className="mb-1 block text-xs font-medium">失败原因</strong><pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-xs leading-5">{item.error}</pre></InlineNotice>
       : item.state === "stopped" ? <div className="border-t border-border-subtle px-5 py-3 text-xs text-muted max-sm:px-4">实例已移除；该条保留为部署日志。</div> : null}
   </section>;
 }
@@ -204,12 +206,7 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
           ? "容器实例不存在或已被移除。"
           : "暂无运行日志输出。"}
       footer={logError ? `读取失败：${logError}` : `${autoRefresh ? "每次读取完成 3 秒后刷新" : "自动刷新已暂停"} · ${LOG_WINDOW_NOTICE}`}
-      controls={<>
-        <select className="h-9 rounded-control border border-border bg-surface px-2 text-xs text-ink" aria-label="日志行数" value={lineLimit} onChange={(event) => setLineLimit(Number(event.target.value))}><option value={100}>最近 100 行</option><option value={500}>最近 500 行</option><option value={1000}>最近 1000 行</option></select>
-        <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-copy"><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />自动刷新</label>
-        <Button size="sm" onClick={() => void loadRuntimeLog()} disabled={logBusy}><RefreshCw className={logBusy ? "animate-spin" : ""} size={14} />刷新</Button>
-        <Button size="sm" onClick={() => void copyRuntimeLog()} disabled={!logLines.length}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "已复制" : "复制"}</Button>
-      </>}
+      controls={<RuntimeLogControls lineLimit={lineLimit} onLineLimitChange={setLineLimit} autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} busy={logBusy} onRefresh={() => void loadRuntimeLog()} copied={copied} hasLogs={logLines.length > 0} onCopy={() => void copyRuntimeLog()} />}
     />
   </div>;
 }

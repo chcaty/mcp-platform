@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Check, Container, Copy, RefreshCw, ScrollText, Settings2 } from "lucide-react";
+import { Container, ScrollText, Settings2 } from "lucide-react";
 import type { ApiClient, ServerProvenance, ServerSnapshot } from "../../model";
 import { LocalRuntimeConfigDialog } from "./local-runtime-config-dialog";
 import { LogDialog } from "../../components/log-dialog";
 import { useRuntimeLogs } from "./runtime-logs";
 import { Button } from "../../components/button";
+import { RuntimeLogControls } from "../../components/runtime-log-controls";
 
 export const RUNTIME_STATE_LABELS: Record<string, string> = {
   starting: "启动中",
@@ -81,12 +82,7 @@ export function RuntimeInstancePanel({ server, provenance, api, canManage }: { s
           ? deployment.state === "starting" ? "容器尚未创建，等待运行时启动…" : "容器实例不存在或已被移除。"
           : "暂无日志输出。"}
       footer={logError ? `自动刷新暂时失败：${logError}` : autoRefresh && deployment.state !== "stopped" ? "每 3 秒自动刷新" : "自动刷新已暂停"}
-      controls={<>
-        <select className="h-9 rounded-control border border-border bg-surface px-2 text-xs text-ink" aria-label="日志行数" value={lineLimit} onChange={(event) => setLineLimit(Number(event.target.value))}><option value={100}>最近 100 行</option><option value={500}>最近 500 行</option><option value={1000}>最近 1000 行</option></select>
-        <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-copy"><input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />自动刷新</label>
-        <Button size="sm" onClick={() => void loadLogs()} disabled={logBusy}><RefreshCw className={logBusy ? "animate-spin" : ""} size={14} />刷新</Button>
-        <Button size="sm" onClick={() => void copyLogs()} disabled={!logLines.length}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "已复制" : "复制"}</Button>
-      </>}
+      controls={<RuntimeLogControls lineLimit={lineLimit} onLineLimitChange={setLineLimit} autoRefresh={autoRefresh} onAutoRefreshChange={setAutoRefresh} busy={logBusy} onRefresh={() => void loadLogs()} copied={copied} hasLogs={logLines.length > 0} onCopy={() => void copyLogs()} />}
     />}
     {canManage && localSource && <LocalRuntimeConfigDialog open={localConfigOpen} server={server} api={api} onClose={() => setLocalConfigOpen(false)} />}
   </section>;

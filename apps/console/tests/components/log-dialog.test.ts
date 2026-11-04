@@ -93,8 +93,9 @@ describe("repository log popup", () => {
     // 构建/部署开始时弹出的实时日志窗也属于同一类弹窗：三处共用一个尺寸，
     // 才不会出现“点部署弹出 860 宽、点查看日志弹出 880 宽”。
     const taskDialog = source("../../src/features/repositories/task-dialog.tsx");
-    const panel = taskDialog.slice(taskDialog.indexOf("<DialogPanel"), taskDialog.indexOf(">", taskDialog.indexOf("<DialogPanel")));
-    expect(panel).toContain("LOG_DIALOG_PANEL_CLASS");
+    expect(taskDialog).toContain('from "../../components/log-dialog"');
+    expect(taskDialog).toContain("<LogDialog");
+    expect(taskDialog).not.toContain("<DialogPanel");
     expect(taskDialog).not.toContain("max-h-[min(84vh,760px)]");
   });
 
