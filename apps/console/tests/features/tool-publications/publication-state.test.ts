@@ -8,12 +8,15 @@ import { useToolPublications } from "../../../src/features/tool-publications/use
 import { toForm } from "../../../src/features/tool-publications/publication-model";
 import { managementQueries } from "../../helpers/management-queries";
 
+const { copyText } = vi.hoisted(() => ({ copyText: vi.fn() }));
+vi.mock("../../../src/lib/clipboard", () => ({ copyText }));
+
 const publication = (): ToolPublication => ({
   id: "office", displayName: "Office", enabled: true, description: "Tools",
   draft: [{ sourceServerId: "source", sourceToolName: "query", exposedName: "query" }],
   createdAt: "2026-10-28T00:00:00Z", updatedAt: "2026-10-28T00:00:00Z",
 });
-let root: Root;
+let root: Root | undefined;
 let host: HTMLDivElement;
 let state: ReturnType<typeof useToolPublications>;
 let frames: Array<{ error?: string; visible: number; editorOpen: boolean; draft: string }>;
@@ -22,17 +25,18 @@ function Probe({ api }: { api: ApiClient }) {
   frames.push({ error: state.loadError, visible: state.publications.length, editorOpen: state.editorOpen, draft: state.form.displayName });
   return React.createElement("p", null, state.form.displayName);
 }
-async function mount(api: ApiClient) {
-  await act(async () => root.render(managementQueries(React.createElement(Probe, { api }))));
-  await vi.waitFor(() => expect(state.publications).toHaveLength(1));
+async function mount(api: ApiClient, count = 1) {
+  await act(async () => root!.render(managementQueries(React.createElement(Probe, { api }))));
+  await vi.waitFor(() => expect(state.publications).toHaveLength(count));
   await act(async () => state.selectPublication(state.publications[0]!));
 }
 beforeEach(() => {
   frames = [];
+  copyText.mockReset().mockResolvedValue(true);
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
 });
-afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
+afterEach(async () => { await act(async () => root?.unmount()); host.remove(); });
 
 describe("publication operations", () => {
   it("refreshes a list without replacing an unsaved editor draft", async () => {
@@ -164,6 +168,13 @@ describe("publication operations", () => {
     expect(state.busy).toBe(true);
     await act(async () => state.perform("save"));
     expect(api.mock.calls.filter(([, options]) => options?.method === "PUT")).toHaveLength(1);
+    await act(async () => {
+      state.selectPublication({ ...publication(), id: "other", displayName: "Other" });
+      state.startCreate();
+      state.setEditorOpen(false);
+    });
+    expect(state.form.id).toBe("office");
+    expect(state.editorOpen).toBe(true);
     await act(async () => { release(publication()); await first; });
     expect(state.busy).toBe(false);
   });
@@ -175,5 +186,118 @@ describe("publication operations", () => {
     expect(draft.draft).toEqual(saved.draft);
     draft.draft[0]!.title = "Edited";
     expect(saved.draft[0]?.title).toBe("Retain existing mapping");
+  });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((finish) => { resolve = finish; });
+  return { promise, resolve };
+}
+
+function activePublication(id = "office"): ToolPublication {
+  return { ...publication(), id, activeRevision: { revision: 1, publishedAt: "2026-10-28T00:00:00Z", tools: [] } };
+}
+
+describe("publication request ownership", () => {
+  it("does not resume an old publish after list access is revoked and restored", async () => {
+    const saved = deferred<ToolPublication>();
+    let denied = false;
+    let signal: AbortSignal | undefined;
+    const api = vi.fn(async (_path: string, options?: RequestInit) => {
+      if (options?.method === "PUT") { signal = options.signal as AbortSignal; return saved.promise; }
+      if (denied) throw new ApiError("access unavailable", 403);
+      return [publication()];
+    });
+    await mount(api as ApiClient);
+    let oldOperation!: Promise<void>;
+    await act(async () => { oldOperation = state.perform("publish"); });
+    denied = true;
+    await act(async () => state.refresh().catch(() => undefined));
+    expect(signal?.aborted).toBe(true);
+    expect(state.busy).toBe(false);
+    denied = false;
+    await act(async () => state.refresh());
+    await act(async () => {
+      state.selectPublication(state.publications[0]!);
+      state.setForm((draft) => ({ ...draft, displayName: "New editing session" }));
+    });
+    await act(async () => { saved.resolve({ ...publication(), displayName: "Old accepted save" }); await oldOperation; });
+    expect(state.form.displayName).toBe("New editing session");
+    expect(state.message).toBeUndefined();
+    expect(api.mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
+  });
+
+  it("allows the new API to save while an old completion cannot clear its busy state", async () => {
+    const oldSave = deferred<ToolPublication>();
+    const newSave = deferred<ToolPublication>();
+    let oldSignal: AbortSignal | undefined;
+    const oldApi = vi.fn(async (_path: string, options?: RequestInit) => {
+      if (options?.method === "PUT") { oldSignal = options.signal as AbortSignal; return oldSave.promise; }
+      return [publication()];
+    });
+    const newApi = vi.fn(async (_path: string, options?: RequestInit) => options?.method === "PUT" ? newSave.promise : [publication()]);
+    await mount(oldApi as ApiClient);
+    let oldOperation!: Promise<void>;
+    await act(async () => { oldOperation = state.perform("save"); });
+    await act(async () => root!.render(managementQueries(React.createElement(Probe, { api: newApi as ApiClient }))));
+    expect(oldSignal?.aborted).toBe(true);
+    expect(state.busy).toBe(false);
+    await act(async () => state.setForm((draft) => ({ ...draft, displayName: "New API draft" })));
+    let newOperation!: Promise<void>;
+    await act(async () => { newOperation = state.perform("save"); });
+    expect(newApi.mock.calls.some(([, options]) => options?.method === "PUT")).toBe(true);
+    await act(async () => { oldSave.resolve(publication()); await oldOperation; });
+    expect(state.busy).toBe(true);
+    expect(state.form.displayName).toBe("New API draft");
+    await act(async () => { newSave.resolve({ ...publication(), displayName: "New API accepted" }); await newOperation; });
+    expect(state.busy).toBe(false);
+    expect(state.form.displayName).toBe("New API accepted");
+  });
+
+  it("aborts an unmounted editor without continuing its save-and-publish chain", async () => {
+    const saved = deferred<ToolPublication>();
+    let signal: AbortSignal | undefined;
+    const api = vi.fn(async (_path: string, options?: RequestInit) => {
+      if (options?.method === "PUT") { signal = options.signal as AbortSignal; return saved.promise; }
+      return [publication()];
+    });
+    await mount(api as ApiClient);
+    let oldOperation!: Promise<void>;
+    await act(async () => { oldOperation = state.perform("publish"); });
+    await act(async () => { root!.unmount(); root = undefined; });
+    expect(signal?.aborted).toBe(true);
+    await act(async () => { saved.resolve(publication()); await oldOperation; });
+    expect(api.mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
+  });
+
+  it("keeps the latest copied entry when an older clipboard operation completes later", async () => {
+    const first = deferred<boolean>();
+    copyText.mockReturnValueOnce(first.promise);
+    const office = activePublication();
+    const finance = activePublication("finance");
+    await mount(vi.fn(async () => [office, finance]) as ApiClient, 2);
+    let oldCopy!: Promise<void>;
+    await act(async () => { oldCopy = state.copyAddress(office); });
+    await act(async () => state.copyAddress(finance));
+    expect(state.copiedId).toBe("finance");
+    await act(async () => { first.resolve(true); await oldCopy; });
+    expect(state.copiedId).toBe("finance");
+    expect(state.error).toBeUndefined();
+  });
+
+  it("does not show a previous editing session's delayed copy failure after reopening", async () => {
+    const first = deferred<boolean>();
+    copyText.mockReturnValueOnce(first.promise);
+    const office = activePublication();
+    await mount(vi.fn(async () => [office]) as ApiClient);
+    let oldCopy!: Promise<void>;
+    await act(async () => { oldCopy = state.copyAddress(office); });
+    await act(async () => state.setEditorOpen(false));
+    await act(async () => state.selectPublication(office));
+    await act(async () => state.copyAddress(office));
+    await act(async () => { first.resolve(false); await oldCopy; });
+    expect(state.copiedId).toBe("office");
+    expect(state.error).toBeUndefined();
   });
 });
