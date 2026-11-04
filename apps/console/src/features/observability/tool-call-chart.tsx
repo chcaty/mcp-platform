@@ -1,28 +1,10 @@
 import { useState } from "react";
 import { BarChart3 } from "lucide-react";
 import type { ToolMetricMinute } from "./model";
+import { MINUTE_MS, toolMinuteBuckets } from "./metric-buckets";
 
-const MINUTE_MS = 60_000;
 const number = new Intl.NumberFormat("zh-CN");
 const time = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit" });
-
-export function toolMinuteBuckets(recent: ToolMetricMinute[], windowMinutes: number, generatedAt: number) {
-  const currentMinute = Math.floor(generatedAt / MINUTE_MS) * MINUTE_MS;
-  const firstMinute = currentMinute - (windowMinutes - 1) * MINUTE_MS;
-  const buckets = Array.from({ length: windowMinutes }, (_, index) => ({
-    minuteStart: firstMinute + index * MINUTE_MS, success: 0, error: 0, durationSum: 0, count: 0,
-  }));
-  for (const item of recent) {
-    const index = (item.minuteStart - firstMinute) / MINUTE_MS;
-    if (!Number.isInteger(index) || index < 0 || index >= windowMinutes) continue;
-    const bucket = buckets[index]!;
-    bucket.success += item.success;
-    bucket.error += item.error;
-    bucket.durationSum += item.durationSum;
-    bucket.count += item.count;
-  }
-  return buckets;
-}
 
 export function ToolCallChart({ recent, serviceNames, windowMinutes, generatedAt }: {
   recent: ToolMetricMinute[];

@@ -2,26 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, apiErrorMessage, type ApiClient } from "../../api";
 import { useManagementScope } from "../../app/management-queries";
-import { defaultMetricFilters, metricsPath, type MetricFilters, type ToolMetricsView } from "./model";
-
-export function toolMetricsQuery(api: ApiClient, scope: string, filters: MetricFilters, paused: boolean) {
-  return {
-    queryKey: ["tool-metrics", scope, filters] as const,
-    queryFn: async ({ signal }: { signal: AbortSignal }) => {
-      const value = await api<ToolMetricsView>(metricsPath(filters), { signal });
-      if (!value || !value.summary || !value.cumulative || !value.coverage || !value.options || !Array.isArray(value.nodes)
-        || !Array.isArray(value.calls) || !Array.isArray(value.series) || !Array.isArray(value.recent)
-        || !Array.isArray(value.options.nodes) || !Array.isArray(value.options.servers) || !Array.isArray(value.options.tools)
-        || ![15, 30, 60].includes(value.windowMinutes) || !Number.isFinite(value.generatedAt)) {
-        throw new Error("Manager 尚未提供聚合调用指标，请更新并重启 Manager。");
-      }
-      return value;
-    },
-    refetchInterval: paused ? false as const : 10_000,
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: !paused,
-  };
-}
+import { defaultMetricFilters, type MetricFilters } from "./model";
+import { toolMetricsQuery } from "./metrics-queries";
 
 export function useToolMetrics(api: ApiClient) {
   const scope = useManagementScope();
@@ -35,7 +17,7 @@ export function useToolMetrics(api: ApiClient) {
     error: query.error ? apiErrorMessage(query.error) : undefined,
     loading: query.isPending,
     refreshing: query.isFetching,
+    showingPrevious: query.isPlaceholderData,
     refresh: () => query.refetch(),
-    reset: () => setFilters(defaultMetricFilters),
   };
 }

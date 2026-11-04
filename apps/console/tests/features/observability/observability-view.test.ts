@@ -2,6 +2,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { onlineManager } from "@tanstack/react-query";
 import { ApiError, type ApiClient } from "../../../src/api";
 import { ObservabilityView } from "../../../src/features/observability";
 import type { ToolMetricsView } from "../../../src/features/observability/model";
@@ -14,7 +15,7 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
 });
-afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); onlineManager.setOnline(true); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 function snapshot(count = 2, windowMinutes: 15 | 30 | 60 = 60): ToolMetricsView {
   const generatedAt = 1_800_000_000_000;
@@ -98,4 +99,71 @@ it("does not mistake unavailable nodes for an outdated call-record capability", 
   await click("近期调用");
   expect(host.textContent).toContain("当前没有可用的 Gateway 调用数据");
   expect(host.textContent).not.toContain("部分可用节点不支持近期调用记录");
+});
+
+it("keeps the selected overview sort while the next window is loading and labels the previous result", async () => {
+  let finish!: (value: ToolMetricsView) => void;
+  const api = vi.fn(async (path: string) => {
+    if (new URL(path, "https://test.invalid").searchParams.get("windowMinutes") === "15") {
+      return new Promise<ToolMetricsView>((resolve) => { finish = resolve; });
+    }
+    return snapshot();
+  });
+  await render(api as ApiClient);
+  await choose("工具排行排序", "按平均耗时");
+  await choose("观测时间范围", "最近 15 分钟");
+  expect(host.textContent).toContain("暂时显示上一次筛选结果");
+  expect(host.querySelector('[aria-label="工具排行排序"]')?.textContent).toContain("按平均耗时");
+  expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("概览");
+  await act(async () => finish(snapshot(4, 15)));
+  expect(host.textContent).not.toContain("暂时显示上一次筛选结果");
+  expect(host.querySelector('[aria-label="工具排行排序"]')?.textContent).toContain("按平均耗时");
+  expect(host.querySelector('[aria-label="最近 15 分钟调用汇总"]')).not.toBeNull();
+});
+
+it("keeps selected service, tool and node options after facets disappear or a new filter read fails", async () => {
+  let fail = false;
+  const api = vi.fn(async (path: string) => {
+    if (fail) throw new ApiError("metrics offline", 503);
+    const params = new URL(path, "https://test.invalid").searchParams;
+    const data = snapshot();
+    if (params.has("serverId") && params.has("tool") && params.has("nodeId")) {
+      data.options = { nodes: [], servers: [], tools: [] };
+    }
+    return data;
+  });
+  await render(api as ApiClient);
+  await choose("筛选 Gateway 节点", "gateway-1");
+  await choose("筛选观测服务", "service");
+  await choose("筛选观测工具", "sensitive_lookup");
+  const selections = [["筛选观测服务", "service"], ["筛选观测工具", "sensitive_lookup"], ["筛选 Gateway 节点", "gateway-1"]];
+  const verifyOptions = async () => {
+    for (const [label, value] of selections) {
+      const trigger = host.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+      await act(async () => trigger.click());
+      const option = [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent === value);
+      expect(option).toBeTruthy();
+      await act(async () => trigger.click());
+    }
+  };
+  await verifyOptions();
+  fail = true;
+  await choose("观测时间范围", "最近 15 分钟");
+  expect(host.textContent).toContain("metrics offline");
+  await verifyOptions();
+  await click("重置筛选");
+  expect(host.querySelector('[aria-label="筛选观测服务"]')?.textContent).toContain("全部服务");
+});
+
+it("pauses automatic reconnect refresh but still permits a manual refresh", async () => {
+  let calls = 0;
+  const api = vi.fn(async () => snapshot(++calls));
+  await render(api as ApiClient);
+  await click("暂停更新");
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+  await act(async () => { onlineManager.setOnline(false); onlineManager.setOnline(true); });
+  expect(api).toHaveBeenCalledOnce();
+  await click("刷新");
+  expect(api).toHaveBeenCalledTimes(2);
+  expect(host.textContent).toContain("已暂停自动更新");
 });
