@@ -50,6 +50,49 @@ func TestModernHTTPErrorKeepsHTTPStatusAndRPCData(t *testing.T) {
 	}
 }
 
+func TestModernTasksUseTaskRoutingHeaders(t *testing.T) {
+	peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			ID     json.RawMessage `json:"id"`
+			Method string          `json:"method"`
+			Params struct {
+				TaskID string `json:"taskId"`
+			} `json:"params"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Error(err)
+			return
+		}
+		if request.Method == "server/discover" {
+			writeJSONRPC(w, request.ID, map[string]any{"resultType": "complete", "supportedVersions": []string{statelessProtocolVersion}, "capabilities": map[string]any{}})
+			return
+		}
+		if r.Header.Get("Mcp-Protocol-Version") != statelessProtocolVersion || r.Header.Get("Mcp-Method") != request.Method ||
+			r.Header.Get("Mcp-Name") != request.Params.TaskID {
+			writeJSONRPCError(w, request.ID, -32020, "Tasks routing headers do not match the request")
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer user" {
+			t.Error("authentication header was lost")
+		}
+		writeJSONRPC(w, request.ID, map[string]any{"resultType": "complete"})
+	}))
+	t.Cleanup(peer.Close)
+	client, err := Connect(t.Context(), peer.URL, Options{Headers: map[string]string{"Authorization": "Bearer user"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	for _, method := range []string{"tasks/get", "tasks/update", "tasks/cancel"} {
+		t.Run(method, func(t *testing.T) {
+			t.Parallel()
+			if _, err := client.RawRequest(t.Context(), method, map[string]any{"taskId": method + "/task", "inputResponses": map[string]any{}}); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 type errorResponseRoundTripper func(*http.Request) (*http.Response, error)
 
 func (f errorResponseRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

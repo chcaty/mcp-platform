@@ -15,6 +15,7 @@ import (
 )
 
 type rpcMethodKey struct{}
+type rpcTaskIDKey struct{}
 
 func withRPCMethod(ctx context.Context, method string) context.Context {
 	return context.WithValue(ctx, rpcMethodKey{}, method)
@@ -49,6 +50,11 @@ func (t *gatewayTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	}
 	for key, value := range t.headers {
 		req.Header.Set(key, value)
+	}
+	if version, ok := t.version.Load().(string); ok && version >= statelessProtocolVersion {
+		if taskID, ok := req.Context().Value(rpcTaskIDKey{}).(string); ok {
+			req.Header.Set("Mcp-Name", taskID)
+		}
 	}
 	response, err := t.base.RoundTrip(req)
 	if err != nil {

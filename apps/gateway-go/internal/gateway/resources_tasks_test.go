@@ -65,6 +65,7 @@ func TestTaskCompletionLearnsTheOriginalResourceRuntime(t *testing.T) {
 				r.Header.Set("Accept", "application/json, text/event-stream")
 				r.Header.Set("Mcp-Protocol-Version", version)
 				r.Header.Set("Mcp-Method", method)
+				r.Header.Set("Mcp-Name", token)
 				w := httptest.NewRecorder()
 				h.ServeMCP(w, r, testUser(), "async-resource", "srv-1")
 				var response map[string]any

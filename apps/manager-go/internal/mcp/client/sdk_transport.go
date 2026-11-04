@@ -139,7 +139,17 @@ func (s *sdkSession) request(ctx context.Context, method string, params any) (js
 	defer cancel()
 	stop := context.AfterFunc(s.lifetime, cancel)
 	defer stop()
-	if err := s.conn.Write(withRPCMethod(ctx, method), &jsonrpc.Request{ID: id, Method: method, Params: rawParams}); err != nil {
+	ctx = withRPCMethod(ctx, method)
+	// The SDK frames core method names but does not know custom Tasks task IDs.
+	if strings.HasPrefix(method, "tasks/") {
+		var task struct {
+			ID string `json:"taskId"`
+		}
+		if err := json.Unmarshal(rawParams, &task); err == nil && task.ID != "" {
+			ctx = context.WithValue(ctx, rpcTaskIDKey{}, task.ID)
+		}
+	}
+	if err := s.conn.Write(ctx, &jsonrpc.Request{ID: id, Method: method, Params: rawParams}); err != nil {
 		return nil, fmt.Errorf("mcpclient: %s: %w", method, err)
 	}
 	select {

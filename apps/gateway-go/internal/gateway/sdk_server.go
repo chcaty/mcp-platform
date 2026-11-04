@@ -65,6 +65,22 @@ func (h *Handler) ServeMCP(w http.ResponseWriter, r *http.Request, user *contrac
 	if h.serveTaskListen(w, r, user, requestID, serverID, request) {
 		return
 	}
+	if changed, err := ignoreLegacyTaskHint(request, r.Header.Get("Mcp-Protocol-Version")); err != nil {
+		h.writeError(w, -32600, "Invalid request", request.ID.Raw())
+		return
+	} else if changed {
+		body, err = jsonrpc.EncodeMessage(request)
+		if err != nil {
+			h.writeError(w, -32600, "Invalid request", request.ID.Raw())
+			return
+		}
+	}
+	if problem := taskNameHeaderProblem(r, request); problem != "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		h.writeError(w, mcp.CodeHeaderMismatch, problem, request.ID.Raw())
+		return
+	}
 	r = r.Clone(r.Context())
 	r.Body = io.NopCloser(bytes.NewReader(body))
 	// Legacy callers omitted transport headers before the SDK migration.
@@ -148,6 +164,9 @@ func (h *Handler) ServeMCP(w http.ResponseWriter, r *http.Request, user *contrac
 			call.Body = io.NopCloser(bytes.NewReader(body))
 			response := &rpcResponseWriter{header: make(http.Header)}
 			if h.taskHandler != nil {
+				if err := h.taskRequestPolicy(request.Method, request.Params, r.Header.Get("Mcp-Protocol-Version")); err != nil {
+					return nil, err
+				}
 				if problem := h.taskRequestScope(request.Method, request.Params, user, serverID); problem != "" {
 					return nil, &jsonrpc.Error{Code: -32602, Message: problem}
 				}

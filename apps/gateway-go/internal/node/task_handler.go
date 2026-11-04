@@ -31,6 +31,10 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 	if err := json.Unmarshal(body, &rpc); err != nil {
 		return nil
 	}
+	version := mcpmeta.ProtocolVersion(ctx)
+	if version >= mcptasks.SpecVersion && (rpc.Method == mcptasks.MethodResultV1 || rpc.Method == mcptasks.MethodListV1) {
+		return marshalRPCError(rpc.ID, -32601, "Tasks V1 method is not available in Tasks V2")
+	}
 	if rpc.Method != mcptasks.MethodGet && rpc.Method != mcptasks.MethodUpdate && rpc.Method != mcptasks.MethodCancel && rpc.Method != mcptasks.MethodResultV1 {
 		return nil
 	}
@@ -46,6 +50,9 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 	taskTokens := n.taskTokenCodec()
 	if !taskTokens.Enabled() {
 		return marshalRPCError(rpc.ID, -32601, "MCP Tasks extension was not declared")
+	}
+	if version >= mcptasks.SpecVersion && !mcptasks.HasClientCapability(params) {
+		return marshalRPCErrorData(rpc.ID, mcptasks.MissingCapabilityCode, "Tasks client capability is required", mcptasks.MissingCapabilityErrorData())
 	}
 
 	validationMethod := rpc.Method
@@ -80,7 +87,6 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 		audit("", false, err.Error())
 		return marshalRPCError(rpc.ID, -32602, err.Error())
 	}
-	version := mcpmeta.ProtocolVersion(ctx)
 	if route.Kind != "" {
 		return marshalRPCError(rpc.ID, -32602, "Invalid task ID")
 	}
@@ -97,9 +103,6 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 		}
 		if version != "" && version < mcptasks.SpecVersion {
 			return marshalRPCError(rpc.ID, -32602, "Tasks V2 requires protocol 2026-07-28")
-		}
-		if version >= mcptasks.SpecVersion && !mcptasks.HasClientCapability(params) {
-			return marshalRPCErrorData(rpc.ID, -32021, "Tasks client capability is required", map[string]any{"requiredCapabilities": mcptasks.ClientCapabilities()})
 		}
 	}
 
