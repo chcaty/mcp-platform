@@ -78,11 +78,9 @@ Go 返回版本比较、运行汇总和可用操作，执行最终校验；Conso
 
 市场是来源目录的只读投影。条目身份包含来源，不能仅凭相同 MCP ID 合并不同仓库或本地来源；多个部署按仓库与 MCP 关联，多端点按来源归组。当前源码 commit 与实例固定的 commit/digest 分别展示。未部署、停止或异常的条目仍可浏览。市场 API 返回展示所需的资料与关系，不返回运行环境值、认证头、密钥引用或本地绝对路径；现有 `servicecatalog` 继续表示运行服务视图。
 
-发行记录独立于来源目录和短期构建历史。上架从健康部署匹配固定 commit、digest 和成功构建，执行独立的原生只读检查，前后核对部署与连接归属；人工发布再次检查并校验预检查指纹，变更后须重新确认。发行记录保存产物、资料与检查快照，来源或构建记录移除后仍可读取和按冻结清单部署。版本唯一性与撤回修订在同次实体修改内检查；撤回只改变发行生命周期，不修改运行实例或 Gateway 路由。已有的单 Manager 写者约束继续适用。
+Manager 保留历史发行 API 和记录，Console 的独立发行上架与撤回流程已取消。历史记录独立于来源目录和短期构建历史，保存产物、冻结清单、资料与检查快照；版本唯一性与撤回修订仍在同次实体修改内检查。历史撤回只改变发行生命周期，不修改运行实例或 Gateway 路由。已有的单 Manager 写者约束继续适用，接口约定见[历史发行接口](mcp-integration-guide.md#36-历史发行接口)。
 
-术语区分为：市场中的 MCP 条目用于发现，发行版本固定容器产物与证据，部署实例承载实际运行，工具组合将已接入工具选择、重命名并聚合到独立调用入口。工具组合的配置修订不等于 MCP 软件版本；历史 `ToolPublication`、`/api/tool-publications` 和 `/mcp/publish/...` 标识保持兼容。
-
-设计参考 [Nacos MCP Registry](https://nacos.io/en/docs/next/manual/user/ai/mcp-registry/) 的服务定义、版本和运行端点分离，并核对其[单版本模型源码](https://github.com/alibaba/nacos/blob/e61ba821e025d713fc02d2020a338d4ce4251912/api/src/main/java/com/alibaba/nacos/api/ai/model/mcp/McpServerVersionSummary.java)对单版本与兼容聚合视图的区分。该页面为 Next 文档，其 3.3 草稿、审核和上下线流程作为后续治理参考，不作为稳定版已具备能力的断言。当前平台的发行记录固定 Git 构建产物，尚不提供 Nacos 式通用 MCP 定义版本、版本标签订阅或完整审核流水线。
+当前 Console 中，市场条目用于发现，部署实例承载实际运行，工具组合将已接入工具选择、重命名并聚合到独立调用入口。工具组合的配置修订不等于 MCP 软件版本；历史 `ToolPublication`、`/api/tool-publications` 和 `/mcp/publish/...` 标识保持兼容。
 
 <a id="gateway"></a>
 
