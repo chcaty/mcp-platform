@@ -1113,6 +1113,8 @@ export interface components {
             origins: components["schemas"]["MarketOrigin"][];
             /** @description Existing associated directory/runtime routes with unambiguous ownership. */
             serviceIds: string[];
+            /** @description Existing associated routes with current connection state. Disconnected routes are diagnostic entries; older Managers omit this projection. */
+            services?: components["schemas"]["MarketService"][];
             deploymentCount: number;
             instances: components["schemas"]["MarketInstance"][];
             /** @enum {string} */
@@ -1156,6 +1158,10 @@ export interface components {
             /** @description At least one verified associated route has a capability snapshot; unconnected routes may be unknown. */
             known: boolean;
             tools: number;
+            /** @description App entry tools declared through UI metadata; included in tools. Omitted by older Managers. */
+            apps?: number;
+            /** @description Tools shown in the existing Console tool workbench, excluding App entry and App-only tools. Omitted by older Managers. */
+            playgroundTools?: number;
             resources: number;
             prompts: number;
         };
@@ -2028,6 +2034,12 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        MarketService: {
+            id: string;
+            /** @enum {string} */
+            observedState: "discovered" | "starting" | "connected" | "degraded" | "error" | "disabled" | "stopped";
+            capabilities: components["schemas"]["MarketCapabilities"];
         };
     };
     responses: {

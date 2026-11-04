@@ -46,7 +46,8 @@ func sourceKey(source Source) string {
 type projection struct {
 	entry                             contracts.MarketEntry
 	states                            []string
-	tools, resources, prompts         map[string]bool
+	tools, apps, playgroundTools      map[string]bool
+	resources, prompts                map[string]bool
 	instances                         map[string]contracts.MarketInstance
 	instanceClaims, instanceConfirmed map[string][]string
 }
@@ -150,12 +151,15 @@ func Build(sources []Source, observations []contracts.McpServiceCatalogEntry) []
 		if len(observed.Conflicts) > 0 {
 			item.entry.Conflicts = appendUnique(item.entry.Conflicts, "关联服务 "+observed.ID+" 存在来源冲突")
 		}
-		if snapshot := observed.Capabilities; snapshot != nil {
+		service := contracts.MarketService{ID: observed.ID, ObservedState: observed.ObservedState}
+		if snapshot := observed.Capabilities; observed.ObservedState == contracts.ObservedConnected && snapshot != nil {
+			service.Capabilities = summarizeCapabilities(snapshot)
 			item.entry.Capabilities.Known = true
-			collectCapabilities(item.tools, snapshot.Tools, "name")
+			collectToolCapabilities(snapshot.Tools, item.tools, item.apps, item.playgroundTools)
 			collectCapabilities(item.resources, snapshot.Resources, "uri")
 			collectCapabilities(item.prompts, snapshot.Prompts, "name")
 		}
+		item.entry.Services = append(item.entry.Services, service)
 	}
 	byMCP := map[string][]*projection{}
 	for _, item := range groups {
@@ -195,10 +199,13 @@ func Build(sources []Source, observations []contracts.McpServiceCatalogEntry) []
 		sort.Slice(item.entry.Instances, func(i, j int) bool { return item.entry.Instances[i].ID < item.entry.Instances[j].ID })
 		sort.Slice(item.entry.Origins, func(i, j int) bool { return originOrder(item.entry.Origins[i]) < originOrder(item.entry.Origins[j]) })
 		sort.Strings(item.entry.ServiceIDs)
+		sort.Slice(item.entry.Services, func(i, j int) bool { return item.entry.Services[i].ID < item.entry.Services[j].ID })
 		sort.Strings(item.entry.Conflicts)
 		item.entry.DeploymentCount = len(item.entry.Instances)
 		item.entry.ObservedState = observedState(item.states)
 		item.entry.Capabilities.Tools = len(item.tools)
+		item.entry.Capabilities.Apps = len(item.apps)
+		item.entry.Capabilities.PlaygroundTools = len(item.playgroundTools)
 		item.entry.Capabilities.Resources = len(item.resources)
 		item.entry.Capabilities.Prompts = len(item.prompts)
 		entries = append(entries, item.entry)
@@ -213,7 +220,7 @@ func Build(sources []Source, observations []contracts.McpServiceCatalogEntry) []
 }
 
 func newProjection(key, id string) *projection {
-	return &projection{entry: contracts.MarketEntry{ID: key, McpID: id, DisplayName: id, Origins: []contracts.MarketOrigin{}, ServiceIDs: []string{}, Instances: []contracts.MarketInstance{}, Conflicts: []string{}}, tools: map[string]bool{}, resources: map[string]bool{}, prompts: map[string]bool{}, instances: map[string]contracts.MarketInstance{}, instanceClaims: map[string][]string{}, instanceConfirmed: map[string][]string{}}
+	return &projection{entry: contracts.MarketEntry{ID: key, McpID: id, DisplayName: id, Origins: []contracts.MarketOrigin{}, ServiceIDs: []string{}, Services: []contracts.MarketService{}, Instances: []contracts.MarketInstance{}, Conflicts: []string{}}, tools: map[string]bool{}, apps: map[string]bool{}, playgroundTools: map[string]bool{}, resources: map[string]bool{}, prompts: map[string]bool{}, instances: map[string]contracts.MarketInstance{}, instanceClaims: map[string][]string{}, instanceConfirmed: map[string][]string{}}
 }
 
 func originOrder(origin contracts.MarketOrigin) string {

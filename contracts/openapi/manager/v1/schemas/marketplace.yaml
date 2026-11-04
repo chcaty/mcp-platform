@@ -49,12 +49,32 @@ MarketCapabilities:
     tools:
       type: integer
       minimum: 0
+    apps:
+      type: integer
+      minimum: 0
+      description: App entry tools declared through UI metadata; included in tools. Omitted by older Managers.
+    playgroundTools:
+      type: integer
+      minimum: 0
+      description: Tools shown in the existing Console tool workbench, excluding App entry and App-only tools. Omitted by older Managers.
     resources:
       type: integer
       minimum: 0
     prompts:
       type: integer
       minimum: 0
+MarketService:
+  type: object
+  additionalProperties: false
+  required: [id, observedState, capabilities]
+  properties:
+    id:
+      type: string
+    observedState:
+      type: string
+      enum: [discovered, starting, connected, degraded, error, disabled, stopped]
+    capabilities:
+      $ref: '#/MarketCapabilities'
 MarketEntry:
   type: object
   additionalProperties: false
@@ -80,6 +100,11 @@ MarketEntry:
       description: Existing associated directory/runtime routes with unambiguous ownership.
       items:
         type: string
+    services:
+      type: array
+      description: Existing associated routes with current connection state. Disconnected routes are diagnostic entries; older Managers omit this projection.
+      items:
+        $ref: '#/MarketService'
     deploymentCount:
       type: integer
       minimum: 0

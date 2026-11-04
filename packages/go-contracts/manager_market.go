@@ -25,10 +25,21 @@ type MarketInstance struct {
 // Known means at least one route has a capability snapshot; counts are not a
 // promise about unconnected routes or the repository's current source revision.
 type MarketCapabilities struct {
-	Known     bool `json:"known"`
-	Tools     int  `json:"tools"`
-	Resources int  `json:"resources"`
-	Prompts   int  `json:"prompts"`
+	Known           bool `json:"known"`
+	Tools           int  `json:"tools"`
+	Apps            int  `json:"apps"`
+	PlaygroundTools int  `json:"playgroundTools"`
+	Resources       int  `json:"resources"`
+	Prompts         int  `json:"prompts"`
+}
+
+// MarketService describes one existing route whose source ownership has been
+// established. Disconnected routes remain available for diagnostics, while
+// capabilities are reported only for a currently connected route.
+type MarketService struct {
+	ID            string                  `json:"id"`
+	ObservedState McpServiceObservedState `json:"observedState"`
+	Capabilities  MarketCapabilities      `json:"capabilities"`
 }
 
 // MarketEntry is a read-only source listing, not a published software release.
@@ -41,6 +52,7 @@ type MarketEntry struct {
 	Metadata        *MCPMetadata       `json:"metadata,omitempty"`
 	Origins         []MarketOrigin     `json:"origins"`
 	ServiceIDs      []string           `json:"serviceIds"`
+	Services        []MarketService    `json:"services"`
 	DeploymentCount int                `json:"deploymentCount"`
 	Instances       []MarketInstance   `json:"instances"`
 	ObservedState   string             `json:"observedState"`

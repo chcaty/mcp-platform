@@ -159,8 +159,11 @@ func (api *API) marketObservations() []contracts.McpServiceCatalogEntry {
 	observations := map[string]contracts.McpServiceCatalogEntry{}
 	if catalog := api.plane.ServiceCatalog(); catalog != nil {
 		for _, entry := range catalog.List() {
-			if entry.ObservedState != contracts.ObservedConnected {
-				entry.Capabilities = nil
+			// A persisted catalog observation alone does not prove a live
+			// connection. Only the current registry may supply capabilities.
+			entry.Capabilities = nil
+			if entry.ObservedState == contracts.ObservedConnected {
+				entry.ObservedState = contracts.ObservedDiscovered
 			}
 			observations[entry.ID] = entry
 		}
@@ -184,7 +187,7 @@ func (api *API) marketObservations() []contracts.McpServiceCatalogEntry {
 			if snapshot.Status == mcpstate.ServerConnected {
 				caps := &contracts.McpCapabilitySnapshot{Tools: []any{}, Resources: []any{}, Prompts: []any{}}
 				for _, tool := range snapshot.Tools {
-					caps.Tools = append(caps.Tools, tool.Name)
+					caps.Tools = append(caps.Tools, map[string]any{"name": tool.Name, "_meta": tool.Meta})
 				}
 				for _, resource := range snapshot.Resources {
 					caps.Resources = append(caps.Resources, resource.URI)
