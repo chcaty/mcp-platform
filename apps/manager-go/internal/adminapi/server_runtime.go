@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/serviceorigin"
 )
 
@@ -58,14 +59,14 @@ func (api *API) apiServerOrigin(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	ctx := r.Context()
 
-	// The local-runtime source answers first and is deliberately not gated: in
-	// the TypeScript this route is handled by the service-inventory routes,
-	// which run before the capability gate (server.ts), so a local deployment
-	// gets its 200/404 instead of the runtimeInfrastructure 409. The gate only
-	// covers the multi-source provenance view below.
-	if local := api.plane.LocalRuntime(); local != nil {
+	// Local hosting answers before the infrastructure capability gate. A shared
+	// override store also exists in Git hosting, so its presence alone must not
+	// hide a container deployment. Discovered local sources remain identifiable
+	// in either mode, including services with no saved overrides.
+	_, localSource := api.localSource(id)
+	if local := api.plane.LocalRuntime(); local != nil && (api.apiHostingMode() == string(platform.HostingLocal) || localSource) {
 		_, running := api.apiRunningStatus(id)
-		if local.Get(id) != nil {
+		if localSource || local.Get(id) != nil {
 			apiWriteJSON(w, http.StatusOK, apiServerOriginView{ID: id, Origin: serviceorigin.Source, Owners: []serviceorigin.Origin{serviceorigin.Source}, Running: running})
 			return
 		}

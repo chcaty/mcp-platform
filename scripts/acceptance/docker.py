@@ -403,6 +403,14 @@ networks:
         complete = self.api.call("GET", path + "lines=100")
         if complete.get("missing") or not any("acceptance fixture listening" in line for line in complete["lines"]):
             raise AcceptanceError("Deployment container stdout is missing from its runtime log API")
+        origin = self.api.call("GET", f"/api/servers/{self.main_id}/origin")
+        origin_deployment = origin.get("deployment", {})
+        if origin.get("origin") != "deployment" or origin.get("running") is not True or origin_deployment.get("id") != self.main_id or origin_deployment.get("containerId") != self.deployment1.get("containerId"):
+            raise AcceptanceError("Service connection page did not resolve its running deployment and container")
+        runtime = self.api.call("GET", f"/api/servers/{self.main_id}/runtime-log?lines=100")
+        runtime_deployment = runtime.get("deployment", {})
+        if runtime.get("available") is not True or runtime.get("missing") or runtime.get("origin") != "deployment" or runtime_deployment.get("id") != self.main_id or runtime_deployment.get("containerId") != origin_deployment.get("containerId") or runtime.get("lines") != complete["lines"]:
+            raise AcceptanceError("Service connection page did not expose the deployment's actual container output")
         beginning = self.api.call("GET", path + urlencode({"lines": 100, "since": "1970-01-01T00:00:00Z"}))
         future = self.api.call("GET", path + urlencode({"lines": 100, "since": "2100-01-01T00:00:00Z"}))
         if beginning["lines"] != complete["lines"] or future["lines"]:
@@ -422,7 +430,8 @@ networks:
             raise AcceptanceError("Deployment-operation byte cursor repeated or lost lines")
         self.suite.details["deploymentLogs"] = {"containerLines": len(complete["lines"]),
                                                   "operationLines": len(accumulated), "byteOffset": cursor["byteOffset"],
-                                                  "sinceBoundsVerified": True}
+                                                  "sinceBoundsVerified": True, "serviceOriginVerified": True,
+                                                  "serviceRuntimeLogVerified": True}
 
     def build_failure_logs(self):
         commit = self.new_commit("v6-bad-build", "v6", bad_build=True)

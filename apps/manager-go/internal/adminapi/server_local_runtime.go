@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/platform"
 	"github.com/mcp-platform/manager/internal/platform/envoverrides"
 	mcpsource "github.com/mcp-platform/manager/internal/source"
 )
@@ -22,7 +23,7 @@ func (api *API) apiServerLocalRuntimeConfig(w http.ResponseWriter, r *http.Reque
 	ctx := r.Context()
 	id := r.PathValue("id")
 	store := api.plane.LocalRuntime()
-	if store == nil {
+	if store == nil || (api.apiHostingMode() == string(platform.HostingGit) && api.plane.LocalSources() == nil) {
 		apiWriteJSON(w, http.StatusConflict, map[string]any{
 			"error":      "Local runtime configuration is unavailable in Git hosting mode",
 			"code":       "PLATFORM_CAPABILITY_UNAVAILABLE",

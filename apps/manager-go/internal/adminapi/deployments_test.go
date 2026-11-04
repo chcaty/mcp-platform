@@ -38,6 +38,12 @@ func TestDeploymentActionReportsStorageFailure(t *testing.T) {
 
 func TestLocalRuntimeConfigRoutes(t *testing.T) {
 	fixture := newAPIFixture(t, true)
+	fixture.configure(func(options *control.Options) {
+		options.Hosting = platform.HostingModeInfo{
+			Mode:         platform.HostingLocal,
+			Capabilities: platform.Capabilities{LocalSupervisor: true},
+		}
+	})
 
 	// The response is built from the discovered source, not from the override
 	// row: the Console's local-variable editor needs the manifest, the environment
