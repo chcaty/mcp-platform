@@ -75,11 +75,12 @@
 name: mcp-platform
 
 x-manager-env: &manager-env
-  # The Go Manager reads PORT / MANAGER_HOST. It does not read NODE_ENV, and the
-  # Console is embedded in the same image, so there is no separate console port.
+  # The Go Manager reads PORT / MANAGER_HOST. NODE_ENV only flips its
+  # `production` flag (stricter control-token fallback, /dist bundle detection),
+  # and Compose deliberately leaves it unset: the deployment is protected by the
+  # required GATEWAY_CONTROL_TOKEN / INTERNAL_SERVICE_TOKEN instead.
   PORT: "8080"
   MANAGER_HOST: "0.0.0.0"
-  PLATFORM_BUNDLED_CONSOLE: "true"
   # Optional API admission credential. The embedded Console does not inject
   # this header; leave it empty unless a separate trusted reverse proxy does.
   # Management accounts and sessions still authenticate users.
@@ -87,7 +88,9 @@ x-manager-env: &manager-env
   # Console uses the trusted management network/proxy, not personal accounts.
   MANAGER_MCP_ENABLED: ${MANAGER_MCP_ENABLED:-false}
   MANAGER_MCP_WRITE_ENABLED: ${MANAGER_MCP_WRITE_ENABLED:-false}
-  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
+  # 服务间凭据：Manager 用它校验 /internal/* 请求，Gateway 用同一个值调用控制面。
+  # 空值会让两侧都算出同一个空 token，等于没有认证，所以这里强制要求。
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN must be set (openssl rand -hex 32)}
   # 镜像仓库命名空间。用内置 registry 服务时，必须填宿主可达的 LAN IP:端口
   # （容器内不能用 127.0.0.1/localhost），如 192.0.2.50:${REGISTRY_PORT:-5000}/mcp，
   # 详见文件头部 registry 说明；用外部 Harbor/TLS registry 时填其域名。
@@ -162,6 +165,11 @@ x-manager-env: &manager-env
   # —— 状态后端：json（默认，落 state 卷）或 postgres ——
   DATA_BACKEND: ${DATA_BACKEND:-json}
   DATABASE_URL: ${DATABASE_URL:-}
+  # 首次以 postgres 启动时，把 state 卷里的 JSON 文档导入数据库；成功一次后
+  # 不再重复导入。切回 json 后端前先确认导出（见 docs/operations.md 备份恢复）。
+  MIGRATE_JSON_TO_PG: ${MIGRATE_JSON_TO_PG:-false}
+  # 仓库快照重同步间隔（毫秒；0 = 关闭定时同步，只由 Webhook/手动触发）。
+  MCP_REPOSITORY_SYNC_INTERVAL_MS: ${MCP_REPOSITORY_SYNC_INTERVAL_MS:-300000}
   # 可选：覆盖平台自动生成的 Git SSH 拉取密钥，值为 secret-ref。
   # 留空时 Manager 在共享 credential volume（git-ssh-key）中生成密钥并使用它
   # （读写挂载：生成与读取都在 Manager 内完成）。
@@ -173,7 +181,7 @@ x-manager-env: &manager-env
 
 x-gateway-env: &gateway-env
   GATEWAY_PUBLIC_BASE_URL: ${GATEWAY_PUBLIC_BASE_URL:-http://localhost:8090}
-  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN must be set (openssl rand -hex 32)}
   GATEWAY_DOWNLOAD_SECRET: ${GATEWAY_DOWNLOAD_SECRET:-}
   # 轮换期间仍接受的上一个下载签名密钥（只验签，不签发）。
   GATEWAY_DOWNLOAD_SECRET_PREVIOUS: ${GATEWAY_DOWNLOAD_SECRET_PREVIOUS:-}
@@ -252,13 +260,14 @@ x-gateway-env: &gateway-env
   MCP_REQUEST_TIMEOUT_MS: ${MCP_REQUEST_TIMEOUT_MS:-60000}
 
 services:
-  # 内置镜像仓库 (distribution/registry:2)，明文 HTTP，无认证。buildkitd 构建后
+  # 内置镜像仓库 (distribution/registry:2.8.3，与 deploy/k8s 里钉住的版本一致)，
+  # 明文 HTTP，无认证。buildkitd 构建后
   # push 到这里，host docker daemon 部署 MCP 容器时再从这里 pull。镜像数据持久化
   # 到 registry-data 卷。端口发布到宿主所有网卡：buildkitd 容器与 host daemon 都
   # 经「宿主 IP:REGISTRY_PORT」访问（容器内不能用 127.0.0.1，见文件头部说明）。
   # 明文 HTTP 仅限可信内网；公网请改用外部 TLS registry 或在前置反代终止 TLS。
   registry:
-    image: registry:2
+    image: registry:2.8.3
     restart: unless-stopped
     networks: [mcp-internal]
     ports:
@@ -352,6 +361,9 @@ services:
     # Manager builds images through the shared buildkitd daemon.
     depends_on: [buildkitd]
     restart: unless-stopped
+    # Image builds and repository syncs run inside this container and are not
+    # resumable, so SIGTERM gets the same budget the Helm chart grants the Pod.
+    stop_grace_period: 60s
     networks: [mcp-internal]
 
   gateway-go:
