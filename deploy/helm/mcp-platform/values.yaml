@@ -28,13 +28,19 @@
 # ---------------------------------------------------------------------------
 image:
   repository: mcp-platform/manager-go
+  # Pin a release tag for a reproducible install. The moving `latest` default
+  # matches the images published from main, but a moving tag and IfNotPresent
+  # are a silent-staleness bug: the kubelet reuses the layer it already has, so
+  # a redeploy keeps running the old binary (deploy/k8s/microk8s-go.yaml records
+  # that failure). Pin the tag and you may lower pullPolicy again.
   tag: latest
-  pullPolicy: IfNotPresent
+  pullPolicy: Always
 
 gatewayImage:
   repository: mcp-platform/gateway-go
+  # Same rule as image.tag above.
   tag: latest
-  pullPolicy: IfNotPresent
+  pullPolicy: Always
 
 # Pull secret names for all platform service images (e.g. a Harbor robot secret).
 imagePullSecrets: []
@@ -105,11 +111,6 @@ git:
 
 # Image namespace used for MCP builds (registry host[:port]/project).
 imageNamespace: registry.example.com/mcp
-# Display name of the image builder shown on the Settings page. There is no
-# longer a builder *object* to create: the Manager speaks the BuildKit gateway
-# protocol to buildkitd.address directly, and this name is only the label the
-# status strip reports (IMAGE_BUILDER).
-imageBuilder: mcp-builder
 
 # Manager is the single container for both control plane and execution plane.
 # It handles API requests, catalog sync, image builds (via BuildKit), and
@@ -131,6 +132,14 @@ manager:
   # Must stay 1: Manager owns desired state and runs the execution plane.
   replicas: 1
   port: 8080
+  # The Console has no personal accounts of its own: admission is delegated to a
+  # trusted reverse proxy, which injects X-MCP-Console-Token and the process
+  # compares it with MANAGER_CONSOLE_TOKEN. Compose sets that from the
+  # environment; here either a literal value (stored in the release, `helm get
+  # values` shows it) or the name of an existing Secret with key `console-token`,
+  # which takes precedence.
+  consoleToken: ""
+  consoleTokenExistingSecret: ""
   # Pod/container user. The Go Manager image is distroless-based and runs as
   # `nonroot` (uid/gid 65532), so these defaults match it. State, the Git deploy
   # keys and the local-process runtime directories are all written by this user,
@@ -139,7 +148,33 @@ manager:
   runAsUser: 65532
   runAsGroup: 65532
   fsGroup: 65532
-  resources: {}
+  # Seconds between SIGTERM and SIGKILL. Image builds run inside the Manager and
+  # are not resumable, so a longer budget delays a rollout rather than finishing
+  # a build; keep it above the longest repository sync you expect and below the
+  # node's drain budget.
+  terminationGracePeriodSeconds: 60
+  # Probe budget. Before it listens the Manager creates the schema and runs the
+  # PostgreSQL migrations (measured ~65s against a cold database), and a large
+  # repository sync pushes a /health response into the multi-second range. The
+  # Kubernetes defaults (1s timeout, no startup probe) therefore kill the Pod
+  # while it is starting or mid-sync: the startup probe gets
+  # startupFailureThreshold × 5s (180s by default) before the liveness probe
+  # takes over, and both probes use probeTimeoutSeconds. Raise the threshold on a
+  # cluster whose migrations are slower.
+  startupFailureThreshold: 36
+  probeTimeoutSeconds: 10
+  # Repository snapshots are hydrated in memory while syncing: a 512Mi limit was
+  # measured OOMKilling (exit 137) a sync of the demo repository, which needs up
+  # to ~4Gi (deploy/k8s/microk8s-go.yaml records the measurement). Requests are a
+  # scheduling floor; the limit allows a large repository without sizing every
+  # install for one.
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 4Gi
   nodeSelector: {}
   tolerations: []
   builderName: mcp-builder
@@ -221,8 +256,19 @@ buildkitd:
     # "<version>-rootless" tag (a plain version tag is the rootful image and the
     # chart refuses to render rootless=true with it).
     tag: latest
+    # The rootful/rootless images share a moving tag, so a cached layer is easy
+    # to mistake for a fresh daemon. Pin the tag to drop this to IfNotPresent.
+    pullPolicy: Always
   port: 1234
-  resources: {}
+  # Builds run inside this daemon: it needs CPU while a build compiles or pushes
+  # layers, and peeks at several GiB of memory for the metadata store. This is a
+  # starting point, not a ceiling — raise it for large monorepos.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 4Gi
   nodeSelector: {}
   tolerations: []
   # Run the daemon as non-root (moby/buildkit rootless image). Use when
@@ -278,7 +324,16 @@ gateway:
   # lists the in-cluster addresses only, instead of handing out a host nobody
   # outside can reach.
   publicBaseUrl: https://mcp-gateway.example.com
-  resources: {}
+  # Stateless request routing; 256Mi holds the route snapshot and the in-flight
+  # task index. The CPU request is what gateway.autoscaling measures, so keep it
+  # when enabling the HPA.
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
   nodeSelector: {}
   tolerations: []
   # Rolling updates keep at least one replica serving at all times.
@@ -520,8 +575,21 @@ ingress:
     className: ""
     host: mcp.example.com
     tls: []
+    # Controller-specific annotations. The templates cannot know your controller,
+    # so anything the Manager endpoint needs (body size, proxy timeouts for the
+    # repository sync API) has to be named here.
+    annotations: {}
   gateway:
     enabled: false
     className: ""
     host: mcp-gateway.example.com
     tls: []
+    # The Gateway streams MCP SSE responses, so the proxy must not buffer them
+    # and must allow a whole business call. nginx-ingress, for example:
+    #   annotations:
+    #     nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    #     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    #     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    # Traefik instead needs responseForwarding.flushInterval and a large
+    # serversTransport responseHeaderTimeout.
+    annotations: {}

@@ -6,6 +6,10 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "mcp-platform.labels" . | nindent 4 }}
+  {{- with .Values.ingress.manager.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   {{- with .Values.ingress.manager.className }}
   ingressClassName: {{ . }}

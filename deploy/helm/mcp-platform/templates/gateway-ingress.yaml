@@ -6,6 +6,13 @@ metadata:
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "mcp-platform.labels" . | nindent 4 }}
+  # Controller-specific behaviour lives here: the template cannot know whether
+  # nginx, Traefik or an ALB terminates this route, and MCP SSE responses depend
+  # on that controller not buffering or timing them out.
+  {{- with .Values.ingress.gateway.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   {{- with .Values.ingress.gateway.className }}
   ingressClassName: {{ . }}

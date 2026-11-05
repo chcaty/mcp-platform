@@ -63,3 +63,38 @@ subjects:
   - kind: ServiceAccount
     name: {{ include "mcp-platform.managerServiceAccount" . }}
     namespace: {{ .Release.Namespace }}
+{{- /* Gateway replica discovery lists Gateway Pods in the Manager's own namespace
+       (the service-account namespace file wins over MCP_KUBE_NAMESPACE), so a
+       Role in the runtime namespace alone leaves the Manager unable to see the
+       replicas: it silently degrades to probing the Gateway Service once, and
+       the Console only ever shows one node. */}}
+{{- if ne (include "mcp-platform.runtimeNamespace" .) .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-manager-discovery
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-manager-discovery
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "mcp-platform.fullname" . }}-manager-discovery
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "mcp-platform.managerServiceAccount" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

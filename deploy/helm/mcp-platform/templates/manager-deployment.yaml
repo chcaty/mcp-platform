@@ -54,6 +54,9 @@ spec:
     spec:
       serviceAccountName: {{ include "mcp-platform.managerServiceAccount" . }}
       automountServiceAccountToken: false
+      # Image builds and repository syncs run inside this Pod; a rollout stops
+      # the process at SIGTERM. See manager.terminationGracePeriodSeconds.
+      terminationGracePeriodSeconds: {{ .Values.manager.terminationGracePeriodSeconds }}
       {{- with .Values.manager.hostAliases }}
       # Names that only exist in the nodes' /etc/hosts (e.g. a private Git host)
       # are not visible to Pods: they resolve via CoreDNS/NodeLocalDNS.
@@ -99,6 +102,22 @@ spec:
               value: {{ .Values.manager.managementMcp.enabled | quote }}
             - name: MANAGER_MCP_WRITE_ENABLED
               value: {{ .Values.manager.managementMcp.writeEnabled | quote }}
+            # Optional admission token for the Console. The Console has no
+            # accounts: a trusted proxy injects X-MCP-Console-Token, and the
+            # process compares it here. Omitted entirely when neither a literal
+            # value nor an existing Secret is configured, which leaves the entry
+            # point open to anyone the Ingress lets in — behind a proxy that
+            # authenticates, that is the intended mode.
+            {{- if .Values.manager.consoleTokenExistingSecret }}
+            - name: MANAGER_CONSOLE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.manager.consoleTokenExistingSecret }}
+                  key: console-token
+            {{- else if .Values.manager.consoleToken }}
+            - name: MANAGER_CONSOLE_TOKEN
+              value: {{ .Values.manager.consoleToken | quote }}
+            {{- end }}
             - name: BASE_URL
               value: "http://{{ include "mcp-platform.fullname" . }}-manager:{{ .Values.manager.port }}"
             - name: RUNTIME_ENVIRONMENT_ID
@@ -270,18 +289,35 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          # The Manager creates schema and runs migrations before it listens
+          # (measured ~65s against a cold PostgreSQL), and a large repository
+          # sync can push a /health response into the multi-second range. The
+          # Kubernetes defaults (1s timeout, no startup probe) kill the Pod
+          # mid-startup or mid-sync, so the startup probe owns the first
+          # startupFailureThreshold × 5s and the liveness probe only starts
+          # afterwards, with a timeout that covers a probe queued behind a sync.
+          # See manager.startupFailureThreshold / probeTimeoutSeconds.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: {{ .Values.manager.startupFailureThreshold }}
           readinessProbe:
             httpGet:
               path: /health
               port: http
             initialDelaySeconds: 5
             periodSeconds: 10
+            timeoutSeconds: 3
           livenessProbe:
             httpGet:
               path: /health
               port: http
             initialDelaySeconds: 15
             periodSeconds: 20
+            timeoutSeconds: {{ .Values.manager.probeTimeoutSeconds }}
           volumeMounts:
             {{- if .Values.git.repositoriesExistingConfigMap }}
             - name: git-repositories

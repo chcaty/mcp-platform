@@ -2,7 +2,7 @@ MCP Platform deployed (two roles: Manager + Gateway).
 
 Manager (management UI + management API + execution plane, single replica):
   service: {{ include "mcp-platform.fullname" . }}-manager (port {{ .Values.manager.port }})
-  pod: single container (control plane + execution plane merged, kubectl included)
+  pod: single container (control plane + execution plane merged; the image is distroless and ships no kubectl)
   ui: served from the same origin under /
 {{- if .Values.ingress.manager.enabled }}
   ingress: http{{ if .Values.ingress.manager.tls }}s{{ end }}://{{ .Values.ingress.manager.host }}
@@ -37,11 +37,14 @@ Notes:
      Settings page shows, there is no buildx builder to create. BuildKit cache
      is kept in a PVC (buildkitd.cache.size={{ .Values.buildkitd.cache.size }}).
   2. Runtime authentication: production installs should set auth.existingSecret
-     to a Secret containing "internal-service-token", "gateway-control-token",
-     "gateway-download-secret" and (unless auth.mode=none) "manager-gateway-token".
-     "gateway-download-secret-previous" is optional and only needed while rotating
-     the download signing key. gateway-control-token secures /internal/snapshot
-     and the shared learned-resource table; it is required in every auth.mode.
+     to a Secret containing "internal-service-token", "gateway-control-token"
+     and "gateway-download-secret". "manager-gateway-token" and
+     "gateway-download-secret-previous" are optional: the former lets the Manager
+     use a separate OIDC credential for read-only MCP capability discovery
+     (otherwise it reuses gateway-control-token), the latter is only needed while
+     rotating the download signing key. gateway-control-token secures
+     /internal/snapshot and the shared learned-resource table; it is required in
+     every auth.mode.
   3. Private Git over SSH: set git.existingSecret to one Secret containing
      "private-key" (or point git.sshSecretRef at your own reference). Manager
      mounts this key for catalog sync and builds. It is only the platform-wide

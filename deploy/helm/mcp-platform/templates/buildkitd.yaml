@@ -79,7 +79,7 @@ spec:
       containers:
         - name: buildkitd
           image: "{{ .Values.buildkitd.image.repository }}:{{ $imageTag }}"
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: {{ .Values.buildkitd.image.pullPolicy }}
           {{- if and (not .Values.buildkitd.rootless) .Values.buildkitd.privileged }}
           securityContext:
             privileged: true

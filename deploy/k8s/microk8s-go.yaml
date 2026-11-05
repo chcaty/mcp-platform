@@ -5,7 +5,8 @@
 # BuildKit 也从 chart 手里接了过来（见文件末尾的 mcp-buildkitd-*）；Manager 的
 # BUILDKIT_ADDRESS 依旧指向 tcp://mcp-buildkitd:1234，与之一致。
 #
-# 镜像 tag 固定为 go-<sha>：kubelet 用 IfNotPresent，浮动 latest 会命中旧层。
+# 示例里的镜像是 :latest（kubelet 用 IfNotPresent）；上线时改成固定的 go-<sha>，
+# 否则 tag 没变而层已更新时，节点会继续用旧层。
 #
 # 不在本清单内的两样东西：
 #   * mcp-pg    PostgreSQL 状态库（Deployment/Service/PVC，独立于本清单，含全部平台状态）
@@ -181,8 +182,8 @@ spec:
             # 加目录物化与 catalog 扫描（该仓库工作树 242MB，含一个 90MB 的 ONNX
             # 模型），进程会在同步中途被 OOMKilled（exit 137），表现为同步请求
             # 连接被掐断、Pod 反复 CrashLoopBackOff。512Mi 是 Go 版 Manager 的
-            # 最差值，不是它的实际需求：Helm chart 的默认值一直是
-            # requests 512Mi / limits 2Gi。
+            # 最差值，不是它的实际需求：Helm chart 的默认值现在与本清单一致
+            # （requests 512Mi / limits 4Gi）。
             requests: { cpu: "250m", memory: "512Mi" }
             limits: { cpu: "2", memory: "4Gi" }
           volumeMounts:
