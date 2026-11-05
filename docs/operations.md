@@ -219,7 +219,15 @@ state:
   size: 1Gi
 ```
 
-示例由 Gateway 验证 OIDC；可信入口模式见[配置与密钥](#配置与密钥)。Gateway 默认复用 Manager 数据库保存资源归属，任务存储另行启用。保留 state PVC 保存 SSH 密钥等文件；使用 PostgreSQL 也不能直接视为所有文件已持久化。关闭 state 前应另设存储，state 外的 SSH 目录需配置 `git.sshKeyExistingClaim`。
+示例由 Gateway 验证 OIDC；可信入口模式见[配置与密钥](#配置与密钥)。Gateway 默认复用 Manager 数据库保存资源归属（Manager 配了 PostgreSQL 时），任务存储另行启用。保留 state PVC 保存 SSH 密钥等文件；使用 PostgreSQL 也不能直接视为所有文件已持久化。关闭 state 前应另设存储，state 外的 SSH 目录需配置 `git.sshKeyExistingClaim`。
+
+Chart 的默认值按「冷启动 + 大仓库同步」调过，不需要逐项覆盖：
+
+- 探针：Manager 先建表/跑迁移再监听，默认给 `startupProbe` 180s 预算（5s × 36 次），readiness 超时 3s、liveness 超时 10s——仓库同步的 GC 停顿会把响应推到数秒，1s 超时会在同步中途把 Pod 判死。集群更慢时调 `manager.startupFailureThreshold` 与 `manager.probeTimeoutSeconds`。
+- 资源：`manager.resources` 默认 requests 250m/512Mi、limits 2 CPU/4Gi（同步大仓库实测会超过 512Mi，OOMKilled 表现为 exit 137）；`gateway.resources` 与 `buildkitd.resources` 也有默认值，构建并发高时同步调大 `buildkitd.resources`。
+- Console 准入令牌：需要可信反向代理注入 `X-MCP-Console-Token` 时设 `manager.consoleToken`，或指向已有 Secret 的 `manager.consoleTokenExistingSecret`（键 `console-token`）。
+- Image 默认 tag 是 `latest`，因此默认 `pullPolicy: Always`；固定版本 tag 后改回 `IfNotPresent` 可省一次拉取。
+- `runtime.namespace` 与 release 命名空间不同时，chart 会在 release 命名空间额外建一个只读 Pod 的 Role，供 Manager 发现 Gateway 副本；没有它只能退化为探测 Service 单节点。
 
 ```bash
 helm template mcp deploy/helm/mcp-platform -n mcp \
@@ -238,7 +246,19 @@ kubectl -n mcp exec deployment/<manager-deployment> -- /manager db-check
 kubectl -n mcp port-forward service/<manager-service> 8081:8080
 ```
 
-入口配置 `ingress.manager`/`ingress.gateway`、域名与 TLS，代理须支持 SSE 和业务请求时长。Gateway Ingress 只转发 `/mcp`，不开放指标和健康端点。启用 NetworkPolicy 后 Manager 默认只接受 Gateway；经 Ingress 访问须配置 `allowExternalManager` 及集群来源限制，该开关本身不限定具体 Ingress Controller。
+入口配置 `ingress.manager`/`ingress.gateway`、域名与 TLS，代理须支持 SSE 和业务请求时长。Gateway Ingress 只转发 `/mcp`，不开放指标和健康端点。控制器相关行为走 `ingress.*.annotations`（chart 不假设具体控制器）：
+
+```yaml
+ingress:
+  gateway:
+    enabled: true
+    host: mcp-gateway.example.com
+    annotations:
+      nginx.ingress.kubernetes.io/proxy-buffering: "off"
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+```
+
+启用 NetworkPolicy 后 Manager 默认只接受 Gateway；经 Ingress 访问须配置 `allowExternalManager` 及集群来源限制，该开关本身不限定具体 Ingress Controller。
 
 ## 配置与密钥
 
@@ -355,7 +375,7 @@ kubectl -n mcp create secret generic mcp-git-ssh \
 
 Manager 观察 Ready MCP Pod 并发布快照，Gateway 通过 Pod IP 直连，需放通相应网络。`gateway.spreadStatelessCalls` 默认开启，按 P2C 比较候选负载分摊调用；共享负载有延迟。设为 `false` 保留默认连接路径，但不提供任意会话迁移。
 
-动态资源归属也需共享。Helm 默认复用 Manager 数据库；独立部署核对 `GATEWAY_DATABASE_URL`/`DATABASE_URL` 或控制面镜像路径。丢失归属后可能需重新调用生成资源的工具。
+动态资源归属也需共享。Manager 配置了 PostgreSQL 时 Gateway 默认复用该数据库（`gateway.database` 留空即复用）；独立部署核对 `GATEWAY_DATABASE_URL`/`DATABASE_URL` 或控制面镜像路径。丢失归属后可能需重新调用生成资源的工具。
 
 ### 平台任务存储
 
@@ -378,7 +398,7 @@ TTL 控制保留，孤儿宽限控制丢失后的清理，都不是执行超时�
 
 终止中的 Pod 尽量不接新工作，已有任务保留归属；Pod 消失后未完成记录按规则失败。观察传播和终止窗口有限，不能保证长任务排空。`gateway.terminationGracePeriodSeconds` 仅影响 Gateway；动态 MCP Deployment 没有等价 Chart 参数，HPA 也不等待任务归零。长任务须由 MCP 配合终止协议并实测。
 
-默认 distroless 无 `sh`，`gateway.preStopSleepSeconds` 保持默认 0；非零 shell hook 需配套镜像。PDB 不阻止所有更新、缩容和故障。
+默认 distroless 无 `sh`，chart 不渲染 `preStop` hook：排空由 Gateway 进程内的 `GATEWAY_SHUTDOWN_DRAIN_MS`（`gateway.shutdownDrainMilliseconds`）完成，且必须小于 `terminationGracePeriodSeconds`。需要 shell hook 的镜像须自行维护。Manager 的排空窗口是 `manager.terminationGracePeriodSeconds`（默认 60s，Compose 侧对应 `stop_grace_period`）；进行中的镜像构建不可续跑。PDB 不阻止所有更新、缩容和故障。
 
 MCP 卷当前为 `ReadWriteOnce` PVC，同一实例副本复用卷；跨节点可能 Multi-Attach，允许挂载也不等于应用可并发写。多副本应设计数据库/对象存储或适合并发的共享存储，平台不会自动分片。
 
@@ -481,7 +501,7 @@ pg_restore --list mcp-platform.dump
 
 ### JSON 切换到 PostgreSQL
 
-迁移开关是 `MIGRATE_JSON_TO_PG=true`，Helm 为 `manager.database.migrateJson: true`。各文档仅在对应实体表为空时导入，不是任意合并或全局永久完成标记。
+迁移开关是 `MIGRATE_JSON_TO_PG=true`（Compose 写进 `.env`，Helm 为 `manager.database.migrateJson: true`）。各文档仅在对应实体表为空时导入，不是任意合并或全局永久完成标记。
 
 1. 暂停管理写入、构建与发布，备份旧 state 和密钥。确认没有第二个 Manager 继续写旧数据。
 2. 创建目标数据库，保持旧 state 挂载，配置数据库连接与迁移开关。由一个 Manager 启动并完成 schema 迁移和文档加载。

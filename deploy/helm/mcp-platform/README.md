@@ -22,16 +22,16 @@ helm upgrade --install mcp deploy/helm/mcp-platform \
 
 | 参数 | 用途与边界 |
 |---|---|
-| `image.*` / `gatewayImage.*` | Manager 和 Gateway 的独立镜像；Manager 镜像已经嵌入 Console |
+| `image.*` / `gatewayImage.*` | Manager 和 Gateway 的独立镜像；Manager 镜像已经嵌入 Console。默认 tag 为 `latest`，因此默认 `pullPolicy: Always`；固定版本 tag 后可改回 `IfNotPresent` |
 | `imagePullSecrets` | 拉取平台自身镜像的凭据；与托管 MCP 的拉取凭据分开 |
 | `auth.*` | 用户认证模式及内部服务、控制通道、下载签名凭据 |
 | `git.*` | 声明式仓库 ConfigMap、SSH 密钥、HTTPS secret-ref 及仓库部署密钥持久化 |
-| `manager.*` | 单写者、运行时、节点发现、超时、构建及数据库设置 |
+| `manager.*` | 单写者、运行时、节点发现、超时、构建、数据库设置，以及 Console 准入令牌与探针/资源/终止宽限期 |
 | `buildkitd.*` | 内置构建 daemon、权限与缓存，或外部 BuildKit 地址 |
 | `gateway.*` | 副本、公开 URL、数据库、Tasks、指标、准入和网关自身 HPA |
 | `runtime.*` | 托管 MCP 的命名空间、镜像拉取、资源、PVC、副本及 HPA 默认值 |
 | `state.*` | Manager 状态卷，不挂载给 Gateway |
-| `networkPolicy.*` / `ingress.*` | 网络隔离和两个角色的访问入口 |
+| `networkPolicy.*` / `ingress.*` | 网络隔离和两个角色的访问入口（`annotations` 透传控制器行为） |
 
 ## 模板约束
 
@@ -44,6 +44,9 @@ helm upgrade --install mcp deploy/helm/mcp-platform \
 - `state.enabled=false` 仅适用于已经正确配置外部持久化的环境。即使平台状态进入数据库，Git 部署私钥、业务卷、镜像仓库和构建缓存也有各自的存储边界。
 - `git.sshKeyDir` 指到状态卷之外时，需要 `git.sshKeyExistingClaim` 保证仓库部署私钥持久化。`git.repositoriesExistingConfigMap` 需要 `repositories.json`，启用后仓库定义由文件管理，Console / API 不能直接修改。
 - 内置 BuildKit 默认 rootful / privileged；rootless 模式需匹配带 rootless 后缀的镜像和节点能力。使用外部构建器时禁用内置 daemon 并配置地址。
+- Manager 的 `startupProbe` 默认给 180s 预算（5s × 36），readiness 超时 3s、liveness 超时 `manager.probeTimeoutSeconds`（默认 10s）。原因：Manager 建表/迁移完成前不监听，仓库同步的 GC 停顿会把响应推到数秒，1s 默认超时会在启动或同步中途把 Pod 判死。更慢的集群调 `manager.startupFailureThreshold`。
+- `manager.resources`、`gateway.resources`、`buildkitd.resources` 都有默认值（非空）：默认 requests/limits 见 values.yaml，大仓库同步或高并发构建时按注释调整；不确定时至少保留内存 limit，否则节点压力下 OOMKill 的退出码是 137。
+- `runtime.namespace` 与 release 命名空间不同时，Chart 在 release 命名空间额外创建只读 Pod 的 Role/RoleBinding，供 Manager 发现 Gateway 副本；缺少它时节点发现会静默退化为探测 Service。
 - 平台镜像、BuildKit 推镜像、托管 MCP 拉镜像分别有凭据路径；只设置 `imagePullSecrets` 不能让构建器推送到私有仓库。
 - `gateway.fastdb.*` 是平台自己的部门映射客户端；配置服务地址时同时提供数据库及凭据引用，不复用下游 MCP 的业务配置。
 

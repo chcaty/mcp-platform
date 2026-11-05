@@ -48,13 +48,13 @@ KEYCLOAK_AUDIENCE=
 KEYCLOAK_JWKS_URI=
 ```
 
-该配置让匿名业务 MCP 请求使用内置 `developer` / `mcp-admin` 身份，只适用于本机开发。Gateway 调用 Token、Playground 模拟身份、Console 准入凭据和模型授权码分别使用，见[用户身份](docs/mcp-integration-guide.md#用户身份)。
+该配置让匿名业务 MCP 请求使用内置 `developer` / `mcp-admin` 身份，只适用于本机开发。Gateway 调用 Token、Playground 模拟身份、Console 准入凭据和模型授权码分别使用，见[用户身份](docs/mcp-integration-guide.md#4-用户身份与凭据边界)。
 
 ### 托管模式
 
 `PLATFORM_HOSTING_MODE=local` 启用本地源码托管；`git` 启用仓库、构建和镜像部署。后端也校验模式，不支持的操作返回 `409 PLATFORM_CAPABILITY_UNAVAILABLE`。外部 HTTP 服务可独立接入。
 
-- 本地源码放置和清单格式见[清单与目录](docs/mcp-integration-guide.md#清单与目录)。每个 MCP 独立发现、启动和检查，准备好的服务逐个可用。
+- 本地源码放置和清单格式见[清单与目录](docs/mcp-integration-guide.md#2-清单与目录)。每个 MCP 独立发现、启动和检查，准备好的服务逐个可用。
 - 本地运行环境覆盖在服务详情的“连接与运行”中配置，不改写源码；`PORT` / `MCP_PORT` 由平台保留。
 - Git 模式需要可用的运行时、BuildKit 和 `IMAGE_NAMESPACE`。仓库变更检测只更新目录，管理员确认后才构建、部署；发布任务固定已选择的提交和清单。
 

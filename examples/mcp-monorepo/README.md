@@ -25,7 +25,7 @@ curl -s -X POST http://127.0.0.1:8080/mcp \
 ## 如何新增一个 MCP
 
 1. `mkdir <mcp-id>`，放入你的实现 + `Dockerfile`；
-2. 需要自定义端口/探针/构建参数/tag，或声明副本与自动伸缩时写 `<mcp-id>/mcp.yaml`（字段见 [清单与目录](../../docs/mcp-integration-guide.md#清单与目录)）；
+2. 需要自定义端口/探针/构建参数/tag，或声明副本与自动伸缩时写 `<mcp-id>/mcp.yaml`（字段见 [清单与目录](../../docs/mcp-integration-guide.md#2-清单与目录)）；
    不写 mcp.yaml 也能被识别：默认 id=目录名、端口 8080、healthPath=/health、mcpPath=/mcp；
 3. commit & push 到仓库；在平台「仓库」页同步 → 处理扫描提示后，在「服务」页签选择 MCP 发布，或先构建，再从「构建」页签部署成功的记录。
 

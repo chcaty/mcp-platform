@@ -13,12 +13,12 @@ Console 直接通过受信内网或代理入口管理平台，不设平台账号
 | 编号 | 需求 | 验收条件 | 当前状态 |
 |---|---|---|---|
 | DEP-01 | **Docker Compose 和 Kubernetes 均为生产部署方式** | 两种部署各自能从干净环境完成安装、升级、重启与备份恢复；在两种环境中运行相同的核心接入和调用用例 | 已纳入范围；完整验收证据待补 |
-| ING-01 | 支持 **Git 仓库托管** | 注册、同步、构建、部署、调用、失败重试形成端到端闭环；分别在 Compose 和 Kubernetes 验证；生产支持[声明式仓库配置](mcp-integration-guide.md#仓库注册与同步) | 2026-10-29 Compose/JSON 单 Gateway 的真实构建、部署、回滚、重试/取消及日志续读已验证；Kubernetes、其他认证与存储拓扑待验收 |
+| ING-01 | 支持 **Git 仓库托管** | 注册、同步、构建、部署、调用、失败重试形成端到端闭环；分别在 Compose 和 Kubernetes 验证；生产支持[声明式仓库配置](mcp-integration-guide.md#32-声明式仓库配置) | 2026-10-29 Compose/JSON 单 Gateway 的真实构建、部署、回滚、重试/取消及日志续读已验证；Kubernetes、其他认证与存储拓扑待验收 |
 | ING-02 | 支持 **外部 Streamable HTTP MCP** | 注册、连接、授权、调用和断连恢复形成闭环；分别在 Compose 和 Kubernetes 验证 | 已有实现；跨拓扑验收待补 |
 | ING-03 | 支持 **本地源码托管**，用于 MCP 开发调试 | 在本地模式中发现源码、启动进程、热重载和调试调用；该路径不作为生产托管方式 | 2026-10-29 WSL 原生夹具验收通过：服务独立上线、默认/自定义文件重载、坏清单保留旧实例、能力调用、发布、权限和重启恢复；完整启动器及真实业务 MCP 依赖安装待验收 |
 | AUTH-01 | Console 采用受信管理入口 | 无账号初始化和登录；配置 `MANAGER_CONSOLE_TOKEN` 时强制检查代理准入头，未配置时应用不额外检查来源网段；管理网络由部署环境限制 | 已纳入当前实现；目标部署拓扑的网络限制与代理链路待验收 |
 | AUTH-02 | 模型按授权码管理指定 MCP | 设置页创建、列出、启停和删除授权码，绑定明确的 `mcpIds`、`deploy` / `publish` 和可选有效期；原码仅返回一次、只持久化哈希；过期、停用、删除和越权请求被拒 | 已纳入当前实现；Compose/Kubernetes 中的完整模型管理与撤销链路待验收 |
-| TASK-01 | 支持 Tasks 扩展的任务创建、查询、更新、取消和跨 Gateway 副本路由 | 依据[Tasks 编写者指南](mcp-integration-guide.md#tasks)验证授权、状态及副本亲和 | 已有轮询路径；端到端验收待补 |
+| TASK-01 | 支持 Tasks 扩展的任务创建、查询、更新、取消和跨 Gateway 副本路由 | 依据[Tasks 编写者指南](mcp-integration-guide.md#6-tasks异步任务版本和亲和)验证授权、状态及副本亲和 | 已有轮询路径；端到端验收待补 |
 | TASK-02 | **Tasks 状态推送在交付范围内** | 声明 Tasks 扩展能力的客户端通过 `subscriptions/listen` 按 task ID 订阅，收到与 `tasks/get` 一致的 `notifications/tasks` 状态；越权订阅不得泄露任务；断线后可用 `tasks/get` 补齐状态；两种生产拓扑及多 Gateway 副本均通过验证 | Go Gateway 推送链路和跨 Gateway 测试已实现；两种生产拓扑实测待补 |
 
 两种生产部署共享核心功能要求。Kubernetes 的 HPA、Pod 级副本发现等能力只适用于 Kubernetes；Compose 不需要模拟这些集群机制。本地源码托管属于开发工具，不纳入生产 SLO。接入操作见[MCP 接入指南](mcp-integration-guide.md)。
