@@ -12,10 +12,8 @@ import (
 //
 // The Manager is the platform's single migration owner: it executes every
 // statement here on startup, which is what lets a Gateway replica run under a
-// role with no DDL privilege. The statements mirror the Node.js implementation
-// (`the removed apps/manager/src/database.ts` plus the shared builders in
-// `the removed packages/contracts/src/*.ts`) and are compared against a fixture exported
-// from it by scripts/export-schema-ddl.ts — see schema_contract_test.go.
+// role with no DDL privilege. schema_contract_test.go checks compatibility
+// with existing databases using a frozen DDL fixture.
 //
 // Entity tables all share the shape (id, payload jsonb, updated_at): the
 // document is the source of truth and the hot fields are indexed with JSONB
@@ -31,10 +29,6 @@ type EntityTable struct {
 }
 
 // entityTables are the document-backed state tables, in creation order.
-//
-// local_runtime_config is the one addition over the Node.js schema (which keeps
-// that document in a JSON file); the contract test records it as an explicit
-// allowlisted extra so a future accidental divergence still fails.
 var entityTables = []EntityTable{
 	{Table: "mcp_platform.authorization_codes"},
 	{Table: "mcp_platform.release_versions"},

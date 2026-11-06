@@ -1,5 +1,4 @@
-// Package postgres owns PostgreSQL pools, schema initialization, migrations and diagnostics.
-// Package database manages the PostgreSQL connection pool and schema.
+// Package postgres owns PostgreSQL pools, schema initialization and diagnostics.
 package postgres
 
 import (
@@ -36,7 +35,7 @@ type OpenOptions struct {
 	// WriterContext is the independent ownership lifetime for Manager startup.
 	// Nil preserves unguarded access for standalone database diagnostics.
 	WriterContext context.Context
-	// ReadOnly skips migrations and seeds, and asks PostgreSQL to reject writes
+	// ReadOnly skips schema initialization and asks PostgreSQL to reject writes
 	// by default on every connection. Schema diagnostics use this mode.
 	ReadOnly bool
 }
@@ -73,8 +72,7 @@ func openPool(ctx context.Context, cfg *pgxpool.Config, options OpenOptions) (*D
 	if options.ReadOnly {
 		return db, nil
 	}
-	migrationErr := runMigrations(ctx, pool)
-	db.schemaErr = errors.Join(migrationErr, db.ensureSchema(ctx, options))
+	db.schemaErr = db.ensureSchema(ctx, options)
 	if db.schemaErr != nil {
 		slog.Error("database schema is not up to date; requests may fail",
 			"error", db.schemaErr, "strict", options.Strict)

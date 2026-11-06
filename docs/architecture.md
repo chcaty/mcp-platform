@@ -132,7 +132,7 @@ Manager 的 `storage/state` 定义分离副本的 Load/Get/Mutate，以及可选
 
 DATA_BACKEND 选择 Manager 状态后端，单独提供数据库连接串不会把 JSON 状态自动切换为 PostgreSQL。PG 的实体表按变化行增量写入，但运行时仍有 Manager 缓存，所以仍须单写者。迁移是受配置控制的旧数据导入，不是两个后端双写；快照 revision 必须随状态恢复，回退计数可能让 Gateway 保留旧配置。
 
-旧 JSON/PostgreSQL 账号和管理 Session 数据保留在原存储中，本次升级不自动删除，也不转换成模型授权码。历史数据的存在不代表当前 Console 仍提供账号登录。
+Manager 直接初始化当前 PostgreSQL schema。对于管理访问，新库使用模型授权码表。升级时，旧管理账号、账号与 MCP 的分配、Session 及其迁移版本保留在原库。旧 JSON 账号文件按原备份保存。
 
 PG 不包含源码检出、构建缓存、文件日志、外部 secrets 和业务卷。JSON 使用文件锁；PG 使用固定会话 advisory lock，另保留本地目录锁。所有权失效取消 Manager 并禁止新的池连接获取，不能重连后继续写旧缓存。
 
