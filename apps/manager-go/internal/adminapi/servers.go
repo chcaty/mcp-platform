@@ -1,12 +1,14 @@
 package adminapi
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 
 	"github.com/mcp-platform/contracts"
 	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 	"github.com/mcp-platform/manager/internal/platform"
+	configstore "github.com/mcp-platform/manager/internal/storage/config"
 )
 
 // --- Servers --------------------------------------------------------------
@@ -109,14 +111,9 @@ func (api *API) apiServerPut(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	reason := platform.ServerConfigRejection(body)
+	config, reason := platform.ValidateServerConfig(body)
 	if reason != "" {
 		apiError(w, http.StatusBadRequest, reason)
-		return
-	}
-	config, _ := platform.ValidateServerConfig(body)
-	if config == nil {
-		apiError(w, http.StatusBadRequest, "Invalid MCP server configuration")
 		return
 	}
 	if !api.allowServerSecretMutation(r, id, config) {
@@ -124,7 +121,19 @@ func (api *API) apiServerPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, existed := api.apiPlatformConfig().MCPServers[id]
-	if err := store.SetServer(ctx, id, *config); err != nil {
+	save := store.SetServer
+	if r.Header.Get("If-None-Match") == "*" {
+		if _, live := registry.Get(id); live {
+			apiError(w, http.StatusPreconditionFailed, configstore.ErrServerExists.Error())
+			return
+		}
+		save = store.CreateServer
+	}
+	if err := save(ctx, id, *config); err != nil {
+		if errors.Is(err, configstore.ErrServerExists) {
+			apiError(w, http.StatusPreconditionFailed, err.Error())
+			return
+		}
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

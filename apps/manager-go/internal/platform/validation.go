@@ -99,20 +99,10 @@ func ValidateServerConfig(value any) (*contracts.McpServerConfig, string) {
 		}
 		config.Metadata = metadata
 	}
+	if config.Transport == "stdio" {
+		return nil, StdioNotSupported
+	}
 	return &config, ""
-}
-
-// ServerConfigRejection returns the rejection reason for a management-API
-// server body, or "" when the configuration is usable.
-func ServerConfigRejection(value any) string {
-	_, reason := ValidateServerConfig(value)
-	if reason != "" {
-		return reason
-	}
-	if config, _ := ValidateServerConfig(value); config != nil && config.Transport == "stdio" {
-		return StdioNotSupported
-	}
-	return ""
 }
 
 // ValidDownstreamAuthentication validates a downstream authentication object.

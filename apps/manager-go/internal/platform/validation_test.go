@@ -48,7 +48,7 @@ func TestValidateServerConfigRejectsNonHTTPURL(t *testing.T) {
 	}
 }
 
-func TestServerConfigRejectionRejectsStdio(t *testing.T) {
+func TestValidateServerConfigRejectsStdio(t *testing.T) {
 	body := map[string]any{
 		"displayName": "Local",
 		"transport":   "stdio",
@@ -56,7 +56,7 @@ func TestServerConfigRejectionRejectsStdio(t *testing.T) {
 		"enabled":     true,
 		"expose":      true,
 	}
-	if reason := ServerConfigRejection(body); reason != StdioNotSupported {
+	if _, reason := ValidateServerConfig(body); reason != StdioNotSupported {
 		t.Fatalf("expected the stdio rejection, got %q", reason)
 	}
 }

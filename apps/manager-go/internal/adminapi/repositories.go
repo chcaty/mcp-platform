@@ -122,8 +122,16 @@ func (api *API) apiRepository(w http.ResponseWriter, r *http.Request) {
 		}
 		// The path segment is authoritative, exactly like `{...body, id}`.
 		spec.ID = id
-		view, err := service.Put(ctx, spec)
+		save := service.Put
+		if r.Header.Get("If-None-Match") == "*" {
+			save = service.Create
+		}
+		view, err := save(ctx, spec)
 		if err != nil {
+			if errors.Is(err, sourcecatalog.ErrRepositoryExists) {
+				apiError(w, http.StatusPreconditionFailed, err.Error())
+				return
+			}
 			if errors.Is(err, sourcecatalog.ErrDeclaredRepositories) {
 				apiError(w, http.StatusConflict, err.Error())
 				return

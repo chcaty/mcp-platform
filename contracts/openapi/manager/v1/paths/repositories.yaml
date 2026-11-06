@@ -63,6 +63,8 @@
   put:
     summary: Create or update a repository
     operationId: putRepository
+    parameters:
+      - $ref: ../openapi.yaml#/components/parameters/CreateOnly
     requestBody:
       required: true
       content:
@@ -73,6 +75,8 @@
       "200":
         $ref: ../openapi.yaml#/components/responses/JsonObject
       "400":
+        $ref: ../openapi.yaml#/components/responses/Error
+      "412":
         $ref: ../openapi.yaml#/components/responses/Error
   delete:
     summary: Delete a repository

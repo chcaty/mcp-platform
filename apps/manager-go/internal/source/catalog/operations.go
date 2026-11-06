@@ -15,11 +15,22 @@ import (
 // ErrDeclaredRepositories means repository definitions are owned by a file.
 var ErrDeclaredRepositories = errors.New("repositories are managed by MCP_REPOSITORIES_FILE")
 
+var ErrRepositoryExists = errors.New("repository ID is already registered")
+
+// Create registers a repository only if its ID is available.
+func (s *Service) Create(ctx context.Context, spec contracts.RepositorySpec) (*contracts.CatalogEntryView, error) {
+	return s.put(ctx, spec, true)
+}
+
 // Put registers or updates a repository and syncs it. A git failure is recorded
 // in the returned entry's Error field; only an invalid specification or a store
 // failure or context cancellation is returned as an error. Cancellation after
 // registration keeps the new specification but does not publish a failed sync.
 func (s *Service) Put(ctx context.Context, spec contracts.RepositorySpec) (*contracts.CatalogEntryView, error) {
+	return s.put(ctx, spec, false)
+}
+
+func (s *Service) put(ctx context.Context, spec contracts.RepositorySpec, createOnly bool) (*contracts.CatalogEntryView, error) {
 	if s.declared {
 		return nil, ErrDeclaredRepositories
 	}
@@ -31,6 +42,9 @@ func (s *Service) Put(ctx context.Context, spec contracts.RepositorySpec) (*cont
 	var view *contracts.CatalogEntryView
 	err = s.locks.RunContext(ctx, s.CheckoutDirectory(spec.ID), func() error {
 		if _, err := s.mutate(ctx, func(document *Document) error {
+			if _, exists := document.Repositories[spec.ID]; exists && createOnly {
+				return ErrRepositoryExists
+			}
 			document.Repositories[spec.ID] = spec
 			return nil
 		}); err != nil {

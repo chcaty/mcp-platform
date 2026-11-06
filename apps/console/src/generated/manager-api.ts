@@ -2072,6 +2072,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Send "*" to create only when the ID is available. */
+        CreateOnly: "*";
         ServerId: components["schemas"]["Identifier"];
         RepositoryId: components["schemas"]["Identifier"];
         BuildId: string;
@@ -2645,7 +2647,10 @@ export interface operations {
     putServer: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Send "*" to create only when the ID is available. */
+                "If-None-Match"?: components["parameters"]["CreateOnly"];
+            };
             path: {
                 serverId: components["parameters"]["ServerId"];
             };
@@ -2655,6 +2660,7 @@ export interface operations {
         responses: {
             200: components["responses"]["JsonObject"];
             400: components["responses"]["Error"];
+            412: components["responses"]["Error"];
         };
     };
     deleteServer: {
@@ -3081,7 +3087,10 @@ export interface operations {
     putRepository: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Send "*" to create only when the ID is available. */
+                "If-None-Match"?: components["parameters"]["CreateOnly"];
+            };
             path: {
                 repositoryId: components["parameters"]["RepositoryId"];
             };
@@ -3095,6 +3104,7 @@ export interface operations {
         responses: {
             200: components["responses"]["JsonObject"];
             400: components["responses"]["Error"];
+            412: components["responses"]["Error"];
         };
     };
     deleteRepository: {

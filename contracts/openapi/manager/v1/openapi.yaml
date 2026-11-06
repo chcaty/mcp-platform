@@ -127,6 +127,13 @@ components:
       name: X-MCP-Console-Token
       description: Console admission credential supplied by a trusted reverse proxy. When MANAGER_CONSOLE_TOKEN is configured, the correct header is required; when empty, the application adds no source network check. Deployment proxies, firewalls, or network policies control management reachability. No personal account session is used. This is independent of model authorization codes and Playground caller credentials.
   parameters:
+    CreateOnly:
+      name: If-None-Match
+      in: header
+      description: Send "*" to create only when the ID is available.
+      schema:
+        type: string
+        enum: ["*"]
     ServerId:
       name: serverId
       in: path

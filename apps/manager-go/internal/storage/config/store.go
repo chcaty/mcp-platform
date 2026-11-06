@@ -142,7 +142,23 @@ func normalizeConfig(cfg *contracts.PlatformConfig) *contracts.PlatformConfig {
 
 // SetServer adds or updates an MCP server configuration.
 func (cs *Store) SetServer(ctx context.Context, id string, server contracts.McpServerConfig) error {
-	return cs.mutate(ctx, func(next *contracts.PlatformConfig) { next.MCPServers[id] = server })
+	return cs.mutate(ctx, func(next *contracts.PlatformConfig) error {
+		next.MCPServers[id] = server
+		return nil
+	})
+}
+
+var ErrServerExists = errors.New("MCP server ID is already registered")
+
+// CreateServer checks the ID under the same lock used by all configuration writers.
+func (cs *Store) CreateServer(ctx context.Context, id string, server contracts.McpServerConfig) error {
+	return cs.mutate(ctx, func(next *contracts.PlatformConfig) error {
+		if _, found := next.MCPServers[id]; found {
+			return ErrServerExists
+		}
+		next.MCPServers[id] = server
+		return nil
+	})
 }
 
 // DeleteServer removes an MCP server and its associated grants.
@@ -162,7 +178,7 @@ func (cs *Store) DeleteServers(ctx context.Context, ids []string) error {
 	if unloaded {
 		return nil
 	}
-	return cs.mutate(ctx, func(next *contracts.PlatformConfig) {
+	return cs.mutate(ctx, func(next *contracts.PlatformConfig) error {
 		removed := make(map[string]struct{}, len(ids))
 		for _, id := range ids {
 			removed[id] = struct{}{}
@@ -176,34 +192,41 @@ func (cs *Store) DeleteServers(ctx context.Context, ids []string) error {
 			}
 		}
 		next.AccessGrants = filtered
+		return nil
 	})
 }
 
 // SetAccessGrants replaces the access grant list.
 func (cs *Store) SetAccessGrants(ctx context.Context, grants []contracts.AccessGrant) error {
-	return cs.mutate(ctx, func(next *contracts.PlatformConfig) { next.AccessGrants = grants })
+	return cs.mutate(ctx, func(next *contracts.PlatformConfig) error {
+		next.AccessGrants = grants
+		return nil
+	})
 }
 
 // SetDownstreamAuth sets authentication for a downstream server.
 func (cs *Store) SetDownstreamAuth(ctx context.Context, id string, auth *contracts.DownstreamAuthentication) error {
-	return cs.mutate(ctx, func(next *contracts.PlatformConfig) {
+	return cs.mutate(ctx, func(next *contracts.PlatformConfig) error {
 		if auth == nil {
 			delete(next.DownstreamAuth, id)
 		} else {
 			next.DownstreamAuth[id] = auth
 		}
+		return nil
 	})
 }
 
 // mutate serializes the complete transaction. Readers retain the last committed
 // document while persistence is in progress. A failed write never becomes visible
 // or leaks into a later, unrelated successful mutation.
-func (cs *Store) mutate(ctx context.Context, apply func(*contracts.PlatformConfig)) error {
+func (cs *Store) mutate(ctx context.Context, apply func(*contracts.PlatformConfig) error) error {
 	cs.saveMu.Lock()
 	defer cs.saveMu.Unlock()
 
 	next := cs.Get()
-	apply(next)
+	if err := apply(next); err != nil {
+		return err
+	}
 	data, err := cs.encode(next)
 	if err != nil {
 		return err
