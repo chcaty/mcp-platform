@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mcp-platform/manager/internal/foundation/ctxwait"
 	mcpclient "github.com/mcp-platform/manager/internal/mcp/client"
 	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 	"github.com/mcp-platform/mcpapps"
@@ -148,37 +149,27 @@ func closeClientOnCancellation(ctx context.Context, closeClient func() error) fu
 	}
 }
 
-// connect opens a client, retrying until GATEWAY_CONNECT_TIMEOUT_MS elapses.
+// connect limits the window for starting retries. Each handshake keeps its
+// normal RPC deadlines and remains cancelable by the caller.
 func (r *Registry) connect(ctx context.Context, endpoint, bearerToken string) (*mcpclient.Client, error) {
 	deadline := time.Now().Add(connectTimeout())
-	var lastErr error
+	options := mcpclient.Options{ClientName: "mcp-platform-manager", ClientVersion: "0.1.0"}
+	if bearerToken != "" {
+		options.Headers = map[string]string{"Authorization": "Bearer " + bearerToken}
+	}
 	for {
-		headers := map[string]string{}
-		if bearerToken != "" {
-			headers["Authorization"] = "Bearer " + bearerToken
-		}
-		client, err := mcpclient.Connect(ctx, endpoint, mcpclient.Options{
-			ClientName:    "mcp-platform-manager",
-			ClientVersion: "0.1.0",
-			Headers:       headers,
-		})
+		client, err := mcpclient.Connect(ctx, endpoint, options)
 		if err == nil {
 			return client, nil
 		}
-		lastErr = err
-		if time.Now().After(deadline) || ctx.Err() != nil {
-			break
+		ctxwait.Sleep(ctx, min(100*time.Millisecond, time.Until(deadline)))
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return nil, ctxErr
 		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(100 * time.Millisecond):
+		if !time.Now().Before(deadline) {
+			return nil, err
 		}
 	}
-	if lastErr == nil {
-		lastErr = fmt.Errorf("Gateway did not expose the route")
-	}
-	return nil, lastErr
 }
 
 func connectTimeout() time.Duration {
