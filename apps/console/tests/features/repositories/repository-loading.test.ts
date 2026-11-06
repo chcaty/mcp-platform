@@ -26,7 +26,7 @@ it("shows pending build history as loading rather than an empty successful resul
   const pending = new Promise<BuildJob[]>((done) => { resolve = done; });
   api.mockImplementation((path: string) => path.endsWith("/runtime") ? Promise.reject(new ApiError("Unknown route", 404)) : path.startsWith("/api/builds?") ? pending : Promise.resolve([]));
   await render();
-  expect(host.textContent).toContain("正在读取版本与运行状态");
+  expect(host.textContent).toContain("升级 Manager");
   await click([...host.querySelectorAll('[role="tab"]')].find((item) => item.textContent?.startsWith("构建")));
   expect(host.textContent).toContain("正在读取构建记录");
   expect(host.textContent).not.toContain("还没有构建任务");

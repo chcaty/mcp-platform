@@ -58,3 +58,50 @@ it("surfaces authorization failures from the summary instead of silently falling
   expect(host.textContent).toContain("Scope denied");
   expect(host.textContent).toContain("HTTP 403");
 });
+
+it.each(["Unknown route", "Not found"])("keeps old Manager history read-only after a missing runtime route (%s)", async (message) => {
+  api.mockImplementation(async (path: string) => {
+    if (path.endsWith("/runtime")) throw new ApiError(message, 404);
+    return path.startsWith("/api/builds?") ? [{ ...build, actions: { deploy: { allowed: true }, retry: { allowed: false } } }] : [];
+  });
+  await render();
+  expect(host.textContent).toContain("升级 Manager");
+  expect(tab("构建")?.textContent).toBe("构建—");
+  expect(host.querySelector("article")?.textContent).toContain("构建状态待确认");
+  expect(host.querySelector("article")?.textContent).not.toContain("构建与部署");
+  await click(tab("构建"));
+  const labels = [...host.querySelectorAll("button")].map((item) => item.textContent);
+  expect(labels).toContain("查看日志");
+  expect(labels).not.toContain("部署");
+});
+
+it("keeps source verdicts scoped to their deployment even when other instances share a tag or digest", async () => {
+  const selected = { ...overview.services[0]!.deployment!, digest: "sha256:current", manifestCommit: "selected-config" };
+  const service = { ...overview.services[0]!, deployment: selected, deploymentSourceState: "outdated" as const };
+  const historical = { ...selected, id: "other-instance", digest: "sha256:older", manifestCommit: "old-config" };
+  const sameImage = { ...selected, id: "same-artifact", manifestCommit: "new-manifest" };
+  api.mockImplementation(async (path: string) => {
+    if (path.endsWith("/runtime")) return { ...overview, services: [service] };
+    return path.startsWith("/api/deployments?") ? [selected, historical, sameImage] : [];
+  });
+  await render(); await click(tab("部署"));
+  function row(id: string) {
+    return [...host.querySelectorAll("section[data-state]")].find((item) => item.querySelector("h2")?.textContent === id)?.textContent;
+  }
+  expect(row("quiet")).toContain("源码有更新");
+  expect(row("same-artifact")).toContain("版本来源未知");
+  expect(row("same-artifact")).toContain("配置 commit new-manifest");
+  expect(row("same-artifact")).not.toContain("old-commit");
+  expect(row("other-instance")).toContain("版本来源未知");
+  expect(row("other-instance")).toContain("配置 commit old-config");
+});
+
+it.each([["commit", "current-tag"], ["different-checkout", ""]])("prefills the Manager-selected tag only for the matching checkout (%s)", async (sourceCommit, expectedTag) => {
+  const latest = { ...build, tag: "old-tag" };
+  const current = { ...build, id: "chosen", tag: "current-tag" };
+  const service = { ...overview.services[0]!, latestBuild: latest, currentBuild: current };
+  api.mockImplementation(async (path: string) => path.endsWith("/runtime") ? { ...overview, sourceCommit, services: [service] } : []);
+  await render(); await click(host.querySelector("article button") ?? undefined);
+  const tag = document.querySelector<HTMLInputElement>('[role="dialog"] input[placeholder="填写构建列表中的 Tag"]');
+  expect(tag?.value).toBe(expectedTag);
+});

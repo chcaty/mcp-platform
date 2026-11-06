@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, apiErrorMessage } from "../../api";
 import type { ApiClient, BuildJob, Deployment, Pipeline } from "../../model";
-import { buildActions, deploymentActions, pipelineActions } from "./actions";
 import { type DeploymentWatch, isAcceptedDeploymentVersion } from "./deployment-watch";
 import { appendLogWindow, logQuery, readLogPages, type ByteLogCursor, type LogSlice } from "./log-tailing";
 import { PHASE_LABELS, PIPELINE_LABELS, STATE_LABELS } from "./repository-status";
@@ -21,13 +20,12 @@ const terminalJobs: ReadonlySet<string> = new Set(["done", "failed", "canceled"]
 const terminalDeployments: ReadonlySet<string> = new Set(["healthy", "error", "stopped"]);
 
 function jobStatus(job: BuildJob | Pipeline, kind: "build" | "pipeline"): TaskStatus {
-  const actions = kind === "build" ? buildActions(job as BuildJob) : pipelineActions(job as Pipeline);
   return {
     phase: job.phase,
     statusText: (kind === "build" ? PHASE_LABELS : PIPELINE_LABELS)[job.phase] ?? job.phase,
     phaseState: job.phase === "done" ? "ok" : job.phase === "canceled" ? "canceled" : job.phase === "failed" ? "bad" : "run",
-    retryAllowed: actions.retry.allowed,
-    cancelAllowed: actions.cancel?.allowed === true,
+    retryAllowed: job.actions?.retry?.allowed === true,
+    cancelAllowed: job.actions?.cancel?.allowed === true,
   };
 }
 
@@ -146,7 +144,7 @@ export function useTaskProgress(api: ApiClient, task: WatchTask) {
             setStatus({
               phase: deployment.state, statusText: STATE_LABELS[deployment.state] ?? deployment.state,
               phaseState: terminal ? deployment.state === "healthy" ? "ok" : "bad" : "run",
-              retryAllowed: deploymentActions(deployment).retry.allowed, cancelAllowed: false,
+              retryAllowed: deployment.actions?.retry?.allowed === true, cancelAllowed: false,
             });
             setErrorText(deployment.error);
             logsComplete = await appendSource({ kind: "deploy", id: deployment.id });

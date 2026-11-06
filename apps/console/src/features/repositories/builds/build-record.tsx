@@ -3,7 +3,6 @@ import type { BuildJob } from "../../../model";
 import { Button } from "../../../components/button";
 import { InlineNotice } from "../../../components/inline-notice";
 import { StatePill } from "../../../components/state-pill";
-import { buildActions } from "../actions";
 import { PHASE_LABELS, statusTone } from "../repository-status";
 
 /** A build record's status, available actions and validation details. */
@@ -16,7 +15,6 @@ export function BuildRecordCard({ job, busy, onDeploy, onRetry, onCancel, onOpen
   onOpenLog: (job: BuildJob) => void;
   canManage: boolean;
 }) {
-  const actions = buildActions(job);
   return <section className="min-w-0 overflow-hidden rounded-card border border-border bg-surface shadow-card">
     <header className="flex items-start justify-between gap-4 px-5 py-4 max-sm:flex-col max-sm:gap-2 max-sm:px-4">
       <div className="flex min-w-0 items-start gap-3">
@@ -37,9 +35,9 @@ export function BuildRecordCard({ job, busy, onDeploy, onRetry, onCancel, onOpen
         </div>
       </div>
       <div className="repo-actions ml-auto flex-wrap justify-end">
-        {canManage && actions.cancel?.allowed && onCancel && <Button size="sm" onClick={() => onCancel(job)} disabled={busy} title="停止本次构建，等待执行器退出后可以重试"><Square size={15} />取消构建</Button>}
-        {canManage && actions.deploy.allowed && <Button size="sm" onClick={() => onDeploy(job)} disabled={busy} title={`部署 ${job.imageRepository}:${job.tag}`}><Rocket size={15} />部署</Button>}
-        {canManage && actions.retry.allowed && onRetry && <Button size="sm" onClick={() => onRetry(job)} disabled={busy} title="从失败处重试：复用 BuildKit 缓存（推送失败时镜像不会全量重建），可实时看日志"><RefreshCw size={15} />重试</Button>}
+        {canManage && job.actions?.cancel?.allowed && onCancel && <Button size="sm" onClick={() => onCancel(job)} disabled={busy} title="停止本次构建，等待执行器退出后可以重试"><Square size={15} />取消构建</Button>}
+        {canManage && job.actions?.deploy?.allowed && <Button size="sm" onClick={() => onDeploy(job)} disabled={busy} title={`部署 ${job.imageRepository}:${job.tag}`}><Rocket size={15} />部署</Button>}
+        {canManage && job.actions?.retry?.allowed && onRetry && <Button size="sm" onClick={() => onRetry(job)} disabled={busy} title="从失败处重试：复用 BuildKit 缓存（推送失败时镜像不会全量重建），可实时看日志"><RefreshCw size={15} />重试</Button>}
         <Button size="sm" onClick={() => onOpenLog(job)} title="查看该次构建的输出"><ScrollText size={15} />查看日志</Button>
       </div>
     </div>

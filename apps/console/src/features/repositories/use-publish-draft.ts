@@ -1,18 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiErrorMessage } from "../../api";
-import type { ApiClient, BuildJob, CatalogMcp, Deployment, DeploymentEnvOverrides } from "../../model";
+import type { ApiClient, CatalogMcp, Deployment, DeploymentEnvOverrides, RepositoryRuntime } from "../../model";
 import { createSelectionRequests } from "../../lib/selection-requests";
 import { deployedVolumeSizes } from "./deployment-inputs";
 import type { PipIndexPreset } from "./pip-index";
-import { sourceRevisionState } from "./source-revision";
 
 /** Keeps a publish draft bound to the selected repository and source revision. */
-export function usePublishDraft({ api, repoId, repoMcps, repoBuilds, currentCommit, setError }: {
+export function usePublishDraft({ api, repoId, repoMcps, overview, setError }: {
   api: ApiClient;
   repoId?: string;
   repoMcps: CatalogMcp[];
-  repoBuilds: BuildJob[];
-  currentCommit?: string;
+  overview?: RepositoryRuntime;
   setError: (message?: string) => void;
 }) {
   const [selectedMcpId, setSelectedMcpId] = useState<string>();
@@ -30,15 +28,12 @@ export function usePublishDraft({ api, repoId, repoMcps, repoBuilds, currentComm
   const [deployVolumeSizes, setDeployVolumeSizes] = useState<Record<string, string>>({});
   const [deployEnvOverrides, setDeployEnvOverrides] = useState<DeploymentEnvOverrides>({});
 
-  const currentCatalog = useRef(repoMcps);
-  currentCatalog.current = repoMcps;
-  const selectedMcp = repoMcps.find((mcp) => mcp.id === selectedMcpId) ?? repoMcps[0];
-  const latestCurrentBuildTag = useMemo(() => repoBuilds.find((job) => job.mcpId === selectedMcp?.id && sourceRevisionState(selectedMcp, job) === "current")?.tag, [repoBuilds, selectedMcp]);
-  // The edited deploy id: fall back to the yml-derived MCP id when cleared/changed-back.
-  const activeDeployId = mcpIdDraft.trim() || publishMcp?.id || selectedMcp?.id || "";
+  const selection = useRef({ repoMcps, overview });
+  selection.current = { repoMcps, overview };
+  const activeDeployId = mcpIdDraft.trim() || publishMcp?.id || "";
 
   const openPublish = async (mcp: CatalogMcp, tag?: string) => {
-    if (!repoId) return;
+    if (!repoId || !overview) return;
     publishController.current?.abort();
     const controller = new AbortController();
     publishController.current = controller;
@@ -52,7 +47,8 @@ export function usePublishDraft({ api, repoId, repoMcps, repoBuilds, currentComm
       // exists. Resolve this service before prefilling resource/env settings.
       const instances = await api<Deployment[]>(`/api/deployments?repoId=${encodeURIComponent(repoId)}&mcpId=${encodeURIComponent(mcp.id)}&current=true`, { signal: controller.signal });
       if (!isCurrent()) return;
-      if (!currentCatalog.current.some((item) => item.id === mcp.id && item.repoId === repoId && item.commit === mcp.commit && item.sourceRevision === mcp.sourceRevision)) {
+      const { repoMcps: currentMcps, overview: currentRuntime } = selection.current;
+      if (!currentMcps.some((item) => item.id === mcp.id && item.repoId === repoId && item.commit === mcp.commit && item.sourceRevision === mcp.sourceRevision)) {
         setError("仓库源码在读取部署配置期间发生变化，请重新打开构建与部署设置。");
         return;
       }
@@ -64,7 +60,10 @@ export function usePublishDraft({ api, repoId, repoMcps, repoBuilds, currentComm
       setDeployMemory(previous?.runtime?.docker?.resources?.memory ?? "");
       setDeployVolumeSizes(deployedVolumeSizes(previous?.runtime?.docker?.volumes));
       setDeployEnvOverrides(structuredClone(previous?.envOverrides ?? {}));
-      setDeployTag(tag ?? repoBuilds.find((job) => job.mcpId === mcp.id && sourceRevisionState(mcp, job) === "current")?.tag ?? "");
+      // Catalog and runtime are independent queries and can refresh in either order.
+      const currentTag = currentRuntime?.sourceCommit === mcp.commit
+        ? currentRuntime.services.find((service) => service.mcpId === mcp.id)?.currentBuild?.tag : undefined;
+      setDeployTag(tag ?? currentTag ?? "");
       setPublishMcp(mcp);
       setPublishOpen(true);
     } catch (reason) {
@@ -73,17 +72,6 @@ export function usePublishDraft({ api, repoId, repoMcps, repoBuilds, currentComm
       if (isCurrent()) setPublishLoading(false);
     }
   };
-
-  // Follow the selected MCP to set the editable id (default from mcp.yaml).
-  useEffect(() => {
-    if (selectedMcp?.id && !publishOpen) {
-      setMcpIdDraft(selectedMcp.id);
-    }
-  }, [selectedMcp?.id, publishOpen]);
-
-  useEffect(() => {
-    if (!publishOpen) setDeployTag(latestCurrentBuildTag ?? "");
-  }, [repoId, selectedMcp?.id, currentCommit, latestCurrentBuildTag, publishOpen]);
 
   useEffect(() => {
     setPublishOpen(false);
@@ -98,7 +86,7 @@ export function usePublishDraft({ api, repoId, repoMcps, repoBuilds, currentComm
     if (publishOpen && !repoMcps.some((mcp) => mcp.id === selectedMcpId)) setPublishOpen(false);
   }, [publishOpen, repoMcps, selectedMcpId]);
 
-  return { selectedMcpId: selectedMcp?.id, selectedMcp, openPublish, publishOpen, setPublishOpen, publishMcp, publishLoading,
+  return { selectedMcpId, openPublish, publishOpen, setPublishOpen, publishMcp, publishLoading,
     pipIndexPreset, setPipIndexPreset, mcpIdDraft, setMcpIdDraft, activeDeployId,
     deployTag, setDeployTag, deployCpus, setDeployCpus, deployMemory, setDeployMemory,
     deployVolumeSizes, setDeployVolumeSizes, deployEnvOverrides, setDeployEnvOverrides };

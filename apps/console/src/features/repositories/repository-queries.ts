@@ -38,7 +38,7 @@ export function repositoryOverviewQuery(api: ApiClient, scope: string, repoId: s
     queryFn: async ({ signal }): Promise<RepositoryRuntime | null> => {
       try { return await api<RepositoryRuntime>(`/api/repositories/${encodeURIComponent(repoId)}/runtime`, { signal }); }
       catch (reason) {
-        if (reason instanceof ApiError && reason.status === 404 && reason.message !== "Unknown repository") return null;
+        if (reason instanceof ApiError && reason.status === 404 && ["Unknown route", "Not found"].includes(reason.message)) return null;
         throw reason;
       }
     },

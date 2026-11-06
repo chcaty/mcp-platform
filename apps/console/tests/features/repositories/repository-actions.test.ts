@@ -37,15 +37,22 @@ it("honors a server deployment denial even when the build phase is done", async 
   expect(buttons()).not.toContain("部署");
   expect(buttons()).toContain("查看日志");
   await render(React.createElement(BuildsPanel, { jobs: [build], busy: false, onDeploy, readLog: vi.fn() }));
+  expect(buttons()).not.toContain("部署");
+  await render(React.createElement(BuildsPanel, { jobs: [{ ...build, actions: { ...actions, deploy: { allowed: true } } }], busy: false, onDeploy, readLog: vi.fn() }));
   expect(buttons()).toContain("部署");
 });
 
 it("uses server replay permissions instead of the image and error state", async () => {
   const actions = { retry: { allowed: false }, rollback: { allowed: false, reason: "secret_scope_required" }, remove: { allowed: true } };
-  await render(React.createElement(DeploymentsPanel, { deployments: [{ ...deployment, actions }], builds: [], mcps: [], busy: false, act: vi.fn(), onRetry: vi.fn() }));
+  await render(React.createElement(DeploymentsPanel, { deployments: [{ ...deployment, actions }], busy: false, act: vi.fn(), onRetry: vi.fn() }));
   expect(buttons()).not.toContain("重试");
   expect(buttons()).not.toContain("回滚");
   expect(buttons()).toContain("移除");
+  await render(React.createElement(DeploymentsPanel, { deployments: [deployment], busy: false, act: vi.fn(), onRetry: vi.fn() }));
+  expect(buttons()).toContain("运行日志");
+  expect(buttons()).not.toContain("移除");
+  expect(buttons()).not.toContain("重试");
+  expect(buttons()).not.toContain("回滚");
 });
 
 it("does not offer a denied retry in a failed task dialog", async () => {

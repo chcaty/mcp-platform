@@ -38,9 +38,9 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
   const workspace = useRepositoryWorkspace({ repos, repoId, live, onReposChanged });
   const [specOpen, setSpecOpen] = useState(false);
   const { api, data, feedback, publish, taskState, actions } = workspace;
-  const { selected, repoMcps, currentCommit, runtimeSummary, overview, repoBuilds, repoDeployments,
-    visibleBuilds, visibleDeployments, buildsComplete, deploymentsComplete, buildPage, deploymentPage,
-    setBuildPage, setDeploymentPage, runtimeBusy, runtimeLoaded, buildsLoaded, deploymentsLoaded, runtimeError, loadRuntime } = data;
+  const { selected, repoMcps, currentCommit, overview, overviewUnavailable, canManage,
+    visibleBuilds, visibleDeployments, buildPage, deploymentPage,
+    setBuildPage, setDeploymentPage, runtimeBusy, buildsLoaded, deploymentsLoaded, runtimeError, loadRuntime } = data;
   const { error, busy, syncing, syncNotice, dismissSyncNotice } = feedback;
   const { selectedMcpId, openPublish, publishOpen, setPublishOpen, publishMcp, publishLoading,
     pipIndexPreset, setPipIndexPreset, mcpIdDraft, setMcpIdDraft, deployTag, setDeployTag,
@@ -51,7 +51,7 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
 
   return <PageBody className="overflow-hidden max-lg:overflow-visible">
     {error && <InlineNotice className="mb-4" tone="danger">{error}</InlineNotice>}
-    {runtimeError && <InlineNotice className="mb-4" tone="danger">读取任务状态失败：{runtimeError}{runtimeLoaded && "。当前显示上次成功读取的数据。"}<Button type="button" size="sm" className="ml-3" onClick={() => void loadRuntime()} disabled={runtimeBusy}>重新读取</Button></InlineNotice>}
+    {runtimeError && <InlineNotice className="mb-4" tone="danger">读取任务状态失败：{runtimeError}{overview && "。当前显示上次成功读取的数据。"}<Button type="button" size="sm" className="ml-3" onClick={() => void loadRuntime()} disabled={runtimeBusy}>重新读取</Button></InlineNotice>}
     {!selected ? <><PageIntro className="mb-4" title="仓库列表" description="从 Git 仓库同步 MCP 源码，检查版本、构建和部署状态。" />
       {repoId ? <EmptyState icon={BookOpen} title="仓库不存在" text={`找不到仓库 ${repoId}，它可能已被移除。请从侧栏选择其他仓库，或查看仓库配置。`}
         action={<>{onChooseRepository && repos.length > 0 && <Button variant="primary" onClick={onChooseRepository}>选择其他仓库</Button>}<Button onClick={onOpenSettings}>{repositoriesManaged ? "查看仓库配置" : "管理仓库"}</Button></>} />
@@ -62,39 +62,40 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
         eyebrow={<>{selected.spec.auth === "ssh-key" ? "SSH Key" : "HTTPS Token"} · {selected.spec.ref}</>}
         title={selected.spec.displayName ?? selected.spec.id}
         description={<p className="mono truncate" title={selected.spec.url}>{[selected.spec.url, selected.spec.username && `@${selected.spec.username}`].filter(Boolean).join("")}</p>}
-        actions={<Button onClick={() => void sync(selected.spec.id)} disabled={busy || !selected.spec.enabled}><RefreshCw aria-hidden="true" className={syncing ? "animate-spin" : undefined} size={15} />{syncing ? "检查中…" : "检查更新"}</Button>}
+        actions={<Button onClick={() => void sync(selected.spec.id)} disabled={busy || !selected.spec.enabled || !canManage}><RefreshCw aria-hidden="true" className={syncing ? "animate-spin" : undefined} size={15} />{syncing ? "检查中…" : "检查更新"}</Button>}
       />
 
       <section className="mt-4" aria-label="仓库版本概览">
         <MetricStrip label="仓库版本数据" items={[
           { label: "源码版本", value: currentCommit ? currentCommit.slice(0, 12) : selected.checkout?.error ? "检查失败" : "尚未检查", title: currentCommit, valueClassName: "font-mono text-base text-ink" },
           { label: "服务", value: repoMcps.length },
-          { label: "当前源码已构建", value: runtimeLoaded ? runtimeSummary.currentBuilds : "—" },
-          { label: "当前版本运行中", value: runtimeLoaded ? runtimeSummary.currentDeployments : "—" },
+          { label: "当前源码已构建", value: overview?.summary.currentBuilds ?? "—" },
+          { label: "当前版本运行中", value: overview?.summary.currentDeployments ?? "—" },
         ]} />
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-          {runtimeSummary.outdatedDeployments > 0 && <span className="text-warning">{runtimeSummary.outdatedDeployments} 个待更新</span>}
-          {runtimeSummary.unknownDeployments > 0 && <span className="text-warning">{runtimeSummary.unknownDeployments} 个版本来源未知</span>}
+          {overview && overview.summary.outdatedDeployments > 0 && <span className="text-warning">{overview.summary.outdatedDeployments} 个待更新</span>}
+          {overview && overview.summary.unknownDeployments > 0 && <span className="text-warning">{overview.summary.unknownDeployments} 个版本来源未知</span>}
           <span className="sm:ml-auto">{selected.checkout?.syncedAt ? `同步于 ${new Date(selected.checkout.syncedAt).toLocaleString()}` : `跟踪 ${selected.spec.ref}`}</span>
         </div>
       </section>
-      {(!runtimeLoaded || !overview) && <p className="mt-2 text-xs text-muted">{!runtimeLoaded ? runtimeError ? "任务状态暂不可用，重新读取后查看版本概览。" : "正在读取版本与运行状态…" : `概览基于最近 ${BUILD_PAGE_SIZE} 条构建和 ${DEPLOYMENT_PAGE_SIZE} 条部署记录；未出现在这些记录中的服务状态待确认。历史可在下方分页查看。`}</p>}
+      {overviewUnavailable && <InlineNotice className="mt-3" tone="warning">当前 Manager 未提供仓库运行概览。可查看历史和日志，请升级 Manager 后重新读取以进行构建和部署。<Button size="sm" className="ml-3" onClick={() => void loadRuntime()} disabled={runtimeBusy}>重新读取概览</Button></InlineNotice>}
+      {!overview && !overviewUnavailable && !runtimeError && <p className="mt-2 text-xs text-muted">正在读取版本与运行状态…</p>}
       {syncNotice && <InlineNotice className="mt-3" tone={syncNotice.tone} onDismiss={dismissSyncNotice} autoDismissMs={syncNotice.tone === "success" ? 4_000 : undefined}>{syncNotice.text}</InlineNotice>}
 
       <PageTabGroup>
         <PageTabBar className="!my-4" label="仓库内容">
           <Tab className={primaryTabClass}><Boxes size={15} />服务<span className={primaryTabCountClass}>{repoMcps.length}</span></Tab>
-          <Tab className={primaryTabClass}><Hammer aria-hidden="true" size={15} />构建<span className={primaryTabCountClass}>{overview?.buildCount ?? (runtimeLoaded ? repoBuilds.length : "—")}{!overview && runtimeLoaded && !buildsComplete ? "+" : ""}</span></Tab>
-          <Tab className={primaryTabClass}><Rocket aria-hidden="true" size={15} />部署<span className={primaryTabCountClass}>{overview?.deploymentCount ?? (runtimeLoaded ? repoDeployments.length : "—")}{!overview && runtimeLoaded && !deploymentsComplete ? "+" : ""}</span></Tab>
+          <Tab className={primaryTabClass}><Hammer aria-hidden="true" size={15} />构建<span className={primaryTabCountClass}>{overview?.buildCount ?? "—"}</span></Tab>
+          <Tab className={primaryTabClass}><Rocket aria-hidden="true" size={15} />部署<span className={primaryTabCountClass}>{overview?.deploymentCount ?? "—"}</span></Tab>
           <Tab className={primaryTabClass}><Settings2 size={15} />仓库设置</Tab>
         </PageTabBar>
 
         <PageTabPanels>
-          <PageTabPanel><McpWorkspace repoMcps={repoMcps} builds={repoBuilds} deployments={repoDeployments} runtime={overview?.services} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} buildsComplete={buildsComplete} deploymentsComplete={deploymentsComplete} /></PageTabPanel>
+          <PageTabPanel><McpWorkspace repoMcps={repoMcps} runtime={overview?.services} onSelect={(mcp) => void openPublish(mcp)} loadingMcpId={publishLoading ? selectedMcpId : undefined} checkoutError={selected.checkout?.error} issues={selected.checkout?.issues ?? []} canManage={canManage} /></PageTabPanel>
           <PageTabPanel>
-            <section>{!buildsLoaded ? <RuntimePlaceholder label="构建记录" error={runtimeError} /> : <><SectionHeading className="mb-3" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} onCancel={cancelBuild} readLog={readBuildLog} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></>}</section>
+            <section>{!buildsLoaded ? <RuntimePlaceholder label="构建记录" error={runtimeError} /> : <><SectionHeading className="mb-3" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} canManage={canManage} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} onCancel={cancelBuild} readLog={readBuildLog} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></>}</section>
           </PageTabPanel>
-          <PageTabPanel>{!deploymentsLoaded ? <RuntimePlaceholder label="部署记录" error={runtimeError} /> : <><DeploymentsPanel deployments={visibleDeployments} builds={repoBuilds} mcps={repoMcps} busy={busy} act={act} onRetry={retryDeployment} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={setDeploymentPage} /></>}</PageTabPanel>
+          <PageTabPanel>{!deploymentsLoaded ? <RuntimePlaceholder label="部署记录" error={runtimeError} /> : <><DeploymentsPanel deployments={visibleDeployments} services={overview?.services} canManage={canManage} busy={busy} act={act} onRetry={retryDeployment} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={setDeploymentPage} /></>}</PageTabPanel>
           <PageTabPanel>
             <section className="rounded-card border border-border bg-surface shadow-card">
               <div className="border-b border-border-subtle px-5 py-4 max-sm:px-4"><h2 className="text-sm font-semibold text-ink">仓库连接与同步</h2><p className="mt-1 text-xs text-muted">{`当前连接信息只读，修改请前往${repositoriesManaged ? "仓库配置" : "管理仓库"}。`}</p></div>
@@ -115,8 +116,8 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
     </>}
 
     {specOpen && <RepositorySpecDialog onClose={() => setSpecOpen(false)} />}
-    {publishOpen && publishMcp && <McpPublishDialog mcp={publishMcp} pipIndexPreset={pipIndexPreset} setPipIndexPreset={setPipIndexPreset} mcpIdDraft={mcpIdDraft} setMcpIdDraft={setMcpIdDraft} deployTag={deployTag} setDeployTag={setDeployTag} deployCpus={deployCpus} setDeployCpus={setDeployCpus} deployMemory={deployMemory} setDeployMemory={setDeployMemory} deployVolumeSizes={deployVolumeSizes} setDeployVolumeSizes={setDeployVolumeSizes} invalidVolumeSizeNames={invalidVolumeSizes(deployVolumeSizes)} envOverrides={deployEnvOverrides} setEnvOverrides={setDeployEnvOverrides} build={buildMcp} deploy={deployMcp} oneClick={pipelineMcp} busy={busy} syncedAt={selected?.checkout?.syncedAt} onClose={() => setPublishOpen(false)} />}
-    {task && <TaskDialog key={`${task.kind}:${task.kind === "deploy" ? task.operation.id : task.id}:${taskSeq}`} api={api} task={task} onClose={() => { setTask(undefined); void loadRuntime(); }} onRetry={retryTask} />}
+    {canManage && publishOpen && publishMcp && <McpPublishDialog mcp={publishMcp} pipIndexPreset={pipIndexPreset} setPipIndexPreset={setPipIndexPreset} mcpIdDraft={mcpIdDraft} setMcpIdDraft={setMcpIdDraft} deployTag={deployTag} setDeployTag={setDeployTag} deployCpus={deployCpus} setDeployCpus={setDeployCpus} deployMemory={deployMemory} setDeployMemory={setDeployMemory} deployVolumeSizes={deployVolumeSizes} setDeployVolumeSizes={setDeployVolumeSizes} invalidVolumeSizeNames={invalidVolumeSizes(deployVolumeSizes)} envOverrides={deployEnvOverrides} setEnvOverrides={setDeployEnvOverrides} build={buildMcp} deploy={deployMcp} oneClick={pipelineMcp} busy={busy} syncedAt={selected?.checkout?.syncedAt} onClose={() => setPublishOpen(false)} />}
+    {task && <TaskDialog key={`${task.kind}:${task.kind === "deploy" ? task.operation.id : task.id}:${taskSeq}`} canManage={canManage} api={api} task={task} onClose={() => { setTask(undefined); void loadRuntime(); }} onRetry={retryTask} />}
   </PageBody>;
 }
 

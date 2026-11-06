@@ -3,7 +3,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../src/api";
-import type { ApiClient, BuildJob, Deployment, RepositoryView } from "../../../src/model";
+import type { ApiClient, BuildJob, Deployment, RepositoryRuntime, RepositoryView } from "../../../src/model";
 import { RepositoriesView } from "../../../src/features/repositories";
 import { BuildsPanel } from "../../../src/features/repositories/builds/builds-panel";
 import { DeploymentsPanel } from "../../../src/features/repositories/deployments/deployments-panel";
@@ -13,14 +13,14 @@ import { LOG_BYTE_BUDGET, LOG_WINDOW_LINES, type LogSlice } from "../../../src/f
 import { TaskDialog, type WatchTask } from "../../../src/features/repositories/task-dialog";
 import { managementQueries } from "../../helpers/management-queries";
 
-const { apiMock } = vi.hoisted(() => ({ apiMock: vi.fn() }));
+const { apiMock, runtimeMock } = vi.hoisted(() => ({ apiMock: vi.fn(), runtimeMock: vi.fn() }));
 vi.mock("../../../src/api", async (original) => {
   const actual = await original<typeof import("../../../src/api")>();
-  // These scenarios also cover rolling upgrades from Managers without the
-  // repository summary route. Modern summary behavior has its own DOM suite.
-  const legacyApi = (path: string, options?: RequestInit) => /\/repositories\/[^/]+\/runtime$/.test(path)
-    ? Promise.reject(new actual.ApiError("Unknown route", 404)) : apiMock(path, options);
-  return { ...actual, useApi: () => legacyApi };
+  const api = (path: string, options?: RequestInit) => {
+    const match = /^\/api\/repositories\/([^/]+)\/runtime$/.exec(path);
+    return match ? runtimeMock(match[1]!) : apiMock(path, options);
+  };
+  return { ...actual, useApi: () => api };
 });
 
 function deferred<T>() {
@@ -29,6 +29,7 @@ function deferred<T>() {
   const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 }
+const replayActions = { retry: { allowed: true }, rollback: { allowed: true }, remove: { allowed: true } };
 const deployment = (state: Deployment["state"] = "healthy", overrides: Partial<Deployment> = {}): Deployment => ({
   id: "weather", repoId: "repo", mcpId: "weather", image: "weather:new", driver: "docker", state,
   updatedAt: "2026-10-10T11:00:00Z", ...overrides,
@@ -50,6 +51,7 @@ function taskElement(task: WatchTask, onClose: () => void = () => root.render(nu
 beforeEach(() => {
   vi.useFakeTimers();
   apiMock.mockReset();
+  runtimeMock.mockReset().mockImplementation((repoId: string) => Promise.resolve(runtimeOverview(repoId)));
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   host = document.createElement("div");
@@ -178,7 +180,7 @@ describe("deployment operation lifecycle in the real DOM", () => {
 
 const runtimeElement = () => React.createElement(DeploymentsPanel, {
   deployments: [deployment("healthy", { id: "A" }), deployment("healthy", { id: "B" })],
-  builds: [], mcps: [], busy: false, act: () => undefined,
+  busy: false, act: () => undefined,
 });
 function openRuntime(index: number) { return click([...document.querySelectorAll("button")].filter((item) => item.textContent?.includes("运行日志"))[index]); }
 
@@ -261,6 +263,13 @@ const repository = (id = "repo"): RepositoryView => ({
 const historyBuild = (id: string, mcpId = "weather", repoId = "repo"): BuildJob => ({
   id, repoId, mcpId, ref: "main", commit: "commit", phase: "done", imageRepository: "weather", tag: "new", createdAt: "2026-10-10T11:00:00Z",
 });
+function runtimeOverview(repoId: string): RepositoryRuntime {
+  const job = historyBuild("current", "weather", repoId);
+  return { repoId, sourceCommit: "commit", buildCount: 51, deploymentCount: 1, hasActiveJobs: false,
+    summary: { currentBuilds: 1, currentDeployments: 1, outdatedDeployments: 0, unknownDeployments: 0 },
+    services: [{ mcpId: "weather", buildSourceState: "current", currentBuild: job, latestBuild: job,
+      deploymentSourceState: "current", deployedBuild: job, deployment: deployment("healthy", { repoId }) }] };
+}
 const repositoryElement = (repoId = "repo") => React.createElement(RepositoriesView, {
   repos: [repository("repo"), repository("other")], repoId, onReposChanged: async () => undefined, onOpenSettings: () => undefined,
 });
@@ -289,7 +298,8 @@ describe("bounded repository history in the real DOM", () => {
     expect(card).toContain("运行中");
   });
 
-  it("does not infer unbuilt or undeployed from absence in a bounded page", async () => {
+  it("keeps service state unknown when an older Manager only provides bounded history", async () => {
+    runtimeMock.mockRejectedValue(new ApiError("Unknown route", 404));
     apiMock.mockImplementation(async (path: string) => path.startsWith("/api/builds?")
       ? Array.from({ length: 50 }, (_, index) => historyBuild(`b${index}`, `other${index}`))
       : path.includes("mcpId=") ? [] : Array.from({ length: 100 }, (_, index) => deployment("healthy", { id: `d${index}`, mcpId: `other${index}` })));
@@ -299,10 +309,7 @@ describe("bounded repository history in the real DOM", () => {
     expect(card).toContain("部署状态待确认");
     expect(card).not.toContain("未部署");
     expect(card).not.toContain("等待构建");
-    await click(document.querySelector("article button"));
-    expect(apiMock.mock.calls.some(([path]) => path === "/api/deployments?repoId=repo&mcpId=weather&current=true")).toBe(true);
-    expect(document.querySelector<HTMLInputElement>('[role="dialog"] input')?.value).toBe("weather");
-    expect([...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((item) => item.textContent?.includes("构建并部署"))?.disabled).toBe(false);
+    expect(document.querySelector("article button")).toBeNull();
   });
 
   it("aborts an older repository read and ignores its late data/error/busy updates", async () => {
@@ -332,7 +339,7 @@ describe("bounded repository history in the real DOM", () => {
 it("wires rollback and retry POST completion into distinct dialogs without reopening a closed operation", async () => {
   const rollback = deferred<Deployment>();
   const retry = deferred<Deployment>();
-  const prior = deployment("error", { previousImage: "weather:old", error: "previous failure" });
+  const prior = deployment("error", { actions: replayActions, previousImage: "weather:old", error: "previous failure" });
   apiMock.mockImplementation((path: string, options: RequestInit = {}) => {
     if (options.method === "POST") return path.endsWith("/rollback") ? rollback.promise : retry.promise;
     if (path.startsWith("/api/builds?")) return Promise.resolve([]);
@@ -345,7 +352,7 @@ it("wires rollback and retry POST completion into distinct dialogs without reope
   await click([...document.querySelectorAll("button")].find((item) => item.textContent === "回滚"));
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain("部署请求处理中");
   expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain("previous failure");
-  await act(async () => rollback.resolve(deployment("error", { error: "rollback operation failed" })));
+  await act(async () => rollback.resolve(deployment("error", { actions: replayActions, error: "rollback operation failed" })));
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain("rollback operation failed");
   await click([...document.querySelectorAll('[role="dialog"] button')].find((item) => item.textContent === "重试"));
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain("部署请求处理中");
@@ -361,7 +368,7 @@ it("drops a pending deployment result when the selected repository changes", asy
   apiMock.mockImplementation((path: string, options: RequestInit = {}) => {
     if (options.method === "POST" && path.endsWith("/rollback")) return rollback.promise;
     if (path.startsWith("/api/builds?")) return Promise.resolve([]);
-    if (path.startsWith("/api/deployments?")) return Promise.resolve([deployment("error", { previousImage: "weather:old" })]);
+    if (path.startsWith("/api/deployments?")) return Promise.resolve([deployment("error", { actions: replayActions, previousImage: "weather:old" })]);
     if (path.includes("/log?")) return Promise.resolve(emptyLog);
     return Promise.resolve(deployment());
   });
@@ -392,6 +399,9 @@ it("resolves only the latest selected service's existing deployment configuratio
   const repo = repository();
   const wind = { ...repo.checkout!.mcps[0]!, id: "wind", displayName: "Wind Service" };
   repo.checkout!.mcps.push(wind);
+  const overview = runtimeOverview("repo");
+  overview.services.push({ mcpId: "wind", buildSourceState: "unknown", deploymentSourceState: "unknown" });
+  runtimeMock.mockResolvedValue(overview);
   let firstSignal: AbortSignal | undefined;
   apiMock.mockImplementation((path: string, options: RequestInit = {}) => {
     if (path.includes("mcpId=weather")) { firstSignal = options.signal as AbortSignal; return first.promise; }

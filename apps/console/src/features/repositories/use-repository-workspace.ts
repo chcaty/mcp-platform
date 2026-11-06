@@ -5,7 +5,6 @@ import { createDeploymentWatch } from "./deployment-watch";
 import { deploymentOverrides, resourceInputErrors } from "./deployment-inputs";
 import { logQuery, type ByteLogCursor, type LogSlice } from "./log-tailing";
 import { repositorySyncNotice, type RepositorySyncNotice } from "./repository-sync";
-import { legacyRepositorySummary } from "./source-revision";
 import type { WatchTask } from "./task-dialog";
 import { useRepositoryRuntime } from "./use-repository-runtime";
 import { usePublishDraft } from "./use-publish-draft";
@@ -19,7 +18,8 @@ export function useRepositoryWorkspace({ repos, repoId, live = false, onReposCha
 }) {
   const api = useApi();
   const selected = repos.find((entry) => entry.spec.id === repoId);
-  const { overview, repoBuilds, repoDeployments, visibleBuilds, visibleDeployments, buildsComplete, deploymentsComplete, buildPage, deploymentPage, setBuildPage, setDeploymentPage, runtimeBusy, runtimeLoaded, buildsLoaded, deploymentsLoaded, runtimeError, loadRuntime } = useRepositoryRuntime(api, selected?.spec.id, live);
+  const runtime = useRepositoryRuntime(api, selected?.spec.id, live);
+  const { overview, loadRuntime } = runtime;
 
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -34,9 +34,8 @@ export function useRepositoryWorkspace({ repos, repoId, live = false, onReposCha
 
   const repoMcps: CatalogMcp[] = useMemo(() => selected?.checkout?.mcps ?? [], [selected]);
   const currentCommit = overview?.sourceCommit ?? selected?.checkout?.commit;
-  const runtimeSummary = useMemo(() => overview?.summary ?? legacyRepositorySummary(repoMcps, repoBuilds, repoDeployments), [overview, repoMcps, repoBuilds, repoDeployments]);
 
-  const publish = usePublishDraft({ api, repoId, repoMcps, repoBuilds, currentCommit, setError });
+  const publish = usePublishDraft({ api, repoId, repoMcps, overview, setError });
   const { openPublish, publishMcp, setPublishOpen, activeDeployId, deployCpus, deployMemory,
     deployVolumeSizes, deployEnvOverrides, deployTag, pipIndexPreset } = publish;
 
@@ -230,9 +229,7 @@ export function useRepositoryWorkspace({ repos, repoId, live = false, onReposCha
 
   return {
     api,
-    data: { selected, repoMcps, currentCommit, runtimeSummary, overview, repoBuilds, repoDeployments,
-      visibleBuilds, visibleDeployments, buildsComplete, deploymentsComplete, buildPage, deploymentPage,
-      setBuildPage, setDeploymentPage, runtimeBusy, runtimeLoaded, buildsLoaded, deploymentsLoaded, runtimeError, loadRuntime },
+    data: { selected, repoMcps, currentCommit, ...runtime },
     feedback: { error, busy, syncing, syncNotice, dismissSyncNotice },
     publish,
     taskState: { task, taskSeq, setTask, retryTask },

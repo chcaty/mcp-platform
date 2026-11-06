@@ -1,6 +1,6 @@
 import { Rocket } from "lucide-react";
 import { useApi } from "../../../api";
-import type { BuildJob, CatalogMcp, Deployment } from "../../../model";
+import type { Deployment, RepositoryServiceRuntime } from "../../../model";
 import { StatePill } from "../../../components/state-pill";
 import { LogDialog } from "../../../components/log-dialog";
 import { EmptyState } from "../../../components/empty-state";
@@ -8,17 +8,15 @@ import { SectionHeading } from "../../../components/section-heading";
 import { RuntimeLogControls } from "../../../components/runtime-log-controls";
 import { LOG_WINDOW_NOTICE } from "../log-tailing";
 import { STATE_LABELS, statusTone } from "../repository-status";
-import { indexBuildImages } from "../build-image-refs";
 import { DeploymentRecordCard } from "./deployment-record";
 import { useDeploymentLog } from "./use-deployment-log";
 
 const RUNNING_DEPLOYMENT_STATES: ReadonlySet<string> = new Set(["starting", "healthy", "unhealthy"]);
 
 /** Deployment history composes record actions and the selected instance's logs. */
-export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry, canManage = true }: {
+export function DeploymentsPanel({ deployments, services, busy, act, onRetry, canManage = true }: {
   deployments: Deployment[];
-  builds: BuildJob[];
-  mcps: CatalogMcp[];
+  services?: RepositoryServiceRuntime[];
   busy: boolean;
   act: (action: "rollback" | "remove", id: string) => void;
   onRetry?: (item: Deployment) => void;
@@ -29,8 +27,7 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
     autoRefresh, setAutoRefresh, copied, loadRuntimeLog, openRuntimeLog, closeRuntimeLog, copyRuntimeLog } = useDeploymentLog(api, deployments);
   const running = deployments.filter((item) => RUNNING_DEPLOYMENT_STATES.has(item.state));
   const history = deployments.filter((item) => !RUNNING_DEPLOYMENT_STATES.has(item.state));
-  const buildByImage = indexBuildImages(builds);
-  const mcpById = new Map(mcps.map((mcp) => [mcp.id, mcp]));
+  const serviceById = new Map(services?.map((service) => [service.mcpId, service]));
 
   if (deployments.length === 0) {
     return <EmptyState icon={Rocket} title="还没有部署记录" text="先在“服务”页选择 MCP 完成构建，或者在“构建”页部署已有镜像。" />;
@@ -39,12 +36,12 @@ export function DeploymentsPanel({ deployments, builds, mcps, busy, act, onRetry
   return <div className="flex flex-col gap-4">
     <section className="flex flex-col gap-3">
       <SectionHeading title="运行中的部署" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">{running.length}</span>} />
-      {running.length === 0 ? <p className="text-xs text-muted">暂无运行中的部署。</p> : running.map((item) => <DeploymentRecordCard key={item.id} item={item} sourceBuild={buildByImage.get(item.mcpId)?.get(item.image)} currentMcp={mcpById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} canManage={canManage} />)}
+      {running.length === 0 ? <p className="text-xs text-muted">暂无运行中的部署。</p> : running.map((item) => <DeploymentRecordCard key={item.id} item={item} service={serviceById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} canManage={canManage} />)}
     </section>
 
     <section className="flex flex-col gap-3">
       <SectionHeading title="失败与已停止" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">{history.length}</span>} />
-      {history.length === 0 ? <p className="text-xs text-muted">暂无失败或已停止的部署记录。</p> : history.map((item) => <DeploymentRecordCard key={item.id} item={item} sourceBuild={buildByImage.get(item.mcpId)?.get(item.image)} currentMcp={mcpById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} canManage={canManage} />)}
+      {history.length === 0 ? <p className="text-xs text-muted">暂无失败或已停止的部署记录。</p> : history.map((item) => <DeploymentRecordCard key={item.id} item={item} service={serviceById.get(item.mcpId)} busy={busy} act={act} onRetry={onRetry} onOpenLog={openRuntimeLog} canManage={canManage} />)}
     </section>
 
     <LogDialog
