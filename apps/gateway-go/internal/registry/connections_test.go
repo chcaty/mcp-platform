@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/routetarget"
 )
 
 // --- P2C load balancing ---------------------------------------------------
@@ -235,7 +236,7 @@ func TestSelectPodWeighsSharedPodLoads(t *testing.T) {
 	}
 
 	// What a sibling Gateway left behind: "hot" is working on 50 tasks.
-	r.SetSharedPodLoads(map[string]int64{"hot": 50})
+	r.SetSharedPodLoads(map[routetarget.Replica]int{{ServerID: "srv", PodID: "hot"}: 50})
 
 	counts := map[string]int{}
 	for i := 0; i < 300; i++ {
@@ -252,7 +253,7 @@ func TestSelectPodWeighsSharedPodLoads(t *testing.T) {
 
 	// The map is the whole set, not a delta: clearing it must release the
 	// hotspot, or a replica that drained would look busy forever.
-	r.SetSharedPodLoads(map[string]int64{})
+	r.SetSharedPodLoads(nil)
 	released := false
 	for i := 0; i < 300 && !released; i++ {
 		picked := r.SelectPod("srv")

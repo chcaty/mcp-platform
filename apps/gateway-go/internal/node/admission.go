@@ -147,10 +147,6 @@ func (n *Node) refreshPodLoads(ctx context.Context) {
 		slog.Warn("replica selection: per-replica task read failed; keeping the previous counts", "error", err)
 		return
 	}
-	byPod := make(map[string]int64, len(counts))
-	for podID, count := range counts {
-		byPod[podID] = int64(count)
-	}
 	// Requests queued under retired generations still need current task loads.
 	root := n.root()
 	root.mu.RLock()
@@ -160,6 +156,6 @@ func (n *Node) refreshPodLoads(ctx context.Context) {
 	}
 	root.mu.RUnlock()
 	for _, reg := range registries {
-		reg.SetSharedPodLoads(byPod)
+		reg.SetSharedPodLoads(counts)
 	}
 }

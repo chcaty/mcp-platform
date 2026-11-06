@@ -3,8 +3,10 @@ package taskstore
 
 import (
 	"context"
+	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/routetarget"
 )
 
 // Update carries fields to update on a task record.
@@ -20,11 +22,13 @@ type Update struct {
 // serializable; accepted writes and returned reads own detached JSON values.
 type Store interface {
 	Set(ctx context.Context, record *contracts.TaskRecord) error
+	// Get returns (nil, nil) for a missing or expired record.
 	Get(ctx context.Context, taskID, sourceServerID string) (*contracts.TaskRecord, error)
 	UpdateStatus(ctx context.Context, taskID, sourceServerID string, update Update) error
 	CountActiveByServer(ctx context.Context) (map[string]int, error)
-	CountActiveByPod(ctx context.Context) (map[string]int, error)
-	FailTasksOnPods(ctx context.Context, podIDs []string, errMsg string) (int, error)
+	CountActiveByPod(ctx context.Context) (map[routetarget.Replica]int, error)
+	// A delayed cleanup may only fail rows last observed at or before this departure.
+	FailTasksOnPods(ctx context.Context, sourceServerID string, podIDs []string, departedAt time.Time, errMsg string) (int, error)
 	FailTasksForServer(ctx context.Context, sourceServerID, errMsg string) (int, error)
 	Cleanup(ctx context.Context) (int, error)
 	Close() error

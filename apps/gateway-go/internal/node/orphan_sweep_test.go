@@ -4,7 +4,55 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/contracts/identity"
+	"github.com/mcp-platform/gateway/internal/config"
 )
+
+func TestOrphanSweepRespectsRoutePublication(t *testing.T) {
+	n := newTestNode(t, nil)
+	downstream := newFakeDownstream(t)
+	doc := &contracts.RoutesDocument{Version: 1, ClaimMapping: identity.DefaultClaimMapping(),
+		Servers: map[string]contracts.RouteServerEntry{"srv": {URL: downstream.srv.URL, Transport: "http"}}}
+	empty := &contracts.RoutesDocument{Version: 1, ClaimMapping: identity.DefaultClaimMapping()}
+
+	if err := n.applySnapshot(doc); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.applySnapshot(empty); err != nil {
+		t.Fatal(err)
+	}
+	n.taskOrphans["srv"] = time.Now().Add(-2 * n.cfg.TaskOrphanGrace)
+	// A complete reappearance and second departure can happen between two ticks.
+	if err := n.applySnapshot(doc); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.applySnapshot(empty); err != nil {
+		t.Fatal(err)
+	}
+	seedTaskRecord(t, n, "id", "srv", "", contracts.TaskStatusWorking, testUser(), nil)
+	n.sweepTaskOrphans(t.Context())
+	assertStatus := func(want string) {
+		t.Helper()
+		got, err := n.tasks.Get(t.Context(), "id", "srv")
+		if err != nil || got == nil || got.Status != want {
+			t.Fatalf("stored task = %+v, %v; want %s", got, err, want)
+		}
+	}
+	assertStatus(contracts.TaskStatusWorking)
+
+	n.taskOrphans["srv"] = time.Now().Add(-2 * n.cfg.TaskOrphanGrace)
+	// A publication may be restoring this service while the sweep wakes up.
+	if err := n.snapshotGate.Acquire(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	n.sweepTaskOrphans(t.Context())
+	n.snapshotGate.Release(1)
+	assertStatus(contracts.TaskStatusWorking)
+	n.sweepTaskOrphans(t.Context())
+	assertStatus(contracts.TaskStatusFailed)
+}
 
 func TestCloseWaitsForOrphanSweep(t *testing.T) {
 	n := newTestNode(t, nil)
@@ -31,8 +79,8 @@ func TestCloseWaitsForOrphanSweep(t *testing.T) {
 	}
 }
 
-func TestOrphanSweepStopsWhenParentIsCanceled(t *testing.T) {
-	n := newTestNode(t, nil)
+func TestPodSweepRunsWithoutServerGraceAndStopsOnCancellation(t *testing.T) {
+	n := newTestNode(t, func(c *config.Config) { c.TaskOrphanGrace = 0 })
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	if err := n.Start(ctx); err != nil {

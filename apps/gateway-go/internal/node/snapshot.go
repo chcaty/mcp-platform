@@ -106,18 +106,6 @@ func (n *Node) getPublications() map[string]contracts.RouteToolPublication {
 	return n.document.Publications
 }
 
-// markTaskOrphan records the grace period without resetting an existing deadline.
-func (n *Node) markTaskOrphan(serverID string) {
-	if n.tasks == nil || n.cfg.TaskOrphanGrace <= 0 {
-		return
-	}
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	if _, exists := n.taskOrphans[serverID]; !exists {
-		n.taskOrphans[serverID] = time.Now()
-	}
-}
-
 func (n *Node) reconcilerFor(reg *registry.Registry) routeReconciler {
 	timeout := n.cfg.ConnectTimeout
 	if timeout <= 0 {
@@ -125,14 +113,4 @@ func (n *Node) reconcilerFor(reg *registry.Registry) routeReconciler {
 	}
 	// Task/orphan writes occur only after publication, never during preparation.
 	return routeReconciler{registry: reg, concurrency: 4, routeTimeout: timeout + 30*time.Second}
-}
-func (n *Node) applyTopologyEffects(ctx context.Context, previous []registry.ServerSnapshot, doc *contracts.RoutesDocument) {
-	effects := routeReconciler{registry: n.reg, tasks: n.tasks, onMissing: n.markTaskOrphan}
-	for _, old := range previous {
-		if _, present := doc.Servers[old.ID]; !present {
-			n.markTaskOrphan(old.ID)
-			continue
-		}
-		effects.failTasksOnDepartedPods(ctx, old.ID, podIDs(&old), podIDs(n.reg.Get(old.ID)))
-	}
 }

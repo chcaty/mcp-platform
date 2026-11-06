@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/routetarget"
 	"github.com/mcp-platform/gateway/internal/taskstore"
 	"github.com/mcp-platform/gateway/internal/tasktoken"
 )
@@ -58,14 +59,14 @@ func (s *recordingTaskStore) CountActiveByServer(context.Context) (map[string]in
 	return map[string]int{}, nil
 }
 
-func (s *recordingTaskStore) CountActiveByPod(context.Context) (map[string]int, error) {
+func (s *recordingTaskStore) CountActiveByPod(context.Context) (map[routetarget.Replica]int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadReads++
-	return map[string]int{}, nil
+	return map[routetarget.Replica]int{}, nil
 }
 
-func (s *recordingTaskStore) FailTasksOnPods(context.Context, []string, string) (int, error) {
+func (s *recordingTaskStore) FailTasksOnPods(context.Context, string, []string, time.Time, string) (int, error) {
 	return 0, nil
 }
 

@@ -3,12 +3,15 @@ package taskstore
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/routetarget"
 )
 
 const taskRecordDefaultTable = "mcp_platform.task_record"
@@ -128,7 +131,11 @@ func (s *Postgres) Get(ctx context.Context, taskID, sourceServerID string) (*con
 		       status, result, error, created_at, updated_at, expires_at
 		FROM %s WHERE task_id = $1 AND source_server_id = $2 AND expires_at > now()`, s.table),
 		taskID, sourceServerID)
-	return scanTaskRecord(row)
+	record, err := scanTaskRecord(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return record, err
 }
 
 func (s *Postgres) UpdateStatus(ctx context.Context, taskID, sourceServerID string, update Update) error {
@@ -167,33 +174,33 @@ func (s *Postgres) CountActiveByServer(ctx context.Context) (map[string]int, err
 	return counts, rows.Err()
 }
 
-func (s *Postgres) CountActiveByPod(ctx context.Context) (map[string]int, error) {
+func (s *Postgres) CountActiveByPod(ctx context.Context) (map[routetarget.Replica]int, error) {
 	rows, err := s.pool.Query(ctx, fmt.Sprintf(`
-		SELECT pod_id, COUNT(*) FROM %s
-		WHERE status IN ('working', 'input_required') AND pod_id IS NOT NULL AND expires_at > now() GROUP BY pod_id`, s.table))
+		SELECT source_server_id, pod_id, COUNT(*) FROM %s
+		WHERE status IN ('working', 'input_required') AND pod_id IS NOT NULL AND expires_at > now() GROUP BY source_server_id, pod_id`, s.table))
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	counts := make(map[string]int)
+	counts := make(map[routetarget.Replica]int)
 	for rows.Next() {
-		var id string
+		var replica routetarget.Replica
 		var n int
-		if err := rows.Scan(&id, &n); err != nil {
+		if err := rows.Scan(&replica.ServerID, &replica.PodID, &n); err != nil {
 			return nil, err
 		}
-		counts[id] = n
+		counts[replica] = n
 	}
 	return counts, rows.Err()
 }
 
-func (s *Postgres) FailTasksOnPods(ctx context.Context, podIDs []string, errMsg string) (int, error) {
+func (s *Postgres) FailTasksOnPods(ctx context.Context, sourceServerID string, podIDs []string, departedAt time.Time, errMsg string) (int, error) {
 	if len(podIDs) == 0 {
 		return 0, nil
 	}
 	tag, err := s.pool.Exec(ctx, fmt.Sprintf(`
-		UPDATE %s SET status='failed', error=$2, updated_at=now()
-		WHERE status IN ('working', 'input_required') AND pod_id = ANY($1::text[])`, s.table), podIDs, errMsg)
+		UPDATE %s SET status='failed', error=$3, updated_at=now()
+		WHERE status IN ('working', 'input_required') AND source_server_id=$1 AND pod_id = ANY($2::text[]) AND updated_at <= $4`, s.table), sourceServerID, podIDs, errMsg, departedAt)
 	if err != nil {
 		return 0, err
 	}

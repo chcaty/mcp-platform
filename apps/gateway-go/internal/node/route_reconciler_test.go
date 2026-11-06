@@ -51,24 +51,12 @@ func (f *topologyFixture) Reload(ctx context.Context, id string, route registry.
 	return nil
 }
 
-type departedTasksFixture struct {
-	pods []string
-	ctx  context.Context
-}
-
-func (f *departedTasksFixture) FailTasksOnPods(ctx context.Context, pods []string, _ string) (int, error) {
-	f.ctx = ctx
-	f.pods = append(f.pods, pods...)
-	return len(pods), nil
-}
-
-func TestRouteReconcilerUpdatesTopologyAndTasks(t *testing.T) {
+func TestRouteReconcilerUpdatesTopology(t *testing.T) {
 	for _, tc := range []struct {
-		name         string
-		reloadErr    error
-		wantDeparted []string
+		name      string
+		reloadErr error
 	}{
-		{name: "successful reload", wantDeparted: []string{"departed"}},
+		{name: "successful reload"},
 		{name: "failed reload retains previous replicas", reloadErr: errors.New("unavailable")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -79,9 +67,7 @@ func TestRouteReconcilerUpdatesTopologyAndTasks(t *testing.T) {
 				"active":  {ID: "active", Pods: []registry.PodConnection{{PodID: "departed"}, {PodID: "draining", Status: "draining"}}},
 				"removed": {ID: "removed"},
 			}, routes: make(map[string]registry.RouteConfig), err: tc.reloadErr}
-			tasks := &departedTasksFixture{}
-			var missing []string
-			reconciler := routeReconciler{registry: reg, tasks: tasks, onMissing: func(id string) { missing = append(missing, id) }}
+			reconciler := routeReconciler{registry: reg}
 			entry := contracts.RouteServerEntry{DisplayName: "Active", URL: "http://active/mcp", Transport: "http", Expose: true,
 				Headers: map[string]string{"X-Test": "value"}, CapabilityRevision: "revision",
 				Pods: []contracts.RoutePodEntry{{PodID: "draining", Status: "draining"}, {PodID: "new", Status: "ready"}}}
@@ -89,11 +75,8 @@ func TestRouteReconcilerUpdatesTopologyAndTasks(t *testing.T) {
 			if (err != nil) != (tc.reloadErr != nil) {
 				t.Fatalf("reconcile returned %v, reload error = %v", err, tc.reloadErr)
 			}
-			if reg.Get("removed") != nil || !reflect.DeepEqual(missing, []string{"removed"}) {
-				t.Fatalf("removed route or notification incorrect: %v", missing)
-			}
-			if !reflect.DeepEqual(tasks.pods, tc.wantDeparted) {
-				t.Fatalf("departed pods = %v, want %v", tasks.pods, tc.wantDeparted)
+			if reg.Get("removed") != nil {
+				t.Fatal("removed route survived reconciliation")
 			}
 			got := reg.routes["active"]
 			want := registry.RouteConfig{
@@ -111,7 +94,7 @@ func TestRouteReconcilerUpdatesTopologyAndTasks(t *testing.T) {
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf("route = %+v, want %+v", got, want)
 			}
-			if reg.ctx.Value(callerKey{}) != "caller" || (len(tc.wantDeparted) > 0 && tasks.ctx.Value(callerKey{}) != "caller") {
+			if reg.ctx.Value(callerKey{}) != "caller" {
 				t.Fatal("reconciliation did not propagate the caller context")
 			}
 		})

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/routetarget"
 )
 
 // Memory is an in-memory task store for single-node development.
@@ -113,11 +114,11 @@ func (s *Memory) CountActiveByServer(_ context.Context) (map[string]int, error) 
 	return counts, nil
 }
 
-func (s *Memory) CountActiveByPod(_ context.Context) (map[string]int, error) {
+func (s *Memory) CountActiveByPod(_ context.Context) (map[routetarget.Replica]int, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	now := time.Now()
-	counts := make(map[string]int)
+	counts := make(map[routetarget.Replica]int)
 	for _, r := range s.records {
 		if !contracts.IsActiveTaskStatus(r.Status) || r.PodID == "" {
 			continue
@@ -126,12 +127,12 @@ func (s *Memory) CountActiveByPod(_ context.Context) (map[string]int, error) {
 		if err == nil && exp.Before(now) {
 			continue
 		}
-		counts[r.PodID]++
+		counts[routetarget.Replica{ServerID: r.SourceServerID, PodID: r.PodID}]++
 	}
 	return counts, nil
 }
 
-func (s *Memory) FailTasksOnPods(_ context.Context, podIDs []string, errMsg string) (int, error) {
+func (s *Memory) FailTasksOnPods(_ context.Context, sourceServerID string, podIDs []string, departedAt time.Time, errMsg string) (int, error) {
 	if len(podIDs) == 0 {
 		return 0, nil
 	}
@@ -143,7 +144,11 @@ func (s *Memory) FailTasksOnPods(_ context.Context, podIDs []string, errMsg stri
 	defer s.mu.Unlock()
 	failed := 0
 	for _, r := range s.records {
-		if !contracts.IsActiveTaskStatus(r.Status) || !targets[r.PodID] {
+		if !contracts.IsActiveTaskStatus(r.Status) || r.SourceServerID != sourceServerID || !targets[r.PodID] {
+			continue
+		}
+		updated, err := time.Parse(time.RFC3339Nano, r.UpdatedAt)
+		if err != nil || updated.After(departedAt) {
 			continue
 		}
 		r.Status = contracts.TaskStatusFailed

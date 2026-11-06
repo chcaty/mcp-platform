@@ -23,6 +23,7 @@ import (
 	"github.com/mcp-platform/gateway/internal/ratelimit"
 	"github.com/mcp-platform/gateway/internal/registry"
 	"github.com/mcp-platform/gateway/internal/resourcestore"
+	"github.com/mcp-platform/gateway/internal/routetarget"
 	"github.com/mcp-platform/gateway/internal/taskstore"
 	"github.com/mcp-platform/gateway/internal/tasktoken"
 	"golang.org/x/sync/semaphore"
@@ -77,7 +78,8 @@ type Node struct {
 	taskLoadError        string
 	mu                   sync.RWMutex
 	document             *contracts.RoutesDocument
-	taskOrphans          map[string]time.Time // serverID → first-seen-missing time
+	taskOrphans          map[string]time.Time                  // guarded by snapshotGate; when this absence began
+	pendingPodSweeps     map[routetarget.Replica]podSweepRetry // guarded by snapshotGate
 	taskCleanupBacklog   bool
 	taskCleanupError     string
 	taskCleanupUpdatedAt time.Time

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/routetarget"
 )
 
 // --- helpers ---
@@ -295,7 +296,7 @@ func TestMemoryTaskStoreExpiryHandling(t *testing.T) {
 		t.Fatalf("CountActiveByServer should skip expired records: %v", byServer)
 	}
 	byPod, _ := s.CountActiveByPod(ctx)
-	if byPod["pod-1"] != 1 {
+	if byPod[routetarget.Replica{ServerID: "srv-a", PodID: "pod-1"}] != 1 {
 		t.Fatalf("CountActiveByPod should skip expired records: %v", byPod)
 	}
 
@@ -457,13 +458,13 @@ func TestMemoryTaskStoreCounts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CountActiveByPod: %v", err)
 	}
-	if byPod["pod-1"] != 2 || byPod["pod-2"] != 1 {
-		t.Fatalf("CountActiveByPod = %v, want pod-1:2 pod-2:1", byPod)
+	if byPod[routetarget.Replica{ServerID: "srv-b", PodID: "pod-1"}] != 1 || byPod[routetarget.Replica{ServerID: "srv-a", PodID: "pod-1"}] != 1 || byPod[routetarget.Replica{ServerID: "srv-a", PodID: "pod-2"}] != 1 {
+		t.Fatalf("CountActiveByPod = %v, want separate loads for each service and pod", byPod)
 	}
-	if _, ok := byPod["pod-3"]; ok {
+	if _, ok := byPod[routetarget.Replica{ServerID: "srv-b", PodID: "pod-3"}]; ok {
 		t.Fatalf("terminal task must not count by pod: %v", byPod)
 	}
-	if _, ok := byPod[""]; ok {
+	if _, ok := byPod[routetarget.Replica{ServerID: "srv-b", PodID: ""}]; ok {
 		t.Fatalf("records without a pod must be skipped: %v", byPod)
 	}
 }
@@ -491,11 +492,16 @@ func TestMemoryTaskStoreFailTasksOnPods(t *testing.T) {
 		}
 	}
 
-	if n, err := s.FailTasksOnPods(ctx, nil, "x"); err != nil || n != 0 {
+	other := mk("w-other", "pod-1", contracts.TaskStatusWorking)
+	other.SourceServerID = "srv-b"
+	if err := s.Set(ctx, other); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.FailTasksOnPods(ctx, "srv-a", nil, time.Now(), "x"); err != nil || n != 0 {
 		t.Fatalf("empty pod list should be a no-op, got %d, %v", n, err)
 	}
 
-	n, err := s.FailTasksOnPods(ctx, []string{"pod-1"}, "pod gone")
+	n, err := s.FailTasksOnPods(ctx, "srv-a", []string{"pod-1"}, time.Now(), "pod gone")
 	if err != nil {
 		t.Fatalf("FailTasksOnPods: %v", err)
 	}
@@ -515,8 +521,12 @@ func TestMemoryTaskStoreFailTasksOnPods(t *testing.T) {
 		t.Fatalf("terminal record must not be flipped to failed: %+v", got)
 	}
 
+	if got, err := s.Get(ctx, other.TaskID, other.SourceServerID); err != nil || got == nil || got.Status != contracts.TaskStatusWorking {
+		t.Fatalf("same-named pod in another service was swept: %+v, %v", got, err)
+	}
+
 	// Second sweep finds nothing more.
-	if n, err := s.FailTasksOnPods(ctx, []string{"pod-1"}, "again"); err != nil || n != 0 {
+	if n, err := s.FailTasksOnPods(ctx, "srv-a", []string{"pod-1"}, time.Now(), "again"); err != nil || n != 0 {
 		t.Fatalf("second sweep = %d, %v; want 0", n, err)
 	}
 }
@@ -628,7 +638,7 @@ func TestMemoryTaskStoreConcurrentAccess(t *testing.T) {
 					_, _ = s.CountActiveByServer(ctx)
 					_, _ = s.CountActiveByPod(ctx)
 				case 4:
-					_, _ = s.FailTasksOnPods(ctx, []string{fmt.Sprintf("pod-%d", g%3)}, "swept")
+					_, _ = s.FailTasksOnPods(ctx, server, []string{fmt.Sprintf("pod-%d", g%3)}, time.Now(), "swept")
 				default:
 					_, _ = s.Cleanup(ctx)
 				}

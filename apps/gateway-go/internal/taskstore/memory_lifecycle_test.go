@@ -2,8 +2,10 @@ package taskstore
 
 import (
 	"testing"
+	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/gateway/internal/routetarget"
 )
 
 func TestInputRequiredRemainsActiveAndIsSwept(t *testing.T) {
@@ -22,12 +24,12 @@ func TestInputRequiredRemainsActiveAndIsSwept(t *testing.T) {
 				t.Fatalf("input task absent from server load: %+v, %v", byServer, err)
 			}
 			byPod, err := store.CountActiveByPod(ctx)
-			if err != nil || byPod["pod"] != 1 {
+			if err != nil || byPod[routetarget.Replica{ServerID: "server", PodID: "pod"}] != 1 {
 				t.Fatalf("input task absent from pod load: %+v, %v", byPod, err)
 			}
 			var failed int
 			if sweep == "pod" {
-				failed, err = store.FailTasksOnPods(ctx, []string{"pod"}, "gone")
+				failed, err = store.FailTasksOnPods(ctx, "server", []string{"pod"}, time.Now(), "gone")
 			} else {
 				failed, err = store.FailTasksForServer(ctx, "server", "gone")
 			}

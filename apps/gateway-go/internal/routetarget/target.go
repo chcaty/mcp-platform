@@ -10,6 +10,12 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
+// Replica identifies a pod within its published MCP service.
+type Replica struct {
+	ServerID string
+	PodID    string
+}
+
 // ID binds generated resources and tasks to the runtime that produced them.
 // Pinned replicas keep their identity across changes to the parent route.
 func ID(entry contracts.RouteServerEntry, podID, revision string) string {

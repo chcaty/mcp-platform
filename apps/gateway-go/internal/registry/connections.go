@@ -3,6 +3,8 @@ package registry
 import (
 	"math/rand/v2"
 	"net/http"
+
+	"github.com/mcp-platform/gateway/internal/routetarget"
 )
 
 // ClientFor returns the HTTP client for a specific pod. RLock only.
@@ -117,14 +119,13 @@ func (r *Registry) SelectPod(serverID string) string {
 // The caller must pass the *complete* current set, not a delta: a replica absent
 // from the map is reset to zero, which is the correct answer once it has drained
 // or scaled away. A partial update would leave a departed replica looking busy
-// forever. Pod ids are unique across servers (they embed the MCP id), so one map
-// covers every server.
-func (r *Registry) SetSharedPodLoads(counts map[string]int64) {
+// forever. A pod ID is scoped to the route publishing it.
+func (r *Registry) SetSharedPodLoads(counts map[routetarget.Replica]int) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	for _, entry := range r.servers {
+	for serverID, entry := range r.servers {
 		for podID, conn := range entry.connections {
-			conn.sharedLoad.Store(counts[podID])
+			conn.sharedLoad.Store(int64(counts[routetarget.Replica{ServerID: serverID, PodID: podID}]))
 		}
 	}
 }
