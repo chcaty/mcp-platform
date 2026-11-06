@@ -13,7 +13,7 @@ import (
 	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 )
 
-func (api *API) marketRuntimeSources(deployments []contracts.Deployment) []market.Source {
+func (api *API) marketRuntimeSources(deployments []contracts.Deployment, matches func(string, contracts.McpServerConfig) bool) []market.Source {
 	sources := []market.Source{}
 	managed := map[string][]contracts.McpServerConfig{}
 	for _, deployment := range deployments {
@@ -22,7 +22,7 @@ func (api *API) marketRuntimeSources(deployments []contracts.Deployment) []marke
 		for _, item := range configs {
 			ids = append(ids, item.ID)
 			managed[item.ID] = append(managed[item.ID], item.Config)
-			if api.marketRegisteredTarget(item.ID, item.Config) {
+			if matches(item.ID, item.Config) {
 				confirmed = append(confirmed, item.ID)
 			}
 		}
@@ -42,7 +42,7 @@ func (api *API) marketRuntimeSources(deployments []contracts.Deployment) []marke
 			state = "stopped"
 		}
 		sources = append(sources, market.Source{ID: mcpID, Owner: owner, DisplayName: mcpID,
-			Origin: contracts.MarketOrigin{Type: "deployment", RepoID: deployment.RepoID, McpID: mcpID, DeploymentID: deployment.ID},
+			Origin: contracts.MarketOrigin{Type: "deployment", RepoID: deployment.RepoID, McpID: deployment.McpID, DeploymentID: deployment.ID},
 			State:  state, ServiceIDs: ids, ConfirmedServiceIDs: confirmed,
 			Instance: &contracts.MarketInstance{ID: deployment.ID, State: deployment.State, Commit: deployment.ManifestCommit, ImageDigest: deployment.Digest, ServiceIDs: ids},
 		})
@@ -57,7 +57,7 @@ func (api *API) marketRuntimeSources(deployments []contracts.Deployment) []marke
 			confirmed := []string{}
 			if config, ok := configs[id]; ok {
 				managed[id] = append(managed[id], config)
-				if api.marketRegisteredTarget(id, config) {
+				if matches(id, config) {
 					confirmed = append(confirmed, id)
 				}
 			}
@@ -85,7 +85,7 @@ func (api *API) marketRuntimeSources(deployments []contracts.Deployment) []marke
 			state = "disabled"
 		}
 		confirmed := []string{}
-		if api.marketRegisteredTarget(id, config) {
+		if matches(id, config) {
 			confirmed = append(confirmed, id)
 		}
 		sources = append(sources, market.Source{ID: id, Owner: id, DisplayName: config.DisplayName, Metadata: config.Metadata,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/mcp-platform/contracts"
@@ -97,14 +98,12 @@ func (p *Store) Delete(ctx context.Context, id string) error {
 	return err
 }
 
-// Activate publishes a new immutable revision from the resolved bindings. The
-// previous active revision is preserved as PreviousRevision and the new
-// revision number is one greater than the one it replaces.
-func (p *Store) Activate(ctx context.Context, id string, tools []contracts.ToolPublicationBinding) (*contracts.ToolPublication, error) {
+// Activate publishes bindings resolved from expected while its draft still matches.
+func (p *Store) Activate(ctx context.Context, expected contracts.ToolPublication, tools []contracts.ToolPublicationBinding) (*contracts.ToolPublication, error) {
 	if len(tools) == 0 {
 		return nil, errors.New("A publication must contain at least one tool")
 	}
-	publicationID, err := validatePublicationID(id, "id")
+	publicationID, err := validatePublicationID(expected.ID, "id")
 	if err != nil {
 		return nil, err
 	}
@@ -115,10 +114,13 @@ func (p *Store) Activate(ctx context.Context, id string, tools []contracts.ToolP
 		return nil, err
 	}
 	publishedAt := publicationTimestamp()
-	if _, err := p.store.Mutate(ctx, func(document *Document) error {
+	document, err := p.store.Mutate(ctx, func(document *Document) error {
 		current, exists := document.Publications[publicationID]
 		if !exists {
 			return fmt.Errorf("Unknown tool publication: %s", publicationID)
+		}
+		if current.CreatedAt != expected.CreatedAt || !slices.Equal(current.Draft, expected.Draft) {
+			return errors.New("tool publication changed during resolution; reload it before publishing")
 		}
 		revision := 1
 		if current.ActiveRevision != nil {
@@ -136,10 +138,12 @@ func (p *Store) Activate(ctx context.Context, id string, tools []contracts.ToolP
 		next.UpdatedAt = publishedAt
 		document.Publications[publicationID] = next
 		return nil
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
-	return p.Get(publicationID), nil
+	activated := clonePublication(document.Publications[publicationID])
+	return &activated, nil
 }
 
 // ActiveRoutes returns the gateway route publications for every enabled

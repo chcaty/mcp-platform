@@ -53,7 +53,8 @@ func cloneRevision(revision contracts.ToolPublicationRevision) contracts.ToolPub
 	return cloned
 }
 
-// publicationTimestamp renders the current UTC time as RFC3339.
+// Keep subsecond precision so a recreated ID can be distinguished from the
+// publication whose draft was resolved moments earlier.
 func publicationTimestamp() string {
-	return time.Now().UTC().Format(time.RFC3339)
+	return time.Now().UTC().Format(time.RFC3339Nano)
 }

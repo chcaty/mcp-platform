@@ -15,8 +15,13 @@ import (
 
 // PublicationSource exposes only the registry state needed to resolve a draft.
 func (p *Plane) PublicationSource(id string) (*toolpublication.SourceSnapshot, bool) {
-	snapshot, ok := p.GetServerRaw(id)
-	if !ok || snapshot == nil {
+	snapshot, _ := p.GetServerRaw(id)
+	return SnapshotForPublication(snapshot)
+}
+
+// SnapshotForPublication projects the immutable snapshot selected for a draft tool.
+func SnapshotForPublication(snapshot *mcpstate.ServerSnapshot) (*toolpublication.SourceSnapshot, bool) {
+	if snapshot == nil {
 		return nil, false
 	}
 	return &toolpublication.SourceSnapshot{

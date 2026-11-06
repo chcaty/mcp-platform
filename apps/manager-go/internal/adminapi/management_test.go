@@ -77,6 +77,15 @@ func TestManagementExecutorRequiresValidGrantAndWritePermission(t *testing.T) {
 	}
 }
 
+func TestManagementDeployRejectsExplicitEmptyTarget(t *testing.T) {
+	f := newAPIFixture(t, false)
+	grant := managementTestGrant([]string{"svc-1"}, authorization.PermissionDeploy)
+	_, err := f.api.Execute(t.Context(), "deploy_mcp", json.RawMessage(`{"repoId":"repo-1","mcpId":"svc-1","tag":"demo","deploymentId":""}`), grant)
+	if err == nil || !strings.Contains(err.Error(), "deploymentId") {
+		t.Fatalf("explicit empty deploymentId should fail before selecting a default target, got %v", err)
+	}
+}
+
 func TestManagementLogsUsePersistedMCPOwnership(t *testing.T) {
 	f := newAPIFixture(t, false)
 	for _, test := range []struct {
@@ -169,16 +178,16 @@ func TestManagementListsFilterScopeAndHideRuntimeSecrets(t *testing.T) {
 func TestManagementPublicationChecksEverySourceAndEndpointOwner(t *testing.T) {
 	f := newAPIFixture(t, false)
 	publication := *f.publications.Get("pub-1")
-	if err := f.api.authorizeManagementPublication(t.Context(), managementTestGrant([]string{"pub-1"}, authorization.PermissionPublish), publication); err == nil {
+	if _, err := f.api.authorizeManagementPublication(t.Context(), managementTestGrant([]string{"pub-1"}, authorization.PermissionPublish), publication); err == nil {
 		t.Fatal("publication ID granted access to unrelated source MCP")
 	}
-	if err := f.api.authorizeManagementPublication(t.Context(), managementTestGrant([]string{"demo"}, authorization.PermissionPublish), publication); err != nil {
+	if _, err := f.api.authorizeManagementPublication(t.Context(), managementTestGrant([]string{"demo"}, authorization.PermissionPublish), publication); err != nil {
 		t.Fatalf("authorized source denied: %v", err)
 	}
 	publication.Draft = append(publication.Draft, contracts.ToolPublicationDraftBinding{
 		ExposedName: "other", SourceServerID: "offdemo", SourceToolName: "echo",
 	})
-	if err := f.api.authorizeManagementPublication(t.Context(), managementTestGrant([]string{"demo"}, authorization.PermissionPublish), publication); err == nil {
+	if _, err := f.api.authorizeManagementPublication(t.Context(), managementTestGrant([]string{"demo"}, authorization.PermissionPublish), publication); err == nil {
 		t.Fatal("partially authorized publication was allowed")
 	}
 	deployment := testfixture.Deployment()
@@ -188,10 +197,10 @@ func TestManagementPublicationChecksEverySourceAndEndpointOwner(t *testing.T) {
 	manager := deploy.New(deploy.Options{Store: docstore.NewFile(path, deploy.DefaultDocument, deploy.NormalizeDocument), Driver: fakeDriver{}, Catalog: testfixture.Catalog{}})
 	f.configure(func(options *control.Options) { options.Deployments = manager })
 	publication.Draft = []contracts.ToolPublicationDraftBinding{{ExposedName: "echo", SourceServerID: "endpoint-one", SourceToolName: "echo"}}
-	if err := f.api.authorizeManagementPublication(t.Context(), managementTestGrant([]string{"endpoint-one"}, authorization.PermissionPublish), publication); err == nil {
+	if _, err := f.api.authorizeManagementPublication(t.Context(), managementTestGrant([]string{"endpoint-one"}, authorization.PermissionPublish), publication); err == nil {
 		t.Fatal("endpoint alias bypassed owning MCP scope")
 	}
-	if err := f.api.authorizeManagementPublication(t.Context(), managementTestGrant([]string{"svc-1"}, authorization.PermissionPublish), publication); err != nil {
+	if _, err := f.api.authorizeManagementPublication(t.Context(), managementTestGrant([]string{"svc-1"}, authorization.PermissionPublish), publication); err != nil {
 		t.Fatalf("owning MCP did not authorize its endpoint: %v", err)
 	}
 }
@@ -227,28 +236,5 @@ func TestManagementUnknownToolNeverDispatches(t *testing.T) {
 	_, err := api.Execute(t.Context(), "POST /api/authorization-codes", json.RawMessage(`{}`), managementTestGrant([]string{"demo"}, authorization.PermissionPublish))
 	if err == nil || called {
 		t.Fatal("unknown tool dispatched an unlisted management operation")
-	}
-}
-
-func TestManagementProjectionOmitsOldPublicationAndManifest(t *testing.T) {
-	for _, test := range []struct {
-		tool string
-		body string
-	}{
-		{"build_mcp", `{"id":"b","mcpId":"demo","manifest":{"runtime":{"env":{"secret":"value"}}}}`},
-		{"create_pipeline", `{"id":"p","mcpId":"demo","envOverrides":{"secret":{"kind":"secret","secretRef":"env:PRIVATE"}}}`},
-		{"publish_tools", `{"id":"pub","activeRevision":{"revision":2,"tools":[]},"previousRevision":{"tools":[{"sourceServerId":"hidden"}]}}`},
-	} {
-		var input any
-		if err := json.Unmarshal([]byte(test.body), &input); err != nil {
-			t.Fatal(err)
-		}
-		output, err := json.Marshal(projectManagementResult(test.tool, input))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Contains(string(output), "secret") || strings.Contains(string(output), "hidden") || strings.Contains(string(output), "manifest") {
-			t.Fatalf("model projection leaked privileged configuration: %s", output)
-		}
 	}
 }

@@ -103,7 +103,7 @@ func TestStoreActivateKeepsImmutableRevisions(t *testing.T) {
 		t.Fatalf("Create() error = %v", err)
 	}
 
-	first, err := publications.Activate(ctx, "report-tools", []contracts.ToolPublicationBinding{
+	first, err := publications.Activate(ctx, *publications.Get("report-tools"), []contracts.ToolPublicationBinding{
 		bindingFor("export_excel", "excel", "render"),
 	})
 	if err != nil {
@@ -119,7 +119,7 @@ func TestStoreActivateKeepsImmutableRevisions(t *testing.T) {
 		t.Fatal("ActiveRevision.PublishedAt = empty, want RFC3339")
 	}
 
-	second, err := publications.Activate(ctx, "report-tools", []contracts.ToolPublicationBinding{
+	second, err := publications.Activate(ctx, *first, []contracts.ToolPublicationBinding{
 		bindingFor("export_excel", "excel", "render_v2"),
 	})
 	if err != nil {
@@ -147,7 +147,7 @@ func TestStoreActivateKeepsImmutableRevisions(t *testing.T) {
 	// A published revision is never mutated in place: mutating the slice the
 	// caller passed must not change the stored revision.
 	tools := []contracts.ToolPublicationBinding{bindingFor("export_excel", "excel", "third")}
-	third, err := publications.Activate(ctx, "report-tools", tools)
+	third, err := publications.Activate(ctx, *second, tools)
 	if err != nil {
 		t.Fatalf("third Activate() error = %v", err)
 	}
@@ -156,12 +156,12 @@ func TestStoreActivateKeepsImmutableRevisions(t *testing.T) {
 		t.Fatalf("stored revision = %+v, want an immutable copy", third.ActiveRevision.Tools)
 	}
 
-	if _, err := publications.Activate(ctx, "report-tools", nil); err == nil {
+	if _, err := publications.Activate(ctx, *third, nil); err == nil {
 		t.Fatal("Activate() with no tools error = nil, want an error")
 	} else if !strings.Contains(err.Error(), "A publication must contain at least one tool") {
 		t.Fatalf("empty activate error = %q, want the exact TS message", err)
 	}
-	if _, err := publications.Activate(ctx, "ghost", []contracts.ToolPublicationBinding{bindingFor("x", "a", "b")}); err == nil {
+	if _, err := publications.Activate(ctx, contracts.ToolPublication{ID: "ghost"}, []contracts.ToolPublicationBinding{bindingFor("x", "a", "b")}); err == nil {
 		t.Fatal("Activate() unknown publication error = nil, want an error")
 	} else if !strings.Contains(err.Error(), "Unknown tool publication: ghost") {
 		t.Fatalf("unknown publication error = %q, want the exact TS message", err)
@@ -193,10 +193,10 @@ func TestStoreActiveRoutesSkipsDisabled(t *testing.T) {
 		t.Fatalf("Create(unpublished) error = %v", err)
 	}
 
-	if _, err := publications.Activate(ctx, "enabled-tools", []contracts.ToolPublicationBinding{bindingFor("one", "a", "one")}); err != nil {
+	if _, err := publications.Activate(ctx, *publications.Get("enabled-tools"), []contracts.ToolPublicationBinding{bindingFor("one", "a", "one")}); err != nil {
 		t.Fatalf("Activate(enabled) error = %v", err)
 	}
-	if _, err := publications.Activate(ctx, "disabled-tools", []contracts.ToolPublicationBinding{bindingFor("two", "b", "two")}); err != nil {
+	if _, err := publications.Activate(ctx, *publications.Get("disabled-tools"), []contracts.ToolPublicationBinding{bindingFor("two", "b", "two")}); err != nil {
 		t.Fatalf("Activate(disabled) error = %v", err)
 	}
 
@@ -234,6 +234,41 @@ func TestStoreActiveRoutesSkipsDisabled(t *testing.T) {
 	}
 }
 
+func TestActivateRejectsDraftChangedSinceResolution(t *testing.T) {
+	for _, change := range []string{"edit", "delete-and-recreate"} {
+		t.Run(change, func(t *testing.T) {
+			ctx := t.Context()
+			store := newTestPublications(t)
+			input := Input{ID: "pub", DisplayName: "Tools", Enabled: true, Draft: []contracts.ToolPublicationDraftBinding{
+				{ExposedName: "echo", SourceServerID: "allowed", SourceToolName: "echo"},
+			}}
+			expected, err := store.Create(ctx, input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tools := []contracts.ToolPublicationBinding{bindingFor("echo", "allowed", "echo")}
+			if change == "edit" {
+				input.Draft[0].SourceServerID = "other"
+				_, err = store.Update(ctx, input.ID, input)
+			} else {
+				if err := store.Delete(ctx, input.ID); err != nil {
+					t.Fatal(err)
+				}
+				_, err = store.Create(ctx, input)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := store.Activate(ctx, *expected, tools); err == nil {
+				t.Fatal("published a draft resolved before the change")
+			}
+			if got := store.Get(input.ID); got == nil || got.ActiveRevision != nil || got.Draft[0] != input.Draft[0] {
+				t.Fatalf("conflicted publish changed the publication: %+v", got)
+			}
+		})
+	}
+}
+
 // TestStoreReturnedRevisionsShareNothingWithTheStore pins the copy
 // depth of a returned publication.
 //
@@ -252,7 +287,7 @@ func TestStoreReturnedRevisionsShareNothingWithTheStore(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
-	if _, err := publications.Activate(ctx, "report-tools", []contracts.ToolPublicationBinding{
+	if _, err := publications.Activate(ctx, *publications.Get("report-tools"), []contracts.ToolPublicationBinding{
 		bindingFor("export_excel", "excel", "render"),
 	}); err != nil {
 		t.Fatalf("Activate() error = %v", err)

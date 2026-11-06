@@ -58,6 +58,17 @@ func (api *API) marketEntries(ctx context.Context) ([]contracts.MarketEntry, err
 	if api.plane == nil {
 		return []contracts.MarketEntry{}, nil
 	}
+	sources, err := api.declaredSources(ctx, api.marketRegisteredTarget)
+	if err != nil {
+		return nil, err
+	}
+	api.confirmMarketCatalogRoutes(sources)
+	return market.Build(sources, api.marketObservations()), nil
+}
+
+// declaredSources keeps every claim on a route, including competing
+// deployments and the endpoints of repositories that have not been deployed.
+func (api *API) declaredSources(ctx context.Context, matches func(string, contracts.McpServerConfig) bool) ([]market.Source, error) {
 	deployments := []contracts.Deployment{}
 	if manager := api.plane.Deployments(); manager != nil {
 		var err error
@@ -66,7 +77,7 @@ func (api *API) marketEntries(ctx context.Context) ([]contracts.MarketEntry, err
 			return nil, errors.New("deployment directory unavailable")
 		}
 	}
-	sources := api.marketRuntimeSources(deployments)
+	sources := api.marketRuntimeSources(deployments, matches)
 	if catalog := api.plane.Catalog(); catalog != nil {
 		entries, err := catalog.Entries(ctx)
 		if err != nil {
@@ -88,6 +99,5 @@ func (api *API) marketEntries(ctx context.Context) ([]contracts.MarketEntry, err
 			}
 		}
 	}
-	api.confirmMarketCatalogRoutes(sources)
-	return market.Build(sources, api.marketObservations()), nil
+	return sources, nil
 }

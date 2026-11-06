@@ -45,9 +45,19 @@ func (api *API) apiServers(w http.ResponseWriter, r *http.Request) {
 	config := api.apiPlatformConfig()
 	catalogStore := api.plane.ServiceCatalog()
 	snapshots := api.plane.ListServers()
+	grant := managementGrant(r)
+	var registered map[string]*mcpstate.ServerSnapshot
+	if grant != nil {
+		registered = indexServerSnapshots(snapshots)
+	}
+	scope, err := api.serverScope(ctx, grant, registered, nil)
+	if err != nil {
+		apiError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	views := make([]apiServerView, 0, len(snapshots))
 	for _, snapshot := range snapshots {
-		if !api.allowsServer(r, snapshot.ID) {
+		if !scope.allows(snapshot.ID) {
 			continue
 		}
 		view := apiServerView{ServerSnapshot: snapshot}

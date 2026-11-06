@@ -219,18 +219,21 @@ func (api *API) apiToolPublicationPublish(w http.ResponseWriter, r *http.Request
 		apiError(w, http.StatusNotFound, "Unknown tool publication")
 		return
 	}
+	lookup := api.plane.PublicationSource
 	if grant := managementGrant(r); grant != nil {
-		if err := api.authorizeManagementPublication(ctx, grant, *publication); err != nil {
+		var err error
+		lookup, err = api.authorizeManagementPublication(ctx, grant, *publication)
+		if err != nil {
 			apiError(w, http.StatusForbidden, err.Error())
 			return
 		}
 	}
-	tools, err := toolpublication.ResolveBindings(*publication, api.plane.PublicationSource)
+	tools, err := toolpublication.ResolveBindings(*publication, lookup)
 	if err != nil {
 		apiWriteJSON(w, http.StatusConflict, map[string]any{"valid": false, "error": err.Error()})
 		return
 	}
-	activated, err := publications.Activate(ctx, id, tools)
+	activated, err := publications.Activate(ctx, *publication, tools)
 	if err != nil {
 		apiWriteJSON(w, http.StatusConflict, map[string]any{"valid": false, "error": err.Error()})
 		return

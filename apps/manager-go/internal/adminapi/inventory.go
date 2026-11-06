@@ -55,9 +55,14 @@ func (api *API) apiServiceCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entries := catalog.List()
+	scope, err := api.serverScope(ctx, managementGrant(r), nil, entries)
+	if err != nil {
+		apiError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
 	filtered := make([]contracts.McpServiceCatalogEntry, 0, len(entries))
 	for _, entry := range entries {
-		if api.allowsServer(r, entry.ID) {
+		if scope.allows(entry.ID) {
 			filtered = append(filtered, entry)
 		}
 	}
