@@ -231,6 +231,8 @@ Python 项目优先使用可用的 `uv`；回退到 pip 时，平台检查服务
 
 环境优先级由低到高：允许继承的宿主变量 → `envFile` → `runtime.env` + `development.env` → Console 覆盖 → 平台保留变量。`development.env` 覆盖 `runtime.env`；`inheritEnv` 显式允许继承，不复制全部平台环境。
 
+`envFile` 中未加引号的 `#` 会开始行内注释。值本身含 `#` 时请加引号，例如 `LABEL="batch#2"`。
+
 Console 覆盖保存到平台数据目录，支持字面值、Secret 和移除变量，不改清单。仅协调受影响服务，失败保留配置并重试；Secret 解析失败保留旧进程。
 
 `autoRestart` 默认按内容变化重启，忽略缓存、日志、依赖和输出；`LOCAL_MCP_WATCH_IGNORE`、`LOCAL_MCP_WATCH_EXTENSIONS`、`LOCAL_MCP_WATCH_FILES` 的非空列表替换各自默认列表，未设置时保留默认值。`mcp.yaml`、`mcp.json` 和清单显式指定的 `envFile` 始终参与监听；轮询间隔由 `LOCAL_MCP_WATCH_POLL_MS` 调整，默认 1000 毫秒。已有 Air 等监听器时设 `autoRestart: false`，命令/端口/环境变化仍生效。见[本地实现](../apps/manager-go/internal/source/local.go)。

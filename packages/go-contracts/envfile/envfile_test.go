@@ -86,8 +86,7 @@ func TestLocalEnvironmentFileParsesDotenv(t *testing.T) {
 //
 // It also did not expand escapes at all, so `A="a\nb"` reached the process as the
 // four bytes `61 5c 6e 62` where Node produces `61 0a 62`. The cases below are
-// the measured Node v22.22.3 behaviour (see unquoteEnvironmentValue for the full
-// table): `\n` is expanded, in double-quoted values only, and nothing else is.
+// Node expands `\n` inside double-quoted values.
 func TestEnvFileUnquotesLikeLoadEnvFile(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -101,6 +100,10 @@ func TestEnvFileUnquotesLikeLoadEnvFile(t *testing.T) {
 		{"text after the closing quote", `A="a"extra`, "a"},
 		{"single quoted keeps inner spaces", `A=' a '`, " a "},
 		{"unquoted with a space", `A=a b`, "a b"},
+		{"unquoted inline comment", `A=8080   # listen port`, "8080"},
+		{"comment without separator", `A=token#comment`, "token"},
+		{"quoted hash", `A="token#literal" # comment`, "token#literal"},
+		{"backtick quoted hash", "A=`token#literal` # comment", "token#literal"},
 		{"trailing quote on an unquoted value", `A=abc"`, `abc"`},
 		{"leading quote with no pair", `A=mixed'quote`, "mixed'quote"},
 		{"padded quotes", `A=  "padded"  `, "padded"},

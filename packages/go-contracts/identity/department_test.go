@@ -94,6 +94,29 @@ func TestDepartmentResolverMapsTheFirstMatchingID(t *testing.T) {
 	}
 }
 
+func TestDepartmentResolverRejectsInvalidResponseBeforeCaching(t *testing.T) {
+	const valid = `{"columns":[{"name":"dept_id"},{"name":"dept_name"},{"name":"wecom_department_id"}],"rows":[[7,"Platform",100]]}`
+	for name, suffix := range map[string]string{
+		"trailing document": "{}",
+		"oversized":         strings.Repeat(" ", maxIdentityResponseBytes),
+	} {
+		t.Run(name, func(t *testing.T) {
+			harness := newDepartmentHarness(t)
+			harness.body = valid + suffix
+			resolver := departmentResolverForTest(t, harness, contracts.DepartmentClaimMapping{Source: "wecom_department_ids"})
+			user := contracts.UserContext{WecomDepartmentIDs: []int{100}}
+			if _, err := resolver.Resolve(t.Context(), user); err == nil {
+				t.Fatal("accepted invalid department response")
+			}
+			harness.body = valid
+			got, err := resolver.Resolve(t.Context(), user)
+			if err != nil || got.DepartmentID == nil || *got.DepartmentID != 7 || harness.calls.Load() != 2 {
+				t.Fatalf("retry returned department %v, err %v, requests %d", got.DepartmentID, err, harness.calls.Load())
+			}
+		})
+	}
+}
+
 func TestDepartmentResolverOmitsOrRejectsAnUnmatchedID(t *testing.T) {
 	t.Parallel()
 	harness := newDepartmentHarness(t)

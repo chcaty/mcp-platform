@@ -14,7 +14,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -32,7 +31,6 @@ const (
 	defaultJWKSCooldown = 30 * time.Second
 	// defaultJWKSHTTPTimeout is jose's timeoutDuration default (5s).
 	defaultJWKSHTTPTimeout = 5 * time.Second
-	maxJWKSResponseBytes   = 4 << 20
 	// minRSAKeyBits is jose's minRsaBits: a shorter modulus is not a key any
 	// conformant IdP issues, and accepting one would let a hijacked JWKS_URI
 	// downgrade the signature check to something factorable.
@@ -295,10 +293,6 @@ func (c *JWKSClient) download(ctx context.Context) ([]JWK, error) {
 	}
 	defer response.Body.Close()
 
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxJWKSResponseBytes))
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrJWKSUnavailable, err)
-	}
 	if response.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%w: %s returned HTTP %d", ErrJWKSUnavailable, c.uri, response.StatusCode)
 	}
@@ -306,7 +300,7 @@ func (c *JWKSClient) download(ctx context.Context) ([]JWK, error) {
 	var document struct {
 		Keys []JWK `json:"keys"`
 	}
-	if err := json.Unmarshal(body, &document); err != nil {
+	if err := decodeIdentityResponse(response.Body, &document); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrJWKSUnavailable, err)
 	}
 	if len(document.Keys) == 0 {

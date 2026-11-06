@@ -69,48 +69,17 @@ func EnvFile(path string) (map[string]string, error) {
 // errUnterminatedQuote reports a value that opens a quote and never closes it.
 var errUnterminatedQuote = errors.New("unterminated quoted environment value")
 
-// unquoteEnvironmentValue strips one quote pair and expands the one escape
-// `process.loadEnvFile` expands, exactly as Node does it.
-//
-// Node takes the text between the first quote and the next quote of the same
-// kind and ignores whatever follows it (`"a"extra` is `a`, `""abc""` is the empty
-// string), and leaves a value that does not start with a quote untouched
-// (`abc"` stays `abc"`). Trimming every quote character — which
-// `strings.Trim(value, "\"'")` did — turned `""abc""` into `abc`, so a value
-// Node read as empty arrived as a secret the operator never wrote.
-//
-// Inside a DOUBLE-quoted value Node then replaces every occurrence of the
-// two-character sequence `\n` with a line feed, and does nothing else: not `\r`,
-// not `\t`, not `\\`, not `\uXXXX`, and nothing at all in a single-quoted or
-// unquoted value. Measured with `process.loadEnvFile` on Node v22.22.3, in bytes:
-//
-//	input              Node value        Node bytes        before this fix
-//	A="a\nb"           a<LF>b            61 0a 62          61 5c 6e 62
-//	A="a\\nb"          a\<LF>b           61 5c 0a 62       61 5c 5c 6e 62
-//	A='a\nb'           a\nb              61 5c 6e 62       61 5c 6e 62
-//	A=a\nb             a\nb              61 5c 6e 62       61 5c 6e 62
-//	A="a\rb"           a\rb              61 5c 72 62       61 5c 72 62
-//	A="a\tb"           a\tb              61 5c 74 62       61 5c 74 62
-//	A="\n"             <LF>              0a                5c 6e
-//
-// The `\\nb` row is what pins the rule to a left-to-right replacement of the
-// literal pair: the first backslash is left alone and the second pairs with the
-// `n`, where decoding `\\` first would have produced `a\nb` (61 5c 6e 62).
-// strings.ReplaceAll performs exactly that non-overlapping left-to-right pass.
-//
-// Registered divergence (docs/archive/go-rewrite-roadmap.md §7): when the quote is never
-// closed, Node never errors — it reads on until a matching quote or the end of
-// the file and keeps the whole text as the value (so one stray quote folds the
-// following lines into a variable), whereas this parser reports the malformed
-// line. Refusing to start on a configuration the operator clearly did not mean is
-// the safer half of that difference.
+// Unquoted # starts a comment. Inside quotes it is literal, and only double
+// quotes expand a backslash-n. Keep assignments single-line and reject an
+// unterminated quote so it cannot consume the next setting.
 func unquoteEnvironmentValue(value string) (string, error) {
 	if value == "" {
 		return value, nil
 	}
 	quote := value[0]
-	if quote != '"' && quote != '\'' {
-		return value, nil
+	if quote != '"' && quote != '\'' && quote != '`' {
+		before, _, _ := strings.Cut(value, "#")
+		return strings.TrimSpace(before), nil
 	}
 	end := strings.IndexByte(value[1:], quote)
 	if end < 0 {

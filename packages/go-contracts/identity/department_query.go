@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -67,16 +66,13 @@ func (r *FastDBDepartmentResolver) query(ctx context.Context, wecomIDs []int) (m
 	if err != nil {
 		return nil, fmt.Errorf("department mapping service is unreachable: %w", err)
 	}
-	defer func() {
-		_, _ = io.Copy(io.Discard, response.Body)
-		_ = response.Body.Close()
-	}()
+	defer response.Body.Close()
 
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return nil, fmt.Errorf("Department mapping service returned HTTP %d", response.StatusCode)
 	}
 	var payload departmentQueryResponse
-	if err := json.NewDecoder(response.Body).Decode(&payload); err != nil {
+	if err := decodeIdentityResponse(response.Body, &payload); err != nil {
 		return nil, fmt.Errorf("FastDB department query returned an invalid result shape: %w", err)
 	}
 

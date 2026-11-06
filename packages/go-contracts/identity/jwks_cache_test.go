@@ -6,9 +6,28 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
+
+func TestJWKSResponseSizeLimit(t *testing.T) {
+	const document = `{"keys":[{"kid":"key"}]}`
+	for _, size := range []int{maxIdentityResponseBytes, maxIdentityResponseBytes + 1} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(document + strings.Repeat(" ", size-len(document))))
+		}))
+		t.Cleanup(server.Close)
+		client := NewJWKSClient(JWKSOptions{URI: server.URL})
+		_, err := client.Keys(t.Context())
+		if size == maxIdentityResponseBytes && err != nil {
+			t.Fatal(err)
+		}
+		if size > maxIdentityResponseBytes && !errors.Is(err, ErrJWKSUnavailable) {
+			t.Fatalf("Keys accepted oversized JWKS: %v", err)
+		}
+	}
+}
 
 func TestJWKSReturnedMetadataDoesNotAliasCache(t *testing.T) {
 	server := newJWKSServer(t, JWK{Kid: "key", KeyOps: json.RawMessage(`["verify"]`), Ext: json.RawMessage(`true`)})
