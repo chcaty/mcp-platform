@@ -1654,7 +1654,7 @@ export interface components {
             ref: string;
             enabled: boolean;
             mcpSelection?: {
-                mcpIds: components["schemas"]["Identifier"][];
+                mcpIds: string[];
             };
         };
         McpBuildSpec: {

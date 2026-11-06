@@ -40,7 +40,14 @@ RepositorySpec:
           minItems: 1
           uniqueItems: true
           items:
-            $ref: ../openapi.yaml#/components/schemas/Identifier
+            description: Top-level checkout directory name. Internal spaces, commas and Unicode are supported.
+            type: string
+            minLength: 1
+            pattern: '^[^/\\]+$'
+            not:
+              anyOf:
+                - enum: ['.', '..']
+                - pattern: '^\s|\s$'
 McpBuildSpec:
   type: object
   additionalProperties: false
