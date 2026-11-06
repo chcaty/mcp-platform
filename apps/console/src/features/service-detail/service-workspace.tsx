@@ -36,9 +36,8 @@ export function ServiceWorkspaceView({ workspace, selectedCatalog, api, playgrou
   onServicesChanged: () => Promise<void>;
   onServiceRemoved: (id: string) => Promise<void>;
 }) {
-  const { selected, tools, appTools, declarationReport, hasMcpApp, serviceTabs, serviceTab, setServiceTab,
-    appFrameRef, selectedAppTool, selectedAppKey, appResource, appResourceError, autoLaunch, markAutoLaunched,
-    stopApp, selectAppTool, identityKey, identityVersion, managementBusy, reportError } = workspace;
+  const { selected, tools, app, declarationReport, appToolCount, serviceTabs, serviceTab, setServiceTab,
+    identityKey, identityVersion, managementBusy, reportError } = workspace;
   if (!selected) {
     if (selectedCatalog) return <div className="flex min-h-0 flex-col gap-4 lg:h-full lg:overflow-y-auto">
       <ServiceCatalogDetail entry={selectedCatalog} canManage={canManage} onOpenRepository={onOpenRepository} onOpenSettings={onOpenSettings} />
@@ -57,7 +56,7 @@ export function ServiceWorkspaceView({ workspace, selectedCatalog, api, playgrou
     <TabGroup as="section" className="min-h-0 lg:flex lg:flex-1 lg:flex-col lg:overflow-hidden"
       selectedIndex={Math.max(0, serviceTabs.indexOf(serviceTab))} onChange={(index) => setServiceTab(serviceTabs[index] ?? "tools")}>
       <PageTabBar label="服务能力" className="!mb-3">
-        {hasMcpApp && <Tab className={primaryTabClass}><Sparkles size={15} />应用<span className={primaryTabCountClass}>{appTools.length}</span></Tab>}
+        {appToolCount > 0 && <Tab className={primaryTabClass}><Sparkles size={15} />应用<span className={primaryTabCountClass}>{appToolCount}</span></Tab>}
         <Tab className={primaryTabClass}><Code2 size={15} />工具<span className={primaryTabCountClass}>{tools.length}</span></Tab>
         <Tab className={primaryTabClass}><FileCode2 size={15} />资源<span className={primaryTabCountClass}>{selected.resources.length}</span></Tab>
         <Tab className={primaryTabClass}><MessageSquareText size={15} />提示词<span className={primaryTabCountClass}>{selected.prompts.length}</span></Tab>
@@ -65,18 +64,15 @@ export function ServiceWorkspaceView({ workspace, selectedCatalog, api, playgrou
         <Tab className={primaryTabClass}><Cable size={15} />连接与运行</Tab>
       </PageTabBar>
       <PageTabPanels className="lg:overflow-hidden">
-        {hasMcpApp && <TabPanel unmount={false} className={panelClass}><Suspense fallback={<div className="grid min-h-52 place-items-center panel text-sm text-muted">正在加载 MCP App Playground…</div>}>
-          <McpAppFrame ref={appFrameRef} key={`${selected.id}:${selectedAppTool?.name ?? "app"}:${identityVersion}`} resource={appResource} resourceError={appResourceError}
-            server={selected} api={playgroundApi} tools={appTools} selectedTool={selectedAppTool} autoLaunch={autoLaunch}
-            onAutoLaunch={() => { if (selectedAppKey) markAutoLaunched(selectedAppKey); }}
-            onSelect={(tool) => { void stopApp().then(() => selectAppTool(tool.name)); }} />
+        {appToolCount > 0 && <TabPanel unmount={false} className={panelClass}><Suspense fallback={<div className="grid min-h-52 place-items-center panel text-sm text-muted">正在加载 MCP App Playground…</div>}>
+          <McpAppFrame key={app.frameKey} ref={app.frameRef} server={selected} api={playgroundApi} {...app.frameProps} />
         </Suspense></TabPanel>}
         <TabPanel unmount={false} className={panelClass}><ToolWorkbench key={`${selected.id}:${identityVersion}`} server={selected} tools={tools} api={playgroundApi} identityKey={identityKey} busy={managementBusy} /></TabPanel>
         <TabPanel unmount={false} className={panelClass}><ResourceWorkbench key={`${selected.id}:${identityVersion}`} server={selected} api={playgroundApi} identityKey={identityKey} busy={managementBusy} /></TabPanel>
         <TabPanel className={panelClass}><PromptWorkbench key={`${selected.id}:${identityVersion}`} serverId={selected.id} prompts={selected.prompts} api={playgroundApi} busy={managementBusy} /></TabPanel>
         <TabPanel className={panelClass}><ToolDeclarationsView report={declarationReport} serviceCheck={<ServiceCheckPanel server={selected} api={api} />} /></TabPanel>
         <TabPanel className={panelClass}><ServiceConnectionView key={selected.id} server={selected} catalog={selectedCatalog} api={api} platformMode={platformMode} canManage={canManage}
-          onChanged={onServicesChanged} onError={reportError} onRemoved={async (id) => { await stopApp(); await onServiceRemoved(id); }} /></TabPanel>
+          onChanged={onServicesChanged} onError={reportError} onRemoved={onServiceRemoved} /></TabPanel>
       </PageTabPanels>
     </TabGroup>
   </>;

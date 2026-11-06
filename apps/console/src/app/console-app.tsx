@@ -52,7 +52,7 @@ export default function App() {
   const { platformMode, servers, catalogEntries, selectedId, setSelectedId, connecting, connectionError, connect } = useServiceInventory(api, section === "servers", initialLocation.serviceId);
   const identity = usePlaygroundIdentity(section === "servers" && !connecting);
   const workspace = useServiceWorkspace({ active: section === "servers", selectedId, selected: servers.find((item) => item.id === selectedId), playgroundApi: identity.api, identityKey: identity.token, initialTab: initialLocation.tab, onError: reportError });
-  const { stopApp } = workspace;
+  const { stop: stopApp } = workspace.app;
   const { repos, reposReady, selectedRepoId, setSelectedRepoId, repoQuery, setRepoQuery, filteredRepos, loadRepos, forgetRepository, eventsLive } = useRepositoryList(api, Boolean(platformMode?.capabilities.repositories), section === "repositories", setRepositoryError, initialLocation.repoId);
   const onNavigated = useCallback(() => layout.setMobileOpen(false), [layout.setMobileOpen]);
   const { selectSection, selectService, selectRepository, selectMarketEntry } = useConsoleNavigation({ section, setSection, platformMode,
