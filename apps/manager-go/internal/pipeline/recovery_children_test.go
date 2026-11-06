@@ -17,7 +17,7 @@ func TestRecoveryClosesOwnedChildrenBeforeRequeueing(t *testing.T) {
 				t.Fatal(err)
 			}
 			if _, err := store.Mutate(ctx, func(d *Document) error {
-				d.Pipelines["p"] = contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "mcp", BuildID: "child", Phase: phase}
+				d.Pipelines["p"] = Record{Pipeline: contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "mcp", BuildID: "child", Phase: phase}}
 				return nil
 			}); err != nil {
 				t.Fatal(err)
@@ -45,7 +45,7 @@ func TestRecoveryRetainsCompletedArtifactAtBuildDeployBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := store.Mutate(ctx, func(d *Document) error {
-		d.Pipelines["p"] = contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "mcp", BuildID: "child", Ref: "commit", Phase: contracts.PipelineBuilding}
+		d.Pipelines["p"] = Record{Pipeline: contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "mcp", BuildID: "child", Ref: "commit", Phase: contracts.PipelineBuilding}}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestCancellationDoesNotTouchForeignChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := store.Mutate(ctx, func(d *Document) error {
-		d.Pipelines["p"] = contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "mcp", BuildID: "foreign", Phase: contracts.PipelineBuilding}
+		d.Pipelines["p"] = Record{Pipeline: contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "mcp", BuildID: "foreign", Phase: contracts.PipelineBuilding}}
 		return nil
 	}); err != nil {
 		t.Fatal(err)

@@ -6,28 +6,40 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/foundation/configvalue"
+	"github.com/mcp-platform/manager/internal/lifecycle"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
 // Rollback restores the previous image and unresolved runtime revision. It is a
 // no-op (returning the current record) when there is nothing to roll back to.
 func (m *Manager) Rollback(ctx context.Context, id string) (*contracts.Deployment, error) {
+	return m.RollbackForTarget(ctx, id, nil)
+}
+
+func (m *Manager) RollbackForTarget(ctx context.Context, id string, expected *lifecycle.DeploymentOwner) (*contracts.Deployment, error) {
 	var deployment *contracts.Deployment
 	err := m.runExclusive(ctx, id, func() error {
 		var innerErr error
-		deployment, innerErr = m.rollback(ctx, id)
+		deployment, innerErr = m.rollback(ctx, id, expected)
 		return innerErr
 	})
 	return deployment, err
 }
 
-func (m *Manager) rollback(ctx context.Context, id string) (*contracts.Deployment, error) {
+func (m *Manager) rollback(ctx context.Context, id string, expected *lifecycle.DeploymentOwner) (*contracts.Deployment, error) {
 	deployment, err := m.Get(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	if deployment == nil {
 		return nil, nil
+	}
+	var overrides contracts.DeploymentEnvOverrides
+	if deployment.PreviousRevision != nil {
+		overrides = deployment.PreviousRevision.EnvOverrides
+	}
+	if err := checkReplayTarget(expected, deployment, overrides); err != nil {
+		return nil, err
 	}
 	if previous := deployment.PreviousRevision; previous != nil {
 		// The API authorizes the current service. A reused custom deployment ID
@@ -54,18 +66,25 @@ func (m *Manager) rollback(ctx context.Context, id string) (*contracts.Deploymen
 // so work the driver already did (image pull, a running container of the same
 // image) is not repeated. It is safe to call on a healthy deployment.
 func (m *Manager) Retry(ctx context.Context, id string) (*contracts.Deployment, error) {
+	return m.RetryForTarget(ctx, id, nil)
+}
+
+func (m *Manager) RetryForTarget(ctx context.Context, id string, expected *lifecycle.DeploymentOwner) (*contracts.Deployment, error) {
 	var deployment *contracts.Deployment
 	err := m.runExclusive(ctx, id, func() error {
 		var innerErr error
-		deployment, innerErr = m.retry(ctx, id)
+		deployment, innerErr = m.retry(ctx, id, expected)
 		return innerErr
 	})
 	return deployment, err
 }
 
-func (m *Manager) retry(ctx context.Context, id string) (*contracts.Deployment, error) {
+func (m *Manager) retry(ctx context.Context, id string, expected *lifecycle.DeploymentOwner) (*contracts.Deployment, error) {
 	deployment, err := m.Get(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkReplayTarget(expected, deployment, nil); err != nil {
 		return nil, err
 	}
 	if deployment == nil || deployment.Image == "" {

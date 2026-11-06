@@ -19,7 +19,7 @@ import (
 // work.Queue calls for every id it pops.
 func (m *Manager) runQueuedPipeline(ctx context.Context, id string) {
 	defer m.finishCancellation(ctx, id)
-	pipeline, err := m.Get(context.WithoutCancel(ctx), id)
+	pipeline, err := m.record(context.WithoutCancel(ctx), id)
 	if err != nil {
 		slog.Error("pipeline: cannot load queued pipeline", "pipelineId", id, "error", err)
 		return
@@ -33,7 +33,7 @@ func (m *Manager) runQueuedPipeline(ctx context.Context, id string) {
 }
 
 // execute runs one pipeline and records its terminal phase.
-func (m *Manager) execute(ctx context.Context, initial contracts.Pipeline) {
+func (m *Manager) execute(ctx context.Context, initial Record) {
 	if err := m.run(ctx, initial); err != nil {
 		if errors.Is(context.Cause(ctx), work.ErrQueueStopped) {
 			return

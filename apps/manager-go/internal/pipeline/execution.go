@@ -20,7 +20,7 @@ var pipelineWaitingBuildPhases = map[contracts.BuildPhase]bool{
 }
 
 // run advances one pipeline from queued to done and returns the first error.
-func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
+func (m *Manager) run(ctx context.Context, initial Record) error {
 	id := initial.ID
 	setPhase := func(apply func(*contracts.Pipeline)) error {
 		return m.advance(ctx, id, apply)
@@ -95,16 +95,17 @@ func (m *Manager) run(ctx context.Context, initial contracts.Pipeline) error {
 	// `resume: Boolean(initial.tag)` hint: a retry that already produced a tag
 	// must not repeat the pull and rollout the previous attempt completed.
 	deployment, err := m.deployments.Deploy(ctx, DeploymentRequest{
-		RepoID:       initial.RepoID,
-		McpID:        initial.McpID,
-		Tag:          tag,
-		Digest:       artifact.Digest,
-		Manifest:     artifact.Manifest,
-		DeployID:     initial.DeployID,
-		Resources:    initial.Resources,
-		EnvOverrides: initial.EnvOverrides,
-		VolumeSizes:  initial.VolumeSizes,
-		Resume:       initial.Tag != "",
+		RepoID:         initial.RepoID,
+		McpID:          initial.McpID,
+		Tag:            tag,
+		Digest:         artifact.Digest,
+		Manifest:       artifact.Manifest,
+		DeployID:       initial.DeployID,
+		ExpectedTarget: initial.ExpectedTarget,
+		Resources:      initial.Resources,
+		EnvOverrides:   initial.EnvOverrides,
+		VolumeSizes:    initial.VolumeSizes,
+		Resume:         initial.Tag != "",
 	})
 	if err != nil {
 		return fmt.Errorf("部署失败：%w", err)
@@ -134,7 +135,7 @@ func (m *Manager) fail(ctx context.Context, id string, cause error) {
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	changed := false
-	if _, err := m.mutate(writeCtx, id, func(current *contracts.Pipeline) (*contracts.Pipeline, error) {
+	if _, err := m.mutate(writeCtx, id, func(current *Record) (*Record, error) {
 		if current == nil || current.Phase == contracts.PipelineCanceling || current.Phase == contracts.PipelineFailing || pipelineTerminalPhases[current.Phase] {
 			return current, nil
 		}

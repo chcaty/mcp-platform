@@ -25,10 +25,10 @@ func TestTaskCancellationRoutesRespectScopeAndPhase(t *testing.T) {
 		options.Builds = build.New(build.Options{Store: buildStore, LogDirectory: t.TempDir()})
 	})
 	pipelineStore := docstore.NewFile("", func() pipeline.Document {
-		return pipeline.Document{Pipelines: map[string]contracts.Pipeline{
-			"queued":    {ID: "queued", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.PipelineQueued},
-			"foreign":   {ID: "foreign", RepoID: "repo-2", McpID: "foreign", Phase: contracts.PipelineQueued},
-			"deploying": {ID: "deploying", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.PipelineDeploying},
+		return pipeline.Document{Pipelines: map[string]pipeline.Record{
+			"queued":    {Pipeline: contracts.Pipeline{ID: "queued", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.PipelineQueued}},
+			"foreign":   {Pipeline: contracts.Pipeline{ID: "foreign", RepoID: "repo-2", McpID: "foreign", Phase: contracts.PipelineQueued}},
+			"deploying": {Pipeline: contracts.Pipeline{ID: "deploying", RepoID: "repo-1", McpID: "svc-1", Phase: contracts.PipelineDeploying}},
 		}}
 	}, nil)
 	f.configure(func(options *control.Options) {

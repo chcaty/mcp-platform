@@ -4,25 +4,39 @@ import (
 	"context"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/lifecycle"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
+// Record adds worker-only state to the public pipeline in the same persisted row.
+type Record struct {
+	contracts.Pipeline
+	ExpectedTarget *lifecycle.DeploymentOwner `json:"expectedTarget,omitempty"`
+}
+
+func (r *Record) job() *contracts.Pipeline {
+	if r == nil {
+		return nil
+	}
+	return &r.Pipeline
+}
+
 // Document is the persisted pipeline state.
 type Document struct {
-	Version   int                           `json:"version"`
-	Pipelines map[string]contracts.Pipeline `json:"pipelines"`
+	Version   int               `json:"version"`
+	Pipelines map[string]Record `json:"pipelines"`
 }
 
 // DefaultDocument returns the empty pipeline document.
 func DefaultDocument() Document {
-	return Document{Version: 1, Pipelines: map[string]contracts.Pipeline{}}
+	return Document{Version: 1, Pipelines: map[string]Record{}}
 }
 
 // NormalizeDocument repairs a partially persisted pipeline document.
 func NormalizeDocument(value Document) Document {
 	pipelines := value.Pipelines
 	if pipelines == nil {
-		pipelines = map[string]contracts.Pipeline{}
+		pipelines = map[string]Record{}
 	}
 	return Document{Version: 1, Pipelines: pipelines}
 }

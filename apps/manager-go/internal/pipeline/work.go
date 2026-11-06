@@ -9,7 +9,7 @@ import (
 )
 
 func pendingPipelines(store statestore.Store[Document]) *work.Pending {
-	return work.Track(store, "Pipelines", func(d Document) map[string]contracts.Pipeline { return d.Pipelines }, func(job contracts.Pipeline) (string, bool) {
+	return work.Track(store, "Pipelines", func(d Document) map[string]Record { return d.Pipelines }, func(job Record) (string, bool) {
 		switch job.Phase {
 		case contracts.PipelineCanceling, contracts.PipelineFailing:
 			return "0:" + job.CreatedAt, true

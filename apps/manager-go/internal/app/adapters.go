@@ -153,18 +153,7 @@ type pipelineDeploymentsAdapter struct {
 
 // Deploy builds and starts (or resumes) one MCP instance.
 func (a pipelineDeploymentsAdapter) Deploy(ctx context.Context, options pipeline.DeploymentRequest) (*contracts.Deployment, error) {
-	return a.manager.Deploy(ctx, deploy.Request{
-		RepoID:       options.RepoID,
-		McpID:        options.McpID,
-		Tag:          options.Tag,
-		Digest:       options.Digest,
-		Manifest:     options.Manifest,
-		DeployID:     options.DeployID,
-		Resources:    options.Resources,
-		EnvOverrides: options.EnvOverrides,
-		VolumeSizes:  options.VolumeSizes,
-		Resume:       options.Resume,
-	})
+	return a.manager.Deploy(ctx, deploy.Request(options))
 }
 
 // Get returns one deployment, or nil when it is unknown.

@@ -18,7 +18,7 @@ func (m *Manager) List(ctx context.Context) ([]contracts.Pipeline, error) {
 	document := m.store.Get()
 	pipelines := make([]contracts.Pipeline, 0, len(document.Pipelines))
 	for _, pipeline := range document.Pipelines {
-		pipelines = append(pipelines, pipeline)
+		pipelines = append(pipelines, pipeline.Pipeline)
 	}
 	sort.Slice(pipelines, func(left, right int) bool {
 		if pipelines[left].CreatedAt != pipelines[right].CreatedAt {
@@ -33,7 +33,12 @@ func (m *Manager) List(ctx context.Context) ([]contracts.Pipeline, error) {
 
 // Get returns one pipeline, or nil when it is unknown.
 func (m *Manager) Get(ctx context.Context, id string) (*contracts.Pipeline, error) {
-	return statestore.ReadProjection(ctx, m.store, func(document Document) *contracts.Pipeline {
+	record, err := m.record(ctx, id)
+	return record.job(), err
+}
+
+func (m *Manager) record(ctx context.Context, id string) (*Record, error) {
+	return statestore.ReadProjection(ctx, m.store, func(document Document) *Record {
 		pipeline, ok := document.Pipelines[id]
 		if !ok {
 			return nil
@@ -61,7 +66,7 @@ func (m *Manager) Trigger(ctx context.Context, options TriggerOptions) (*contrac
 		Phase:          contracts.PipelineQueued,
 		CreatedAt:      pipelineNowISO(),
 	}
-	return m.enqueue(ctx, pipeline)
+	return m.enqueue(ctx, pipeline, options.ExpectedTarget)
 }
 
 // Retry retries a failed or canceled pipeline from where it stopped.
@@ -73,6 +78,10 @@ func (m *Manager) Trigger(ctx context.Context, options TriggerOptions) (*contrac
 // checkout make that cheap. A pipeline that is not retryable is returned as-is,
 // and an unknown id returns nil.
 func (m *Manager) Retry(ctx context.Context, id string) (*contracts.Pipeline, error) {
+	return m.RetryForTarget(ctx, id, nil)
+}
+
+func (m *Manager) RetryForTarget(ctx context.Context, id string, expected *lifecycle.DeploymentOwner) (*contracts.Pipeline, error) {
 	previous, err := m.Get(ctx, id)
 	if err != nil || previous == nil {
 		return previous, err
@@ -101,16 +110,16 @@ func (m *Manager) Retry(ctx context.Context, id string) (*contracts.Pipeline, er
 		pipeline.Tag = previous.Tag
 		pipeline.BuildID = previous.BuildID
 	}
-	return m.enqueue(ctx, pipeline)
+	return m.enqueue(ctx, pipeline, expected)
 }
 
-func (m *Manager) enqueue(ctx context.Context, pipeline contracts.Pipeline) (*contracts.Pipeline, error) {
-	saved, err := m.mutate(ctx, pipeline.ID, func(*contracts.Pipeline) (*contracts.Pipeline, error) { return &pipeline, nil })
+func (m *Manager) enqueue(ctx context.Context, pipeline contracts.Pipeline, expected *lifecycle.DeploymentOwner) (*contracts.Pipeline, error) {
+	saved, err := m.mutate(ctx, pipeline.ID, func(*Record) (*Record, error) { return &Record{Pipeline: pipeline, ExpectedTarget: expected}, nil })
 	if err != nil {
 		return nil, err
 	}
 	m.queue.Enqueue(saved.ID)
-	return saved, nil
+	return saved.job(), nil
 }
 
 // clonePipelineEnvOverrides copies an override map so a caller cannot mutate the

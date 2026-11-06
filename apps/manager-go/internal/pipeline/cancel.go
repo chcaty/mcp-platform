@@ -11,7 +11,7 @@ import (
 // deployment starts it may already have changed the runtime; rollback/removal
 // remain explicit operations. A running parent waits for its owned build to exit.
 func (m *Manager) Cancel(ctx context.Context, id string) (*contracts.Pipeline, error) {
-	p, err := m.mutate(ctx, id, func(p *contracts.Pipeline) (*contracts.Pipeline, error) {
+	p, err := m.mutate(ctx, id, func(p *Record) (*Record, error) {
 		if p == nil || p.Phase == contracts.PipelineCanceled {
 			return p, nil
 		}
@@ -28,7 +28,7 @@ func (m *Manager) Cancel(ctx context.Context, id string) (*contracts.Pipeline, e
 		return p, nil
 	})
 	if err != nil || p == nil {
-		return p, err
+		return p.job(), err
 	}
 	m.queue.Cancel(id)
 	if p.Phase == contracts.PipelineCanceling {
@@ -36,5 +36,5 @@ func (m *Manager) Cancel(ctx context.Context, id string) (*contracts.Pipeline, e
 		// Enqueue ignores an id whose original worker is still exiting.
 		m.queue.Enqueue(id)
 	}
-	return p, nil
+	return p.job(), nil
 }

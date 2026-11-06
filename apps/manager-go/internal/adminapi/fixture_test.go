@@ -101,7 +101,7 @@ func newAPIFixture(t *testing.T, local bool) *apiFixture {
 		Version: 1, Jobs: map[string]contracts.BuildJob{"job-1": testfixture.BuildJob()},
 	})
 	testfixture.WriteDocument(t, filepath.Join(dir, "pipelines.json"), pipeline.Document{
-		Version: 1, Pipelines: map[string]contracts.Pipeline{"pipe-1": testfixture.Pipeline()},
+		Version: 1, Pipelines: map[string]pipeline.Record{"pipe-1": {Pipeline: testfixture.Pipeline()}},
 	})
 	testfixture.WriteDocument(t, filepath.Join(dir, "tool-publications.json"), toolpublication.Document{
 		Version: 1, Publications: map[string]contracts.ToolPublication{"pub-1": testfixture.Publication()},

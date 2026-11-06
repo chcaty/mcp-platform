@@ -24,6 +24,16 @@ const (
 // environmentNamePattern is the accepted environment-variable name shape.
 var environmentNamePattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
+// ReusesSecrets checks that each requested secret is already bound to this variable.
+func ReusesSecrets(next, approved contracts.DeploymentEnvOverrides) bool {
+	for name, value := range next {
+		if value.Kind == "secret" && (approved[name].Kind != "secret" || approved[name].SecretRef != value.SecretRef) {
+			return false
+		}
+	}
+	return true
+}
+
 // envOverrideEntry is one raw name/override pair taken from the request body.
 type envOverrideEntry struct {
 	name  string

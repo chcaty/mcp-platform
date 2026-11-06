@@ -5,6 +5,8 @@ import (
 	"reflect"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/lifecycle"
+	"github.com/mcp-platform/manager/internal/platform/envoverrides"
 )
 
 const secretScopeError = "Administrator permission required to change platform secret bindings or their destination"
@@ -45,38 +47,37 @@ func (api *API) allowAuthenticationMutation(r *http.Request, id string, next *co
 }
 
 func (api *API) allowEnvSecrets(r *http.Request, next, approved contracts.DeploymentEnvOverrides) bool {
-	if api.hasAllMCPAccess(r) {
-		return true
-	}
-	for name, value := range next {
-		if value.Kind == "secret" && (approved[name].Kind != "secret" || approved[name].SecretRef != value.SecretRef) {
-			return false
-		}
-	}
-	return true
+	return api.hasAllMCPAccess(r) || envoverrides.ReusesSecrets(next, approved)
 }
 
-func (api *API) requireDeploymentSecretScope(w http.ResponseWriter, r *http.Request, repoID, mcpID, targetID string, next contracts.DeploymentEnvOverrides) bool {
+func (api *API) modelTarget(r *http.Request, existing *contracts.Deployment) *lifecycle.DeploymentOwner {
 	if api.hasAllMCPAccess(r) {
-		return true
+		return nil
 	}
-	var approved contracts.DeploymentEnvOverrides
+	owner := lifecycle.OwnerOf(existing)
+	return &owner
+}
+
+func (api *API) deploymentTarget(w http.ResponseWriter, r *http.Request, repoID, mcpID, targetID string, next contracts.DeploymentEnvOverrides) (*contracts.Deployment, bool) {
+	var existing *contracts.Deployment
 	if manager := api.plane.Deployments(); manager != nil {
-		previous, err := manager.Get(r.Context(), targetID)
+		var err error
+		existing, err = manager.Get(r.Context(), targetID)
 		if err != nil {
 			apiError(w, http.StatusInternalServerError, err.Error())
-			return false
+			return nil, false
 		}
-		if previous != nil && !api.requireMCP(w, r, previous.McpID) {
-			return false
+		if existing != nil && !api.requireMCP(w, r, existing.McpID) {
+			return nil, false
 		}
-		if previous != nil && previous.RepoID == repoID && previous.McpID == mcpID {
-			approved = previous.EnvOverrides
-		}
+	}
+	var approved contracts.DeploymentEnvOverrides
+	if existing != nil && existing.RepoID == repoID && existing.McpID == mcpID {
+		approved = existing.EnvOverrides
 	}
 	if !api.allowEnvSecrets(r, next, approved) {
 		apiError(w, http.StatusForbidden, secretScopeError)
-		return false
+		return nil, false
 	}
-	return true
+	return existing, true
 }

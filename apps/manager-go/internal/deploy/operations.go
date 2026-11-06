@@ -7,6 +7,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/foundation/configvalue"
 	"github.com/mcp-platform/manager/internal/foundation/imageref"
+	"github.com/mcp-platform/manager/internal/lifecycle"
 	"github.com/mcp-platform/manager/internal/runtime"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
@@ -92,6 +93,10 @@ func (m *Manager) deploy(ctx context.Context, options Request) (*contracts.Deplo
 	}
 
 	if _, err := m.mutateDeployment(ctx, id, func(previous *contracts.Deployment) (*contracts.Deployment, error) {
+		source := lifecycle.DeploymentOwner{RepoID: options.RepoID, McpID: options.McpID}
+		if err := checkTarget(options.ExpectedTarget, previous, source, options.EnvOverrides); err != nil {
+			return nil, err
+		}
 		deployment := contracts.Deployment{
 			ID:             id,
 			RepoID:         options.RepoID,

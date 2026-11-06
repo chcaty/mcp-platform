@@ -10,6 +10,7 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/changes"
+	"github.com/mcp-platform/manager/internal/lifecycle"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 	"github.com/mcp-platform/manager/internal/work"
 )
@@ -37,14 +38,15 @@ type Deployments interface {
 
 // DeploymentRequest mirrors the deploy request the pipeline issues.
 type DeploymentRequest struct {
-	RepoID       string
-	McpID        string
-	Tag          string
-	Digest       string
-	Manifest     *contracts.CatalogMcp
-	DeployID     string
-	Resources    *contracts.McpDockerResources
-	EnvOverrides contracts.DeploymentEnvOverrides
+	RepoID         string
+	McpID          string
+	Tag            string
+	Digest         string
+	Manifest       *contracts.CatalogMcp
+	DeployID       string
+	ExpectedTarget *lifecycle.DeploymentOwner
+	Resources      *contracts.McpDockerResources
+	EnvOverrides   contracts.DeploymentEnvOverrides
 	// VolumeSizes pins the PVC size of named mcp.yaml volumes for this deploy.
 	VolumeSizes contracts.DeploymentVolumeSizes
 	// Resume carries the `resume: Boolean(initial.tag)` hint: a tag means the
@@ -121,7 +123,8 @@ type TriggerOptions struct {
 	PipIndexPreset string
 	// DeployID is the optional instance id for the deployment (defaults to
 	// McpID).
-	DeployID string
+	DeployID       string
+	ExpectedTarget *lifecycle.DeploymentOwner
 	// Resources overrides the deployment resources at deploy time.
 	Resources *contracts.McpDockerResources
 	// EnvOverrides are environment edits applied during the deployment stage.

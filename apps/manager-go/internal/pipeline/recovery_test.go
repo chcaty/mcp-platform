@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/lifecycle"
 	docstore "github.com/mcp-platform/manager/internal/storage/document"
 )
 
@@ -17,10 +18,11 @@ func TestPipelinePrepareRecovery(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "pipelines.json")
 	document := DefaultDocument()
-	document.Pipelines["building"] = contracts.Pipeline{ID: "building", RepoID: "repo", McpID: "mcp", Phase: contracts.PipelineBuilding, CreatedAt: "2025-01-01T00:00:00.000Z"}
-	document.Pipelines["deploying"] = contracts.Pipeline{ID: "deploying", RepoID: "repo", McpID: "mcp", Phase: contracts.PipelineDeploying, Tag: "tag-1", CreatedAt: "2025-01-01T00:00:00.000Z"}
-	document.Pipelines["done"] = contracts.Pipeline{ID: "done", RepoID: "repo", McpID: "mcp", Phase: contracts.PipelineDone, CreatedAt: "2025-01-01T00:00:00.000Z", FinishedAt: "2025-01-01T00:00:02.000Z"}
-	document.Pipelines["queued"] = contracts.Pipeline{ID: "queued", RepoID: "repo", McpID: "mcp", Phase: contracts.PipelineQueued, CreatedAt: "2025-01-01T00:00:00.000Z"}
+	document.Pipelines["building"] = Record{Pipeline: contracts.Pipeline{ID: "building", RepoID: "repo", McpID: "mcp", Phase: contracts.PipelineBuilding, CreatedAt: "2025-01-01T00:00:00.000Z"}}
+	document.Pipelines["deploying"] = Record{Pipeline: contracts.Pipeline{ID: "deploying", RepoID: "repo", McpID: "mcp", Phase: contracts.PipelineDeploying, Tag: "tag-1", CreatedAt: "2025-01-01T00:00:00.000Z"}}
+	document.Pipelines["done"] = Record{Pipeline: contracts.Pipeline{ID: "done", RepoID: "repo", McpID: "mcp", Phase: contracts.PipelineDone, CreatedAt: "2025-01-01T00:00:00.000Z", FinishedAt: "2025-01-01T00:00:02.000Z"}}
+	previousOwner := lifecycle.DeploymentOwner{RepoID: "repo", McpID: "other-authorized-mcp"}
+	document.Pipelines["queued"] = Record{Pipeline: contracts.Pipeline{ID: "queued", RepoID: "repo", McpID: "mcp", Phase: contracts.PipelineQueued, CreatedAt: "2025-01-01T00:00:00.000Z"}, ExpectedTarget: &previousOwner}
 	data, err := json.Marshal(document)
 	if err != nil {
 		t.Fatalf("marshal document: %v", err)
@@ -78,6 +80,9 @@ func TestPipelinePrepareRecovery(t *testing.T) {
 	if requeued.DeploymentID != "dep-9" || requeued.Tag != "tag-2" {
 		t.Fatalf("re-queued pipeline = %+v, want the deployment recorded", requeued)
 	}
+	if request, ok := deployments.firstCall(); !ok || request.ExpectedTarget == nil || *request.ExpectedTarget != previousOwner {
+		t.Fatal("recovered pipeline lost its deployment authorization boundary")
+	}
 }
 
 func TestPipelineRetryResumesFromRecordedTag(t *testing.T) {
@@ -87,7 +92,7 @@ func TestPipelineRetryResumesFromRecordedTag(t *testing.T) {
 		t.Fatalf("Load() error = %v", err)
 	}
 	if _, err := store.Mutate(ctx, func(document *Document) error {
-		document.Pipelines["failed"] = contracts.Pipeline{
+		document.Pipelines["failed"] = Record{Pipeline: contracts.Pipeline{
 			ID:          "failed",
 			RepoID:      "repo",
 			McpID:       "mcp",
@@ -97,8 +102,8 @@ func TestPipelineRetryResumesFromRecordedTag(t *testing.T) {
 			Phase:       contracts.PipelineFailed,
 			CreatedAt:   "2025-01-01T00:00:00.000Z",
 			Error:       "部署失败：boom",
-		}
-		document.Pipelines["running"] = contracts.Pipeline{ID: "running", Phase: contracts.PipelineBuilding, CreatedAt: "2025-01-01T00:00:00.000Z"}
+		}}
+		document.Pipelines["running"] = Record{Pipeline: contracts.Pipeline{ID: "running", Phase: contracts.PipelineBuilding, CreatedAt: "2025-01-01T00:00:00.000Z"}}
 		return nil
 	}); err != nil {
 		t.Fatalf("Mutate() error = %v", err)
@@ -185,7 +190,7 @@ func TestNormalizePipelinesDocument(t *testing.T) {
 	if normalized.Pipelines == nil {
 		t.Fatal("pipelines map is nil, want an empty map")
 	}
-	normalized = NormalizeDocument(Document{Version: 4, Pipelines: map[string]contracts.Pipeline{"a": {ID: "a"}}})
+	normalized = NormalizeDocument(Document{Version: 4, Pipelines: map[string]Record{"a": {Pipeline: contracts.Pipeline{ID: "a"}}}})
 	if normalized.Version != 1 || len(normalized.Pipelines) != 1 {
 		t.Fatalf("normalized = %+v, want version 1 with the existing pipelines", normalized)
 	}

@@ -105,7 +105,7 @@ func TestPipelineCancelBoundaryAndRecovery(t *testing.T) {
 	}
 	if _, err := store.Mutate(ctx, func(d *Document) error {
 		for _, phase := range []contracts.PipelinePhase{contracts.PipelineQueued, contracts.PipelineDeploying, contracts.PipelineDone, contracts.PipelineFailed, contracts.PipelineCanceling, contracts.PipelineCanceled} {
-			d.Pipelines[string(phase)] = contracts.Pipeline{ID: string(phase), RepoID: "repo", McpID: "mcp", Phase: phase}
+			d.Pipelines[string(phase)] = Record{Pipeline: contracts.Pipeline{ID: string(phase), RepoID: "repo", McpID: "mcp", Phase: phase}}
 		}
 		return nil
 	}); err != nil {
@@ -143,7 +143,7 @@ func TestPipelineCancelCanRetryChildCleanupFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := store.Mutate(ctx, func(d *Document) error {
-		d.Pipelines["p"] = contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "mcp", BuildID: "child", Phase: contracts.PipelineCanceling}
+		d.Pipelines["p"] = Record{Pipeline: contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "mcp", BuildID: "child", Phase: contracts.PipelineCanceling}}
 		return nil
 	}); err != nil {
 		t.Fatal(err)

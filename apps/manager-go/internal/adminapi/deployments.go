@@ -1,6 +1,7 @@
 package adminapi
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -73,15 +74,8 @@ func (api *API) apiDeployments(w http.ResponseWriter, r *http.Request) {
 	if targetID == "" {
 		targetID = mcpID
 	}
-	previous, err := manager.Get(ctx, targetID)
-	if err != nil {
-		apiError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	if previous != nil && !api.requireMCP(w, r, previous.McpID) {
-		return
-	}
-	if !api.requireDeploymentSecretScope(w, r, repoID, mcpID, targetID, envOverrides) {
+	previous, ok := api.deploymentTarget(w, r, repoID, mcpID, targetID, envOverrides)
+	if !ok {
 		return
 	}
 	builds := api.plane.Builds()
@@ -100,18 +94,19 @@ func (api *API) apiDeployments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	deployment, err := manager.Deploy(ctx, deploy.Request{
-		RepoID:       repoID,
-		McpID:        mcpID,
-		Tag:          tag,
-		Digest:       artifact.Digest,
-		Manifest:     artifact.Manifest,
-		DeployID:     deployID,
-		Resources:    resources,
-		EnvOverrides: envOverrides,
-		VolumeSizes:  volumeSizes,
+		RepoID:         repoID,
+		McpID:          mcpID,
+		Tag:            tag,
+		Digest:         artifact.Digest,
+		Manifest:       artifact.Manifest,
+		DeployID:       deployID,
+		ExpectedTarget: api.modelTarget(r, previous),
+		Resources:      resources,
+		EnvOverrides:   envOverrides,
+		VolumeSizes:    volumeSizes,
 	})
 	if err != nil {
-		apiError(w, http.StatusBadRequest, err.Error())
+		deploymentError(w, err, http.StatusBadRequest)
 		return
 	}
 	var failure error
@@ -207,17 +202,14 @@ func (api *API) apiDeploymentAction(w http.ResponseWriter, r *http.Request, acti
 	}
 	var deployment *contracts.Deployment
 	var err error
+	expected := api.modelTarget(r, previous)
 	if action == "rollback" {
-		if previous.PreviousRevision != nil && !api.allowEnvSecrets(r, previous.PreviousRevision.EnvOverrides, previous.EnvOverrides) {
-			apiError(w, http.StatusForbidden, secretScopeError)
-			return
-		}
-		deployment, err = manager.Rollback(ctx, id)
+		deployment, err = manager.RollbackForTarget(ctx, id, expected)
 	} else {
-		deployment, err = manager.Retry(ctx, id)
+		deployment, err = manager.RetryForTarget(ctx, id, expected)
 	}
 	if err != nil {
-		apiError(w, http.StatusInternalServerError, err.Error())
+		deploymentError(w, err, http.StatusInternalServerError)
 		return
 	}
 	if deployment == nil {
@@ -237,4 +229,14 @@ func (api *API) apiDeploymentAction(w http.ResponseWriter, r *http.Request, acti
 	}
 	api.plane.SyncDeploymentServers(ctx, deployment, previous)
 	apiWriteJSON(w, http.StatusOK, api.deploymentView(r, *deployment))
+}
+
+func deploymentError(w http.ResponseWriter, err error, status int) {
+	switch {
+	case errors.Is(err, deploy.ErrTargetChanged):
+		status = http.StatusConflict
+	case errors.Is(err, deploy.ErrSecretBinding):
+		status = http.StatusForbidden
+	}
+	apiError(w, status, err.Error())
 }

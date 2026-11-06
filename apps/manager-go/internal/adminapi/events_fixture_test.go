@@ -39,7 +39,7 @@ func newEventFixture(t *testing.T) *eventFixture {
 		return deploy.Document{Deployments: map[string]contracts.Deployment{"d": {ID: "d", RepoID: "repo", McpID: "visible", State: contracts.DeploymentHealthy}}}
 	}, nil)
 	x.pipelines = docstore.NewFile("", func() pipeline.Document {
-		return pipeline.Document{Pipelines: map[string]contracts.Pipeline{"p": {ID: "p", RepoID: "repo", McpID: "visible", Phase: contracts.PipelineDone}}}
+		return pipeline.Document{Pipelines: map[string]pipeline.Record{"p": {Pipeline: contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "visible", Phase: contracts.PipelineDone}}}}
 	}, nil)
 	x.catalog = docstore.NewFile("", func() sourcecatalog.Document {
 		repo := contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git", Ref: "main", Enabled: true}

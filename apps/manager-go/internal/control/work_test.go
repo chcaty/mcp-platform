@@ -32,7 +32,7 @@ func TestStartupPipelinePublishesAndAuditsAfterRecovery(t *testing.T) {
 		return build.Document{Jobs: map[string]contracts.BuildJob{"b": {ID: "b", RepoID: "r", McpID: "m", Phase: contracts.BuildDone, Tag: "built", Manifest: &contracts.CatalogMcp{ID: "m", RepoID: "r"}}}}
 	}, nil)})
 	pipelines := pipeline.New(pipeline.Options{Store: docstore.NewFile("", func() pipeline.Document {
-		return pipeline.Document{Pipelines: map[string]contracts.Pipeline{"p": {ID: "p", RepoID: "r", McpID: "m", BuildID: "b", Tag: "built", Phase: contracts.PipelineQueued}}}
+		return pipeline.Document{Pipelines: map[string]pipeline.Record{"p": {Pipeline: contracts.Pipeline{ID: "p", RepoID: "r", McpID: "m", BuildID: "b", Tag: "built", Phase: contracts.PipelineQueued}}}}
 	}, nil), Builds: builds, Deployments: startupDeployments{}})
 	path := filepath.Join(t.TempDir(), "audit.jsonl")
 	plane := New(Options{Builds: builds, Pipelines: pipelines, Audit: auditstore.NewFile(path)})

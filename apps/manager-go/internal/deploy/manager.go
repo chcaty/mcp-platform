@@ -14,6 +14,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/changes"
 	"github.com/mcp-platform/manager/internal/foundation/keylock"
+	"github.com/mcp-platform/manager/internal/lifecycle"
 	"github.com/mcp-platform/manager/internal/runtime"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
@@ -60,14 +61,15 @@ func NormalizeDocument(value Document) Document {
 
 // Request describes one deploy request.
 type Request struct {
-	RepoID       string
-	McpID        string
-	Tag          string
-	Digest       string
-	Manifest     *contracts.CatalogMcp
-	DeployID     string // defaults to McpID
-	Resources    *contracts.McpDockerResources
-	EnvOverrides contracts.DeploymentEnvOverrides
+	RepoID         string
+	McpID          string
+	Tag            string
+	Digest         string
+	Manifest       *contracts.CatalogMcp
+	DeployID       string // defaults to McpID
+	ExpectedTarget *lifecycle.DeploymentOwner
+	Resources      *contracts.McpDockerResources
+	EnvOverrides   contracts.DeploymentEnvOverrides
 	// VolumeSizes pins the PVC size of named mcp.yaml volumes for this deploy;
 	// every other volume keeps its declared size or the platform default.
 	VolumeSizes contracts.DeploymentVolumeSizes

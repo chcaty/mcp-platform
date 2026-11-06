@@ -37,16 +37,7 @@ func (fakeDriver) ListPods(context.Context, string, contracts.McpRuntimeSpec) ([
 type pipelineDeployments struct{ manager *deploy.Manager }
 
 func (a pipelineDeployments) Deploy(ctx context.Context, options pipeline.DeploymentRequest) (*contracts.Deployment, error) {
-	return a.manager.Deploy(ctx, deploy.Request{
-		RepoID:       options.RepoID,
-		McpID:        options.McpID,
-		Tag:          options.Tag,
-		Digest:       options.Digest,
-		Manifest:     options.Manifest,
-		DeployID:     options.DeployID,
-		Resources:    options.Resources,
-		EnvOverrides: options.EnvOverrides,
-	})
+	return a.manager.Deploy(ctx, deploy.Request(options))
 }
 
 func (a pipelineDeployments) Get(ctx context.Context, id string) (*contracts.Deployment, error) {

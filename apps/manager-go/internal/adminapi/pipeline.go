@@ -75,16 +75,6 @@ func (api *API) apiPipelines(w http.ResponseWriter, r *http.Request) {
 	if targetID == "" {
 		targetID = mcpID
 	}
-	if deployments := api.plane.Deployments(); deployments != nil {
-		existing, err := deployments.Get(ctx, targetID)
-		if err != nil {
-			apiError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		if existing != nil && !api.requireMCP(w, r, existing.McpID) {
-			return
-		}
-	}
 	resources, resourceError := apiNormalizeDockerResources(object["resources"])
 	if resourceError != "" {
 		apiError(w, http.StatusBadRequest, resourceError)
@@ -101,7 +91,8 @@ func (api *API) apiPipelines(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, volumeError)
 		return
 	}
-	if !api.requireDeploymentSecretScope(w, r, repoID, mcpID, targetID, envOverrides) {
+	existing, ok := api.deploymentTarget(w, r, repoID, mcpID, targetID, envOverrides)
+	if !ok {
 		return
 	}
 	pipeline, err := manager.Trigger(ctx, pipeline.TriggerOptions{
@@ -110,6 +101,7 @@ func (api *API) apiPipelines(w http.ResponseWriter, r *http.Request) {
 		Ref:            ref,
 		PipIndexPreset: preset,
 		DeployID:       deployID,
+		ExpectedTarget: api.modelTarget(r, existing),
 		Resources:      resources,
 		EnvOverrides:   envOverrides,
 		VolumeSizes:    volumeSizes,
@@ -184,10 +176,11 @@ func (api *API) apiPipelineRetry(w http.ResponseWriter, r *http.Request) {
 	if targetID == "" {
 		targetID = existing.McpID
 	}
-	if !api.requireDeploymentSecretScope(w, r, existing.RepoID, existing.McpID, targetID, existing.EnvOverrides) {
+	current, ok := api.deploymentTarget(w, r, existing.RepoID, existing.McpID, targetID, existing.EnvOverrides)
+	if !ok {
 		return
 	}
-	pipeline, err := manager.Retry(ctx, r.PathValue("id"))
+	pipeline, err := manager.RetryForTarget(ctx, r.PathValue("id"), api.modelTarget(r, current))
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return

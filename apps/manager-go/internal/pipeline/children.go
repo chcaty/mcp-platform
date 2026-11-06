@@ -36,7 +36,7 @@ func (m *Manager) recoverChildren(ctx context.Context) (map[string]contracts.Bui
 		var parents []contracts.Pipeline
 		for _, p := range d.Pipelines {
 			if p.BuildID != "" && p.Tag == "" && (p.Phase == contracts.PipelineBuilding || p.Phase == contracts.PipelineFailed || p.Phase == contracts.PipelineCanceled || p.Phase == contracts.PipelineCanceling || p.Phase == contracts.PipelineFailing) {
-				parents = append(parents, p)
+				parents = append(parents, p.Pipeline)
 			}
 		}
 		return parents

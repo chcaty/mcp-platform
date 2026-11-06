@@ -48,7 +48,7 @@ func (m *Manager) finishChild(ctx context.Context, id string, pending, terminal 
 	writeCtx, writeCancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer writeCancel()
 	changed := false
-	_, writeErr := m.mutate(writeCtx, id, func(current *contracts.Pipeline) (*contracts.Pipeline, error) {
+	_, writeErr := m.mutate(writeCtx, id, func(current *Record) (*Record, error) {
 		if current == nil || current.Phase != pending {
 			return current, nil
 		}
@@ -60,7 +60,7 @@ func (m *Manager) finishChild(ctx context.Context, id string, pending, terminal 
 			if terminal == contracts.PipelineCanceled {
 				current.Error = ""
 			}
-			if artifact != nil && completedArtifact(*current, artifact) {
+			if artifact != nil && completedArtifact(current.Pipeline, artifact) {
 				current.Tag = artifact.Tag
 			}
 			changed = true
