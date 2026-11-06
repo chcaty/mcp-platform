@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"time"
 
 	"github.com/mcp-platform/contracts"
@@ -144,29 +143,12 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 		}
 	}
 
-	// Only a get snapshot can answer get. Mutation ACKs and operation results
-	// are different wire shapes, even when they concern the same terminal task.
-	// Owner and current grants have already been checked; a completed result
-	// does not require its worker or connection to remain alive.
-	if rpc.Method == mcptasks.MethodGet && record != nil && contracts.IsTerminalTaskStatus(record.Status) && record.Result != nil {
-		if resultMap, ok := record.Result.(map[string]any); ok {
-			status, _ := resultMap["status"].(string)
-			valid := true
-			if route.Generation == "v1" {
-				valid = mcptasks.ValidateWire("v1", "GetTaskResultV1Schema", resultMap) == nil
-			} else if version >= mcptasks.SpecVersion {
-				valid = mcptasks.ValidateWire("v2", "GetTaskResultV2Schema", resultMap) == nil
-			}
-			if valid && contracts.NormalizeTaskStatus(status) == contracts.NormalizeTaskStatus(record.Status) {
-				resp := make(map[string]any, len(resultMap)+1)
-				for k, v := range resultMap {
-					resp[k] = v
-				}
-				resp["taskId"] = externalTaskID
-				audit(route.AuditServerID, true, "")
-				return marshalRPCResult(rpc.ID, resp)
-			}
-		}
+	// After checking grants, owner and replica, a stored terminal snapshot can
+	// survive a rollout even when the original Pod is no longer reachable.
+	responseFormat := taskResponseFor(rpc.Method, version, route.Generation)
+	if snapshot := responseFormat.cachedSnapshot(record, externalTaskID); snapshot != nil {
+		audit(route.AuditServerID, true, "")
+		return marshalRPCResult(rpc.ID, snapshot)
 	}
 
 	snap := n.reg.Get(route.SourceServerID)
@@ -233,59 +215,11 @@ func (n *Node) handleTaskRequest(ctx context.Context, body []byte, user *contrac
 		return marshalRPCError(rpc.ID, code, errMsg)
 	}
 
-	if resultMap, ok := result.(map[string]any); ok {
-		resultMap = contracts.NormalizeLegacyTaskResult(resultMap)
-		if route.Generation != "v1" && version >= mcptasks.SpecVersion {
-			name := map[string]string{mcptasks.MethodGet: "GetTaskResultV2Schema", mcptasks.MethodUpdate: "UpdateTaskResultV2Schema", mcptasks.MethodCancel: "CancelTaskResultV2Schema"}[rpc.Method]
-			if err := mcptasks.ValidateWire("v2", name, resultMap); err != nil {
-				return marshalRPCError(rpc.ID, -32603, "Invalid downstream Tasks V2 result: "+err.Error())
-			}
-			if rpc.Method == mcptasks.MethodGet && resultMap["taskId"] != route.DownstreamTaskID {
-				return marshalRPCError(rpc.ID, -32603, "Downstream returned a different task ID")
-			}
-		}
-		if route.Generation == "v1" {
-			name := map[string]string{mcptasks.MethodGet: "GetTaskResultV1Schema", mcptasks.MethodCancel: "CancelTaskResultV1Schema", mcptasks.MethodResultV1: "TaskResultV1Schema"}[rpc.Method]
-			if err := mcptasks.ValidateWire("v1", name, resultMap); err != nil {
-				return marshalRPCError(rpc.ID, -32603, "Invalid downstream Tasks V1 result: "+err.Error())
-			}
-			if rpc.Method != mcptasks.MethodResultV1 && resultMap["taskId"] != route.DownstreamTaskID {
-				return marshalRPCError(rpc.ID, -32603, "Downstream returned a different task ID")
-			}
-		}
-		responseMap := make(map[string]any, len(resultMap))
-		for k, v := range resultMap {
-			responseMap[k] = v
-		}
-		if rpc.Method != mcptasks.MethodResultV1 {
-			responseMap["taskId"] = externalTaskID
-			if _, has := resultMap["taskId"]; !has {
-				delete(responseMap, "taskId") // ACKs have no task ID.
-			}
-		}
-		// Keep observed active and terminal states so load accounting includes
-		// input_required. The store prevents stale polls from reviving a terminal task.
-		// V2 mutation ACKs may contain extension fields, including a field named
-		// status; they still do not constitute an authoritative task snapshot.
-		isTaskSnapshot := rpc.Method == mcptasks.MethodGet || route.Generation == "v1" && rpc.Method == mcptasks.MethodCancel ||
-			version == "" && responseMap["resultType"] != "complete"
-		if status, _ := responseMap["status"].(string); rpc.Method != mcptasks.MethodResultV1 && isTaskSnapshot && contracts.IsTaskStatus(status) {
-			unchangedListenPoll := mcpmeta.IsTaskListenPoll(ctx) && record != nil &&
-				contracts.NormalizeTaskStatus(record.Status) == contracts.NormalizeTaskStatus(status) &&
-				reflect.DeepEqual(record.Result, responseMap)
-			if !unchangedListenPoll {
-				n.recordTaskStatus(ctx, ts, *route, contracts.NormalizeTaskStatus(status), responseMap)
-			}
-		}
-		// A V2 cancel ACK confirms only cancellation intent. Keep active-load
-		// accounting until a later task snapshot reports an actual terminal state.
-		audit(route.AuditServerID, true, "")
-		return marshalRPCResult(rpc.ID, responseMap)
+	reply, err := responseFormat.fromDownstream(result, route.DownstreamTaskID, externalTaskID)
+	if err != nil {
+		return marshalRPCError(rpc.ID, -32603, err.Error())
 	}
-	if route.Generation == "v1" || version >= mcptasks.SpecVersion {
-		return marshalRPCError(rpc.ID, -32603, "Downstream Tasks result must be an object")
-	}
-
+	n.recordTaskStatus(ctx, ts, *route, record, reply)
 	audit(route.AuditServerID, true, "")
-	return marshalRPCResult(rpc.ID, result)
+	return marshalRPCResult(rpc.ID, reply.value)
 }
