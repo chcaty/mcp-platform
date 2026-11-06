@@ -17,8 +17,8 @@ export function useServiceInventory(api: ApiClient, viewingServices: boolean, in
   const acceptInventory = useCallback((list: ServerSnapshot[], catalog: ServiceCatalogEntry[]) => {
     setServers((previous) => retainUnchangedEntries(previous, list));
     setCatalogEntries((previous) => retainUnchangedEntries(previous, catalog));
-    setSelectedId((current) => list.some((item) => item.id === current) || catalog.some((item) => item.id === current)
-      ? current : list[0]?.id ?? catalog[0]?.id);
+    // Discovery is incremental. An explicit link may arrive before its service.
+    setSelectedId((current) => current ?? list[0]?.id ?? catalog[0]?.id);
   }, []);
 
   // User initiated refresh also reads capabilities. Routine discovery polling

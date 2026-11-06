@@ -45,7 +45,7 @@ const platformKey: SshPublicKeyResult = {
 const panel = (props: Partial<React.ComponentProps<typeof RepositoryDeployKeyPanel>> = {}) => renderToStaticMarkup(
   React.createElement(RepositoryDeployKeyPanel, {
     repoId: "", idValid: false, busy: false, copied: false,
-    onGenerate: () => undefined, onCopy: () => undefined,
+    onGenerate: () => undefined, onRegenerate: () => undefined, onCopy: () => undefined,
     ...props,
   }),
 );
@@ -56,7 +56,6 @@ describe("Settings repository page", () => {
       platformMode,
       onOpenServices: () => undefined,
       onExternalServersChanged: () => undefined,
-      onRepositoriesChanged: () => undefined,
     })));
 
     expect(text).toContain("Git 仓库");
@@ -71,7 +70,6 @@ describe("Settings repository page", () => {
       platformMode: { ...platformMode, mode: "local", capabilities: { ...platformMode.capabilities, repositories: false } },
       onOpenServices: () => undefined,
       onExternalServersChanged: () => undefined,
-      onRepositoriesChanged: () => undefined,
     }));
     const tabs = html.match(/<div[^>]*aria-label="平台设置分类"[^>]*>(.*?)<\/div>/)?.[1] ?? "";
     expect(tabs).toContain("服务接入");
@@ -165,26 +163,5 @@ describe("Repository credential form", () => {
       .toContain('api<SshPublicKeyResult>("/api/settings/ssh-public-key"');
     expect(settings).toContain("platformKey={platformKey}");
     expect(settings).toContain("onCopyPlatformKey=");
-  });
-});
-
-describe("Repository list refresh", () => {
-  const settings = source("../../../src/features/settings/repository-settings.tsx");
-  const entry = source("../../../src/app/console-app.tsx");
-
-  it("refreshes the console-wide list on every repository write", () => {
-    // The 仓库页 and the sidebar render the list main.tsx owns, so refreshing only
-    // this page's copy leaves a newly registered repository invisible until the
-    // operator reloads the page by hand. All three writes (register/edit, sync,
-    // delete) go through one helper, so a new write path cannot skip it.
-    expect(settings).toMatch(/const refreshRepositories = async \(\) => \{\s*await loadRepos\(\);\s*await onRepositoriesChanged\(\);/);
-    expect(settings.match(/await refreshRepositories\(\)/g)).toHaveLength(3);
-  });
-
-  it("passes that refresh and the active section down from the console shell", () => {
-    expect(entry).toContain("onRepositoriesChanged={loadRepos}");
-    // Entering the section re-reads as well: the list can also change outside the
-    // settings form (management API, another tab).
-    expect(entry).toMatch(/useRepositoryList\(api,[^;\n]+section === "repositories"/);
   });
 });

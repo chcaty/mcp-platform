@@ -3,7 +3,7 @@ import { isCancelledError, useQuery, useQueryClient } from "@tanstack/react-quer
 import { ApiError, apiErrorMessage } from "../../api";
 import { useManagementScope } from "../../app/management-queries";
 import type { ApiClient, RepositoryView } from "../../model";
-import { repositoryKeys } from "./repository-queries";
+import { repositoryKeys, repositoryListQuery } from "./repository-queries";
 import { useRepositoryEvents, type RepositoryEventConnection } from "./use-repository-events";
 
 /** The sidebar and detail page share the Console catalog query. */
@@ -16,10 +16,8 @@ export function useRepositoryList(api: ApiClient, enabled: boolean, active: bool
   const deferredQuery = useDeferredValue(repoQuery);
   // An explicit deep link must not silently become a different repository.
   // Only an unset selection chooses a default; explicit deletion clears it.
-  const queryKey = repositoryKeys.list(scope);
-  const queryFn = ({ signal }: { signal: AbortSignal }) => api<RepositoryView[]>("/api/repositories", { signal });
   const streamLive = enabled && active && connection?.scope === scope;
-  const catalog = useQuery({ queryKey, queryFn, enabled: enabled && active, staleTime: 0,
+  const catalog = useQuery({ ...repositoryListQuery(api, scope), enabled: enabled && active,
     refetchInterval: streamLive ? false : 30_000, refetchOnWindowFocus: !streamLive });
   const blocked = catalog.error instanceof ApiError && [401, 403, 404].includes(catalog.error.status);
   const repos = useMemo(() => enabled && !blocked ? catalog.data ?? [] : [], [enabled, blocked, catalog.data]);
@@ -31,7 +29,7 @@ export function useRepositoryList(api: ApiClient, enabled: boolean, active: bool
   useEffect(() => { if (active && enabled) onError(catalog.error ? apiErrorMessage(catalog.error) : undefined); }, [active, enabled, catalog.error, onError]);
   const loadRepos = useCallback(async () => {
     if (!enabled) return;
-    try { await client.fetchQuery({ queryKey: repositoryKeys.list(scope), queryFn: ({ signal }) => api<RepositoryView[]>("/api/repositories", { signal }), staleTime: 0 }); onError(undefined); }
+    try { await client.fetchQuery(repositoryListQuery(api, scope)); onError(undefined); }
     catch (reason) { if (!isCancelledError(reason)) onError(apiErrorMessage(reason)); }
   }, [api, client, enabled, scope, onError]);
   const forgetRepository = useCallback(async (id: string) => {

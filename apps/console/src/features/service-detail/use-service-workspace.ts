@@ -11,7 +11,8 @@ import type { McpAppFrameHandle } from "../mcp-app/mcp-app-frame";
 type ServiceChoice<T> = { serviceId?: string; value: T };
 
 /** State shared across service panels; drafts and results belong to their panels. */
-export function useServiceWorkspace({ selectedId, selected, playgroundApi, identityKey, initialTab, onError }: {
+export function useServiceWorkspace({ active = true, selectedId, selected, playgroundApi, identityKey, initialTab, onError }: {
+  active?: boolean;
   selectedId?: string;
   selected?: ServerSnapshot;
   playgroundApi: ApiClient;
@@ -51,23 +52,25 @@ export function useServiceWorkspace({ selectedId, selected, playgroundApi, ident
   const markAutoLaunched = useCallback((key: string) => setLaunched((previous) => new Set(previous).add(key)), []);
   const uri = appResourceUri(selectedAppTool);
   const connectedAt = selected?.protocol?.connectedAt;
-  const resourceKey = JSON.stringify([serviceId, uri, connectedAt, identityKey]);
+  const appVisible = active && serviceTab === "app";
+  const resourceKey = JSON.stringify([serviceId, uri, connectedAt, identity.current.version]);
+  const appDocument = resourceState?.key === resourceKey ? resourceState : undefined;
+  const loaded = Boolean(appDocument?.value);
 
   useEffect(() => {
-    if (!uri || !serviceId) return;
+    if (!appVisible || loaded || !uri || !serviceId) return;
     const controller = new AbortController();
     void playgroundApi<ReadResourceResult>(`/api/playground/${encodeURIComponent(serviceId)}/resources/read`, {
       method: "POST", body: JSON.stringify({ uri }), signal: controller.signal,
     }).then((value) => { if (!controller.signal.aborted) setResourceState({ key: resourceKey, value }); })
       .catch((reason) => { if (!controller.signal.aborted) setResourceState({ key: resourceKey, error: apiErrorMessage(reason) }); });
     return () => controller.abort();
-  }, [playgroundApi, serviceId, uri, resourceKey]);
+  }, [appVisible, loaded, playgroundApi, serviceId, uri, resourceKey]);
 
   const managementBusy = useIsMutating({ mutationKey: ["service-operation", serviceId] }) > 0;
-  return { selected, tools, appTools, declarationReport, hasMcpApp, serviceTabs, serviceTab,
+  return { selectedId, selected, tools, appTools, declarationReport, hasMcpApp, serviceTabs, serviceTab,
     setServiceTab, requestTab, urlTab, selectedAppTool, selectAppTool, selectedAppKey,
-    autoLaunch: Boolean(selectedAppKey && !launched.has(selectedAppKey)), markAutoLaunched,
-    appFrameRef, stopApp, appResource: resourceState?.key === resourceKey ? resourceState.value : undefined,
-    appResourceError: resourceState?.key === resourceKey ? resourceState.error : undefined,
+    autoLaunch: Boolean(appVisible && selectedAppKey && !launched.has(selectedAppKey)), markAutoLaunched,
+    appFrameRef, stopApp, appResource: appDocument?.value, appResourceError: appDocument?.error,
     identityKey, identityVersion: identity.current.version, managementBusy, reportError: onError };
 }

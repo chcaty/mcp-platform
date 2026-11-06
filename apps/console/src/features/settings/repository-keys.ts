@@ -80,7 +80,7 @@ export function useRepositoryKeys(api: ApiClient, repoId: string, sshEnabled: bo
       setState({
         id: repoId, key, busy: false,
         notice: regenerate ? "已生成新的密钥对：Git 服务上该仓库的旧公钥已失效，请粘贴下面的新公钥。"
-          : key.created === false ? "该仓库已有专属密钥，已直接复用；如需更换请点“重新生成”。" : undefined,
+          : key.created === false ? "该仓库已有专属密钥，已直接复用。" : undefined,
       });
     } catch (reason) {
       if (ticket.current === request && currentId.current === repoId) {

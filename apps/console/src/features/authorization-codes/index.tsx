@@ -17,11 +17,11 @@ import { permissionLabels, type ModelAuthorization } from "./model";
 export { authorizationMcpOptions, type AuthorizationPermission, type ModelAuthorization } from "./model";
 
 export function AuthorizationCodesView({ api, repositoriesEnabled = false }: { api: ApiClient; repositoriesEnabled?: boolean }) {
-  const { records, status: statusQuery, options, write, addCreated, refresh } = useAuthorizationCodes(api, repositoriesEnabled);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const { records, status: statusQuery, options, write, addCreated, refresh } = useAuthorizationCodes(api, repositoriesEnabled, editorOpen);
   const items = records.data ?? [];
   const status = statusQuery.data;
   const busy = write.isPending;
-  const [editorOpen, setEditorOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<ModelAuthorization>();
   const { state: copyState, copy } = useCopyFeedback(status?.endpoint ?? "");
   const openCreate = () => { write.reset(); setEditorOpen(true); };

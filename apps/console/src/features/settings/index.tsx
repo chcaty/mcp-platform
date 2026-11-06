@@ -14,7 +14,7 @@ import { Button } from "../../components/button";
 
 const AuthorizationCodesView = lazy(() => import("../authorization-codes").then((module) => ({ default: module.AuthorizationCodesView })));
 
-export function SettingsView({ platformMode, initialTab = "services", onOpenServices, onExternalServersChanged, onRepositoriesChanged, onRepositoryRemoved }: {
+export function SettingsView({ platformMode, initialTab = "services", onOpenServices, onExternalServersChanged, onRepositoryRemoved }: {
   platformMode?: PlatformMode;
   initialTab?: "services" | "repositories" | "authorization-codes";
   onOpenServices: () => void;
@@ -24,13 +24,6 @@ export function SettingsView({ platformMode, initialTab = "services", onOpenServ
    * settings page owns those writes.
    */
   onExternalServersChanged: () => void | Promise<void>;
-  /**
-   * Refresh the console-wide repository list after a repository is registered,
-   * synced or deleted here. That list is owned by main.tsx, which renders it on
-   * the 仓库页 and filters it for the sidebar, so without this callback a newly
-   * added repository only shows up after a full page reload.
-   */
-  onRepositoriesChanged: () => void | Promise<void>;
   onRepositoryRemoved?: (id: string) => void | Promise<void>;
 }) {
   const api = useApi();
@@ -81,7 +74,7 @@ export function SettingsView({ platformMode, initialTab = "services", onOpenServ
     {repositoryEnabled && <>
     <PageTabPanel className="pb-1">
 
-    <RepositorySettings api={api} repositoriesManaged={repositoriesManaged} onRepositoriesChanged={onRepositoriesChanged} onRepositoryRemoved={onRepositoryRemoved} />
+    <RepositorySettings api={api} repositoriesManaged={repositoriesManaged} onRepositoryRemoved={onRepositoryRemoved} />
     </PageTabPanel></>}
     <PageTabPanel className="pb-1">
       <Suspense fallback={<div className="grid min-h-52 place-items-center rounded-card border border-border bg-surface text-sm text-muted">正在加载模型授权码…</div>}>

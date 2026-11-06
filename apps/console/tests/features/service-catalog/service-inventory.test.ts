@@ -79,4 +79,16 @@ describe("service inventory", () => {
     expect(inventory!.selectedId).toBe("first");
     expect(calls.slice(3)).toEqual(["/api/servers", "/api/service-catalog"]);
   });
+  it("keeps an explicit service selection until incremental discovery finds it", async () => {
+    let catalog = [{ id: "other" }];
+    const api = vi.fn(async (path: string) => path === "/api/settings/mode" ? { mode: "local" } : path === "/api/service-catalog" ? catalog : []);
+    let inventory!: ReturnType<typeof useServiceInventory>;
+    function Probe() { inventory = useServiceInventory(api as ApiClient, true, "late"); return null; }
+    await act(async () => root.render(React.createElement(Probe)));
+    expect(inventory.selectedId).toBe("late");
+    catalog = [...catalog, { id: "late" }];
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(inventory.catalogEntries.map((item) => item.id)).toContain(inventory.selectedId);
+    expect(inventory.selectedId).toBe("late");
+  });
 });

@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError, type ApiClient } from "../../api";
-import type { BuildJob, Deployment, RepositoryRuntime } from "../../model";
+import type { BuildJob, Deployment, RepositoryRuntime, RepositoryView } from "../../model";
 
 export const BUILD_PAGE_SIZE = 50;
 export const DEPLOYMENT_PAGE_SIZE = 100;
@@ -22,6 +22,14 @@ export const repositoryKeys = {
   builds: (scope: string, repoId: string, page: number) => [...repositoryKeys.all(scope, repoId), "builds", page] as const,
   deployments: (scope: string, repoId: string, page: number) => [...repositoryKeys.all(scope, repoId), "deployments", page] as const,
 };
+
+export function repositoryListQuery(api: ApiClient, scope: string) {
+  return queryOptions({
+    queryKey: repositoryKeys.list(scope),
+    queryFn: ({ signal }) => api<RepositoryView[]>("/api/repositories", { signal }),
+    staleTime: 0,
+  });
+}
 
 export function repositoryOverviewQuery(api: ApiClient, scope: string, repoId: string) {
   return queryOptions({

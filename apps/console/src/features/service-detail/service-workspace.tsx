@@ -45,6 +45,8 @@ export function ServiceWorkspaceView({ workspace, selectedCatalog, api, playgrou
       {canManage && <ServiceRemoval key={selectedCatalog.id} api={api} serviceId={selectedCatalog.id}
         onRemoved={onServiceRemoved} onError={reportError} guidance={catalogDeletionGuidance(selectedCatalog)} />}
     </div>;
+    if (workspace.selectedId) return <EmptyState icon={Database} title="服务暂未出现在目录中"
+      text={`找不到服务 ${workspace.selectedId}。可以从侧栏选择其他服务，该服务接入后会在这里显示。`} />;
     return <EmptyState icon={Database} title="还没有可访问的 MCP"
       text={canManage ? platformMode?.capabilities.repositories ? "同步仓库并构建部署 MCP，或注册外部 MCP 服务。" : "本地服务会自动发现，也可以注册外部 MCP 服务。" : "请先接入 MCP 服务。"}
       action={canManage ? <><Button onClick={onOpenExternal}><Plus size={15} />注册外部 MCP 服务</Button>{platformMode?.capabilities.repositories && <Button variant="primary" onClick={onManageRepositories ?? onOpenSettings}>{platformMode.repositoriesManaged ? "查看仓库配置" : "注册仓库"}</Button>}</> : undefined} />;

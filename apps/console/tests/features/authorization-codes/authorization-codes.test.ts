@@ -64,7 +64,9 @@ describe("model authorization codes", () => {
     expect(host.querySelector("details")?.open).toBe(false);
     expect(host.textContent).toContain("部署助手");
     expect(host.textContent).not.toContain(rawCode);
+    expect(api.mock.calls.map(([path]) => path)).not.toContain("/api/service-catalog");
     await click("创建授权码");
+    expect(api.mock.calls.map(([path]) => path)).toContain("/api/service-catalog");
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("创建模型授权码");
     expect(api.mock.calls.some(([path]) => String(path).includes("/auth/"))).toBe(false);
   });

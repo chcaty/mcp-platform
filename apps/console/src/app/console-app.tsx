@@ -50,8 +50,8 @@ export default function App() {
   const reportError = useCallback((message?: string) => { if (message) toast({ tone: "danger", title: message }); }, [toast]);
   const api = useApi();
   const { platformMode, servers, catalogEntries, selectedId, setSelectedId, connecting, connectionError, connect } = useServiceInventory(api, section === "servers", initialLocation.serviceId);
-  const identity = usePlaygroundIdentity(connecting);
-  const workspace = useServiceWorkspace({ selectedId, selected: servers.find((item) => item.id === selectedId), playgroundApi: identity.api, identityKey: identity.token, initialTab: initialLocation.tab, onError: reportError });
+  const identity = usePlaygroundIdentity(section === "servers" && !connecting);
+  const workspace = useServiceWorkspace({ active: section === "servers", selectedId, selected: servers.find((item) => item.id === selectedId), playgroundApi: identity.api, identityKey: identity.token, initialTab: initialLocation.tab, onError: reportError });
   const { stopApp } = workspace;
   const { repos, reposReady, selectedRepoId, setSelectedRepoId, repoQuery, setRepoQuery, filteredRepos, loadRepos, forgetRepository, eventsLive } = useRepositoryList(api, Boolean(platformMode?.capabilities.repositories), section === "repositories", setRepositoryError, initialLocation.repoId);
   const onNavigated = useCallback(() => layout.setMobileOpen(false), [layout.setMobileOpen]);
@@ -112,7 +112,7 @@ export default function App() {
             onOpenServices={() => { void selectSection("servers"); }} onOpenRepositories={() => { void selectSection("repositories"); }} />}
           {section === "repositories" && (reposReady ? <RepositoriesView key={selectedRepoId} repos={repos} repoId={selectedRepoId} live={eventsLive} repositoriesManaged={platformMode?.repositoriesManaged} onReposChanged={loadRepos} onOpenSettings={() => openSettings("repositories")} onChooseRepository={() => setSelectedRepoId(undefined)} /> : !repositoryError && <ContentLoading label="正在读取仓库目录…" />)}
           {section === "observability" && <ObservabilityView api={api} servers={servers} />}
-          {section === "settings" && <SettingsView platformMode={platformMode} initialTab={settingsTab} onOpenServices={() => { void selectSection("servers"); }} onExternalServersChanged={refreshServices} onRepositoriesChanged={loadRepos} onRepositoryRemoved={forgetRepository} />}
+          {section === "settings" && <SettingsView platformMode={platformMode} initialTab={settingsTab} onOpenServices={() => { void selectSection("servers"); }} onExternalServersChanged={refreshServices} onRepositoryRemoved={forgetRepository} />}
         </Suspense>}
       </PageShell>
     </ConsoleLayout>

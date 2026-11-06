@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import React, { act } from "react";
+import React, { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiClient, ExternalServerEntry } from "../../../src/model";
 import { ExternalServerForm } from "../../../src/features/external-servers/external-server-form";
 import { headerRowsError, parseHeaderRows, serializeHeaderRows } from "../../../src/features/external-servers/header-rows";
 import { ExternalServersPanel } from "../../../src/features/external-servers";
+import { ApiError } from "../../../src/api";
 
 let root: Root;
 let host: HTMLDivElement;
@@ -37,6 +38,37 @@ describe("external server editing", () => {
     const save = Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "保存并重连");
     await act(async () => save!.click());
     expect(JSON.parse(api.mock.calls[0]![1]!.body as string)).toEqual(entry.config);
+    expect(new Headers(api.mock.calls[0]![1]!.headers).has("if-none-match")).toBe(false);
+  });
+
+  it("creates conditionally and keeps the draft available when another service owns the ID", async () => {
+    const api = vi.fn().mockRejectedValueOnce(new ApiError("precondition failed", 412)).mockResolvedValueOnce({ status: "connected", tools: [] });
+    const onSaved = vi.fn();
+    function Create() {
+      const [error, setError] = useState<string>();
+      return React.createElement(ExternalServerForm, { api: api as ApiClient, id: "", onCancel: vi.fn(), onSaved, onError: setError, error, notify: vi.fn() });
+    }
+    await act(async () => root.render(React.createElement(Create)));
+    const input = async (placeholder: string, value: string) => {
+      const field = document.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    await input("third-party-tools", "existing");
+    await input("第三方工具服务", "New service");
+    await input("https://mcp.example.com/mcp", "https://example.test/mcp");
+    const submit = [...document.querySelectorAll("button")].find((button) => button.textContent === "注册并连接")!;
+    await act(async () => submit.click());
+    expect(document.body.textContent).toContain("服务 ID existing 已被占用");
+    expect(api.mock.calls[0]![0]).toBe("/api/servers/existing");
+    expect(new Headers(api.mock.calls[0]![1].headers).get("if-none-match")).toBe("*");
+    expect(onSaved).not.toHaveBeenCalled();
+    await input("third-party-tools", "fresh");
+    await act(async () => submit.click());
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith("fresh");
+    expect(JSON.parse(api.mock.calls[1]![1].body)).toMatchObject({ displayName: "New service", url: "https://example.test/mcp" });
   });
 
   it("cannot save an empty replacement for a missing configuration", async () => {
@@ -44,6 +76,19 @@ describe("external server editing", () => {
     expect(document.body.textContent).toContain("找不到外部服务 external");
     expect(document.body.textContent).not.toContain("保存并重连");
     expect(api).not.toHaveBeenCalled();
+  });
+
+  it("reports a disabled service as saved without claiming it connected", async () => {
+    const notify = vi.fn();
+    await act(async () => root.render(React.createElement(ExternalServerForm, {
+      api: vi.fn(async () => ({ status: "disabled", tools: [] })) as ApiClient,
+      id: "external", entry: { ...entry, config: { ...entry.config, enabled: false } },
+      onCancel: vi.fn(), onSaved: vi.fn(), onError: vi.fn(), notify,
+    })));
+    const save = [...document.querySelectorAll("button")].find((button) => button.textContent === "保存配置");
+    expect(save).toBeDefined();
+    await act(async () => save!.click());
+    expect(notify).toHaveBeenLastCalledWith("已保存 external，服务连接已停用。", "success");
   });
 
   it("reports a saved service when the following overview refresh fails", async () => {

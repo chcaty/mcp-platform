@@ -26,6 +26,33 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); });
 
 describe("service workspace", () => {
+  it("reads and auto-launches the App only on its visible tab, retaining the loaded document between tabs", async () => {
+    const api = vi.fn(async () => resource("app"));
+    const selected = server("one");
+    let workspace!: ReturnType<typeof useServiceWorkspace>;
+    function Probe({ active }: { active: boolean }) {
+      workspace = useServiceWorkspace({ active, selectedId: selected.id, selected, playgroundApi: api as ApiClient, identityKey: "", initialTab: "connection" });
+      return null;
+    }
+    const render = (active: boolean) => act(async () => root.render(managementQueries(React.createElement(Probe, { active }))));
+    await render(true);
+    expect(api).not.toHaveBeenCalled();
+    expect(workspace.autoLaunch).toBe(false);
+    await render(false);
+    await act(async () => workspace.setServiceTab("app"));
+    expect(api).not.toHaveBeenCalled();
+    expect(workspace.autoLaunch).toBe(false);
+    await render(true);
+    expect(api).toHaveBeenCalledOnce();
+    expect(workspace.autoLaunch).toBe(true);
+    await act(async () => workspace.markAutoLaunched(workspace.selectedAppKey!));
+    await act(async () => workspace.setServiceTab("tools"));
+    await act(async () => workspace.setServiceTab("app"));
+    expect(api).toHaveBeenCalledOnce();
+    expect(workspace.appResource).toEqual(resource("app"));
+    expect(workspace.autoLaunch).toBe(false);
+  });
+
   it("keeps a requested tab while the deep-linked service is loading", async () => {
     let workspace!: ReturnType<typeof useServiceWorkspace>;
     const api = vi.fn(async () => resource("loaded")) as unknown as ApiClient;

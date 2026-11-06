@@ -5,7 +5,7 @@ import type { RepositoryView, ServiceCatalogEntry } from "../../model";
 import { authorizationMcpOptions, type ManagementMcpStatus, type ModelAuthorization } from "./model";
 
 /** Keep reads and writes in the same management cache; raw codes stay in the creation dialog. */
-export function useAuthorizationCodes(api: ApiClient, repositoriesEnabled: boolean) {
+export function useAuthorizationCodes(api: ApiClient, repositoriesEnabled: boolean, creating: boolean) {
   const scope = useManagementScope();
   const client = useQueryClient();
   const recordsKey = ["management", scope, "authorization-codes", "records"] as const;
@@ -19,6 +19,7 @@ export function useAuthorizationCodes(api: ApiClient, repositoriesEnabled: boole
   });
   const options = useQuery({
     queryKey: ["management", scope, "authorization-codes", "options", repositoriesEnabled],
+    enabled: creating,
     queryFn: async ({ signal }) => {
       const [catalog, repositories] = await Promise.allSettled([
         api<ServiceCatalogEntry[]>("/api/service-catalog", { signal }),

@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER } from "../../api";
+import { createApiClient, PLAYGROUND_AUTHORIZATION_HEADER, type ApiClient } from "../../api";
 import { playgroundIdentityLabel, resolvedPlaygroundUser, type PlaygroundIdentity } from "./identity";
 import { readPreference, writePreference } from "../../lib/preferences";
 
-export function usePlaygroundIdentity(connecting: boolean) {
+function readCurrentUser(api: ApiClient, signal?: AbortSignal) {
+  return api<unknown>("/api/platform/tools/platform_get_current_user/call", { method: "POST", body: "{}", signal });
+}
+
+export function usePlaygroundIdentity(active: boolean) {
   const [token, setToken] = useState(() => readPreference("mcp-playground-token") ?? readPreference("mcp-token") ?? "");
   const [draft, setDraft] = useState(token);
   const [identity, setIdentity] = useState<PlaygroundIdentity>({ status: "loading" });
@@ -14,18 +18,17 @@ export function usePlaygroundIdentity(connecting: boolean) {
   const label = playgroundIdentityLabel(identity, Boolean(token));
 
   useEffect(() => {
-    if (connecting) return;
+    if (!active) return;
     const current = ++request.current;
+    const controller = new AbortController();
     setIdentity({ status: "loading" });
-    void api<unknown>("/api/platform/tools/platform_get_current_user/call", {
-      method: "POST", body: "{}",
-    }).then((result) => {
+    void readCurrentUser(api, controller.signal).then((result) => {
       if (current === request.current) setIdentity({ status: "ready", user: resolvedPlaygroundUser(result) });
     }).catch((reason: unknown) => {
       if (current === request.current) setIdentity({ status: "error", message: reason instanceof Error ? reason.message : String(reason) });
     });
-    return () => { request.current++; };
-  }, [connecting, revision, api]);
+    return () => { request.current++; controller.abort(); };
+  }, [active, revision, api]);
 
   const openDialog = () => { setDraft(token); setOpen(true); setRevision((value) => value + 1); };
   const clear = () => {
@@ -40,21 +43,15 @@ export function usePlaygroundIdentity(connecting: boolean) {
   };
 
   const testCurrentUser = async (candidateToken: string): Promise<unknown> => {
+    // A draft lookup can update the active label only while it still owns it.
+    const current = candidateToken === token ? ++request.current : undefined;
     try {
-      const result = await createApiClient(candidateToken, fetch, "/api", PLAYGROUND_AUTHORIZATION_HEADER)<unknown>("/api/platform/tools/platform_get_current_user/call", {
-        method: "POST", body: "{}",
-      });
+      const result = await readCurrentUser(createApiClient(candidateToken, fetch, "/api", PLAYGROUND_AUTHORIZATION_HEADER));
       const user = resolvedPlaygroundUser(result);
-      if (candidateToken === token) {
-        request.current++;
-        setIdentity({ status: "ready", user });
-      }
+      if (current === request.current) setIdentity({ status: "ready", user });
       return result;
     } catch (reason) {
-      if (candidateToken === token) {
-        request.current++;
-        setIdentity({ status: "error", message: reason instanceof Error ? reason.message : String(reason) });
-      }
+      if (current === request.current) setIdentity({ status: "error", message: reason instanceof Error ? reason.message : String(reason) });
       throw reason;
     }
   };

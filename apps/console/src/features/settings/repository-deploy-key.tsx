@@ -14,7 +14,7 @@ import { Button } from "../../components/button";
  * platform-wide key instead, so this panel also surfaces that key's public half
  * — the repository form is the only place left that can show it.
  */
-export function RepositoryDeployKeyPanel({ repoId, idValid, deployKey, busy, copied, notice, error, onGenerate, onCopy, platformKey, platformKeyBusy, platformKeyError, platformCopied, onCopyPlatformKey }: {
+export function RepositoryDeployKeyPanel({ repoId, idValid, deployKey, busy, copied, notice, error, onGenerate, onRegenerate, onCopy, platformKey, platformKeyBusy, platformKeyError, platformCopied, onCopyPlatformKey }: {
   repoId: string;
   /** False while the id is empty or does not match the server-side pattern. */
   idValid: boolean;
@@ -24,7 +24,8 @@ export function RepositoryDeployKeyPanel({ repoId, idValid, deployKey, busy, cop
   copied: boolean;
   notice?: string;
   error?: string;
-  onGenerate: (regenerate: boolean) => void;
+  onGenerate: () => void;
+  onRegenerate?: () => void;
   onCopy: () => void;
   /**
    * Public half of the platform-wide fallback key, shown while this repository
@@ -44,9 +45,9 @@ export function RepositoryDeployKeyPanel({ repoId, idValid, deployKey, busy, cop
       {deployKey
         ? <>
             <Button type="button" size="sm" onClick={() => onCopy()}><Copy size={13} />复制公钥</Button>
-            <Button type="button" size="sm" onClick={() => onGenerate(true)} disabled={busy}>{busy ? "生成中…" : "重新生成"}</Button>
+            {onRegenerate && <Button type="button" size="sm" onClick={onRegenerate} disabled={busy}>{busy ? "生成中…" : "重新生成"}</Button>}
           </>
-        : <Button type="button" variant="primary" size="sm" onClick={() => onGenerate(false)} disabled={busy || !idValid}>{busy ? "生成中…" : "生成密钥对"}</Button>}
+        : <Button type="button" variant="primary" size="sm" onClick={onGenerate} disabled={busy || !idValid}>{busy ? "生成中…" : "生成密钥对"}</Button>}
     </div>
 
     {deployKey

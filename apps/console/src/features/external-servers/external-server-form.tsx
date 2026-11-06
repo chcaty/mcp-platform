@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ApiError } from "../../api";
 import { Globe, KeyRound, Plus, Trash2 } from "lucide-react";
 import { SelectControl } from "../../components/select-control";
 import { ToggleField } from "../../components/toggle-field";
@@ -11,6 +12,14 @@ import { Button } from "../../components/button";
 
 const ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
 type AuthKind = "none" | "bearer" | "api-key";
+
+function savedStatus(id: string, snapshot: ServerSnapshot) {
+  switch (snapshot.status) {
+    case "connected": return `已保存 ${id}，MCP 连接成功（${snapshot.tools.length} 个工具）。`;
+    case "disabled": return `已保存 ${id}，服务连接已停用。`;
+    case "error": return `已保存 ${id}，但连接测试失败：${snapshot.error ?? "未知错误"}`;
+  }
+}
 
 export function ExternalServerForm({ api, id, entry, onCancel, onSaved, onError, error, notify }: {
   api: ApiClient;
@@ -74,10 +83,9 @@ export function ExternalServerForm({ api, id, entry, onCancel, onSaved, onError,
     try {
       const snapshot = await api<ServerSnapshot>(`/api/servers/${encodeURIComponent(targetId)}`, {
         method: "PUT", body: JSON.stringify(config),
+        ...(creating ? { headers: { "If-None-Match": "*" } } : {}),
       });
-      const message = snapshot.status === "error"
-        ? `已保存 ${targetId}，但连接测试失败：${snapshot.error ?? "未知错误"}`
-        : `已保存 ${targetId}，MCP 连接成功（${snapshot.tools.length} 个工具）。`;
+      const message = savedStatus(targetId, snapshot);
       try {
         await onSaved(targetId);
         notify(message, snapshot.status === "error" ? "warning" : "success");
@@ -85,11 +93,16 @@ export function ExternalServerForm({ api, id, entry, onCancel, onSaved, onError,
         notify(`${message} 刷新服务列表失败：${reason instanceof Error ? reason.message : String(reason)}`, "warning");
       }
     } catch (reason) {
-      onError(reason instanceof Error ? reason.message : String(reason));
+      if (creating && reason instanceof ApiError && reason.status === 412) {
+        onError(`服务 ID ${targetId} 已被占用。请更换 ID，或返回列表编辑已有服务。`);
+      } else {
+        onError(reason instanceof Error ? reason.message : String(reason));
+      }
     } finally { setBusy(false); }
   };
 
-  return <FormDialog open onClose={() => { if (!busy) onCancel(); }} icon={Globe} title={creating ? "注册外部 MCP 服务" : `编辑外部服务 ${draftId}`} description="连接已有的 Streamable HTTP MCP 服务。" closeLabel="返回外部服务列表" panelClassName="max-w-[780px]" bodyClassName="space-y-4" footer={loaded ? <><Button onClick={onCancel} disabled={busy}>取消</Button><Button variant="primary" onClick={save} disabled={busy}>{busy ? "保存中…" : creating ? "注册并连接" : "保存并重连"}</Button></> : undefined}>
+  const submitLabel = enabled ? (creating ? "注册并连接" : "保存并重连") : "保存配置";
+  return <FormDialog open onClose={() => { if (!busy) onCancel(); }} icon={Globe} title={creating ? "注册外部 MCP 服务" : `编辑外部服务 ${draftId}`} description="连接已有的 Streamable HTTP MCP 服务。" closeLabel="返回外部服务列表" panelClassName="max-w-[780px]" bodyClassName="space-y-4" footer={loaded ? <><Button onClick={onCancel} disabled={busy}>取消</Button><Button variant="primary" onClick={save} disabled={busy}>{busy ? "保存中…" : submitLabel}</Button></> : undefined}>
       {!loaded ? <InlineNotice tone="danger">找不到外部服务 {id}，请返回列表刷新。</InlineNotice> : <>
         {error && <InlineNotice tone="danger">{error}</InlineNotice>}
         <div className="flex flex-col gap-4">

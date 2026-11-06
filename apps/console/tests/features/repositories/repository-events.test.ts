@@ -158,6 +158,21 @@ it("keeps compatibility polling when an older Manager permanently rejects SSE", 
   expect(TestEventSource.current()).not.toBe(source);
 });
 
+it("recovers the event stream after a malformed frame without requiring a tab switch", async () => {
+  await render();
+  const source = await ready();
+  await act(async () => source.send("changed", frame("bad", ["unknown"])));
+  expect(source.close).toHaveBeenCalled();
+  expect(list.eventsLive).toBe(false);
+  await advance(30_000);
+  const next = await ready("after-invalid-frame");
+  expect(next).not.toBe(source);
+  expect(list.eventsLive).toBe(true);
+  api.mockClear();
+  await advance(61_000);
+  expect(api).not.toHaveBeenCalled();
+});
+
 it("does not turn a catalog resync cancellation into a visible operation failure", async () => {
   await render(); const source = await ready();
   let first = true;

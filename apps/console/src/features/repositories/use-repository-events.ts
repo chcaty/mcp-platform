@@ -60,10 +60,15 @@ export function useRepositoryEvents(active: boolean, repoId: string | undefined,
       let ready = false; let revision: string | undefined;
       const isCurrent = () => !stopped && !revoked && source === current;
       const unavailable = () => { if (isCurrent()) { setConnection(undefined); resync(); } };
+      const reconnect = () => {
+        current.close();
+        source = undefined;
+        reconnectTimer = setTimeout(() => { reconnectTimer = undefined; open(); }, 30_000);
+      };
       const accept = (event: MessageEvent<string>, initial: boolean) => {
         if (!isCurrent()) return;
         const value = readEvent(event.data, repoId);
-        if (!value || !initial && !ready) { unavailable(); current.close(); source = undefined; return; }
+        if (!value || !initial && !ready) { unavailable(); reconnect(); return; }
         if (initial) { ready = true; setConnection({ scope, repoId }); }
         if (initial || value.revision !== revision) queue(value.resources);
         revision = value.revision;
@@ -80,12 +85,7 @@ export function useRepositoryEvents(active: boolean, repoId: string | undefined,
       current.onerror = () => {
         if (!isCurrent()) return;
         ready = false; unavailable();
-        if (current.readyState === EventSource.CLOSED) {
-          current.close(); source = undefined;
-          // HTTP failures can permanently close native EventSource. Retry at a
-          // bounded rate while compatibility polling keeps the page usable.
-          reconnectTimer = setTimeout(() => { reconnectTimer = undefined; open(); }, 30_000);
-        }
+        if (current.readyState === EventSource.CLOSED) reconnect();
       };
     };
     const visibility = () => {
