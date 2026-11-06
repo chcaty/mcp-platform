@@ -222,7 +222,11 @@ func (args managementArguments) logQuery() (url.Values, error) {
 		if *args.LineOffset < 0 {
 			return nil, errors.New("lineOffset must be nonnegative")
 		}
-		values.Set("lineOffset", strconv.Itoa(*args.LineOffset))
+		if args.ByteOffset == nil {
+			values.Set("offset", strconv.Itoa(*args.LineOffset))
+		} else {
+			values.Set("lineOffset", strconv.Itoa(*args.LineOffset))
+		}
 	}
 	if args.Generation != "" {
 		values.Set("generation", args.Generation)

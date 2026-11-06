@@ -39,8 +39,6 @@ const (
 	defaultK8sHealthPath = "/health"
 	// defaultPVCStorage is the requested size of a manifest volume claim.
 	defaultPVCStorage = "1Gi"
-	// maxPodLogBytes caps how much of one Pod's log is read into memory.
-	maxPodLogBytes = 4 << 20
 )
 
 // Options configures the typed client-go Kubernetes driver.

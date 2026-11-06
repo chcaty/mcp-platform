@@ -1,17 +1,13 @@
 package docker
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"strconv"
 	"time"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/runtime"
-	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/api/types/container"
 	mobyclient "github.com/moby/moby/client"
 )
@@ -140,46 +136,6 @@ func (d *Driver) Observe(ctx context.Context, id string, spec contracts.McpRunti
 	observation.InternalURL = runtime.InternalURL(fmt.Sprintf("http://%s:%d", address, spec.Port), spec)
 	observation.Pods = dockerPods(id, info, spec)
 	return observation, nil
-}
-
-// Logs returns the tail of the container output.
-func (d *Driver) Logs(ctx context.Context, id string, options runtime.LogsOptions) (runtime.LogsResult, error) {
-	lines := options.Lines
-	if lines < 1 {
-		lines = 300
-	}
-	request := mobyclient.ContainerLogsOptions{
-		ShowStdout: true,
-		ShowStderr: true,
-		Tail:       strconv.Itoa(lines),
-	}
-	if options.Since != "" {
-		request.Since = options.Since
-	}
-	stream, err := d.client.ContainerLogs(ctx, dockerContainerName(id), request)
-	if err != nil {
-		if isDockerNotFound(err) {
-			// A container that does not exist is not a failure to read logs.
-			return runtime.LogsResult{Missing: true}, nil
-		}
-		return runtime.LogsResult{}, err
-	}
-	defer func() { _ = stream.Close() }()
-
-	// The Engine multiplexes stdout and stderr with an 8-byte frame header when
-	// the container has no TTY — which is how every MCP is created. The raw
-	// bytes are kept so a stream that does not look multiplexed (an instance
-	// created by an older release with a TTY, say) still yields something
-	// readable instead of a parse error.
-	raw, err := io.ReadAll(stream)
-	if err != nil {
-		return runtime.LogsResult{}, err
-	}
-	var stdout, stderr bytes.Buffer
-	if _, err := stdcopy.StdCopy(&stdout, &stderr, bytes.NewReader(raw)); err != nil {
-		return runtime.LogsResult{Lines: runtime.SplitLogLines(string(raw))}, nil
-	}
-	return runtime.LogsResult{Lines: runtime.SplitLogLines(stdout.String() + stderr.String())}, nil
 }
 
 // dockerInstance is the subset of a container inspection a resume decision needs.

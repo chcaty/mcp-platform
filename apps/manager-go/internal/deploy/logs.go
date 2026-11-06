@@ -19,10 +19,7 @@ func (m *Manager) ReadLog(ctx context.Context, id string, lines int) ([]string, 
 	if lines == 0 {
 		lines = defaultReadLogLines
 	}
-	if lines < 1 {
-		lines = 1
-	}
-	slice, err := m.ReadLogSlice(ctx, id, lines, 0)
+	slice, err := logreader.Default.ReadSlice(ctx, filepath.Join(m.logDirectory, id+".log"), lines, true, 0)
 	if err != nil {
 		return nil, err
 	}

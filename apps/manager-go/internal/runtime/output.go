@@ -1,10 +1,28 @@
 package runtime
 
 import (
+	"fmt"
+	"io"
 	"strings"
 
 	"github.com/mcp-platform/contracts"
 )
+
+// MaxLogBytes bounds one container log response from either runtime.
+const MaxLogBytes = 4 << 20
+
+// ReadLogOutput rejects partial or oversized responses so callers cannot
+// mistake an incomplete log for the requested tail.
+func ReadLogOutput(r io.Reader) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, MaxLogBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxLogBytes {
+		return nil, fmt.Errorf("container logs exceed %d bytes; request fewer lines", MaxLogBytes)
+	}
+	return data, nil
+}
 
 // internalURL joins a container base URL with the runtime's gateway path.
 //

@@ -3,7 +3,6 @@ package kubernetes
 import (
 	"context"
 	"fmt"
-	"io"
 	"regexp"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/mcp-platform/manager/internal/runtime"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -33,7 +33,8 @@ func (d *Driver) Logs(ctx context.Context, id string, options runtime.LogsOption
 	if len(pods.Items) == 0 {
 		return runtime.LogsResult{Missing: true}, nil
 	}
-	podLogOptions := &corev1.PodLogOptions{TailLines: &lines}
+	limitBytes := int64(runtime.MaxLogBytes)
+	podLogOptions := &corev1.PodLogOptions{TailLines: &lines, LimitBytes: &limitBytes}
 	if options.Since != "" {
 		// The Pod log API takes either a relative number of seconds or an
 		// absolute timestamp; routing by shape keeps a bad `since` value from
@@ -47,14 +48,15 @@ func (d *Driver) Logs(ctx context.Context, id string, options runtime.LogsOption
 		}
 	}
 	stream, err := clientset.CoreV1().Pods(d.namespace).GetLogs(pickLogPod(pods.Items).Name, podLogOptions).Stream(ctx)
-	if err != nil {
-		// The Pod disappeared between the list and the read, or its container
-		// never started: report "missing" rather than failing the caller.
+	if apierrors.IsNotFound(err) {
 		return runtime.LogsResult{Missing: true}, nil
 	}
+	if err != nil {
+		return runtime.LogsResult{}, fmt.Errorf("opening pod logs of %s: %w", id, err)
+	}
 	defer stream.Close()
-	data, err := io.ReadAll(io.LimitReader(stream, maxPodLogBytes))
-	if err != nil && len(data) == 0 {
+	data, err := runtime.ReadLogOutput(stream)
+	if err != nil {
 		return runtime.LogsResult{}, fmt.Errorf("reading logs of %s: %w", id, err)
 	}
 	return runtime.LogsResult{Lines: runtime.SplitLogLines(string(data))}, nil

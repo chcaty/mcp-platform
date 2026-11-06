@@ -34,11 +34,11 @@ func newRuntimeControlStream(w http.ResponseWriter, streaming bool) *runtimeCont
 // log records one line of runtime output, forwarding it immediately when the
 // client asked for a stream.
 func (s *runtimeControlStream) log(line string) {
-	s.lines = append(s.lines, line)
-	if !s.streaming {
+	if s.streaming {
+		s.frame(map[string]any{"type": "log", "line": line})
 		return
 	}
-	s.frame(map[string]any{"type": "log", "line": line})
+	s.lines = append(s.lines, line)
 }
 
 // result writes the final successful response.

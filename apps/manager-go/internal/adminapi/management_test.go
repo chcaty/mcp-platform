@@ -38,7 +38,8 @@ func TestManagementExecutorRejectsUntrustedArgumentsAndTools(t *testing.T) {
 		{"read_deployment_log", `{"deploymentId":"dep-1?purgeStorage=true"}`},
 		{"read_build_log", `{"buildId":"job-1","lines":2001}`},
 		{"read_build_log", `{"buildId":"job-1","byteOffset":-1}`},
-		{"read_build_log", `{"buildId":"job-1","lineOffset":1}`},
+		{"read_build_log", `{"buildId":"job-1","lineOffset":-1}`},
+		{"read_build_log", `{"buildId":"job-1","generation":"old","lineOffset":1}`},
 		{"list_deployments", `{"mcpId":"svc-1"}`},
 		{"list_builds", `null`},
 		{"list_mcps", `{"path":"/api/accounts"}`},
@@ -97,6 +98,28 @@ func TestManagementLogsUsePersistedMCPOwnership(t *testing.T) {
 		if len(lines) != 1 {
 			t.Fatalf("log line limit ignored: %#v", result)
 		}
+	}
+}
+
+func TestManagementLogTailAndLegacyOffset(t *testing.T) {
+	f := newAPIFixture(t, false)
+	grant := managementTestGrant([]string{"svc-1"})
+	for _, tc := range []struct{ tool, args, want string }{
+		{"read_build_log", `{"buildId":"job-1","lines":1}`, "line3"},
+		{"read_build_log", `{"buildId":"job-1","lines":1,"lineOffset":1}`, "line2"},
+		{"read_deployment_log", `{"deploymentId":"dep-1","lines":1}`, "op2"},
+		{"read_deployment_log", `{"deploymentId":"dep-1","lines":1,"lineOffset":0}`, "op1"},
+	} {
+		t.Run(tc.tool+"/"+tc.want, func(t *testing.T) {
+			result, err := f.api.Execute(t.Context(), tc.tool, json.RawMessage(tc.args), grant)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines := result.(map[string]any)["lines"].([]any)
+			if len(lines) != 1 || lines[0] != tc.want {
+				t.Errorf("lines = %v, want [%s]", lines, tc.want)
+			}
+		})
 	}
 }
 
