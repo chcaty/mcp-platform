@@ -31,6 +31,9 @@ type Options struct {
 	ReconnectBackoff []time.Duration
 	// ApplyTimeout bounds WaitForRevision. Zero means 15s.
 	ApplyTimeout time.Duration
+	// RevisionTargets resolves the ready replicas of a Kubernetes Gateway
+	// Service, keyed by Pod UID. Nil probes GatewayBaseURL directly.
+	RevisionTargets func(context.Context) (map[string]string, error)
 	// HTTPClient overrides the default client used for the control-status probe.
 	HTTPClient *http.Client
 }

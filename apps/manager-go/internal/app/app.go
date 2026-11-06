@@ -18,6 +18,7 @@ import (
 	"github.com/mcp-platform/manager/internal/control"
 	"github.com/mcp-platform/manager/internal/deploy"
 	"github.com/mcp-platform/manager/internal/foundation/configvalue"
+	gatewaynodes "github.com/mcp-platform/manager/internal/gateway/nodes"
 	gatewaypublish "github.com/mcp-platform/manager/internal/gateway/publish"
 	localhosting "github.com/mcp-platform/manager/internal/hosting/local"
 	localprocess "github.com/mcp-platform/manager/internal/hosting/local/process"
@@ -125,10 +126,11 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	// Registry: the Manager observes capabilities through the Gateway and never
 	// dials a downstream MCP endpoint itself.
 	registry := mcpregistry.New(mcpregistry.Options{
-		GatewayBaseURL: config.GatewayInternalURL,
-		BearerToken:    configvalue.FirstNonEmpty(config.ManagerGatewayToken, config.ControlToken),
-		ControlToken:   config.ControlToken,
-		ApplyTimeout:   config.GatewayApplyTimeout,
+		GatewayBaseURL:  config.GatewayInternalURL,
+		BearerToken:     configvalue.FirstNonEmpty(config.ManagerGatewayToken, config.ControlToken),
+		ControlToken:    config.ControlToken,
+		ApplyTimeout:    config.GatewayApplyTimeout,
+		RevisionTargets: gatewaynodes.RevisionTargets(config.RuntimeProvider, config.GatewayInternalURL),
 	})
 
 	// State documents shared by every hosting mode.

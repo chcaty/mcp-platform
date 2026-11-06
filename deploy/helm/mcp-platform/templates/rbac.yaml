@@ -63,3 +63,37 @@ subjects:
   - kind: ServiceAccount
     name: {{ include "mcp-platform.managerServiceAccount" . }}
     namespace: {{ .Release.Namespace }}
+---
+# Route acknowledgement reads the Gateway Service in the platform namespace.
+# Managed MCP deployments can live in a different runtime namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-gateway-status
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    resourceNames: ['{{ include "mcp-platform.fullname" . }}-gateway']
+    verbs: ["get"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "mcp-platform.fullname" . }}-gateway-status
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "mcp-platform.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "mcp-platform.fullname" . }}-gateway-status
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "mcp-platform.managerServiceAccount" . }}
+    namespace: {{ .Release.Namespace }}

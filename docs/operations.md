@@ -353,6 +353,10 @@ kubectl -n mcp create secret generic mcp-git-ssh \
 | Gateway | `gateway.replicas` 或 Gateway HPA | 接收客户端连接；共享路由、身份配置、签名密钥和必要的资源/任务归属。 |
 | 某个 MCP | 清单 `runtime.replicas` 或其 HPA | MCP 自身能并行运行，状态、任务和存储允许多副本。 |
 
+Helm 和 MicroK8s 清单用 `<服务名>.<平台命名空间>.svc` 作为 Gateway 内部地址。注册或更新 MCP 时，Manager 从该 Service 的 EndpointSlice 找到已就绪且未终止的 Gateway Pod。所有这些 Pod 都应用目标路由版本，Manager 才重新探测 MCP。确认期间如果发生滚动更新，Manager 会按新的就绪副本集合重新检查。自定义部署应使用由选择器关联 Gateway Pod 的 Service，并允许 Manager 直接访问 Pod 的服务端口。
+
+若注册返回路由确认超时，期望配置已保存。用 `kubectl -n <平台命名空间> get endpointslice -l kubernetes.io/service-name=<Gateway服务名> -o yaml` 核对每个地址的 `conditions.ready` 和 `conditions.terminating`，并检查 Manager 的 ServiceAccount 在该命名空间有读取指定 Service（`get`）和列出 EndpointSlice（`list`）的权限。修复后可用普通 PUT 重试同一服务。Helm 会在平台命名空间授予这两项权限，即使托管的 MCP 部署在另一个命名空间。
+
 Manager 观察 Ready MCP Pod 并发布快照，Gateway 通过 Pod IP 直连，需放通相应网络。`gateway.spreadStatelessCalls` 默认开启，按 P2C 比较候选负载分摊调用；共享负载有延迟。设为 `false` 保留默认连接路径，但不提供任意会话迁移。
 
 动态资源归属也需共享。Helm 默认复用 Manager 数据库；独立部署核对 `GATEWAY_DATABASE_URL`/`DATABASE_URL` 或控制面镜像路径。丢失归属后可能需重新调用生成资源的工具。

@@ -174,16 +174,16 @@ func TestManagerIsPinnedToOneRecreateReplica(t *testing.T) {
 }
 
 // TestChartDeclaresOnlyTheTwoWorkloadIdentities restores the identity half of
-// the deleted topology suite: Manager and Gateway are the only workloads left,
-// so the chart must not grow a third ServiceAccount (or a second Role).
+// the deleted topology suite. Manager uses one Role in the runtime namespace
+// and a narrower Role in the platform namespace under the same identity.
 func TestChartDeclaresOnlyTheTwoWorkloadIdentities(t *testing.T) {
 	root := repoRoot(t)
 	rbac := readRepoFile(t, root, "deploy/helm/mcp-platform/templates/rbac.yaml")
 	if got := countTopLevelLines(rbac, "kind: ServiceAccount"); got != 2 {
 		t.Errorf("rbac.yaml declares %d ServiceAccounts, want 2 (Manager and Gateway)", got)
 	}
-	if got := countTopLevelLines(rbac, "kind: Role"); got != 1 {
-		t.Errorf("rbac.yaml declares %d Roles, want 1 (the Manager's)", got)
+	if got := countTopLevelLines(rbac, "kind: Role"); got != 2 {
+		t.Errorf("rbac.yaml declares %d Roles, want 2 (runtime and Gateway status)", got)
 	}
 }
 
@@ -231,7 +231,7 @@ var deleteCollectionResources = map[string]rbacResource{
 // sources themselves: code is the source of truth for what RBAC must allow.
 func TestHelmRoleGrantsDeleteCollectionForEveryCallSite(t *testing.T) {
 	root := repoRoot(t)
-	rules := helmRoleRules(t, root)
+	rules := helmRoleRules(t, root, "manager")
 
 	callSites := deleteCollectionCallSites(t, filepath.Join(root, "apps", "manager-go", "internal", "runtime"))
 	if len(callSites) == 0 {
@@ -307,51 +307,50 @@ func deleteCollectionCallSites(t *testing.T, dir string) map[string]bool {
 }
 
 type roleRule struct {
-	APIGroups []string `yaml:"apiGroups"`
-	Resources []string `yaml:"resources"`
-	Verbs     []string `yaml:"verbs"`
+	APIGroups     []string `yaml:"apiGroups"`
+	Resources     []string `yaml:"resources"`
+	ResourceNames []string `yaml:"resourceNames"`
+	Verbs         []string `yaml:"verbs"`
 }
 
-// helmRoleRules decodes just the `rules:` block of the chart's Role. The rest of
-// rbac.yaml is Helm-templated (`{{ include "mcp-platform.fullname" . }}` is not
-// valid YAML), but the rules themselves are plain YAML, so they are read as data
-// rather than grepped as text. Exactly one such block must exist: the Role count
-// above pins the number of Roles, and this pins their rules.
-func helmRoleRules(t *testing.T, root string) []roleRule {
+// Only the rules are plain YAML. Select the Role document by name so runtime
+// grants cannot accidentally satisfy the platform Role's assertions or vice versa.
+func helmRoleRules(t *testing.T, root, suffix string) []roleRule {
 	t.Helper()
 	content := readRepoFile(t, root, "deploy/helm/mcp-platform/templates/rbac.yaml")
-	lines := strings.Split(content, "\n")
-	start := -1
-	for index, line := range lines {
-		if line == "rules:" {
-			if start >= 0 {
-				t.Fatal("rbac.yaml has more than one top-level `rules:` block: this guard only reads the first")
-			}
-			start = index + 1
-		}
-	}
-	if start < 0 {
-		t.Fatal("rbac.yaml declares no top-level `rules:` block: the Role has no rules to check")
-	}
-	end := len(lines)
-	for index := start; index < len(lines); index++ {
-		line := lines[index]
-		if strings.TrimSpace(line) == "" {
+	name := `  name: {{ include "mcp-platform.fullname" . }}-` + suffix
+	for doc := range strings.SplitSeq(content, "\n---\n") {
+		if countTopLevelLines(doc, "kind: Role") != 1 || !slices.Contains(strings.Split(doc, "\n"), name) {
 			continue
 		}
-		if line[0] != ' ' && line[0] != '\t' {
-			end = index
-			break
+		_, block, ok := strings.Cut(doc, "\nrules:\n")
+		var rules []roleRule
+		if !ok {
+			t.Fatalf("Role %s has no rules block", suffix)
 		}
+		if err := yaml.Unmarshal([]byte(block), &rules); err != nil || len(rules) == 0 {
+			t.Fatalf("read Role %s rules: %v (count %d)", suffix, err, len(rules))
+		}
+		return rules
 	}
-	var rules []roleRule
-	if err := yaml.Unmarshal([]byte(strings.Join(lines[start:end], "\n")), &rules); err != nil {
-		t.Fatalf("decoding the Role rules from rbac.yaml: %v", err)
+	t.Fatalf("missing Helm Role %s", suffix)
+	return nil
+}
+
+func TestGatewayStatusRoleOnlyReadsReleaseServiceAndEndpointSlices(t *testing.T) {
+	rules := helmRoleRules(t, repoRoot(t), "gateway-status")
+	if len(rules) != 2 {
+		t.Fatalf("Gateway status Role has %d rules, want 2", len(rules))
 	}
-	if len(rules) == 0 {
-		t.Fatal("the Role in rbac.yaml has no rules")
+	has := func(group, resource, verb string, names ...string) bool {
+		return slices.ContainsFunc(rules, func(rule roleRule) bool {
+			return slices.Equal(rule.APIGroups, []string{group}) && slices.Equal(rule.Resources, []string{resource}) &&
+				slices.Equal(rule.Verbs, []string{verb}) && slices.Equal(rule.ResourceNames, names)
+		})
 	}
-	return rules
+	if !has("", "services", "get", `{{ include "mcp-platform.fullname" . }}-gateway`) || !has("discovery.k8s.io", "endpointslices", "list") {
+		t.Errorf("unexpected Gateway status Role permissions: %+v", rules)
+	}
 }
 
 // ruleAllows reports whether some rule grants verb on the resource, in the

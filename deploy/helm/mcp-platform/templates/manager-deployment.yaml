@@ -108,7 +108,7 @@ spec:
             - name: MCP_KUBE_NAMESPACE
               value: {{ include "mcp-platform.runtimeNamespace" . | quote }}
             - name: GATEWAY_INTERNAL_URL
-              value: "http://{{ include "mcp-platform.fullname" . }}-gateway:{{ .Values.gateway.port }}"
+              value: "http://{{ include "mcp-platform.fullname" . }}-gateway.{{ .Release.Namespace }}.svc:{{ .Values.gateway.port }}"
             - name: MANAGER_GATEWAY_TOKEN
               valueFrom:
                 secretKeyRef:

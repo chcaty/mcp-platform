@@ -50,6 +50,9 @@ rules:
   - apiGroups: [""]
     resources: ["pods", "pods/log"]
     verbs: ["get", "list", "watch"]
+  - apiGroups: ["discovery.k8s.io"]
+    resources: ["endpointslices"]
+    verbs: ["list"]
   - apiGroups: ["autoscaling"]
     resources: ["horizontalpodautoscalers"]
     verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
@@ -140,7 +143,7 @@ spec:
             - name: GATEWAY_NODES
               value: "mcp-gateway-go=http://mcp-gateway-go.mcp-hpa.svc:8090"
             - name: GATEWAY_INTERNAL_URL
-              value: "http://mcp-gateway-go:8090"
+              value: "http://mcp-gateway-go.mcp-hpa.svc:8090"
             - name: GATEWAY_PUBLIC_BASE_URL
               value: "http://192.0.2.10:30091"
             - name: MCP_DATA_DIR
