@@ -71,18 +71,7 @@ func TestOfficialFixtureScenariosAgainstDedicatedSDKServer(t *testing.T) {
 		server.AddTool(&mcp.Tool{Name: fixture.name, InputSchema: map[string]any{"type": "object"}},
 			func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) { return fixture.result, nil })
 	}
-	clientTransport, serverTransport := mcp.NewInMemoryTransports()
-	serverSession, err := server.Connect(ctx, serverTransport, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = serverSession.Close() })
-	client := mcp.NewClient(&mcp.Implementation{Name: "conformance", Version: "1"}, nil)
-	session, err := client.Connect(ctx, clientTransport, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = session.Close() })
+	session := connectFixture(t, server)
 	checks := RunFixtures(ctx, session)
 	if len(checks) != 14 {
 		t.Fatalf("checks = %+v", checks)
@@ -104,6 +93,16 @@ func TestFixtureScenarioReportsMissingSubstitution(t *testing.T) {
 		func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 			return &mcp.GetPromptResult{Messages: []*mcp.PromptMessage{{Role: "user", Content: &mcp.TextContent{Text: "fixed"}}}}, nil
 		})
+	session := connectFixture(t, server)
+	check := getFixturePrompt(ctx, session, true)
+	if check.Status != "FAILURE" || !strings.Contains(check.ErrorMessage, "arg1 not substituted") || !strings.Contains(check.ErrorMessage, "arg2 not substituted") {
+		t.Fatalf("check = %+v", check)
+	}
+}
+
+func connectFixture(t *testing.T, server *mcp.Server) *mcp.ClientSession {
+	t.Helper()
+	ctx := t.Context()
 	clientTransport, serverTransport := mcp.NewInMemoryTransports()
 	serverSession, err := server.Connect(ctx, serverTransport, nil)
 	if err != nil {
@@ -116,8 +115,27 @@ func TestFixtureScenarioReportsMissingSubstitution(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
-	check := getFixturePrompt(ctx, session, true)
-	if check.Status != "FAILURE" || !strings.Contains(check.ErrorMessage, "arg1 not substituted") || !strings.Contains(check.ErrorMessage, "arg2 not substituted") {
-		t.Fatalf("check = %+v", check)
+	return session
+}
+
+func TestResourceFixturesRejectNullContent(t *testing.T) {
+	server := mcp.NewServer(&mcp.Implementation{Name: "null-content", Version: "1"}, nil)
+	server.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			if method == "resources/read" {
+				return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{nil}}, nil
+			}
+			return next(ctx, method, req)
+		}
+	})
+	session := connectFixture(t, server)
+	for _, check := range []Check{
+		readFixtureResource(t.Context(), session, "test://static-text", false),
+		readFixtureResource(t.Context(), session, "test://static-binary", true),
+		readTemplateResource(t.Context(), session),
+	} {
+		if check.Status != "FAILURE" {
+			t.Errorf("%s returned %s for contents [null]", check.ID, check.Status)
+		}
 	}
 }

@@ -43,17 +43,7 @@ func readFixtureResource(ctx context.Context, session *mcp.ClientSession, uri st
 	if err != nil {
 		return failure(id, name, description, "Failed: "+err.Error())
 	}
-	var problems []string
-	if result == nil || result.Contents == nil {
-		problems = append(problems, "Missing contents array")
-	}
-	if result == nil || len(result.Contents) == 0 {
-		problems = append(problems, "contents array is empty")
-	}
-	var content *mcp.ResourceContents
-	if result != nil && len(result.Contents) > 0 {
-		content = result.Contents[0]
-	}
+	content, problems := firstResourceContent(result)
 	if content != nil {
 		if content.URI == "" {
 			problems = append(problems, "Content missing uri")
@@ -80,6 +70,19 @@ func readFixtureResource(ctx context.Context, session *mcp.ClientSession, uri st
 		}
 	}
 	return check
+}
+
+func firstResourceContent(result *mcp.ReadResourceResult) (*mcp.ResourceContents, []string) {
+	switch {
+	case result == nil || result.Contents == nil:
+		return nil, []string{"Missing contents array", "contents array is empty"}
+	case len(result.Contents) == 0:
+		return nil, []string{"contents array is empty"}
+	case result.Contents[0] == nil:
+		return nil, []string{"First resource content is null"}
+	default:
+		return result.Contents[0], nil
+	}
 }
 
 func getFixturePrompt(ctx context.Context, session *mcp.ClientSession, withArgs bool) Check {

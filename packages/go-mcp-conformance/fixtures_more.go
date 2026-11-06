@@ -13,17 +13,7 @@ func readTemplateResource(ctx context.Context, session *mcp.ClientSession) Check
 	if err != nil {
 		return failure(id, name, description, "Failed: "+err.Error())
 	}
-	var problems []string
-	if result == nil || result.Contents == nil {
-		problems = append(problems, "Missing contents array")
-	}
-	if result == nil || len(result.Contents) == 0 {
-		problems = append(problems, "contents array is empty")
-	}
-	var content *mcp.ResourceContents
-	if result != nil && len(result.Contents) > 0 {
-		content = result.Contents[0]
-	}
+	content, problems := firstResourceContent(result)
 	if content != nil {
 		if content.URI == "" {
 			problems = append(problems, "Content missing uri")
