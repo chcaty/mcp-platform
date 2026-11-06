@@ -62,7 +62,6 @@ func NormalizeDocument(value Document) Document {
 type Request struct {
 	RepoID       string
 	McpID        string
-	ReleaseID    string // set only after resolving a published release
 	Tag          string
 	Digest       string
 	Manifest     *contracts.CatalogMcp

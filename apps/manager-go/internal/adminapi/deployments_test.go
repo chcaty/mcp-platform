@@ -2,6 +2,7 @@ package adminapi
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -12,11 +13,41 @@ import (
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/control"
+	"github.com/mcp-platform/manager/internal/deploy"
 	localprocess "github.com/mcp-platform/manager/internal/hosting/local/process"
 	"github.com/mcp-platform/manager/internal/platform"
 	docstore "github.com/mcp-platform/manager/internal/storage/document"
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
+
+func TestDeploymentActionsPreserveHistoricalReleaseIDs(t *testing.T) {
+	f := newAPIFixture(t, false)
+	legacy := testfixture.Deployment()
+	legacy.ReleaseID = "old-current"
+	legacy.Runtime = &contracts.McpRuntimeSpec{Port: 8080, McpPath: "/mcp"}
+	legacy.PreviousRevision = &contracts.DeploymentRevision{
+		RepoID: legacy.RepoID, McpID: legacy.McpID, ReleaseID: "old-previous", Image: legacy.PreviousImage, Runtime: legacy.Runtime,
+	}
+	path := filepath.Join(f.dir, "historical-deployments.json")
+	testfixture.WriteDocument(t, path, deploy.Document{Version: 1, Deployments: map[string]contracts.Deployment{legacy.ID: legacy}})
+	f.configure(func(options *control.Options) {
+		options.Deployments = deploy.New(deploy.Options{
+			Store: docstore.NewFile(path, deploy.DefaultDocument, deploy.NormalizeDocument), Driver: fakeDriver{},
+		})
+	})
+	for _, operation := range []struct{ method, suffix, current, previous, image string }{
+		{http.MethodGet, "", legacy.ReleaseID, legacy.PreviousRevision.ReleaseID, legacy.Image},
+		{http.MethodPost, "/retry", legacy.ReleaseID, legacy.PreviousRevision.ReleaseID, legacy.Image},
+		{http.MethodPost, "/rollback", legacy.PreviousRevision.ReleaseID, legacy.ReleaseID, legacy.PreviousImage},
+	} {
+		response := do(t, f.api, operation.method, "/api/deployments/"+legacy.ID+operation.suffix, "")
+		var view contracts.Deployment
+		if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &view) != nil ||
+			view.State != contracts.DeploymentHealthy || view.Image != operation.image || view.ReleaseID != operation.current || view.PreviousRevision == nil || view.PreviousRevision.ReleaseID != operation.previous {
+			t.Fatalf("historical deployment %s%s: %d %s", operation.method, operation.suffix, response.Code, response.Body.String())
+		}
+	}
+}
 
 func TestDeploymentActionReportsStorageFailure(t *testing.T) {
 	for _, action := range []string{"rollback", "retry"} {

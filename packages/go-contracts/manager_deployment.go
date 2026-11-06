@@ -35,7 +35,7 @@ type DeploymentPod struct {
 type DeploymentRevision struct {
 	RepoID         string                 `json:"repoId"`
 	McpID          string                 `json:"mcpId"`
-	ReleaseID      string                 `json:"releaseId,omitempty"`
+	ReleaseID      string                 `json:"releaseId,omitempty"` // Historical market release, retained on replay.
 	Image          string                 `json:"image"`
 	Digest         string                 `json:"digest,omitempty"`
 	ManifestCommit string                 `json:"manifestCommit,omitempty"`
@@ -66,7 +66,7 @@ type Deployment struct {
 	ID               string                  `json:"id"`
 	RepoID           string                  `json:"repoId"`
 	McpID            string                  `json:"mcpId"`
-	ReleaseID        string                  `json:"releaseId,omitempty"`
+	ReleaseID        string                  `json:"releaseId,omitempty"` // Historical market release, retained on replay.
 	Image            string                  `json:"image"`
 	Digest           string                  `json:"digest,omitempty"`
 	ManifestCommit   string                  `json:"manifestCommit,omitempty"`

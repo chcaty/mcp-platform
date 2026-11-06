@@ -37,7 +37,7 @@ func Key(kind, owner, id string) string {
 
 func sourceKey(source Source) string {
 	kind := source.Origin.Type
-	if (kind == "deployment" || kind == "release") && source.Origin.RepoID != "" {
+	if kind == "deployment" && source.Origin.RepoID != "" {
 		kind = "repository"
 	}
 	return Key(kind, source.Owner, source.ID)
@@ -224,7 +224,7 @@ func newProjection(key, id string) *projection {
 }
 
 func originOrder(origin contracts.MarketOrigin) string {
-	priority := map[string]string{"repository": "0", "local": "1", "external": "2", "deployment": "3", "release": "4", "unknown": "5"}
+	priority := map[string]string{"repository": "0", "local": "1", "external": "2", "deployment": "3", "unknown": "4"}
 	return priority[origin.Type] + origin.RepoID + "\x00" + origin.DeploymentID + "\x00" + origin.McpID
 }
 

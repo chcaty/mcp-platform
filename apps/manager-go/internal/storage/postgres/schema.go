@@ -31,7 +31,6 @@ type EntityTable struct {
 // entityTables are the document-backed state tables, in creation order.
 var entityTables = []EntityTable{
 	{Table: "mcp_platform.authorization_codes"},
-	{Table: "mcp_platform.release_versions"},
 	{Table: "mcp_platform.catalog_repositories"},
 	{Table: "mcp_platform.catalog_checkouts", Indexes: []string{
 		"CREATE INDEX IF NOT EXISTS catalog_checkouts_repo_idx ON mcp_platform.catalog_checkouts ((payload->>'repoId'))",

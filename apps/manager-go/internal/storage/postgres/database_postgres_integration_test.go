@@ -74,7 +74,7 @@ func newStartupTestDatabase(t *testing.T) *pgxpool.Config {
 	return config
 }
 
-func TestManagerStartupLeavesRetiredAccountStateAlone(t *testing.T) {
+func TestManagerStartupLeavesRetiredTablesAlone(t *testing.T) {
 	config := newStartupTestDatabase(t)
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
@@ -86,7 +86,7 @@ func TestManagerStartupLeavesRetiredAccountStateAlone(t *testing.T) {
 		}
 		return db
 	}
-	oldTables := []string{"management_accounts", "management_account_mcps", "management_sessions", "schema_version"}
+	oldTables := []string{"management_accounts", "management_account_mcps", "management_sessions", "schema_version", "release_versions"}
 	fresh := open(false)
 	defer fresh.Close()
 	for _, table := range oldTables {
@@ -98,8 +98,8 @@ func TestManagerStartupLeavesRetiredAccountStateAlone(t *testing.T) {
 	if diffs, err := fresh.CheckSchema(ctx); err != nil || len(diffs) != 0 {
 		t.Fatalf("fresh platform schema: %v, err=%v", diffs, err)
 	}
-	// A previous release already applied the account migration. Keep a
-	// distinctive row in each old table to catch truncation or re-creation.
+	// Keep a distinctive row in each historical table so any truncation or
+	// re-creation during a subsequent startup is observable.
 	for _, table := range oldTables {
 		id := pgx.Identifier{"mcp_platform", table}.Sanitize()
 		if _, err := fresh.Pool.Exec(ctx, "CREATE TABLE "+id+" (version integer); INSERT INTO "+id+" VALUES (1)"); err != nil {

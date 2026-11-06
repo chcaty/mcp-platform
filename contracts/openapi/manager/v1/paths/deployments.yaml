@@ -150,7 +150,7 @@
                 $ref: ../openapi.yaml#/components/schemas/Deployment
   post:
     summary: Create a deployment
-    description: Supply either tag or releaseId with repoId and mcpId. A tag must identify one successful platform build. A releaseId must identify a published release from that repository and MCP; its saved manifest, tag and digest are authoritative even after source or build history is removed. Withdrawn, unknown or mismatched releases are rejected. Existing manual tag deployments retain their current semantics.
+    description: The tag must resolve to a single successful platform build for this repository and MCP. Deployment uses the saved build manifest and pins the image by digest when recorded.
     operationId: createDeployment
     requestBody:
       required: true
@@ -158,20 +158,20 @@
         application/json:
           schema:
             type: object
-            required: [repoId, mcpId]
+            required: [repoId, mcpId, tag]
+            not:
+              required: [releaseId]
+              properties:
+                releaseId: {}
             properties:
               repoId: {type: string, minLength: 1}
               mcpId: {type: string, minLength: 1}
               tag: {type: string, minLength: 1}
-              releaseId: {type: string, minLength: 1, deprecated: true, description: Legacy market release selector. Migrate callers to a verified unique build tag after checking the frozen artifact.}
               id: {type: string}
               resources: {type: object, additionalProperties: true}
               envOverrides:
                 $ref: ../openapi.yaml#/components/schemas/DeploymentEnvOverrides
               volumeSizes: {type: object, additionalProperties: {type: string}}
-            oneOf:
-              - required: [tag]
-              - required: [releaseId]
     responses:
       "200":
         $ref: ../openapi.yaml#/components/responses/JsonObject

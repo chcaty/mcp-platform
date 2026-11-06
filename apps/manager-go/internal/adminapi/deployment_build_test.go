@@ -45,6 +45,19 @@ func TestDeployExistingTagUsesBuildManifestAndDigest(t *testing.T) {
 	}
 }
 
+func TestDeployRejectsRetiredReleaseID(t *testing.T) {
+	fixture := newAPIFixture(t, false)
+	for _, field := range []string{`"releaseId":"old"`, `"releaseId":"old","tag":"v1"`, `"releaseId":null,"tag":"v1"`} {
+		response := do(t, fixture.api, http.MethodPost, "/api/deployments", `{"repoId":"repo-1","mcpId":"svc-1",`+field+`}`)
+		if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "releaseId is no longer supported") {
+			t.Errorf("deploy with %s = %d %s", field, response.Code, response.Body.String())
+		}
+	}
+	if deployment, err := fixture.plane.Deployments().Get(t.Context(), "svc-1"); err != nil || deployment != nil {
+		t.Fatalf("rejected request changed deployment: %v, %v", deployment, err)
+	}
+}
+
 func TestDeployExistingTagRejectsUnknownOrIncompleteBuild(t *testing.T) {
 	for _, tc := range []struct {
 		name string

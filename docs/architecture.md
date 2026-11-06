@@ -47,7 +47,6 @@ Go 的 `cmd` 保留入口，业务实现归 `internal`。接口放在使用方�
 | `source`、`source/manifest` | 扫描边界、清单解析、内容指纹和本地发现；公共扫描不依赖 Git 或存储 |
 | `source/catalog`、`gitrepo`、`sshkeys` | 仓库定义和同步、Git 对象与检出、部署密钥；catalog 复用公共扫描 |
 | `market` | 汇总来源资料、部署关联与服务观察，提供市场搜索、筛选和分页；不持有独立持久状态或执行部署 |
-| `release` | 保存来源限定的不可变发行产物与检查证据，原子校验版本唯一性和撤回修订；冻结清单仅供既有部署流程使用 |
 | `hosting/local`、`hosting/local/process` | 本地来源协调、进程启动、健康检查、日志与停止 |
 | `build`、`build/buildkit` | 构建状态机与执行实现；通过目录和执行端口连接 |
 | `pipeline`、`deploy` | 持久化流程、部署状态、重试和回滚 |
@@ -78,7 +77,7 @@ Go 返回版本比较、运行汇总和可用操作，执行最终校验；Conso
 
 市场是来源目录的只读投影。条目身份包含来源，不能仅凭相同 MCP ID 合并不同仓库或本地来源；多个部署按仓库与 MCP 关联，多端点按来源归组。当前源码 commit 与实例固定的 commit/digest 分别展示。未部署、停止或异常的条目仍可浏览。市场 API 返回展示所需的资料与关系，不返回运行环境值、认证头、密钥引用或本地绝对路径；现有 `servicecatalog` 继续表示运行服务视图。
 
-独立市场发行进入退役期。Manager 仍加载发行记录并提供旧接口，目录仍可展示仅有发行历史的条目。冻结清单和撤回证据可比仓库及构建历史保留得更久，当前实例与上一修订也可能分别引用不同版本。删除次序见[发行退役盘点与迁移步骤](operations.md#退役独立市场发行接口)。
+市场目录汇总当前来源和已有部署。仓库部署使用成功构建的清单与镜像，重试和回滚使用实例持久化的修订。旧实例及其上一修订可保留各自的历史 `releaseId` 供审计，运行时只依赖部署记录。升级说明见[发行退役盘点与迁移步骤](operations.md#退役独立市场发行接口)。
 
 当前 Console 中，市场条目用于发现，部署实例承载实际运行，工具组合将已接入工具选择、重命名并聚合到独立调用入口。工具组合的配置修订不等于 MCP 软件版本；历史 `ToolPublication`、`/api/tool-publications` 和 `/mcp/publish/...` 标识保持兼容。
 
@@ -121,7 +120,6 @@ Manager 的 `storage/state` 定义分离副本的 Load/Get/Mutate，以及可选
 | 状态 | 权威所有者与持久性 |
 |---|---|
 | 配置、仓库和服务目录、工具组合、构建/部署/流水线 | Manager；由所选 JSON 或 PostgreSQL 后端保存 |
-| 市场发行版本、冻结产物与检查证据、撤回修订 | Manager；JSON `release-versions.json` 或 PostgreSQL `mcp_platform.release_versions`；公开 DTO 不包含冻结运行清单 |
 | 模型授权码范围、权限、有效期、启停状态和授权码哈希 | Manager；由所选 JSON 或 PostgreSQL 后端保存，原码仅在创建时返回 |
 | Gateway 控制快照 revision、checksum 和内容 | Manager 私有持久状态；Gateway 只通过内部 API 消费 |
 | LKG、连接、限流计数 | Gateway 节点私有；不挂载 Manager 状态卷 |

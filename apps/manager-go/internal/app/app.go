@@ -27,7 +27,6 @@ import (
 	mcpregistry "github.com/mcp-platform/manager/internal/mcp/registry"
 	"github.com/mcp-platform/manager/internal/ownership"
 	"github.com/mcp-platform/manager/internal/pipeline"
-	"github.com/mcp-platform/manager/internal/release"
 	runtimeagent "github.com/mcp-platform/manager/internal/runtime/agent"
 	kuberuntime "github.com/mcp-platform/manager/internal/runtime/kubernetes"
 	"github.com/mcp-platform/manager/internal/server"
@@ -140,9 +139,6 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 	publications := toolpublication.New(bootstrap.Store(backend, "tool-publications.json",
 		[]docstore.Table{{Table: "mcp_platform.tool_publications", MapKey: "Publications"}},
 		toolpublication.CreateDefault, toolpublication.NormalizeDocument))
-	releases := release.New(bootstrap.Store(backend, "release-versions.json",
-		[]docstore.Table{{Table: "mcp_platform.release_versions", MapKey: "Versions"}},
-		release.CreateDefault, release.NormalizeDocument))
 	localRuntime := localprocess.NewConfigStore(bootstrap.Store(backend, "local-runtime-configs.json",
 		[]docstore.Table{{Table: "mcp_platform.local_runtime_config", MapKey: "Services"}},
 		localprocess.DefaultConfig, localprocess.NormalizeConfig))
@@ -186,7 +182,6 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		Learned:        state.LearnedResources,
 		ServiceCatalog: serviceCatalog,
 		Publications:   publications,
-		Releases:       releases,
 		LocalRuntime:   localRuntime,
 		Hosting:        hosting,
 		PlatformRoot:   config.PlatformRoot,

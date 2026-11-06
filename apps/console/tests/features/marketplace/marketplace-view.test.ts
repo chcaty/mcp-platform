@@ -159,13 +159,12 @@ it("keeps a cached detail during a temporary outage but removes its actions when
   expect(host.textContent).toContain("该 MCP 目录条目已不存在");
   expect(host.textContent).not.toContain(entry.displayName);
   expect([...host.querySelectorAll("button")].some((button) => button.textContent === "前往仓库部署")).toBe(false);
-  expect(host.querySelector('[aria-label="MCP 发行版本"]')).toBeNull();
 });
 
-it("keeps historical sources read-only while offering their existing service and repository routes", async () => {
+it("keeps deployed instances accessible when their source checkout is gone", async () => {
   const entry = marketEntry({
-    id: "release:finance:invoice",
-    origins: [{ type: "release", repoId: "finance", mcpId: "invoice" }],
+    id: "deployment-0123456789abcdef0123456789abcdef",
+    origins: [{ type: "deployment", repoId: "finance", mcpId: "invoice", deploymentId: "invoice-production" }],
     deploymentCount: 1,
     serviceIds: ["invoice-prod"],
     services: [{ id: "invoice-prod", observedState: "connected", capabilities: { known: true, tools: 3, apps: 0, playgroundTools: 3, resources: 0, prompts: 0 } }],
@@ -177,11 +176,9 @@ it("keeps historical sources read-only while offering their existing service and
     return entry;
   });
   await render(api as ApiClient, entry.id);
-  expect(host.textContent).toContain("历史来源");
+  expect(host.textContent).toContain("平台实例");
   expect(host.textContent).toContain("installed-commit");
   expect(host.textContent).toContain("sha256:installed");
-  expect(host.textContent).not.toContain("发行版本");
-  expect([...host.querySelectorAll("button")].some((button) => ["发布新版本", "撤回上架", "检查发布条件"].includes(button.textContent ?? ""))).toBe(false);
   await click("使用工具");
   expect(openService).toHaveBeenLastCalledWith("invoice-prod", "tools");
   await click("查看源码仓库");

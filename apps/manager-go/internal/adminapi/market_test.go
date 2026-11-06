@@ -74,6 +74,20 @@ func TestMarketplaceIncludesUnbuiltSourcesAndKeepsConflictsSeparate(t *testing.T
 	}
 }
 
+func TestMarketplaceReleaseRoutesAreRemoved(t *testing.T) {
+	f := newAPIFixture(t, false)
+	entry := "/api/marketplace/" + market.Key("repository", "repo-1", "svc-1")
+	for _, route := range []struct{ method, suffix string }{
+		{http.MethodGet, "/releases"}, {http.MethodPost, "/releases"},
+		{http.MethodPost, "/release-check"}, {http.MethodPost, "/releases/old/withdraw"},
+	} {
+		response := do(t, f.api, route.method, entry+route.suffix, "{}")
+		if response.Code != http.StatusNotFound {
+			t.Errorf("%s %s returned %d", route.method, route.suffix, response.Code)
+		}
+	}
+}
+
 func TestMarketplaceStoppedInstanceKeepsDiagnosticRoute(t *testing.T) {
 	dir := t.TempDir()
 	deployment := contracts.Deployment{ID: "stopped-instance", RepoID: "repo", McpID: "invoice", State: contracts.DeploymentStopped}
@@ -156,7 +170,7 @@ func TestMarketplaceNewFailedTargetDoesNotInheritCachedCapabilities(t *testing.T
 
 func TestMarketplaceReadRoutesValidateAndRejectModelScope(t *testing.T) {
 	f := newAPIFixture(t, true)
-	for _, path := range []string{"/api/marketplace?limit=0", "/api/marketplace?source=bogus"} {
+	for _, path := range []string{"/api/marketplace?limit=0", "/api/marketplace?source=bogus", "/api/marketplace?source=release"} {
 		if response := do(t, f.api, http.MethodGet, path, ""); response.Code != 400 {
 			t.Fatalf("%s: %d", path, response.Code)
 		}

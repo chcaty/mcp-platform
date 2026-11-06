@@ -30,7 +30,7 @@ func ParseQuery(values url.Values) (Query, error) {
 			return query, fmt.Errorf("invalid %s parameter", field.name)
 		}
 	}
-	if query.Source != "" && !slices.Contains([]string{"repository", "local", "external", "deployment", "release", "unknown"}, query.Source) {
+	if query.Source != "" && !slices.Contains([]string{"repository", "local", "external", "deployment", "unknown"}, query.Source) {
 		return query, fmt.Errorf("invalid source parameter")
 	}
 	for _, field := range []struct {

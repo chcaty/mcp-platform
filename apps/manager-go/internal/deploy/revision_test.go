@@ -124,54 +124,53 @@ func TestLegacyRollbackDoesNotReuseCurrentDigest(t *testing.T) {
 }
 
 func TestReleaseProvenanceSurvivesRecoveryAndRollback(t *testing.T) {
-	for _, releaseID := range []string{"release-two", ""} {
-		name := "release upgrade"
-		if releaseID == "" {
-			name = "tag upgrade clears release"
+	path := filepath.Join(t.TempDir(), "deployments.json")
+	const legacy = `{"version":1,"deployments":{"weather":{
+		"id":"weather","repoId":"repo","mcpId":"weather","state":"healthy","driver":"docker",
+		"image":"registry.local/weather:v2","releaseId":"release-two","runtime":{"port":8002},
+		"previousImage":"registry.local/weather:v1","previousRevision":{"repoId":"repo","mcpId":"weather",
+		"image":"registry.local/weather:v1","releaseId":"release-one","runtime":{"port":8001}}
+	}}}`
+	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	options := func(options *Options) {
+		options.Store = docstore.NewFile(path, DefaultDocument, NormalizeDocument)
+	}
+	driver := &dmFakeDriver{deployErr: errors.New("retry readiness failure")}
+	manager := newDMTestManager(t, newDMFakeCatalog(), driver, options)
+	check := func(d *contracts.Deployment, err error, current, previous string) {
+		t.Helper()
+		if err != nil || d == nil || d.ReleaseID != current || d.PreviousRevision == nil || d.PreviousRevision.ReleaseID != previous {
+			t.Fatalf("want release IDs %q/%q, got %+v, %v", current, previous, d, err)
 		}
-		t.Run(name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "deployments.json")
-			catalog := dmSingleEndpointCatalog()
-			driver := &dmFakeDriver{deployResult: runtime.DeployResult{InternalURL: "http://live/mcp"}}
-			options := func(options *Options) {
-				options.Store = docstore.NewFile(path, DefaultDocument, NormalizeDocument)
-			}
-			manager := newDMTestManager(t, catalog, driver, options)
-			first, err := manager.Deploy(t.Context(), Request{RepoID: "repo", McpID: "weather", Tag: "v1", ReleaseID: "release-one"})
-			if err != nil || first == nil || first.ReleaseID != "release-one" {
-				t.Fatalf("first release = %+v, %v", first, err)
-			}
-			second, err := manager.Deploy(t.Context(), Request{RepoID: "repo", McpID: "weather", Tag: "v2", ReleaseID: releaseID})
-			if err != nil || second == nil || second.ReleaseID != releaseID || second.PreviousRevision == nil || second.PreviousRevision.ReleaseID != "release-one" {
-				t.Fatalf("upgrade provenance = %+v, %v", second, err)
-			}
-			driver.deployErr = errors.New("retry readiness failure")
-			retried, err := manager.Retry(t.Context(), "weather")
-			if err != nil || retried == nil || retried.State != contracts.DeploymentError || retried.ReleaseID != releaseID || retried.PreviousRevision == nil || retried.PreviousRevision.ReleaseID != "release-one" {
-				t.Fatalf("failed retry provenance = %+v, %v", retried, err)
-			}
-			driver.deployErr = nil
-			// Reload and recover from persisted records, without a release-store lookup.
-			manager = newDMTestManager(t, catalog, driver, options)
-			if err := manager.PrepareRecovery(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-			if err := manager.RestoreDesiredState(t.Context()); err != nil {
-				t.Fatal(err)
-			}
-			restored := deploymentRecord(t, manager)
-			if restored.ReleaseID != releaseID || restored.PreviousRevision == nil || restored.PreviousRevision.ReleaseID != "release-one" {
-				t.Fatalf("restored provenance = %+v", restored)
-			}
-			rolled, err := manager.Rollback(t.Context(), "weather")
-			if err != nil || rolled == nil || rolled.ReleaseID != "release-one" || rolled.PreviousRevision == nil || rolled.PreviousRevision.ReleaseID != releaseID {
-				t.Fatalf("rollback provenance = %+v, %v", rolled, err)
-			}
-			forward, err := manager.Rollback(t.Context(), "weather")
-			if err != nil || forward == nil || forward.ReleaseID != releaseID {
-				t.Fatalf("roll-forward provenance = %+v, %v", forward, err)
-			}
-		})
+	}
+	retried, err := manager.Retry(t.Context(), "weather")
+	check(retried, err, "release-two", "release-one")
+	if retried.State != contracts.DeploymentError {
+		t.Fatalf("retry state = %s", retried.State)
+	}
+	driver.deployErr = nil
+	driver.deployResult = runtime.DeployResult{InternalURL: "http://live/mcp"}
+	manager = newDMTestManager(t, dmSingleEndpointCatalog(), driver, options)
+	if err := manager.PrepareRecovery(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := manager.RestoreDesiredState(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	check(deploymentRecord(t, manager), nil, "release-two", "release-one")
+	rolled, err := manager.Rollback(t.Context(), "weather")
+	check(rolled, err, "release-one", "release-two")
+	if rolled.Runtime == nil || rolled.Runtime.Port != 8001 {
+		t.Fatal("rollback lost the original runtime")
+	}
+	forward, err := manager.Rollback(t.Context(), "weather")
+	check(forward, err, "release-two", "release-one")
+	deployed, err := manager.Deploy(t.Context(), Request{RepoID: "repo", McpID: "weather", Tag: "v3"})
+	check(deployed, err, "", "release-two")
+	if deployed.State != contracts.DeploymentHealthy {
+		t.Fatalf("tag deployment state = %s", deployed.State)
 	}
 }
 

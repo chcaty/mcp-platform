@@ -243,7 +243,7 @@ export interface paths {
         };
         /**
          * Browse the internal MCP marketplace directory
-         * @description Read-only source projection. Does not synchronize repositories, start processes, deploy instances, or create releases. Requires the trusted Console entrypoint; unavailable to scoped model-management requests.
+         * @description Lists the current sources and their associated service instances through the trusted Console entrypoint.
          */
         get: operations["listMarketplace"];
         put?: never;
@@ -268,81 +268,6 @@ export interface paths {
         get: operations["getMarketplaceEntry"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/marketplace/{id}/release-check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Check an existing repository installation as a release candidate
-         * @deprecated
-         * @description Trusted Console operation. Matches a healthy installation to an immutable successful build and runs fresh bounded native read-only MCP checks. It does not create a release or modify running instances.
-         */
-        post: operations["checkMarketRelease"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/marketplace/{id}/releases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * List immutable release history for a source-qualified marketplace entry
-         * @deprecated
-         * @description History remains readable after repository, build or deployment records are removed.
-         */
-        get: operations["listMarketReleases"];
-        put?: never;
-        /**
-         * Publish a checked immutable MCP release
-         * @deprecated
-         * @description Rechecks the healthy instance and build using fresh native read-only probes. The supplied fingerprint must still match; warnings require explicit acknowledgement. Publishing does not deploy or change Gateway routes. Versions are unique within repository and MCP, including withdrawn versions.
-         */
-        post: operations["publishMarketRelease"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/marketplace/{id}/releases/{releaseId}/withdraw": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                releaseId: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Withdraw a release using its expected revision
-         * @deprecated
-         * @description Retains immutable artifact history and blocks later releaseId deployments. Running instances and already accepted deployment requests continue. Raw tag, pipeline, retry and rollback operations retain their existing behavior.
-         */
-        post: operations["withdrawMarketRelease"];
         delete?: never;
         options?: never;
         head?: never;
@@ -839,7 +764,7 @@ export interface paths {
         put?: never;
         /**
          * Create a deployment
-         * @description Supply either tag or releaseId with repoId and mcpId. A tag must identify one successful platform build. A releaseId must identify a published release from that repository and MCP; its saved manifest, tag and digest are authoritative even after source or build history is removed. Withdrawn, unknown or mismatched releases are rejected. Existing manual tag deployments retain their current semantics.
+         * @description The tag must resolve to a single successful platform build for this repository and MCP. Deployment uses the saved build manifest and pins the image by digest when recorded.
          */
         post: operations["createDeployment"];
         delete?: never;
@@ -1107,7 +1032,7 @@ export interface components {
             documentationUrl?: string;
             setupInstructions?: string;
         };
-        /** @description Read-only source listing, not a separately published software release. */
+        /** @description Read-only directory entry for an MCP source and its associated services and deployments. */
         MarketEntry: {
             /** @description Stable source-qualified directory key. Never use this in place of mcpId in authorization or deployment requests. */
             id: string;
@@ -1135,11 +1060,12 @@ export interface components {
             /** @description All categories from the unfiltered current directory. */
             categories: string[];
             /** @description All origin types from the unfiltered current directory. */
-            sources: ("repository" | "local" | "external" | "deployment" | "release" | "unknown")[];
+            sources: components["schemas"]["MarketSource"][];
         };
+        /** @enum {string} */
+        MarketSource: "repository" | "local" | "external" | "deployment" | "unknown";
         MarketOrigin: {
-            /** @enum {string} */
-            type: "repository" | "local" | "external" | "deployment" | "release" | "unknown";
+            type: components["schemas"]["MarketSource"];
             repoId?: string;
             mcpId?: string;
             /** @description Safe repository-relative source directory; never a local absolute path. */
@@ -1168,68 +1094,6 @@ export interface components {
             playgroundTools?: number;
             resources: number;
             prompts: number;
-        };
-        /** @description Immutable repository artifact identity and saved public check evidence, plus withdrawal lifecycle fields. Private execution manifests and environment configuration are excluded. */
-        MarketRelease: {
-            id: string;
-            entryId: string;
-            repoId: string;
-            mcpId: string;
-            version: string;
-            notes?: string;
-            /** @enum {string} */
-            status: "published" | "withdrawn";
-            revision: number;
-            /** Format: date-time */
-            publishedAt: string;
-            /** Format: date-time */
-            withdrawnAt?: string;
-            withdrawReason?: string;
-            commit: string;
-            sourceRevision?: string;
-            imageRepository: string;
-            /** @description Frozen platform build tag; deployments use the immutable digest as the actual image identity. */
-            tag: string;
-            digest: string;
-            buildId: string;
-            deploymentId: string;
-            metadata?: components["schemas"]["MCPMetadata"];
-            quality: components["schemas"]["MarketReleaseQuality"];
-        };
-        MarketReleaseQuality: {
-            /** @enum {string} */
-            status: "passed" | "warning" | "failed" | "unavailable";
-            /** Format: date-time */
-            checkedAt: string;
-            kind?: string;
-            /** @description Explicit check coverage; native read-only checks do not establish complete official conformance or supply-chain safety. */
-            coverage?: string;
-            checks: components["schemas"]["MarketReleaseCheck"][];
-        };
-        MarketReleaseCheck: {
-            /** @description Fixed check identifier or opaque hash; never a raw resource URI or protocol error. */
-            id: string;
-            label: string;
-            /** @enum {string} */
-            status: "pass" | "warning" | "fail" | "info";
-            serverId?: string;
-        };
-        MarketReleaseCandidate: {
-            deploymentId: string;
-            commit: string;
-            digest: string;
-            buildId: string;
-            imageRepository: string;
-            sourceRevision?: string;
-            /** @description Stable artifact, runtime ownership and quality evidence hash. Check timestamps are excluded; changed warnings require renewed confirmation. */
-            fingerprint: string;
-            quality: components["schemas"]["MarketReleaseQuality"];
-        };
-        MarketReleaseList: {
-            items: components["schemas"]["MarketRelease"][];
-            total: number;
-            offset: number;
-            limit: number;
         };
         ToolMetricSummary: {
             count: number;
@@ -1907,8 +1771,8 @@ export interface components {
             id: string;
             repoId: string;
             mcpId: string;
-            /** @description Immutable market release selected for this deployment; absent for tag deployments and legacy records. */
-            releaseId?: string;
+            /** @description Historical market release identifier retained for tracing deployments that used a release. */
+            readonly releaseId?: string;
             image: string;
             digest?: string;
             /** @enum {string} */
@@ -1957,8 +1821,8 @@ export interface components {
         DeploymentRevision: {
             repoId: string;
             mcpId: string;
-            /** @description Market release associated with this saved runtime revision, when known. */
-            releaseId?: string;
+            /** @description Historical market release identifier retained for tracing this saved deployment revision. */
+            readonly releaseId?: string;
             image: string;
             digest?: string;
             manifestCommit?: string;
@@ -2435,7 +2299,7 @@ export interface operations {
                 /** @description Case-insensitive whitespace-separated terms; every term must match source presentation data. */
                 q?: string;
                 category?: string;
-                source?: "repository" | "local" | "external" | "deployment" | "release" | "unknown";
+                source?: components["schemas"]["MarketSource"];
                 offset?: number;
                 limit?: number;
             };
@@ -2482,149 +2346,6 @@ export interface operations {
             };
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    checkMarketRelease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    deploymentId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Candidate and fresh quality evidence, including failed or unavailable checks for review. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketReleaseCandidate"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    listMarketReleases: {
-        parameters: {
-            query?: {
-                offset?: number;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Source-qualified release history, newest publication first. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketReleaseList"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    publishMarketRelease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    deploymentId: string;
-                    version: string;
-                    notes?: string;
-                    fingerprint: string;
-                    /** @default false */
-                    acknowledgeWarnings?: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description Immutable release and saved public quality evidence. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketRelease"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            /** @description Candidate changed, checks did not pass, warnings lack acknowledgement, or the version already exists. Recheck before submitting again. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            503: components["responses"]["Error"];
-        };
-    };
-    withdrawMarketRelease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                releaseId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    expectedRevision: number;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Withdrawn release with incremented revision. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarketRelease"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -3370,12 +3091,7 @@ export interface operations {
                 "application/json": {
                     repoId: string;
                     mcpId: string;
-                    tag?: string;
-                    /**
-                     * @deprecated
-                     * @description Legacy market release selector. Migrate callers to a verified unique build tag after checking the frozen artifact.
-                     */
-                    releaseId?: string;
+                    tag: string;
                     id?: string;
                     resources?: {
                         [key: string]: unknown;
@@ -3384,7 +3100,7 @@ export interface operations {
                     volumeSizes?: {
                         [key: string]: string;
                     };
-                } & (unknown | unknown);
+                };
             };
         };
         responses: {

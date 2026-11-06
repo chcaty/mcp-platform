@@ -47,12 +47,6 @@ func (p *Plane) Prepare(ctx context.Context) error {
 			}
 			return p.options.Publications.Load(ctx)
 		}},
-		{"release versions", func(ctx context.Context) error {
-			if p.options.Releases == nil {
-				return nil
-			}
-			return p.options.Releases.Load(ctx)
-		}},
 		{"service catalog", func(ctx context.Context) error {
 			if p.options.ServiceCatalog == nil {
 				return nil

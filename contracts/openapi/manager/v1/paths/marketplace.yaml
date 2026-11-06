@@ -2,7 +2,7 @@
   get:
     operationId: listMarketplace
     summary: Browse the internal MCP marketplace directory
-    description: Read-only source projection. Does not synchronize repositories, start processes, deploy instances, or create releases. Requires the trusted Console entrypoint; unavailable to scoped model-management requests.
+    description: Lists the current sources and their associated service instances through the trusted Console entrypoint.
     parameters:
       - name: q
         in: query
@@ -18,8 +18,7 @@
       - name: source
         in: query
         schema:
-          type: string
-          enum: [repository, local, external, deployment, release, unknown]
+          $ref: ../openapi.yaml#/components/schemas/MarketSource
       - name: offset
         in: query
         schema:

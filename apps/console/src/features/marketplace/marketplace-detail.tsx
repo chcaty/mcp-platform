@@ -67,7 +67,7 @@ export function MarketplaceDetail({ entry, platformMode, onBack, onOpenService, 
       <div className="grid gap-5 xl:grid-cols-2">
         <section className="panel"><SectionHeading title="接入要求" level={3} />
           <p className="mt-3 whitespace-pre-wrap break-words text-[13px] leading-6 text-copy">{metadata?.setupInstructions || "暂未提供额外配置说明，请在接入前确认所需凭据和运行依赖。"}</p>
-          <p className="mt-3 text-xs leading-5 text-muted">{repository ? "通过仓库中现有的构建和部署流程接入；配置与密钥在部署流程中填写。" : repoId ? instances.length ? "该实例来自仓库部署，可在仓库页查看构建、部署与日志。" : "此条目保留历史来源信息，请在仓库中核对当前源码和部署状态。" : local ? "由本地源码发现和进程托管，运行配置与热重载在现有服务流程中管理。" : external ? "此 MCP 由外部系统运行，平台只负责连接和调用；凭据在服务连接配置中管理。" : "查看关联服务，确认它的来源与接入方式。"}</p>
+          <p className="mt-3 text-xs leading-5 text-muted">{repository ? "通过仓库中现有的构建和部署流程接入；配置与密钥在部署流程中填写。" : repoId ? "该实例来自仓库部署，可在仓库页查看构建、部署与日志。" : local ? "由本地源码发现和进程托管，运行配置与热重载在现有服务流程中管理。" : external ? "此 MCP 由外部系统运行，平台只负责连接和调用；凭据在服务连接配置中管理。" : "查看关联服务，确认它的来源与接入方式。"}</p>
           {repoId && !repositoryEnabled && <p className="mt-2 text-xs text-warning">当前托管模式未启用仓库构建与部署。</p>}
         </section>
         <section className="panel"><SectionHeading title="已发现的能力" level={3} description="来自已关联运行服务的能力快照，不代表当前源码或未连接端点的全部能力。" />
@@ -90,7 +90,6 @@ export function MarketplaceDetail({ entry, platformMode, onBack, onOpenService, 
             {origin.deploymentId && <p>部署实例 <span className="font-mono text-copy">{origin.deploymentId}</span></p>}
             {origin.type === "local" && <p>开发源码以本地文件为准，运行配置由本地托管管理。</p>}
             {origin.type === "external" && <p>已登记的外部 HTTP 服务。</p>}
-            {origin.type === "release" && <p>原来源移除后保留的历史信息。</p>}
           </dd>
         </dl>)}</div>
       </section>

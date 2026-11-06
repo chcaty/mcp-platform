@@ -1,11 +1,13 @@
+MarketSource:
+  type: string
+  enum: [repository, local, external, deployment, unknown]
 MarketOrigin:
   type: object
   additionalProperties: false
   required: [type]
   properties:
     type:
-      type: string
-      enum: [repository, local, external, deployment, release, unknown]
+      $ref: '#/MarketSource'
     repoId:
       type: string
     mcpId:
@@ -78,7 +80,7 @@ MarketService:
 MarketEntry:
   type: object
   additionalProperties: false
-  description: Read-only source listing, not a separately published software release.
+  description: Read-only directory entry for an MCP source and its associated services and deployments.
   required: [id, mcpId, displayName, origins, serviceIds, deploymentCount, instances, observedState, capabilities, conflicts]
   properties:
     id:
@@ -150,5 +152,4 @@ MarketList:
       type: array
       description: All origin types from the unfiltered current directory.
       items:
-        type: string
-        enum: [repository, local, external, deployment, release, unknown]
+        $ref: '#/MarketSource'

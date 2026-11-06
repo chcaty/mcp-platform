@@ -477,7 +477,7 @@ gateway:
 
 备份覆盖 PostgreSQL、Manager 文件/SSH 密钥、MCP 业务卷、所需镜像与部署配置；BuildKit 缓存可重建，其余不能假定可丢弃。记录平台/数据库版本与 values/overlays，敏感备份妥善保存。迁移前暂停发布并等待任务稳定，避免数据库和运行状态取自不同时刻。
 
-市场发行记录也属于持久状态：JSON 为 `release-versions.json`，PostgreSQL 为 `mcp_platform.release_versions`。备份和迁移需保留固定产物、冻结清单、检查证据及撤回修订；恢复后核对撤回版本仍被禁止用于新的发行版本部署。发行记录保留不代表镜像仍可拉取，registry 中被引用的 digest 也须按保留策略保存。
+备份旧版 Manager 时一并归档 `release-versions.json` 或 `mcp_platform.release_versions` 中的冻结清单、检查证据及撤回修订。registry 中被引用的镜像 digest 也须单独保留。新版本的启动及 JSON 转 PostgreSQL 流程只处理在用状态，历史发行归档随备份单独迁移。
 
 ```bash
 pg_dump --dbname="$DATABASE_URL" --format=custom \
@@ -489,7 +489,7 @@ pg_restore --list mcp-platform.dump
 
 ### 退役独立市场发行接口
 
-整个独立发行流程进入退役期。本阶段盘点存量，旧 Manager 路由仍可用。仓库正常构建部署、模型部署授权和工具组合发布继续使用各自的入口。
+本版本移除了旧市场发行的检查、创建、撤回、历史查询和按 `releaseId` 新部署。以下步骤在升级 Manager **之前**执行。可从新版本取盘点脚本，在旧版仍服务期间先核实调用方与产物。仓库构建部署、模型部署授权和工具组合发布各自使用原入口。
 
 1. **选对数据源。** 按实际 Manager 的 `DATA_BACKEND` 逐个环境盘点。JSON 使用停写后的 `MCP_DATA_DIR` 副本。Compose 通常挂载在 Manager 的 `/app/state`，Helm 以实际 values、挂载的 PVC 和命名空间为准。PostgreSQL 使用只有 SELECT 权限的账号或恢复库。不要用开发机的空目录代替生产数据。
 
@@ -502,8 +502,8 @@ pg_restore --list mcp-platform.dump
    脚本读取发行、部署和构建三个集合，PostgreSQL 使用同一只读事务。报告中 `counts` 的 `null` 表示文件或表缺失，`0` 表示读到空集合。报告只列关联 ID、状态与比对结果。原始快照含私有运行清单和环境配置，按敏感备份保管。
 2. **核对实例与回滚。** `references` 分列当前实例和上一修订，包括已停止实例。对引用缺失、来源/commit/digest 不符或缺少 runtime/image 的记录逐个查证。`legacyRollback` 单列只有上一镜像、缺少上一修订的实例，无法据此还原当时的环境。保留实例 ID、两份修订、端点、环境覆盖、存储卷和 registry 中的镜像 digest。在恢复环境按实际 Docker/Kubernetes 驱动演练重试与回滚。
 3. **迁移新部署调用。** 对已发布记录，先确认 `buildEvidence=snapshot-matches` 且 `tagResolution=original-build`。二者分别表示冻结清单与成功构建一致、该 tag 在同一仓库及 MCP 下唯一指向原构建（含声明的别名）。再核对镜像可拉取及原调用的实例配置，改用 `POST /api/deployments` 的 `repoId + mcpId + tag`。缺失、不同或歧义的产物进入人工处理；需要重建时从明确的 commit 创建新构建，单独验证产物。撤回记录连同原因与证据归档，禁止将其批量转成 tag 部署。
-4. **核对目录和调用方。** 盘点市场按 `source=release` 筛出的历史来源条目。仓库与部署都已移除的条目，确认是归档还是重新登记来源。查管理入口访问日志中的 `release-check`、`releases`（含列表读取和撤回），以及审计中的 `release.publish`、`release.withdraw` 和 `deployment.deploy` 的 `release:<id>`。与 CI、脚本及 API 调用方确认迁移，一个空集合或一段时间无审计记录都不足以证明没有调用方。
-5. **下线顺序。** 暂停旧接口写入后复盘一次，保存完整发行记录、撤回修订和部署映射，在恢复库验证旧版 Manager 可以读取备份。先下线旧写接口及按 `releaseId` 新部署，再移除历史查询、市场的发行来源和启动加载。已有部署及上一修订保留历史 ID 供追溯。物理删表、删文件和镜像清理单独按保留期处理。切换异常时恢复原调用方及匹配版本的 Manager，按备份核对运行实例后再开放写入。
+4. **核对目录和调用方。** 在旧 Manager 上按 `source=release` 筛出含历史发行来源的条目。仓库与部署都已移除的条目，确认是归档还是重新登记来源。查管理入口访问日志中的 `release-check`、`releases`（含列表读取和撤回），以及审计中的 `release.publish`、`release.withdraw` 和 `deployment.deploy` 的 `release:<id>`。与 CI、脚本及 API 调用方确认迁移，一个空集合或一段时间无审计记录都不足以证明没有调用方。
+5. **切换与恢复。** 暂停旧接口写入后复盘一次，保存完整发行记录、撤回修订和部署映射，在恢复库验证旧版 Manager 可以读取备份。调用方改用已核验的 tag 后升级 Manager，复查市场目录、部署详情、实例健康及回滚修订。已有部署及上一修订保留历史 ID 供追溯。物理删表、删文件和镜像清理单独按保留期处理。切换异常时恢复原调用方及匹配版本的 Manager，按备份核对运行实例后再开放写入。
 
 ### JSON 切换到 PostgreSQL
 

@@ -29,7 +29,8 @@ export function primaryUsageAction(entry: MarketEntry): { service: MarketService
 
 export const MARKET_PAGE_SIZE = 24;
 
-export type MarketplaceFilters = { query: string; category: string; source: string; page: number };
+type MarketSource = MarketEntry["origins"][number]["type"];
+export type MarketplaceFilters = { query: string; category: string; source: MarketSource | ""; page: number };
 export const defaultMarketplaceFilters: MarketplaceFilters = { query: "", category: "", source: "", page: 0 };
 
 export function marketplacePath(filters: MarketplaceFilters): string {
@@ -40,22 +41,20 @@ export function marketplacePath(filters: MarketplaceFilters): string {
   return `/api/marketplace?${params}`;
 }
 
-const sourceLabels: Record<string, string> = {
-  repository: "Git 仓库", local: "本地源码", external: "外部 HTTP", deployment: "平台实例", release: "历史来源", unknown: "未关联来源",
+const sourceLabels: Record<MarketSource, string> = {
+  repository: "Git 仓库", local: "本地源码", external: "外部 HTTP", deployment: "平台实例", unknown: "未关联来源",
 };
 const stateLabels: Record<string, string> = {
   discovered: "已收录", starting: "启动中", connected: "已连接", degraded: "运行降级", error: "异常", disabled: "已停用", stopped: "已停止",
   healthy: "运行正常", unhealthy: "健康检查异常",
 };
 
-export const marketSourceLabel = (type: string) => sourceLabels[type] ?? type;
+export const marketSourceLabel = (type: MarketSource) => sourceLabels[type] ?? sourceLabels.unknown;
 export const marketStateLabel = (state: string) => stateLabels[state] ?? state;
 
 export function marketSourceSummary(entry: MarketEntry): string {
   const repositories = entry.origins.filter((origin) => origin.type === "repository" && origin.repoId).map((origin) => origin.repoId!);
   if (repositories.length) return `Git 仓库 · ${[...new Set(repositories)].join("、")}`;
-  const historicalRepositories = entry.origins.filter((origin) => origin.type === "release" && origin.repoId).map((origin) => origin.repoId!);
-  if (historicalRepositories.length) return `历史来源 · ${[...new Set(historicalRepositories)].join("、")}`;
   return [...new Set(entry.origins.map((origin) => marketSourceLabel(origin.type)))].join(" · ") || "未关联来源";
 }
 

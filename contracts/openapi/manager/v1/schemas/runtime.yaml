@@ -277,7 +277,8 @@ Deployment:
       type: string
     releaseId:
       type: string
-      description: Immutable market release selected for this deployment; absent for tag deployments and legacy records.
+      readOnly: true
+      description: Historical market release identifier retained for tracing deployments that used a release.
     image:
       type: string
     digest:
@@ -381,7 +382,8 @@ DeploymentRevision:
       type: string
     releaseId:
       type: string
-      description: Market release associated with this saved runtime revision, when known.
+      readOnly: true
+      description: Historical market release identifier retained for tracing this saved deployment revision.
     image:
       type: string
     digest:

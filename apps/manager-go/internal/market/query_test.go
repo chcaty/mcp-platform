@@ -41,7 +41,7 @@ func TestListAcceptsMaximumLengthMetadataCategory(t *testing.T) {
 }
 
 func TestParseQueryRejectsAmbiguousAndInvalidParameters(t *testing.T) {
-	for _, raw := range []string{"limit=0", "limit=101", "limit=x", "offset=-1", "offset=100001", "source=bogus", "source=local&source=repository", "q=a&q=b", "q=%00"} {
+	for _, raw := range []string{"limit=0", "limit=101", "limit=x", "offset=-1", "offset=100001", "source=bogus", "source=release", "source=local&source=repository", "q=a&q=b", "q=%00"} {
 		t.Run(raw, func(t *testing.T) {
 			values, err := url.ParseQuery(raw)
 			if err != nil {
