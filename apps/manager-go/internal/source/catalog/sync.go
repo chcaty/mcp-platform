@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -16,8 +15,6 @@ import (
 	mcpsource "github.com/mcp-platform/manager/internal/source"
 	"github.com/mcp-platform/manager/internal/source/gitrepo"
 )
-
-var fullCommitPattern = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 
 // resolveCommit resolves a short ref, a fully-qualified ref or a 40-character
 // SHA to the commit it names.
@@ -29,7 +26,7 @@ var fullCommitPattern = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 func resolveCommit(repository gitrepo.Repository, ref string) (string, error) {
 	var candidates []string
 	switch {
-	case fullCommitPattern.MatchString(ref):
+	case plumbing.IsHash(ref):
 		candidates = []string{strings.ToLower(ref)}
 	case strings.HasPrefix(ref, "refs/heads/"):
 		candidates = []string{"refs/remotes/origin/" + strings.TrimPrefix(ref, "refs/heads/")}
@@ -60,30 +57,52 @@ func (s *Service) cloneCheckout(ctx context.Context, url, directory, ref string,
 	return s.git.Clone(ctx, url, directory, ref, auth)
 }
 
-// HydrateBuildContext makes the pinned commit's build directory available even
-// when the catalog originally selected another directory or only root files.
-func (s *Service) HydrateBuildContext(ctx context.Context, spec contracts.RepositorySpec, commit plumbing.Hash, selection []string) error {
-	directory := s.CheckoutDirectory(spec.ID)
+// ExportBuildContext fetches missing blobs and copies a pinned source tree
+// while repository updates and checkout removal are excluded.
+func (s *Service) ExportBuildContext(ctx context.Context, id, expectedURL string, commit plumbing.Hash, target string, selection []string) error {
+	directory := s.CheckoutDirectory(id)
 	return s.locks.RunContext(ctx, directory, func() error {
+		document, err := s.document(ctx)
+		if err != nil {
+			return err
+		}
+		spec, ok := document.Repositories[id]
+		if !ok || !spec.Enabled || !gitrepo.SameRemoteURL(spec.URL, expectedURL) {
+			return fmt.Errorf("build repository %q was removed, disabled or replaced", id)
+		}
 		repository, err := s.git.Open(directory)
 		if err != nil {
 			return err
 		}
-		partial, ok := repository.(interface {
-			HydrateSelected(context.Context, plumbing.Hash, []string, transport.AuthMethod) error
-		})
-		if !ok {
-			return nil
-		}
-		if state, ok := repository.(interface{ IsPartial() bool }); ok && !state.IsPartial() {
-			return nil
-		}
-		credentials, err := s.credentialEnvironment(ctx, spec)
+		origin, err := repository.RemoteURL()
 		if err != nil {
+			return fmt.Errorf("read origin for build repository %q: %w", id, err)
+		}
+		if !gitrepo.SameRemoteURL(origin, spec.URL) {
+			return fmt.Errorf("checkout origin no longer matches build repository %q", id)
+		}
+		if err := s.hydrateBuildSelection(ctx, repository, spec, commit, selection); err != nil {
 			return err
 		}
-		return partial.HydrateSelected(ctx, commit, selection, credentials.auth)
+		return gitrepo.ExportTreeSelected(directory, commit, target, selection)
 	})
+}
+
+func (s *Service) hydrateBuildSelection(ctx context.Context, repository gitrepo.Repository, spec contracts.RepositorySpec, commit plumbing.Hash, selection []string) error {
+	partial, ok := repository.(interface {
+		HydrateSelected(context.Context, plumbing.Hash, []string, transport.AuthMethod) error
+	})
+	if !ok {
+		return nil
+	}
+	if state, ok := repository.(interface{ IsPartial() bool }); ok && !state.IsPartial() {
+		return nil
+	}
+	credentials, err := s.credentialEnvironment(ctx, spec)
+	if err != nil {
+		return err
+	}
+	return partial.HydrateSelected(ctx, commit, selection, credentials.auth)
 }
 
 // syncCheckout performs the clone/fetch/materialize/scan sequence for one
@@ -139,7 +158,7 @@ func (s *Service) syncCheckout(ctx context.Context, spec contracts.RepositorySpe
 	// the exact object an operator approved. If the object has disappeared, let
 	// resolveCommit fail rather than silently building another revision.
 	_, pinErr := repository.Resolve(spec.Ref)
-	if !fullCommitPattern.MatchString(spec.Ref) || pinErr != nil {
+	if !plumbing.IsHash(spec.Ref) || pinErr != nil {
 		if err := repository.Fetch(ctx, spec.Ref, credentials.auth); err != nil {
 			return fail(fmt.Sprintf("git fetch failed: %s", err))
 		}

@@ -267,6 +267,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 			// shows.
 			Address: config.BuildkitAddress,
 		})
+		imageBuilder := buildExecutorAdapter{executor: executor, catalog: catalogService}
 		builds := build.New(build.Options{
 			Store: bootstrap.Store(backend, "builds.json",
 				[]docstore.Table{{Table: "mcp_platform.builds", MapKey: "Jobs"}},
@@ -274,7 +275,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 			Catalog:      catalogService,
 			LogDirectory: filepath.Join(config.DataDir, "build-logs"),
 			Builder:      config.ImageBuilder,
-			Executor:     buildExecutorAdapter{executor: executor, catalog: catalogService, logger: logger},
+			Executor:     imageBuilder,
 			Concurrency:  config.BuildConcurrency,
 		})
 		pipelines := pipeline.New(pipeline.Options{
@@ -294,11 +295,7 @@ func Run(ctx context.Context, logger *slog.Logger) (runErr error) {
 		planeOptions.Conformance = mcpchecks.NewConformanceRunner()
 
 		runtimeControlOptions.Driver = driver
-		runtimeControlOptions.Builder = runtimeControlBuildExecutor{
-			executor: executor,
-			catalog:  catalogService,
-			logger:   logger,
-		}
+		runtimeControlOptions.Builder = runtimeControlBuildExecutor{imageBuilder}
 	}
 
 	plane := control.New(planeOptions)

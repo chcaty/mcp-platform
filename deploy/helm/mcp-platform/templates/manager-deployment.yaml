@@ -179,8 +179,6 @@ spec:
             # Retries for the image push after a build succeeded. A FROM base
             # image pull timeout is not covered by this: it needs a BuildKit
             # registry mirror (see buildkitd.config).
-            - name: MCP_BUILD_PUSH_RETRIES
-              value: {{ .Values.manager.buildPushRetries | quote }}
             # Builds and build+deploy pipelines that may overlap. Each build gets
             # its own git worktree, so parallel builds of one repository do not
             # share a checkout; the shared BuildKit daemon is the real limit.

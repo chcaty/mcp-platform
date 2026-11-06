@@ -29,7 +29,7 @@ var errFilterUnsupported = errors.New("remote does not support Git blob filterin
 // CloneSelected uses a filtered pack when a directory selection can omit blobs.
 // Servers without the filter capability retain the normal shallow clone path.
 func (n Native) CloneSelected(ctx context.Context, remoteURL, directory, ref string, selection []string, auth transport.AuthMethod) (Repository, error) {
-	if len(selection) == 0 || isCommitHash(ref) {
+	if len(selection) == 0 || plumbing.IsHash(ref) {
 		return n.Clone(ctx, remoteURL, directory, ref, auth)
 	}
 	if _, local := localSource(remoteURL); local {

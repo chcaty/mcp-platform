@@ -11,22 +11,11 @@ import (
 // It is declared here rather than imported from internal/source/catalog so the build
 // manager stays testable and does not depend on the concrete catalog service.
 type CatalogLookup interface {
-	// Sync clones or fetches the given repositories (all of them when the slice
-	// is empty) so the scanned entries describe the current source.
-	Sync(ctx context.Context, ids []string) error
-	// ResolveMCPAtRef scans an explicit ref without changing the registered
-	// repository's configured ref or published catalog snapshot.
-	ResolveMCPAtRef(ctx context.Context, repoID, mcpID, ref string) (*contracts.CatalogMcp, error)
-	// FindMCP returns the scanned MCP entry of a repository, or nil when the
-	// MCP does not exist in it. It answers from the last scan, so a caller that
-	// needs current source must Sync first.
-	FindMCP(ctx context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error)
+	// ResolveBuildSource returns the manifest and URL from one repository scan.
+	ResolveBuildSource(ctx context.Context, repoID, mcpID, ref string) (*contracts.CatalogMcp, string, error)
 	// CheckoutDirectory returns the local checkout directory of a repository,
 	// or an empty string when it has none.
 	CheckoutDirectory(repoID string) string
-	// Get returns the catalog view of one registered repository, or nil when it
-	// is unknown.
-	Get(ctx context.Context, repoID string) (*contracts.CatalogEntryView, error)
 }
 
 // Executor is the language-neutral image build port. The concrete
@@ -62,24 +51,17 @@ const (
 	BuildkitError = "error"
 )
 
-// ExecutionInput mirrors the TS BuildExecutionInput: everything one image build
-// needs, independent of the tool that executes it.
+// ExecutionInput describes the source and output passed to the image builder.
 type ExecutionInput struct {
-	RepositoryID     string
-	RepositoryURL    string
-	Commit           string
-	Authentication   string // "https-token" | "ssh-key"
-	Username         string
-	SecretRef        string
-	Subdirectory     string
-	Context          string
-	Dockerfile       string
-	Builder          string
-	ImageRepository  string
-	Tags             []string
-	BuildArgs        map[string]string
-	PushRetries      int
-	PushRetryDelayMs int
+	RepositoryID    string            `json:"repositoryId"`
+	RepositoryURL   string            `json:"repositoryUrl"`
+	Commit          string            `json:"commit"`
+	Subdirectory    string            `json:"subdirectory"`
+	Context         string            `json:"context"`
+	Dockerfile      string            `json:"dockerfile"`
+	ImageRepository string            `json:"imageRepository"`
+	Tags            []string          `json:"tags"`
+	BuildArgs       map[string]string `json:"buildArgs"`
 }
 
 // ExecutionResult mirrors the TS BuildExecutionResult.

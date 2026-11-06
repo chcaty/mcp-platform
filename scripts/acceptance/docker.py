@@ -101,7 +101,7 @@ class DockerAcceptance:
         proxy_exceptions = "localhost,127.0.0.1,registry,buildkitd,manager-go,gateway-go,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
         manager_env = {"BUILDKIT_ADDRESS": "tcp://registry:1234", "MCP_INTERNAL_NETWORK": self.network,
                        "MCP_DEPLOY_HEALTH_TIMEOUT_MS": "5000", "MCP_BUILD_TIMEOUT_MS": "45000",
-                       "MCP_BUILD_PUSH_RETRIES": "0", "NO_PROXY": proxy_exceptions, "no_proxy": proxy_exceptions}
+                       "NO_PROXY": proxy_exceptions, "no_proxy": proxy_exceptions}
         self.overlay.write_text(f"""services:
   registry:
     environment: {{REGISTRY_HTTP_ADDR: "0.0.0.0:{self.registry_port}"}}

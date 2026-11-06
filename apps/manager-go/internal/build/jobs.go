@@ -66,10 +66,7 @@ func (m *Manager) TriggerWithID(ctx context.Context, id, repoID, mcpID, ref, pre
 	if err := statestore.EnsureLoaded(ctx, m.store); err != nil {
 		return nil, err
 	}
-	// `ref` is recorded verbatim, empty by default. The TypeScript trigger
-	// writes `ref: ""` unconditionally and lets the resolved commit land in
-	// `commit`; resolving the repository's configured ref here made the POST
-	// response differ from the Node Manager's for no consumer's benefit.
+	// Keep the requested ref separate from the commit resolved by the worker.
 	job := contracts.BuildJob{
 		ID:             id,
 		RepoID:         repoID,
@@ -108,7 +105,11 @@ func (m *Manager) Retry(ctx context.Context, id string) (*contracts.BuildJob, er
 	if job == nil || !lifecycle.BuildActions(*job).Retry.Allowed {
 		return nil, nil
 	}
-	return m.TriggerWithPreset(ctx, job.RepoID, job.McpID, job.Ref, job.PipIndexPreset)
+	ref, err := lifecycle.BuildRetryRef(*job)
+	if err != nil {
+		return nil, err
+	}
+	return m.TriggerWithPreset(ctx, job.RepoID, job.McpID, ref, job.PipIndexPreset)
 }
 
 // Status probes the configured builder. It never panics: a missing executor is

@@ -143,11 +143,6 @@ manager:
   nodeSelector: {}
   tolerations: []
   builderName: mcp-builder
-  # Automatic retries when pushing a freshly built image to the registry.
-  # A "failed to resolve source metadata for python:3.12-slim" style timeout is
-  # NOT a push failure: buildkitd cannot reach Docker Hub, so raising this does
-  # not help — set buildkitd.config registry mirrors instead.
-  buildPushRetries: 2
   # Builds and build+deploy pipelines allowed to overlap. Each build materialises
   # the pinned commit into its own source snapshot, so builds of one repository
   # no longer share a checkout. 1 = strictly serial (previous behaviour). The shared

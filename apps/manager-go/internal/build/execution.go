@@ -4,14 +4,13 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"regexp"
 	"strings"
 	"time"
 
+	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/foundation/imageref"
 )
-
-var validImageDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
 // TimestampTag returns a docker-safe timestamp prefix, e.g. 20250907-193312.
 // The build job ID is appended to make each build's primary tag unique.
@@ -49,22 +48,8 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 		return fmt.Errorf("build: no executor configured")
 	}
 
-	// Name the silent step. The catalog syncs the repository before the executor
-	// logs anything, so without this line a job that is syncing (or waiting on a
-	// slow first clone) is indistinguishable from one that never started.
 	m.appendLog(job.ID, fmt.Sprintf("[build] syncing repository %s\n", job.RepoID))
-	// The log line above used to be the only thing that happened: the entry was
-	// read from the last scan, so a build could compile a stale commit — or fail
-	// with "MCP not found" for a repository that had simply never been synced.
-	var entry *contracts.CatalogMcp
-	var err error
-	if job.Ref != "" {
-		entry, err = m.catalog.ResolveMCPAtRef(ctx, job.RepoID, job.McpID, job.Ref)
-	} else {
-		if err = m.catalog.Sync(ctx, []string{job.RepoID}); err == nil {
-			entry, err = m.catalog.FindMCP(ctx, job.RepoID, job.McpID)
-		}
-	}
+	entry, repositoryURL, err := m.catalog.ResolveBuildSource(ctx, job.RepoID, job.McpID, job.Ref)
 	if err != nil {
 		return err
 	}
@@ -73,6 +58,9 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 	}
 	if entry.Commit == "" {
 		return fmt.Errorf("repository %q has no resolved commit to build", job.RepoID)
+	}
+	if plumbing.IsHash(job.Ref) && !strings.EqualFold(job.Ref, entry.Commit) {
+		return fmt.Errorf("requested commit %s resolved to a different commit %s", job.Ref, entry.Commit)
 	}
 	checks := []contracts.BuildCheck{
 		{ID: "source", Status: "passed", Detail: "Git commit " + entry.Commit},
@@ -86,16 +74,6 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 	// Only the mcp.yaml-declared tags ride along; the git short
 	// commit and `latest` are intentionally not pushed.
 	tags := ImageTags(entry.ImageTags, TimestampTag(time.Now())+"-"+job.ID)
-	repository, err := m.catalog.Get(ctx, job.RepoID)
-	if err != nil {
-		return err
-	}
-	if repository == nil {
-		return fmt.Errorf("repository %q was not found", job.RepoID)
-	}
-	if job.Ref == "" && repository.Checkout != nil && repository.Checkout.Error != "" {
-		return fmt.Errorf("repository %q sync failed: %s", job.RepoID, repository.Checkout.Error)
-	}
 	defaultPipIndexURL := strings.TrimSpace(os.Getenv("PIP_INDEX_URL"))
 	if defaultPipIndexURL == "" {
 		defaultPipIndexURL = contracts.DefaultPipIndexURL
@@ -116,14 +94,6 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 		buildArgs["PIP_INDEX_URL"] = url
 		pipIndexSource = "selection"
 	}
-	// An ssh-key repository pulls with a platform-managed key, so its stored
-	// secretRef is ignored and must not be forwarded; the runtime executor
-	// resolves the platform key itself. https-token still needs the stored ref.
-	buildSecretRef := ""
-	if repository.Spec.Auth != contracts.RepositoryAuthSSHKey {
-		buildSecretRef = repository.Spec.SecretRef
-	}
-
 	primaryTag := ""
 	if len(tags) > 0 {
 		primaryTag = tags[0]
@@ -143,21 +113,16 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 	}
 
 	result, err := m.executor.Build(ctx, ExecutionInput{
-		RepositoryID:     job.RepoID,
-		RepositoryURL:    repository.Spec.URL,
-		Commit:           entry.Commit,
-		Authentication:   string(repository.Spec.Auth),
-		Username:         repository.Spec.Username,
-		SecretRef:        buildSecretRef,
-		Subdirectory:     entry.Subdir,
-		Context:          fallback(entry.Build.Context, "."),
-		Dockerfile:       fallback(entry.Build.Dockerfile, "Dockerfile"),
-		Builder:          m.builder,
-		ImageRepository:  entry.ImageRepository,
-		Tags:             tags,
-		BuildArgs:        buildArgs,
-		PushRetries:      m.pushRetries,
-		PushRetryDelayMs: m.pushRetryDelayMs,
+		RepositoryID:  job.RepoID,
+		RepositoryURL: repositoryURL,
+		Commit:        entry.Commit,
+		Subdirectory:  entry.Subdir,
+		Context:       fallback(entry.Build.Context, "."),
+		Dockerfile:    fallback(entry.Build.Dockerfile, "Dockerfile"),
+
+		ImageRepository: entry.ImageRepository,
+		Tags:            tags,
+		BuildArgs:       buildArgs,
 	}, func(text string) {
 		m.appendLog(job.ID, text)
 	})
@@ -168,7 +133,7 @@ func (m *Manager) runBuild(ctx context.Context, job contracts.BuildJob, setPhase
 	for _, tag := range tags {
 		m.appendLog(job.ID, fmt.Sprintf("[build] pushed %s:%s\n", entry.ImageRepository, tag))
 	}
-	if !validImageDigest.MatchString(result.Digest) {
+	if !imageref.ValidDigest(result.Digest) {
 		return fmt.Errorf("build pushed an image but returned no valid image digest; cannot deploy this version safely")
 	}
 	m.appendLog(job.ID, fmt.Sprintf("[build] digest %s\n", result.Digest))

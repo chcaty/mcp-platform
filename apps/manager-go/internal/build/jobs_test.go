@@ -54,8 +54,6 @@ func TestListReturnsNewestFirst(t *testing.T) {
 
 func TestTriggerQueuesJobAndCompletesBuild(t *testing.T) {
 	t.Setenv("IMAGE_BUILDER", "")
-	t.Setenv("MCP_BUILD_PUSH_RETRIES", "")
-	t.Setenv("MCP_BUILD_PUSH_RETRY_DELAY_MS", "")
 	ctx := context.Background()
 
 	catalog := newFakeCatalog()
@@ -137,24 +135,15 @@ func TestTriggerQueuesJobAndCompletesBuild(t *testing.T) {
 		t.Fatalf("executor received %d builds, want 1", len(inputs))
 	}
 	input := inputs[0]
-	if input.RepositoryURL != "https://example.test/repo.git" || input.Commit != "abc123" || input.Username != "bot" {
+	if input.RepositoryURL != "https://example.test/repo.git" || input.Commit != "abc123" {
 		t.Fatalf("execution input not derived from the repository: %+v", input)
-	}
-	if input.Authentication != string(contracts.RepositoryAuthHTTPSToken) || input.SecretRef != "env:GIT_TOKEN" {
-		t.Fatalf("https-token secret not forwarded: %+v", input)
 	}
 	if input.Subdirectory != "services/mcp" || input.Context != "." || input.Dockerfile != "Dockerfile" {
 		t.Fatalf("build paths not defaulted: %+v", input)
 	}
-	if input.Builder != "mcp-builder" {
-		t.Fatalf("builder = %q, want mcp-builder", input.Builder)
-	}
 	wantTags := []string{current.Tag, "stable", "v1"}
 	if !reflect.DeepEqual(input.Tags, wantTags) {
 		t.Fatalf("tags = %v, want %v", input.Tags, wantTags)
-	}
-	if input.PushRetries != 2 || input.PushRetryDelayMs != 3000 {
-		t.Fatalf("push retry defaults not forwarded: retries=%d delay=%d", input.PushRetries, input.PushRetryDelayMs)
 	}
 
 	// The log records the phase milestones and the executor output.
@@ -203,9 +192,11 @@ func TestTriggerKeepsExplicitRef(t *testing.T) {
 
 func TestTriggerFailsWhenMcpIsUnknown(t *testing.T) {
 	ctx := context.Background()
+	catalog := newFakeCatalog()
+	catalog.repositories["repo"] = &contracts.CatalogEntryView{Spec: contracts.RepositorySpec{ID: "repo"}}
 	manager := New(Options{
 		Store:        newBuildStore(t),
-		Catalog:      newFakeCatalog(),
+		Catalog:      catalog,
 		LogDirectory: t.TempDir(),
 		Executor:     &fakeExecutor{},
 	})

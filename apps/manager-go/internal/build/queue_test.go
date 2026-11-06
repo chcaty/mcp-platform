@@ -10,17 +10,6 @@ import (
 	"github.com/mcp-platform/contracts"
 )
 
-type queueTestCatalog struct {
-	*fakeCatalog
-	mu sync.Mutex
-}
-
-func (c *queueTestCatalog) Sync(ctx context.Context, ids []string) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.fakeCatalog.Sync(ctx, ids)
-}
-
 type queueTestExecutor struct {
 	mu      sync.Mutex
 	active  int
@@ -56,7 +45,7 @@ func (e *queueTestExecutor) Build(ctx context.Context, _ ExecutionInput, _ func(
 
 func TestBuildQueueRespectsConcurrencyAndDrains(t *testing.T) {
 	ctx := context.Background()
-	catalog := &queueTestCatalog{fakeCatalog: newFakeCatalog()}
+	catalog := newFakeCatalog()
 	catalog.entries["repo/mcp"] = &contracts.CatalogMcp{Commit: "abc123", ImageRepository: "registry.example.test/mcp"}
 	catalog.repositories["repo"] = &contracts.CatalogEntryView{Spec: contracts.RepositorySpec{ID: "repo", URL: "https://example.test/repo.git"}}
 	executor := &queueTestExecutor{started: make(chan struct{}, 4), release: make(chan struct{})}

@@ -18,16 +18,6 @@ import (
 	"github.com/mcp-platform/manager/internal/testfixture"
 )
 
-type pinnedCatalog struct{ testfixture.Catalog }
-
-func (c pinnedCatalog) ResolveMCPAtRef(ctx context.Context, repo, mcp, ref string) (*contracts.CatalogMcp, error) {
-	entry, err := c.FindMCP(ctx, repo, mcp)
-	if entry != nil {
-		entry.Commit = ref
-	}
-	return entry, err
-}
-
 func TestRecoveredModelPipelineCannotTakeAnInstanceClaimedAfterAdmission(t *testing.T) {
 	f := newAPIFixture(t, false)
 	f.plane.Pipelines().PauseWork()
@@ -55,7 +45,7 @@ func TestRecoveredModelPipelineCannotTakeAnInstanceClaimedAfterAdmission(t *test
 	}
 	settled := make(chan contracts.Pipeline, 1)
 	builds := build.New(build.Options{Store: docstore.NewFile(filepath.Join(f.dir, "builds.json"), build.DefaultDocument, build.NormalizeDocument),
-		Catalog: pinnedCatalog{}, Executor: testfixture.BuildExecutor{}, LogDirectory: t.TempDir()})
+		Catalog: testfixture.Catalog{}, Executor: testfixture.BuildExecutor{}, LogDirectory: t.TempDir()})
 	recovered := pipeline.New(pipeline.Options{
 		Store:  docstore.NewFile(filepath.Join(f.dir, "pipelines.json"), pipeline.DefaultDocument, pipeline.NormalizeDocument),
 		Builds: builds, Deployments: pipelineDeployments{manager: deployments}, PollInterval: time.Millisecond,

@@ -2,14 +2,13 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"log/slog"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/build/buildkit"
 	"github.com/mcp-platform/manager/internal/deploy"
+	"github.com/mcp-platform/manager/internal/foundation/jsonvalue"
 	"github.com/mcp-platform/manager/internal/pipeline"
 	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 )
@@ -23,7 +22,6 @@ import (
 type buildExecutorAdapter struct {
 	executor buildkit.Executor
 	catalog  *sourcecatalog.Service
-	logger   *slog.Logger
 }
 
 // Probe reports whether the configured builder is usable.
@@ -64,48 +62,17 @@ func (a buildExecutorAdapter) Build(ctx context.Context, input build.ExecutionIn
 	return build.ExecutionResult{Digest: result.Digest}, nil
 }
 
-// runtimeControlBuildExecutor adapts the BuildKit executor to the Runtime
-// Control protocol, whose build request is the JSON form of the TypeScript
-// BuildExecutionInput.
-type runtimeControlBuildExecutor struct {
-	executor buildkit.Executor
-	catalog  *sourcecatalog.Service
-	logger   *slog.Logger
-}
+// runtimeControlBuildExecutor exposes the same builder to the runtime agent.
+type runtimeControlBuildExecutor struct{ buildExecutorAdapter }
 
-// runtimeControlBuildRequest is the wire form of one build request.
-type runtimeControlBuildRequest struct {
-	RepositoryID     string            `json:"repositoryId"`
-	RepositoryURL    string            `json:"repositoryUrl"`
-	Commit           string            `json:"commit"`
-	Authentication   string            `json:"authentication"`
-	Username         string            `json:"username"`
-	SecretRef        string            `json:"secretRef"`
-	Subdirectory     string            `json:"subdirectory"`
-	Context          string            `json:"context"`
-	Dockerfile       string            `json:"dockerfile"`
-	Builder          string            `json:"builder"`
-	ImageRepository  string            `json:"imageRepository"`
-	Tags             []string          `json:"tags"`
-	BuildArgs        map[string]string `json:"buildArgs"`
-	PushRetries      int               `json:"pushRetries"`
-	PushRetryDelayMs int               `json:"pushRetryDelayMs"`
-}
-
-// Probe reports whether the configured builder is usable, in the protocol's
-// BuildkitStatus shape ({builder, status, detail, error}).
 func (a runtimeControlBuildExecutor) Probe(ctx context.Context) (map[string]any, error) {
-	status, err := a.executor.Status(ctx)
+	status, err := a.buildExecutorAdapter.Probe(ctx)
 	if err != nil {
 		return nil, err
 	}
-	payload := map[string]any{"builder": status.Builder, "status": "ok"}
-	if !status.Available {
-		payload["status"] = "error"
-		if status.Error != "" {
-			payload["error"] = status.Error
-		}
-		return payload, nil
+	payload := map[string]any{"builder": status.Builder, "status": status.Status}
+	if status.Status == build.BuildkitError && status.Error != "" {
+		payload["error"] = status.Error
 	}
 	if status.Detail != "" {
 		payload["detail"] = status.Detail
@@ -113,29 +80,12 @@ func (a runtimeControlBuildExecutor) Probe(ctx context.Context) (map[string]any,
 	return payload, nil
 }
 
-// Build runs one image build requested by a Runtime Agent.
 func (a runtimeControlBuildExecutor) Build(ctx context.Context, request map[string]any, onLog func(string)) (map[string]any, error) {
-	raw, err := json.Marshal(request)
-	if err != nil {
-		return nil, err
-	}
-	var input runtimeControlBuildRequest
-	if err := json.Unmarshal(raw, &input); err != nil {
+	var input build.ExecutionInput
+	if err := jsonvalue.Decode(request, &input); err != nil {
 		return nil, fmt.Errorf("invalid build request: %w", err)
 	}
-	contextDir, cleanup, err := prepareBuildContext(ctx, a.catalog, input.RepositoryID, input.RepositoryURL, input.Commit, input.Subdirectory, input.Context)
-	if err != nil {
-		return nil, err
-	}
-	defer cleanup()
-	result, err := a.executor.Build(ctx, buildkit.Input{
-		ContextDir: contextDir,
-		Dockerfile: input.Dockerfile,
-		Image:      input.ImageRepository,
-		Tags:       input.Tags,
-		BuildArgs:  input.BuildArgs,
-		OnLog:      onLog,
-	})
+	result, err := a.buildExecutorAdapter.Build(ctx, input, onLog)
 	if err != nil {
 		return nil, err
 	}

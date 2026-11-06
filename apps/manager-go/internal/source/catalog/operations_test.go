@@ -30,7 +30,7 @@ func gitCommand(t *testing.T, directory string, args ...string) string {
 }
 
 // An explicit build ref must not replace the registered catalog snapshot.
-func TestResolveMCPAtRefKeepsRegisteredSnapshot(t *testing.T) {
+func TestResolveBuildSourceKeepsRegisteredSnapshotWhenPinned(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
@@ -55,11 +55,11 @@ func TestResolveMCPAtRefKeepsRegisteredSnapshot(t *testing.T) {
 	if _, err := service.Put(ctx, contracts.RepositorySpec{ID: "demo", URL: origin, Auth: contracts.RepositoryAuthHTTPSToken, Ref: "main", Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := service.ResolveMCPAtRef(ctx, "demo", "svc", "release")
+	resolved, repositoryURL, err := service.ResolveBuildSource(ctx, "demo", "svc", "release")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resolved.Commit != releaseCommit || resolved.Runtime.Port != 9090 {
+	if repositoryURL != origin || resolved.Commit != releaseCommit || resolved.Runtime.Port != 9090 {
 		t.Fatalf("resolved explicit ref to %+v, want release commit %s", resolved, releaseCommit)
 	}
 	view, err := service.Get(ctx, "demo")
@@ -68,6 +68,16 @@ func TestResolveMCPAtRefKeepsRegisteredSnapshot(t *testing.T) {
 	}
 	if view.Spec.Ref != "main" || view.Checkout.Commit != mainCommit {
 		t.Fatalf("explicit ref changed registered snapshot: %+v", view)
+	}
+	gitCommand(t, origin, "commit", "--quiet", "--allow-empty", "-m", "advance main")
+	next := gitCommand(t, origin, "rev-parse", "HEAD")
+	resolved, repositoryURL, err = service.ResolveBuildSource(ctx, "demo", "svc", "")
+	if err != nil || repositoryURL != origin || resolved.Commit != next || resolved.Runtime.Port != 8080 {
+		t.Fatalf("configured ref resolved to %+v in %q: %v", resolved, repositoryURL, err)
+	}
+	view, err = service.Get(ctx, "demo")
+	if err != nil || view.Checkout.Commit != next {
+		t.Fatalf("configured build did not refresh the catalog: %+v %v", view, err)
 	}
 }
 

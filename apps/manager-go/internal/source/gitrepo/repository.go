@@ -166,7 +166,7 @@ func (r *nativeRepository) Fetch(ctx context.Context, ref string, auth transport
 		if selected != "" {
 			return r.fetchPartial(ctx, selected, auth, false)
 		}
-		if isCommitHash(ref) && r.repository.Storer.HasEncodedObject(plumbing.NewHash(ref)) == nil {
+		if plumbing.IsHash(ref) && r.repository.Storer.HasEncodedObject(plumbing.NewHash(ref)) == nil {
 			return nil
 		}
 	}
@@ -200,7 +200,7 @@ func (r *nativeRepository) Fetch(ctx context.Context, ref string, auth transport
 // remoteReference resolves the configured ref against advertised refs. A full
 // commit hash cannot be mapped to a branch and keeps the full-fetch fallback.
 func remoteReference(ctx context.Context, remoteURL, ref string, auth transport.AuthMethod) (plumbing.ReferenceName, error) {
-	if isCommitHash(ref) {
+	if plumbing.IsHash(ref) {
 		return "", nil
 	}
 	remote := git.NewRemote(memory.NewStorage(), &config.RemoteConfig{Name: "origin", URLs: []string{remoteURL}})
@@ -233,18 +233,6 @@ func selectedRefSpec(name plumbing.ReferenceName) config.RefSpec {
 	}
 	short := strings.TrimPrefix(name.String(), "refs/heads/")
 	return config.RefSpec("+" + name.String() + ":" + plumbing.NewRemoteReferenceName("origin", short).String())
-}
-
-func isCommitHash(ref string) bool {
-	if len(ref) != 40 {
-		return false
-	}
-	for _, char := range ref {
-		if !strings.ContainsRune("0123456789abcdefABCDEF", char) {
-			return false
-		}
-	}
-	return true
 }
 
 // Resolve resolves a revision to the commit it names.

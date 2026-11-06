@@ -10,7 +10,6 @@ package build
 
 import (
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -39,28 +38,16 @@ type Options struct {
 	// DispatchRetryInterval bounds retry of persisted runnable records after a
 	// transient claim/cleanup failure. Zero uses five seconds.
 	DispatchRetryInterval time.Duration
-	// PushRetries is how many times a build whose image was built but whose
-	// registry push failed is re-attempted in place. Zero means unset: it falls
-	// back to MCP_BUILD_PUSH_RETRIES (default 2). A negative value disables
-	// retries. The value is forwarded to the Executor, which owns the retry
-	// loop, exactly as in the TS BuildExecutionInput.
-	PushRetries int
-	// PushRetryDelayMs is the backoff between push retries in milliseconds.
-	// Zero means unset: it falls back to MCP_BUILD_PUSH_RETRY_DELAY_MS
-	// (default 3000). A negative value means no delay.
-	PushRetryDelayMs int
 }
 
 // Manager runs image builds and tracks their jobs.
 type Manager struct {
-	store            statestore.Store[Document]
-	changes          *changes.Index
-	catalog          CatalogLookup
-	logDirectory     string
-	builder          string
-	executor         Executor
-	pushRetries      int
-	pushRetryDelayMs int
+	store        statestore.Store[Document]
+	changes      *changes.Index
+	catalog      CatalogLookup
+	logDirectory string
+	builder      string
+	executor     Executor
 
 	// queue owns the pending job ids, the active-drain count and the
 	// concurrency limit; it is shared with the pipeline manager.
@@ -88,32 +75,14 @@ func New(options Options) *Manager {
 		concurrency = 1
 	}
 
-	pushRetries := options.PushRetries
-	if pushRetries == 0 {
-		pushRetries = intFromEnv("MCP_BUILD_PUSH_RETRIES", 2)
-	}
-	if pushRetries < 0 {
-		pushRetries = 0
-	}
-
-	pushRetryDelayMs := options.PushRetryDelayMs
-	if pushRetryDelayMs == 0 {
-		pushRetryDelayMs = intFromEnv("MCP_BUILD_PUSH_RETRY_DELAY_MS", 3_000)
-	}
-	if pushRetryDelayMs < 0 {
-		pushRetryDelayMs = 0
-	}
-
 	manager := &Manager{
-		store:            options.Store,
-		changes:          trackBuildChanges(options.Store),
-		catalog:          options.Catalog,
-		logDirectory:     options.LogDirectory,
-		builder:          builder,
-		executor:         options.Executor,
-		pushRetries:      pushRetries,
-		pushRetryDelayMs: pushRetryDelayMs,
-		logWarnings:      map[string]bool{},
+		store:        options.Store,
+		changes:      trackBuildChanges(options.Store),
+		catalog:      options.Catalog,
+		logDirectory: options.LogDirectory,
+		builder:      builder,
+		executor:     options.Executor,
+		logWarnings:  map[string]bool{},
 	}
 	manager.queue = work.NewQueue(concurrency, manager.runQueuedJob)
 	manager.pending = pendingBuilds(options.Store)
@@ -136,17 +105,4 @@ func fallback(value, alternative string) string {
 		return alternative
 	}
 	return value
-}
-
-// intFromEnv reads an integer environment variable, falling back to a default.
-func intFromEnv(name string, fallbackValue int) int {
-	raw := strings.TrimSpace(os.Getenv(name))
-	if raw == "" {
-		return fallbackValue
-	}
-	parsed, err := strconv.Atoi(raw)
-	if err != nil {
-		return fallbackValue
-	}
-	return parsed
 }

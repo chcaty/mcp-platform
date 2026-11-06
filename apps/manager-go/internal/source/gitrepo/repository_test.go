@@ -155,7 +155,7 @@ func TestPartialCloneFetchesOnlySelectedBlobs(t *testing.T) {
 		t.Fatal("unselected blob was transferred during hydration")
 	}
 	exportDirectory := filepath.Join(t.TempDir(), "build-source")
-	if err := ExportTreeSelected(checkoutDirectory, commit.String(), exportDirectory, []string{"chosen"}); err != nil {
+	if err := ExportTreeSelected(checkoutDirectory, commit, exportDirectory, []string{"chosen"}); err != nil {
 		t.Fatalf("export selected build source: %v", err)
 	}
 	if data, err := os.ReadFile(filepath.Join(exportDirectory, "chosen", "mcp.yaml")); err != nil || string(data) != "selected content" {

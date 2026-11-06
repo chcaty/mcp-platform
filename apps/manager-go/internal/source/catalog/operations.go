@@ -51,7 +51,7 @@ func (s *Service) put(ctx context.Context, spec contracts.RepositorySpec, create
 			return err
 		}
 		if spec.Enabled {
-			if err := s.syncAndStore(ctx, spec); err != nil {
+			if err := s.storeCheckout(ctx, s.syncCheckout(ctx, spec)); err != nil {
 				return err
 			}
 		}
@@ -62,12 +62,12 @@ func (s *Service) put(ctx context.Context, spec contracts.RepositorySpec, create
 	return view, err
 }
 
-// syncAndStore executes and publishes one sync while its repository lock is held.
-func (s *Service) syncAndStore(ctx context.Context, spec contracts.RepositorySpec) error {
-	entry := s.syncCheckout(ctx, spec)
+// storeCheckout publishes the result of a scan while its repository lock is held.
+func (s *Service) storeCheckout(ctx context.Context, entry Entry) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	spec := entry.Spec
 	if entry.Error != "" {
 		slog.Warn("catalog repository sync failed", "repoId", spec.ID, "error", entry.Error)
 	}
@@ -146,7 +146,7 @@ func (s *Service) Sync(ctx context.Context, ids []string) error {
 			if !exists || !current.Enabled {
 				return nil
 			}
-			return s.syncAndStore(ctx, current)
+			return s.storeCheckout(ctx, s.syncCheckout(ctx, current))
 		}); err != nil {
 			return err
 		}
@@ -154,11 +154,12 @@ func (s *Service) Sync(ctx context.Context, ids []string) error {
 	return nil
 }
 
-// ResolveMCPAtRef resolves a one-off build ref without changing the repository
-// definition or its published catalog entry. The checkout lock also prevents a
-// concurrent sync from changing the working tree while it is scanned.
-func (s *Service) ResolveMCPAtRef(ctx context.Context, repoID, mcpID, ref string) (*contracts.CatalogMcp, error) {
+// ResolveBuildSource captures a manifest and its repository URL under the same
+// checkout lock. Scanning the configured ref refreshes the catalog, while an
+// explicit build ref leaves the published catalog snapshot alone.
+func (s *Service) ResolveBuildSource(ctx context.Context, repoID, mcpID, ref string) (*contracts.CatalogMcp, string, error) {
 	var resolved *contracts.CatalogMcp
+	var repositoryURL string
 	err := s.locks.RunContext(ctx, s.CheckoutDirectory(repoID), func() error {
 		document, err := s.document(ctx)
 		if err != nil {
@@ -168,20 +169,28 @@ func (s *Service) ResolveMCPAtRef(ctx context.Context, repoID, mcpID, ref string
 		if !ok || !spec.Enabled {
 			return fmt.Errorf("repository %q is not registered or enabled", repoID)
 		}
-		spec.Ref = ref
+		if ref != "" {
+			spec.Ref = ref
+		}
 		entry := s.syncCheckout(ctx, spec)
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		if ref == "" {
+			if err := s.storeCheckout(ctx, entry); err != nil {
+				return err
+			}
+		}
 		if entry.Error != "" {
-			return fmt.Errorf("sync repository %q at ref %q: %s", repoID, ref, entry.Error)
+			return fmt.Errorf("sync repository %q at ref %q: %s", repoID, spec.Ref, entry.Error)
 		}
 		mcp, ok := entry.Mcps[mcpID]
 		if !ok {
-			return fmt.Errorf("MCP %q was not found in repository %q at ref %q", mcpID, repoID, ref)
+			return fmt.Errorf("MCP %q was not found in repository %q at ref %q", mcpID, repoID, spec.Ref)
 		}
 		resolved = &mcp
+		repositoryURL = spec.URL
 		return nil
 	})
-	return resolved, err
+	return resolved, repositoryURL, err
 }

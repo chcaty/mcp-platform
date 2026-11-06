@@ -135,7 +135,6 @@ x-manager-env: &manager-env
   BUILDKIT_ADDRESS: tcp://buildkitd:1234
   # 推送镜像仓库失败时的自动重试次数。FROM 基础镜像拉取超时（docker.io 不可达）
   # 不在此列，需给 buildkitd 配 registry mirror，见 buildkitd.toml.example。
-  MCP_BUILD_PUSH_RETRIES: ${MCP_BUILD_PUSH_RETRIES:-2}
   # 允许同时进行的构建/「构建+部署」流水线数。每个构建有独立的 git worktree，
   # 不再共用同一个 checkout；真正的瓶颈是共享的 buildkitd（CPU/内存/带宽）。
   MCP_BUILD_CONCURRENCY: ${MCP_BUILD_CONCURRENCY:-1}

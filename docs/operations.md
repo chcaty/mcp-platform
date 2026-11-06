@@ -593,6 +593,8 @@ kubectl -n <runtime-namespace> get deployment,service,pvc,hpa
 
 Manager 健康可用 `/manager healthcheck`，数据库结构可用 `/manager db-check`。Gateway `/health/live` 与 `/health/ready` 用于不同探针；不要因某个 MCP 暂时离线就直接重启全部 Gateway。平台镜像默认没有 `sh`、curl、psql 等工具，需要网络/SQL 调试时在有相应工具的管理环境或专用调试 Pod 执行。
 
+BuildKit 会重试向 registry 推送镜像时的临时错误。旧版部署文件中的 `MCP_BUILD_PUSH_RETRIES`、`MCP_BUILD_PUSH_RETRY_DELAY_MS` 和 Helm 的 `manager.buildPushRetries` 可以移除，这些值过去未传给 BuildKit。
+
 ### 隔离链路验收
 
 在 Linux / WSL 的仓库根目录运行下列用例。需要 Go、Python 3；镜像用例另需 Docker Engine 和 Compose（支持 `!override` / `!reset`）。源码构建 Manager/Gateway，夹具复用 Gateway 的官方 MCP Go SDK，不另装 SDK 或业务 MCP。所有端口动态分配，状态、凭据及测试仓库独立创建，不读取开发 `.env`。执行前确认脚本已适配当前受信 Console 和模型授权码流程；旧账号验收不能作为当前入口验收。

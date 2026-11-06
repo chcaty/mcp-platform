@@ -2,6 +2,7 @@ package build
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -19,6 +20,7 @@ var timestampTagPattern = regexp.MustCompile(`^\d{8}-\d{6}-[0-9a-f-]{36}$`)
 
 // fakeCatalog is an in-memory CatalogLookup.
 type fakeCatalog struct {
+	mu           sync.Mutex
 	synced       []string
 	resolvedRef  string
 	syncErr      error
@@ -35,27 +37,25 @@ func newFakeCatalog() *fakeCatalog {
 	}
 }
 
-// Sync records the repositories a build asked to refresh. A build must sync
-// before it resolves the entry, or it can compile a stale commit.
-func (f *fakeCatalog) Sync(_ context.Context, ids []string) error {
-	f.synced = append(f.synced, ids...)
-	return f.syncErr
-}
-
-func (f *fakeCatalog) ResolveMCPAtRef(_ context.Context, repoID, mcpID, ref string) (*contracts.CatalogMcp, error) {
-	f.resolvedRef = ref
-	return f.entries[repoID+"/"+mcpID], f.syncErr
-}
-
-func (f *fakeCatalog) FindMCP(_ context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error) {
-	return f.entries[repoID+"/"+mcpID], nil
+func (f *fakeCatalog) ResolveBuildSource(_ context.Context, repoID, mcpID, ref string) (*contracts.CatalogMcp, string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if ref == "" {
+		f.synced = append(f.synced, repoID)
+	} else {
+		f.resolvedRef = ref
+	}
+	if f.syncErr != nil {
+		return nil, "", f.syncErr
+	}
+	repo := f.repositories[repoID]
+	if repo == nil {
+		return nil, "", fmt.Errorf("repository %q was not found", repoID)
+	}
+	return f.entries[repoID+"/"+mcpID], repo.Spec.URL, nil
 }
 
 func (f *fakeCatalog) CheckoutDirectory(repoID string) string { return f.directories[repoID] }
-
-func (f *fakeCatalog) Get(_ context.Context, repoID string) (*contracts.CatalogEntryView, error) {
-	return f.repositories[repoID], nil
-}
 
 // fakeExecutor is an in-memory Executor that records the inputs it received.
 type fakeExecutor struct {

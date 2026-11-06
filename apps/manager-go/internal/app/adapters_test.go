@@ -3,8 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"io"
-	"log/slog"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -65,7 +63,7 @@ func TestBuildAdapterExecution(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	executor := &executorFixture{}
-	adapter := buildExecutorAdapter{executor: executor, logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	adapter := buildExecutorAdapter{executor: executor}
 	input := build.ExecutionInput{Context: t.TempDir(), Dockerfile: "Dockerfile", ImageRepository: "registry/mcp", Tags: []string{"latest"}, BuildArgs: map[string]string{"MODE": "test"}}
 	var logs []string
 	result, err := adapter.Build(ctx, input, func(line string) { logs = append(logs, line) })

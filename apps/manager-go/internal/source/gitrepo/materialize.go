@@ -10,39 +10,20 @@ import (
 	"github.com/go-git/go-git/v5/plumbing"
 )
 
-// ExportTree writes the content of one commit into target as plain files.
-//
-// It is what a build's source snapshot is made of, and it replaces
-// `git clone --no-hardlinks --no-checkout` followed by `git checkout --detach`:
-//
-//   - Files come out of the repository's *object database*, keyed by commit, so
-//     a catalog sync that moves the checkout's HEAD while a build is running
-//     cannot change what is being built. The old clone bought that by copying
-//     the whole object database aside; reading the commit directly needs no copy.
-//   - No `.git` directory is produced. The build context is the source tree, and
-//     shipping VCS metadata and the checkout's own state into an image is not
-//     something a build should do by accident.
-//   - A sparse catalog checkout still works: the selected tree is read from the
-//     object database at the pinned commit, even after a later sync moves HEAD.
-func ExportTree(directory, commit, target string) error {
-	return ExportTreeSelected(directory, commit, target, nil)
-}
-
 // ExportTreeSelected writes the selected top-level directories and root files
 // from a pinned commit. A partial checkout may not have blobs from other paths.
-func ExportTreeSelected(directory, commit, target string, selection []string) error {
+func ExportTreeSelected(directory string, commit plumbing.Hash, target string, selection []string) error {
 	repository, err := git.PlainOpen(directory)
 	if err != nil {
 		return fmt.Errorf("open build source %s: %w", directory, err)
 	}
-	hash := plumbing.NewHash(strings.TrimSpace(commit))
-	if hash.IsZero() {
+	if commit.IsZero() {
 		return fmt.Errorf("build source commit %q is not a hash", commit)
 	}
 	if err := os.MkdirAll(target, 0o755); err != nil {
 		return err
 	}
-	return writeTree(repository, hash, target, selection, false)
+	return writeTree(repository, commit, target, selection, false)
 }
 
 // materialize makes the checkout's worktree an image of commit.

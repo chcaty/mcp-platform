@@ -2,10 +2,39 @@ package build
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/mcp-platform/contracts"
 )
+
+func TestRetryPinsTheResolvedCommitAfterRestart(t *testing.T) {
+	ctx := t.Context()
+	store := newBuildStore(t)
+	if _, err := store.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	commit := strings.Repeat("a", 40)
+	if _, err := store.Mutate(ctx, func(d *Document) error {
+		d.Jobs["interrupted"] = contracts.BuildJob{
+			ID: "interrupted", RepoID: "repo", McpID: "svc",
+			Commit: commit, Phase: contracts.BuildBuilding, PipIndexPreset: "official",
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	manager := New(Options{Store: store, LogDirectory: t.TempDir()})
+	manager.PauseWork()
+	t.Cleanup(manager.StopWork)
+	if err := manager.PrepareRecovery(ctx); err != nil {
+		t.Fatal(err)
+	}
+	job, err := manager.Retry(ctx, "interrupted")
+	if err != nil || job == nil || job.Ref != commit || job.PipIndexPreset != "official" {
+		t.Fatalf("retry lost the resolved commit or build options: job=%+v err=%v", job, err)
+	}
+}
 
 func TestRetryStartsAFreshJob(t *testing.T) {
 	ctx := context.Background()

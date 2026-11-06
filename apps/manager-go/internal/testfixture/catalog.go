@@ -13,8 +13,13 @@ type Catalog struct{}
 
 func (Catalog) Sync(context.Context, []string) error { return nil }
 
-func (f Catalog) ResolveMCPAtRef(ctx context.Context, repoID, mcpID, _ string) (*contracts.CatalogMcp, error) {
-	return f.FindMCP(ctx, repoID, mcpID)
+func (f Catalog) ResolveBuildSource(ctx context.Context, repoID, mcpID, ref string) (*contracts.CatalogMcp, string, error) {
+	mcp, err := f.FindMCP(ctx, repoID, mcpID)
+	if mcp == nil || err != nil {
+		return nil, "", err
+	}
+	mcp.Commit = ref
+	return mcp, Repository().URL, nil
 }
 
 func (Catalog) FindMCP(_ context.Context, repoID, mcpID string) (*contracts.CatalogMcp, error) {
