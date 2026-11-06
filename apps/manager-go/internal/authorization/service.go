@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -45,17 +46,14 @@ type Record struct {
 // resolve existing deployment and source identities before checking this scope.
 type Grant struct{ Record }
 
+// ActiveAt reports whether the code is enabled, in scope and still in date.
+func (g *Grant) ActiveAt(now time.Time) bool {
+	return g != nil && g.Enabled && len(g.MCPIDs) > 0 && (g.ExpiresAt == nil || g.ExpiresAt.After(now))
+}
+
 // AllowsMCP compares complete identifiers; no prefix or wildcard grants exist.
 func (g Grant) AllowsMCP(id string) bool {
-	if !validMCPID(id) {
-		return false
-	}
-	for _, allowed := range g.MCPIDs {
-		if allowed == id {
-			return true
-		}
-	}
-	return false
+	return validMCPID(id) && slices.Contains(g.MCPIDs, id)
 }
 
 // AllowsPermission accepts only a supported, explicitly assigned permission.
@@ -63,12 +61,7 @@ func (g Grant) AllowsPermission(permission string) bool {
 	if permission != PermissionDeploy && permission != PermissionPublish {
 		return false
 	}
-	for _, allowed := range g.Permissions {
-		if allowed == permission {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(g.Permissions, permission)
 }
 
 func (g Grant) Allows(mcpID, permission string) bool {
@@ -241,7 +234,8 @@ func (s *Service) Authenticate(ctx context.Context, code string) (*Grant, error)
 			if subtle.ConstantTimeCompare([]byte(stored.CodeHash), []byte(wanted)) != 1 {
 				continue
 			}
-			if stored.ID != id || !stored.Enabled || stored.ExpiresAt != nil && !stored.ExpiresAt.After(now) {
+			grant := &Grant{Record: stored.Record}
+			if stored.ID != id || !grant.ActiveAt(now) {
 				return nil
 			}
 			// Reject malformed persisted scope rather than granting partially
@@ -249,7 +243,7 @@ func (s *Service) Authenticate(ctx context.Context, code string) (*Grant, error)
 			if !validStoredScope(stored.Record) {
 				return nil
 			}
-			return &Grant{Record: stored.Record}
+			return grant
 		}
 		return nil
 	})

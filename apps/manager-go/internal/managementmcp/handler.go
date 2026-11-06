@@ -41,13 +41,27 @@ type Options struct {
 	Executor      Executor
 }
 
-type handler struct{ options Options }
+type handler struct {
+	options Options
+	mcp     http.Handler
+}
+
+type requestGrantKey struct{}
 
 // New returns an HTTP handler suitable for /mcp/management on the Manager port.
 // Every HTTP request needs a Bearer code; cookies and MCP session identifiers
 // never carry authorization. Tool execution checks the current code again.
 func New(options Options) http.Handler {
-	return &handler{options: options}
+	h := &handler{options: options}
+	if options.Enabled {
+		// The tool definitions are shared. The SDK creates and closes a
+		// stateless session for each request using its own HTTP context.
+		server := h.server()
+		h.mcp = mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
+			Stateless: true, JSONResponse: true, PropagateRequestCancellation: true,
+		})
+	}
+	return h
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -86,12 +100,9 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "request body too large or unreadable", http.StatusRequestEntityTooLarge)
 		return
 	}
-	r = r.Clone(r.Context())
+	r = r.WithContext(context.WithValue(r.Context(), requestGrantKey{}, grant))
 	r.Body = io.NopCloser(bytes.NewReader(body))
-	server := h.server(code, grant)
-	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
-		Stateless: true, JSONResponse: true, PropagateRequestCancellation: true,
-	}).ServeHTTP(w, r)
+	h.mcp.ServeHTTP(w, r)
 }
 
 func bearerCode(header http.Header) (string, bool) {
@@ -118,23 +129,30 @@ func (h *handler) authenticate(ctx context.Context, code string) (*authorization
 	}
 	// Fail closed even when an injected authenticator accidentally returns a
 	// stale record. The persistent service performs the same checks.
-	if !grant.Enabled || grant.ExpiresAt != nil && !time.Now().Before(*grant.ExpiresAt) {
+	if !grant.ActiveAt(time.Now()) {
 		return nil, nil
 	}
 	return grant, nil
 }
 
-func (h *handler) server(code string, grant *authorization.Grant) *mcp.Server {
+func (h *handler) server() *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "mcp-platform-manager", Version: "1"}, &mcp.ServerOptions{
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
-	for _, spec := range toolSpecs() {
+	for name, spec := range tools {
 		// Hidden write tools remain registered so a caller that guesses their
 		// names receives the same explicit execution guard as a listed tool.
 		mcp.AddTool(server, &mcp.Tool{
-			Name: spec.name, Description: spec.description, InputSchema: spec.schema,
-			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: spec.permission == ""},
+			Name: name, Description: spec.description, InputSchema: spec.input,
+			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: spec.Permission == ""},
 		}, func(ctx context.Context, request *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
+			if request.Extra == nil {
+				return toolError("authorization code is required")
+			}
+			code, ok := bearerCode(request.Extra.Header)
+			if !ok {
+				return toolError("authorization code is required")
+			}
 			current, err := h.authenticate(ctx, code)
 			if err != nil {
 				return toolError("authorization service unavailable")
@@ -142,14 +160,14 @@ func (h *handler) server(code string, grant *authorization.Grant) *mcp.Server {
 			if current == nil {
 				return toolError("authorization code is no longer valid")
 			}
-			if !h.allows(current, spec.permission) {
+			if !h.allows(current, spec.Permission) {
 				return toolError("operation is not permitted by the authorization code or server settings")
 			}
 			args := request.Params.Arguments
 			if len(args) == 0 {
 				args = json.RawMessage(`{}`)
 			}
-			output, err := h.options.Executor.Execute(ctx, spec.name, args, current)
+			output, err := h.options.Executor.Execute(ctx, name, args, current)
 			if err != nil {
 				return toolError("management operation failed or is outside the authorized MCP scope")
 			}
@@ -173,8 +191,9 @@ func (h *handler) server(code string, grant *authorization.Grant) *mcp.Server {
 				return result, nil
 			}
 			visible := make([]*mcp.Tool, 0, len(list.Tools))
+			grant, _ := ctx.Value(requestGrantKey{}).(*authorization.Grant)
 			for _, tool := range list.Tools {
-				if h.allows(grant, toolPermission(tool.Name)) {
+				if spec, known := LookupTool(tool.Name); known && h.allows(grant, spec.Permission) {
 					visible = append(visible, tool)
 				}
 			}
@@ -186,7 +205,7 @@ func (h *handler) server(code string, grant *authorization.Grant) *mcp.Server {
 }
 
 func (h *handler) allows(grant *authorization.Grant, permission string) bool {
-	return permission == "" || h.options.WriteEnabled && grant.AllowsPermission(permission)
+	return grant != nil && (permission == "" || h.options.WriteEnabled && grant.AllowsPermission(permission))
 }
 
 func toolError(message string) (*mcp.CallToolResult, any, error) {

@@ -74,6 +74,7 @@ func TestHTTPAuthorizationAndDisabledEndpoint(t *testing.T) {
 		{name: "invalid credential", enabled: true, auth: staticAuth(validGrant()), header: "Bearer invalid", want: http.StatusUnauthorized},
 		{name: "disabled credential", enabled: true, auth: staticAuth(disabled), header: "Bearer " + testCode, want: http.StatusUnauthorized},
 		{name: "expired credential", enabled: true, auth: staticAuth(expired), header: "Bearer " + testCode, want: http.StatusUnauthorized},
+		{name: "missing MCP scope", enabled: true, auth: staticAuth(&authorization.Grant{Record: authorization.Record{Enabled: true}}), header: "Bearer " + testCode, want: http.StatusUnauthorized},
 		{name: "backend unavailable", enabled: true, auth: backendError, header: "Bearer " + testCode, want: http.StatusServiceUnavailable},
 		{name: "get still requires credential", enabled: true, auth: staticAuth(validGrant()), method: http.MethodGet, want: http.StatusUnauthorized},
 		{name: "authenticated get cannot create stream", enabled: true, auth: staticAuth(validGrant()), header: "Bearer " + testCode, method: http.MethodGet, want: http.StatusMethodNotAllowed},
@@ -145,8 +146,13 @@ func connectClient(t *testing.T, handler http.Handler) *mcp.ClientSession {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
+	return connectWithCode(t, server, testCode)
+}
+
+func connectWithCode(t *testing.T, server *httptest.Server, token string) *mcp.ClientSession {
+	t.Helper()
 	var code atomic.Value
-	code.Store(testCode)
+	code.Store(token)
 	client := mcp.NewClient(&mcp.Implementation{Name: "management-mcp-test", Version: "1"}, nil)
 	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
 		Endpoint: server.URL, DisableStandaloneSSE: true,
@@ -179,6 +185,39 @@ func callTool(t *testing.T, session *mcp.ClientSession, name string, args any) *
 		t.Fatalf("call %s: %v", name, err)
 	}
 	return result
+}
+
+func TestConcurrentClientsHaveIndependentToolVisibilityAndScope(t *testing.T) {
+	grants := map[string]*authorization.Grant{"build-client": validGrant("deploy"), "publish-client": validGrant("publish")}
+	for code, grant := range grants {
+		grant.MCPIDs = []string{code}
+	}
+	server := httptest.NewServer(managementmcp.New(managementmcp.Options{
+		Enabled: true, WriteEnabled: true,
+		Authorization: authenticatorFunc(func(_ context.Context, code string) (*authorization.Grant, error) {
+			return grants[code], nil
+		}),
+		Executor: executorFunc(func(_ context.Context, _ string, _ json.RawMessage, grant *authorization.Grant) (any, error) {
+			return map[string]string{"owner": grant.MCPIDs[0]}, nil
+		}),
+	}))
+	t.Cleanup(server.Close)
+	for code := range grants {
+		t.Run(code, func(t *testing.T) {
+			t.Parallel()
+			session := connectWithCode(t, server, code)
+			names := toolNames(t, session)
+			if slices.Contains(names, "build_mcp") != (code == "build-client") ||
+				slices.Contains(names, "publish_tools") != (code == "publish-client") {
+				t.Fatalf("wrong tool visibility for %s: %v", code, names)
+			}
+			result := callTool(t, session, "list_mcps", map[string]any{})
+			content, err := json.Marshal(result.StructuredContent)
+			if err != nil || string(content) != `{"owner":"`+code+`"}` {
+				t.Fatalf("wrong execution scope for %s: %s (%v)", code, content, err)
+			}
+		})
+	}
 }
 
 func TestOfficialSDKToolsRespectWriteSwitchAndPermissions(t *testing.T) {
@@ -320,9 +359,17 @@ func TestToolSchemasRejectMutableRefsAndUnknownArguments(t *testing.T) {
 		{"repoId": "repo", "mcpId": "allowed-mcp", "ref": strings.Repeat("g", 40)},
 		{"repoId": "repo", "mcpId": "allowed-mcp"},
 		{"repoId": "repo", "mcpId": "allowed-mcp", "ref": strings.Repeat("a", 40), "unexpected": true},
+		{"repoId": "../other", "mcpId": "allowed-mcp", "ref": strings.Repeat("a", 40)},
+		{"repoId": "repo", "mcpId": strings.Repeat("a", 129), "ref": strings.Repeat("a", 40)},
 	} {
 		if result := callTool(t, session, "build_mcp", args); !result.IsError {
 			t.Errorf("accepted invalid arguments: %v", args)
+		}
+	}
+	for _, tag := range []string{"owner/image:tag", strings.Repeat("a", 129)} {
+		result := callTool(t, session, "deploy_mcp", map[string]any{"repoId": "repo", "mcpId": "allowed-mcp", "tag": tag})
+		if !result.IsError {
+			t.Errorf("accepted invalid image tag %q", tag)
 		}
 	}
 	if calls.Load() != 0 {
