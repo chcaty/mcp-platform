@@ -11,6 +11,9 @@ import (
 	"github.com/mcp-platform/contracts/envfile"
 )
 
+// Only the supervisor assigns this marker, after comparing the reusable spec.
+const processOwnerEnv = "MCP_PLATFORM_LOCAL_PROCESS_OWNER"
+
 // environment builds the child environment: a safe subset of the host
 // environment, then the manifest environment, then supervisor-owned runtime
 // values. Priority is low to high, so the child can never be told to bind a port
@@ -50,6 +53,7 @@ func (p *Supervisor) environment(spec Spec, extra map[string]string, directory s
 	for key, value := range extra {
 		values[key] = value
 	}
+	delete(values, processOwnerEnv)
 	values["PORT"] = strconv.Itoa(port)
 	values["MCP_PORT"] = strconv.Itoa(port)
 

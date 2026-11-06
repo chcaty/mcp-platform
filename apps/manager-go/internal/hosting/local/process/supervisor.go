@@ -113,6 +113,7 @@ type Supervisor struct {
 
 // localProcess is one supervised child process.
 type localProcess struct {
+	owner       string
 	spec        Spec
 	command     string
 	args        []string
@@ -120,6 +121,7 @@ type localProcess struct {
 	directory   string
 	port        int
 	pid         int
+	handle      *os.Process
 	healthPath  string
 	mcpPath     string
 	startedAt   time.Time

@@ -30,7 +30,7 @@ func setProcessGroup(cmd *exec.Cmd) {
 // Setpgid, so its pgid equals its pid. A group that no longer exists is not an
 // error — that is exactly the state the caller wanted.
 func killProcessGroup(pid int, signal syscall.Signal) error {
-	if pid <= 0 {
+	if pid <= 1 {
 		return fmt.Errorf("invalid process group pid %d", pid)
 	}
 	err := syscall.Kill(-pid, signal)
@@ -50,8 +50,8 @@ func killProcessGroup(pid int, signal syscall.Signal) error {
 // the grace period expires), so a cooperative child is given the whole window
 // to drain while a wedged one is still reaped deterministically.
 func terminateProcessGroup(pid int, gracePeriod time.Duration) error {
-	if pid <= 0 {
-		return nil
+	if pid <= 1 {
+		return fmt.Errorf("invalid process group pid %d", pid)
 	}
 	if err := killProcessGroup(pid, syscall.SIGTERM); err != nil {
 		return err
@@ -75,7 +75,7 @@ func terminateProcessGroup(pid int, gracePeriod time.Duration) error {
 // exists. Signal 0 performs the permission and existence checks without
 // delivering anything.
 func processGroupAlive(pid int) bool {
-	if pid <= 0 {
+	if pid <= 1 {
 		return false
 	}
 	err := syscall.Kill(-pid, 0)

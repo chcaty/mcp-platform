@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/foundation/ctxwait"
 )
@@ -98,6 +99,7 @@ func (p *Supervisor) startLocked(ctx context.Context, spec Spec) (contracts.Depl
 	}
 
 	process := &localProcess{
+		owner:       uuid.NewString(),
 		spec:        spec,
 		command:     command,
 		args:        args,
@@ -116,7 +118,7 @@ func (p *Supervisor) startLocked(ctx context.Context, spec Spec) (contracts.Depl
 	// process must outlive the context that requested its start.
 	cmd := exec.Command(command, args...)
 	cmd.Dir = absoluteDirectory
-	cmd.Env = environment
+	cmd.Env = append(append([]string(nil), environment...), processOwnerEnv+"="+process.owner)
 	// Its own process group, so the whole tree can be signalled at once.
 	setProcessGroup(cmd)
 	// Stdout/Stderr are io.Writers rather than pipes: exec drains them in
@@ -131,6 +133,7 @@ func (p *Supervisor) startLocked(ctx context.Context, spec Spec) (contracts.Depl
 		return contracts.Deployment{}, fmt.Errorf("starting %s (%s): %w", serviceID, command, err)
 	}
 	process.pid = cmd.Process.Pid
+	process.handle = cmd.Process
 	go func() {
 		// Wait reaps the child and, because Stdout/Stderr are io.Writers rather
 		// than pipes, also waits for the copy goroutines to drain them.
@@ -217,17 +220,19 @@ func (p *Supervisor) stopLocked(ctx context.Context, serviceID string) error {
 		// file.
 		state, err := p.readState(serviceID)
 		if err != nil {
-			return nil
-		}
-		if state.PID > 0 {
-			if err := terminateProcessGroup(state.PID, localStopGrace); err != nil {
-				return fmt.Errorf("stopping local process %s: %w", serviceID, err)
+			if os.IsNotExist(err) {
+				return nil
 			}
+			return fmt.Errorf("reading local process %s: %w", serviceID, err)
+		}
+		if err := stopRecovered(ctx, state); err != nil {
+			return fmt.Errorf("stopping local process %s: %w", serviceID, err)
 		}
 		return p.removeState(serviceID)
 	}
 	pid := process.pid
-	if err := terminateProcessGroup(pid, localStopGrace); err != nil {
+	if err := stopRecovered(ctx, localProcessState{ServiceID: serviceID, PID: pid, Owner: process.owner, running: process.handle}); err != nil {
+		p.setProcess(serviceID, process)
 		return fmt.Errorf("stopping local process %s: %w", serviceID, err)
 	}
 	// Wait for the child to be reaped, but never past the context.

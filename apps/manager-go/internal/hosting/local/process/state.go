@@ -74,6 +74,8 @@ func (process *localProcess) deployment() contracts.Deployment {
 // localProcessState is the on-disk record of one supervised process. It lets a
 // restarted Manager observe and stop a child it no longer has in memory.
 type localProcessState struct {
+	running     *os.Process               // only available while supervising this launch
+	Owner       string                    `json:"owner,omitempty"`
 	ServiceID   string                    `json:"serviceId"`
 	PID         int                       `json:"pid"`
 	Port        int                       `json:"port"`
@@ -112,6 +114,7 @@ func (p *Supervisor) statePath(serviceID string) string {
 
 func (p *Supervisor) writeState(serviceID string, deployment contracts.Deployment, process *localProcess) error {
 	state := localProcessState{
+		Owner:       process.owner,
 		ServiceID:   serviceID,
 		PID:         process.pid,
 		Port:        process.port,
@@ -128,10 +131,23 @@ func (p *Supervisor) writeState(serviceID string, deployment contracts.Deploymen
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(p.statePath(serviceID)), 0o755); err != nil {
+	path := p.statePath(serviceID)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(p.statePath(serviceID), data, 0o644)
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".process-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 func (p *Supervisor) readState(serviceID string) (localProcessState, error) {
@@ -142,6 +158,9 @@ func (p *Supervisor) readState(serviceID string) (localProcessState, error) {
 	}
 	if err := json.Unmarshal(data, &state); err != nil {
 		return state, err
+	}
+	if state.ServiceID != serviceID || state.PID <= 1 {
+		return state, fmt.Errorf("invalid process record for %s", serviceID)
 	}
 	return state, nil
 }

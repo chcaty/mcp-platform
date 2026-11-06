@@ -189,10 +189,23 @@ func (p *Supervisor) Status(ctx context.Context, serviceID string) (contracts.De
 		return contracts.DeploymentUnhealthy, nil
 	}
 	state, err := p.readState(serviceID)
-	if err != nil || state.PID <= 0 || !processGroupAlive(state.PID) {
+	if os.IsNotExist(err) {
 		return contracts.DeploymentStopped, nil
 	}
-	return contracts.DeploymentHealthy, nil
+	if err != nil {
+		return contracts.DeploymentError, err
+	}
+	owned, err := recoveredAlive(state)
+	if err != nil {
+		return contracts.DeploymentError, err
+	}
+	if !owned {
+		return contracts.DeploymentStopped, nil
+	}
+	if p.probe(ctx, fmt.Sprintf("http://127.0.0.1:%d%s", state.Port, state.HealthPath), 2*time.Second) {
+		return contracts.DeploymentHealthy, nil
+	}
+	return contracts.DeploymentUnhealthy, nil
 }
 
 // Logs returns the captured output lines of a supervised process.
@@ -238,7 +251,10 @@ func (p *Supervisor) List() []contracts.Deployment {
 			continue
 		}
 		state, err := p.readState(serviceID)
-		if err != nil || state.PID <= 0 || !processGroupAlive(state.PID) {
+		if err != nil {
+			continue
+		}
+		if owned, _ := recoveredAlive(state); !owned {
 			continue
 		}
 		deployments = append(deployments, state.deployment())
