@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
@@ -157,15 +158,13 @@ func (p *Plane) Reconcile(ctx context.Context) error {
 	p.reconcileMu.Lock()
 	defer p.reconcileMu.Unlock()
 
+	var observationErr error
 	if p.options.Deployments != nil {
-		if err := p.options.Deployments.Reconcile(ctx); err != nil {
-			slog.Warn("deployment reconcile failed", "error", err)
-		}
+		observationErr = p.options.Deployments.Reconcile(ctx)
 	}
-	if err := p.RefreshCatalog(ctx); err != nil {
-		slog.Warn("service catalog reconcile failed", "error", err)
-	}
-	return p.PublishRoutes(ctx)
+	// Still publish from the last available state. Report each failure so the
+	// catalog worker retries even when publishing that state succeeds.
+	return errors.Join(observationErr, p.RefreshCatalog(ctx), p.PublishRoutes(ctx))
 }
 
 // RefreshPodsAndRepublish re-reads the replica topology and republishes the route
@@ -179,12 +178,18 @@ func (p *Plane) RefreshPodsAndRepublish(ctx context.Context) (bool, error) {
 	if p.options.Deployments == nil {
 		return false, nil
 	}
+	p.reconcileMu.Lock()
+	defer p.reconcileMu.Unlock()
 	changed, err := p.options.Deployments.RefreshPodsForced(ctx)
 	if err != nil {
+		// A refresh may already have persisted a subset before it failed.
+		p.topologyPending = true
 		return false, err
 	}
-	if !changed {
+	if !changed && !p.topologyPending {
 		return false, nil
 	}
-	return true, p.PublishRoutes(ctx)
+	err = p.publishRoutesFromState(ctx, true, false)
+	p.topologyPending = err != nil
+	return true, err
 }

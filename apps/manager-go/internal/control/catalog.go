@@ -2,7 +2,7 @@ package control
 
 import (
 	"context"
-	"log/slog"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -37,10 +37,9 @@ func (p *Plane) RefreshCatalog(ctx context.Context) error {
 	if p.options.Deployments != nil {
 		loaded, err := p.options.Deployments.List(ctx)
 		if err != nil {
-			slog.Warn("service catalog: listing deployments failed", "error", err)
-		} else {
-			deployments = loaded
+			return fmt.Errorf("listing deployments for service catalog: %w", err)
 		}
+		deployments = loaded
 	}
 
 	// A deployment records its own HTTP endpoint in mcpServers too. The
@@ -148,30 +147,30 @@ func (p *Plane) RefreshCatalog(ctx context.Context) error {
 	// own right ("cataloged"), before anything was built or deployed. Without it
 	// a repository that was synced but never built is invisible in the Console.
 	if p.options.Catalog != nil {
-		if entries, err := p.options.Catalog.Entries(ctx); err != nil {
-			slog.Warn("service catalog: listing repositories failed", "error", err)
-		} else {
-			for _, repository := range entries {
-				for _, mcp := range repository.Mcps {
-					for _, service := range catalogMcpServices(mcp) {
-						if seen[service.id] {
-							continue
-						}
-						seen[service.id] = true
-						candidates = append(candidates, servicecatalog.Candidate{
-							ID:          service.id,
-							DisplayName: service.displayName,
-							Origins: []contracts.McpServiceOrigin{{
-								Type:   "repository",
-								RepoID: mcp.RepoID,
-								McpID:  mcp.ID,
-								Subdir: mcp.Subdir,
-								Commit: mcp.Commit,
-							}},
-							DesiredState:  contracts.DesiredCataloged,
-							ObservedState: contracts.ObservedDiscovered,
-						})
+		entries, err := p.options.Catalog.Entries(ctx)
+		if err != nil {
+			return fmt.Errorf("listing repositories for service catalog: %w", err)
+		}
+		for _, repository := range entries {
+			for _, mcp := range repository.Mcps {
+				for _, service := range catalogMcpServices(mcp) {
+					if seen[service.id] {
+						continue
 					}
+					seen[service.id] = true
+					candidates = append(candidates, servicecatalog.Candidate{
+						ID:          service.id,
+						DisplayName: service.displayName,
+						Origins: []contracts.McpServiceOrigin{{
+							Type:   "repository",
+							RepoID: mcp.RepoID,
+							McpID:  mcp.ID,
+							Subdir: mcp.Subdir,
+							Commit: mcp.Commit,
+						}},
+						DesiredState:  contracts.DesiredCataloged,
+						ObservedState: contracts.ObservedDiscovered,
+					})
 				}
 			}
 		}

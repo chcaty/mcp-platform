@@ -72,6 +72,9 @@ type Plane struct {
 	// the deployment store and the service catalog before publishing, so
 	// overlapping runs would interleave those writes.
 	reconcileMu sync.Mutex
+	// Pod observations are persisted before publication. Retry a failed
+	// publication on the next topology tick even if the pods haven't moved.
+	topologyPending bool // guarded by reconcileMu
 }
 
 // New composes the subsystems into the application core.
