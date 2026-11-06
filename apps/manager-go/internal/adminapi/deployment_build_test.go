@@ -64,6 +64,10 @@ func TestDeployExistingTagRejectsUnknownOrIncompleteBuild(t *testing.T) {
 		jobs map[string]contracts.BuildJob
 	}{
 		{name: "unknown", jobs: nil},
+		{name: "manifest without registry digest", jobs: map[string]contracts.BuildJob{
+			"old": {ID: "old", RepoID: "repo-1", McpID: "svc-1", Tag: "old-tag", Phase: contracts.BuildDone,
+				ImageRepository: "registry/svc", Manifest: &contracts.CatalogMcp{RepoID: "repo-1", ID: "svc-1", Commit: "old-commit", ImageRepository: "registry/svc"}},
+		}},
 		{name: "missing manifest", jobs: map[string]contracts.BuildJob{
 			"legacy": {ID: "legacy", RepoID: "repo-1", McpID: "svc-1", Tag: "old-tag", Phase: contracts.BuildDone},
 		}},
@@ -88,6 +92,7 @@ func TestDeploymentBuildForTagRejectsAmbiguousDeclaredTag(t *testing.T) {
 	for _, commit := range []string{"old", "new"} {
 		jobs = append(jobs, contracts.BuildJob{
 			RepoID: "repo-1", McpID: "svc-1", Tag: commit, Phase: contracts.BuildDone,
+			Digest: "sha256:" + strings.Repeat("a", 64),
 			Manifest: &contracts.CatalogMcp{RepoID: "repo-1", ID: "svc-1", Commit: commit,
 				ImageRepository: "registry.example.test/svc-1", ImageTags: []string{"stable"}},
 			ImageRepository: "registry.example.test/svc-1",

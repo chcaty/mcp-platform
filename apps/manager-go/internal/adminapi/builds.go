@@ -2,16 +2,48 @@ package adminapi
 
 import (
 	"net/http"
-	"regexp"
-)
+	"strings"
 
-var apiFullCommitPattern = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
+	"github.com/go-git/go-git/v5/plumbing"
+)
 
 // --- Builds ---------------------------------------------------------------
 
 // apiLogView is the `{lines}` log body.
 type apiLogView struct {
 	Lines []string `json:"lines"`
+}
+
+type buildRequest struct {
+	repoID, mcpID, ref, preset string
+}
+
+// readBuildRequest validates the build inputs shared by build and pipeline admission.
+func (api *API) readBuildRequest(w http.ResponseWriter, r *http.Request, object map[string]any) (buildRequest, bool) {
+	repoID, repoOK := apiStringField(object, "repoId")
+	mcpID, mcpOK := apiStringField(object, "mcpId")
+	if !repoOK || !mcpOK || strings.TrimSpace(repoID) == "" || strings.TrimSpace(mcpID) == "" {
+		apiError(w, http.StatusBadRequest, "repoId and mcpId are required")
+		return buildRequest{}, false
+	}
+	if !api.requireMCP(w, r, mcpID) {
+		return buildRequest{}, false
+	}
+	ref := ""
+	if value, present := object["ref"]; present {
+		var ok bool
+		ref, ok = value.(string)
+		if !ok || !plumbing.IsHash(ref) {
+			apiError(w, http.StatusBadRequest, "ref must be a full Git commit hash")
+			return buildRequest{}, false
+		}
+	}
+	preset, ok := apiPipIndexPreset(object)
+	if !ok {
+		apiError(w, http.StatusBadRequest, "pipIndexPreset must be a supported PyPI source")
+		return buildRequest{}, false
+	}
+	return buildRequest{repoID: repoID, mcpID: mcpID, ref: ref, preset: preset}, true
 }
 
 // apiBuilds answers GET and POST /api/builds.
@@ -60,35 +92,16 @@ func (api *API) apiBuilds(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	object := apiObjectBody(body)
-	repoID, repoOK := apiStringField(object, "repoId")
-	mcpID, mcpOK := apiStringField(object, "mcpId")
-	if !repoOK || !mcpOK {
-		apiError(w, http.StatusBadRequest, "repoId and mcpId are required")
-		return
-	}
-	if !api.requireMCP(w, r, mcpID) {
-		return
-	}
-	ref := ""
-	if value, present := object["ref"]; present {
-		var ok bool
-		ref, ok = value.(string)
-		if !ok || !apiFullCommitPattern.MatchString(ref) {
-			apiError(w, http.StatusBadRequest, "ref must be a full Git commit hash")
-			return
-		}
-	}
-	preset, ok := apiPipIndexPreset(object)
+	source, ok := api.readBuildRequest(w, r, object)
 	if !ok {
-		apiError(w, http.StatusBadRequest, "pipIndexPreset must be a supported PyPI source")
 		return
 	}
-	job, err := manager.TriggerWithPreset(ctx, repoID, mcpID, ref, preset)
+	job, err := manager.TriggerWithPreset(ctx, source.repoID, source.mcpID, source.ref, source.preset)
 	if err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "build.trigger", ServerID: repoID, Target: mcpID})
+	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "build.trigger", ServerID: source.repoID, Target: source.mcpID})
 	apiWriteJSON(w, http.StatusOK, api.buildView(r, *job))
 }
 

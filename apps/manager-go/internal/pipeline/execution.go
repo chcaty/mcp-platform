@@ -37,6 +37,7 @@ func (m *Manager) run(ctx context.Context, initial Record) error {
 		}
 		if buildID == "" {
 			buildID = uuid.NewString()
+			initial.BuildID = buildID
 		}
 		if err := setPhase(func(current *contracts.Pipeline) {
 			current.Phase = contracts.PipelineBuilding
@@ -76,8 +77,8 @@ func (m *Manager) run(ctx context.Context, initial Record) error {
 			return fmt.Errorf("读取原构建记录失败：%w", err)
 		}
 	}
-	if artifact == nil || artifact.Manifest == nil || artifact.Tag != tag {
-		return fmt.Errorf("构建记录缺少与镜像 tag 匹配的清单快照，请重新构建")
+	if !completedArtifact(initial.Pipeline, artifact) || artifact.Tag != tag {
+		return fmt.Errorf("构建产物与流水线不匹配或缺少有效镜像 digest，请重新构建")
 	}
 
 	if err := setPhase(func(current *contracts.Pipeline) {

@@ -47,3 +47,15 @@ func TestBuildAndPipelineRequireFullSourceCommit(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildAndPipelineRejectBlankSource(t *testing.T) {
+	fixture := newAPIFixture(t, false)
+	for _, endpoint := range []string{"/api/builds", "/api/pipelines"} {
+		for _, body := range []string{`{"repoId":"","mcpId":"svc"}`, `{"repoId":"repo","mcpId":"  "}`} {
+			response := do(t, fixture.api, http.MethodPost, endpoint, body)
+			if response.Code != http.StatusBadRequest {
+				t.Errorf("POST %s %s = %d, want 400", endpoint, body, response.Code)
+			}
+		}
+	}
+}

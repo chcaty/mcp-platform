@@ -2,8 +2,10 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"sort"
 
+	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/google/uuid"
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/lifecycle"
@@ -109,6 +111,23 @@ func (m *Manager) RetryForTarget(ctx context.Context, id string, expected *lifec
 	if previous.Tag != "" {
 		pipeline.Tag = previous.Tag
 		pipeline.BuildID = previous.BuildID
+	} else if previous.BuildID != "" && !plumbing.IsHash(previous.Ref) {
+		if m.builds == nil {
+			return nil, errors.New("cannot resolve the original build: build manager unavailable")
+		}
+		child, err := m.builds.Job(ctx, previous.BuildID)
+		if err != nil {
+			return nil, err
+		}
+		if child != nil {
+			if !ownsChild(*previous, child) {
+				return nil, errChildMismatch
+			}
+			pipeline.Ref, err = lifecycle.BuildRetryRef(*child)
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	return m.enqueue(ctx, pipeline, expected)
 }

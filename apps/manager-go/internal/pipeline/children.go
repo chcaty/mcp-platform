@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"regexp"
 	"strings"
 
 	"github.com/mcp-platform/contracts"
@@ -14,7 +13,6 @@ import (
 )
 
 var errChildMismatch = errors.New("child build does not match the pipeline request")
-var artifactDigestPattern = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
 
 func ownsChild(p contracts.Pipeline, job *contracts.BuildJob) bool {
 	return job != nil && job.ID == p.BuildID && job.RepoID == p.RepoID && job.McpID == p.McpID &&
@@ -22,10 +20,7 @@ func ownsChild(p contracts.Pipeline, job *contracts.BuildJob) bool {
 }
 
 func completedArtifact(p contracts.Pipeline, job *contracts.BuildJob) bool {
-	return ownsChild(p, job) && job.Phase == contracts.BuildDone && job.Tag != "" &&
-		artifactDigestPattern.MatchString(job.Digest) && job.Manifest != nil &&
-		job.Manifest.RepoID == p.RepoID && job.Manifest.ID == p.McpID && job.Commit != "" &&
-		job.Manifest.Commit == job.Commit && job.ImageRepository != "" && job.Manifest.ImageRepository == job.ImageRepository
+	return ownsChild(p, job) && lifecycle.HasBuildArtifact(job)
 }
 
 // recoverChildren runs before the build manager's recovery is allowed to start

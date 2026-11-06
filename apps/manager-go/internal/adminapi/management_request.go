@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 
+	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/mcp-platform/manager/internal/managementmcp"
 )
 
@@ -66,7 +67,7 @@ func (args managementArguments) request(ctx context.Context, toolName string) (*
 			if toolName == "create_pipeline" {
 				path = "/api/pipelines"
 			}
-			if !apiFullCommitPattern.MatchString(args.Ref) {
+			if !plumbing.IsHash(args.Ref) {
 				return nil, errors.New("ref must be a full Git commit hash")
 			}
 			body["ref"] = args.Ref

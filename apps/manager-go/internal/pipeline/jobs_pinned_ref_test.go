@@ -54,3 +54,42 @@ func TestPipelinePassesReviewedCommitToBuild(t *testing.T) {
 		t.Fatalf("build source ref = %q, want %q", got, commit)
 	}
 }
+
+func TestRetryUsesResolvedCommitOfOwnedBuild(t *testing.T) {
+	commit := strings.Repeat("c", 40)
+	for _, tc := range []struct {
+		name, repo string
+	}{
+		{"failed on resolved default branch", "repo"},
+		{"foreign child must not supply a revision", "other"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			store := newPipelineTestStore(t)
+			builds := newFakePipelineBuilds()
+			manager := New(Options{Store: store, Builds: builds})
+			manager.PauseWork()
+			cleanupPipelineWork(t, manager)
+			if _, err := store.Load(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := store.Mutate(ctx, func(d *Document) error {
+				d.Pipelines["p"] = Record{Pipeline: contracts.Pipeline{ID: "p", BuildID: "child", RepoID: "repo", McpID: "svc", Phase: contracts.PipelineFailed}}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			builds.jobs["child"] = &contracts.BuildJob{ID: "child", RepoID: tc.repo, McpID: "svc", Commit: commit, Phase: contracts.BuildFailed}
+			retry, err := manager.Retry(ctx, "p")
+			if tc.repo != "repo" {
+				if !errors.Is(err, errChildMismatch) || retry != nil {
+					t.Fatalf("foreign child: retry=%+v err=%v", retry, err)
+				}
+				return
+			}
+			if err != nil || retry == nil || retry.Ref != commit || retry.BuildID == "child" {
+				t.Fatalf("retry=%+v err=%v, want a fresh build of %s", retry, err, commit)
+			}
+		})
+	}
+}

@@ -59,6 +59,7 @@ func (f *fakePipelineBuilds) TriggerWithID(_ context.Context, id, repoID, mcpID,
 		job.Tag = f.autoCompleteTag
 		job.Digest = "sha256:" + strings.Repeat("a", 64)
 		job.Manifest = &contracts.CatalogMcp{RepoID: repoID, ID: mcpID, Commit: "test-commit", ImageRepository: "registry.test/mcp"}
+		job.Commit, job.ImageRepository = job.Manifest.Commit, job.Manifest.ImageRepository
 		job.FinishedAt = pipelineNowISO()
 	}
 	f.mu.Lock()
@@ -107,6 +108,7 @@ func (f *fakePipelineBuilds) complete(id, tag string) {
 		job.Tag = tag
 		job.Digest = "sha256:" + strings.Repeat("a", 64)
 		job.Manifest = &contracts.CatalogMcp{RepoID: job.RepoID, ID: job.McpID, Commit: "test-commit", ImageRepository: "registry.test/mcp"}
+		job.Commit, job.ImageRepository = job.Manifest.Commit, job.Manifest.ImageRepository
 		job.FinishedAt = pipelineNowISO()
 	}
 }

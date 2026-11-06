@@ -40,27 +40,8 @@ func (api *API) apiPipelines(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	object := apiObjectBody(body)
-	repoID, repoOK := apiStringField(object, "repoId")
-	mcpID, mcpOK := apiStringField(object, "mcpId")
-	if !repoOK || !mcpOK {
-		apiError(w, http.StatusBadRequest, "repoId and mcpId are required")
-		return
-	}
-	if !api.requireMCP(w, r, mcpID) {
-		return
-	}
-	ref := ""
-	if value, present := object["ref"]; present {
-		var ok bool
-		ref, ok = value.(string)
-		if !ok || !apiFullCommitPattern.MatchString(ref) {
-			apiError(w, http.StatusBadRequest, "ref must be a full Git commit hash")
-			return
-		}
-	}
-	preset, ok := apiPipIndexPreset(object)
+	source, ok := api.readBuildRequest(w, r, object)
 	if !ok {
-		apiError(w, http.StatusBadRequest, "pipIndexPreset must be a supported PyPI source")
 		return
 	}
 	deployID := ""
@@ -73,7 +54,7 @@ func (api *API) apiPipelines(w http.ResponseWriter, r *http.Request) {
 	}
 	targetID := deployID
 	if targetID == "" {
-		targetID = mcpID
+		targetID = source.mcpID
 	}
 	resources, resourceError := apiNormalizeDockerResources(object["resources"])
 	if resourceError != "" {
@@ -91,15 +72,15 @@ func (api *API) apiPipelines(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, volumeError)
 		return
 	}
-	existing, ok := api.deploymentTarget(w, r, repoID, mcpID, targetID, envOverrides)
+	existing, ok := api.deploymentTarget(w, r, source.repoID, source.mcpID, targetID, envOverrides)
 	if !ok {
 		return
 	}
 	pipeline, err := manager.Trigger(ctx, pipeline.TriggerOptions{
-		RepoID:         repoID,
-		McpID:          mcpID,
-		Ref:            ref,
-		PipIndexPreset: preset,
+		RepoID:         source.repoID,
+		McpID:          source.mcpID,
+		Ref:            source.ref,
+		PipIndexPreset: source.preset,
 		DeployID:       deployID,
 		ExpectedTarget: api.modelTarget(r, existing),
 		Resources:      resources,
@@ -110,11 +91,11 @@ func (api *API) apiPipelines(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	target := repoID + "/" + mcpID
+	target := source.repoID + "/" + source.mcpID
 	if deployID != "" {
 		target += ">" + deployID
 	}
-	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "pipeline.start", ServerID: mcpID, Target: target})
+	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: "pipeline.start", ServerID: source.mcpID, Target: target})
 	apiWriteJSON(w, http.StatusOK, api.pipelineView(r, *pipeline))
 }
 

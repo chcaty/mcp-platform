@@ -112,9 +112,10 @@ func TestPipelineRetryResumesFromRecordedTag(t *testing.T) {
 	builds := newFakePipelineBuilds()
 	builds.jobs["build-1"] = &contracts.BuildJob{
 		ID: "build-1", RepoID: "repo", McpID: "mcp", Tag: "20250907-193312",
-		Digest:   "sha256:" + strings.Repeat("b", 64),
-		Manifest: &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "test-commit", ImageRepository: "registry.test/mcp"},
-		Phase:    contracts.BuildDone,
+		ImageRepository: "registry.test/mcp",
+		Digest:          "sha256:" + strings.Repeat("b", 64),
+		Manifest:        &contracts.CatalogMcp{RepoID: "repo", ID: "mcp", Commit: "test-commit", ImageRepository: "registry.test/mcp"},
+		Phase:           contracts.BuildDone,
 	}
 	deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "dep-2", State: contracts.DeploymentHealthy}}
 	manager := New(Options{
@@ -179,6 +180,50 @@ func TestPipelineRetryResumesFromRecordedTag(t *testing.T) {
 	}
 	if unknown != nil {
 		t.Fatalf("Retry() on an unknown pipeline = %+v, want nil", unknown)
+	}
+}
+
+func TestResumeRequiresTheOriginalBuildArtifact(t *testing.T) {
+	ctx := t.Context()
+	for _, change := range []struct {
+		name string
+		edit func(*contracts.BuildJob)
+	}{
+		{"missing digest", func(job *contracts.BuildJob) { job.Digest = "" }},
+		{"different source", func(job *contracts.BuildJob) { job.RepoID = "other" }},
+		{"different commit", func(job *contracts.BuildJob) { job.Manifest.Commit = "other" }},
+		{"failed build", func(job *contracts.BuildJob) { job.Phase = contracts.BuildFailed }},
+	} {
+		t.Run(change.name, func(t *testing.T) {
+			p := contracts.Pipeline{ID: "p", RepoID: "repo", McpID: "svc", BuildID: "child", Tag: "v1", Phase: contracts.PipelineQueued}
+			job := &contracts.BuildJob{ID: p.BuildID, RepoID: p.RepoID, McpID: p.McpID, Tag: p.Tag, Phase: contracts.BuildDone,
+				Commit: "original", ImageRepository: "registry/svc", Digest: "sha256:" + strings.Repeat("b", 64),
+				Manifest: &contracts.CatalogMcp{RepoID: p.RepoID, ID: p.McpID, Commit: "original", ImageRepository: "registry/svc"}}
+			change.edit(job)
+			store := newPipelineTestStore(t)
+			if _, err := store.Load(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := store.Mutate(ctx, func(d *Document) error { d.Pipelines[p.ID] = Record{Pipeline: p}; return nil }); err != nil {
+				t.Fatal(err)
+			}
+			builds := newFakePipelineBuilds()
+			builds.jobs[job.ID] = job
+			deployments := &fakePipelineDeployments{result: contracts.Deployment{ID: "instance", State: contracts.DeploymentHealthy}}
+			manager := New(Options{Store: store, Builds: builds, Deployments: deployments})
+			cleanupPipelineWork(t, manager)
+			if err := manager.PrepareRecovery(ctx); err != nil {
+				t.Fatal(err)
+			}
+			waitForPipelineCondition(t, "recovered pipeline to settle", func() bool {
+				result, _ := manager.Get(ctx, p.ID)
+				return result != nil && pipelineTerminalPhases[result.Phase]
+			})
+			result, err := manager.Get(ctx, p.ID)
+			if _, deployed := deployments.firstCall(); err != nil || result.Phase != contracts.PipelineFailed || deployed {
+				t.Fatalf("invalid original artifact: pipeline=%+v deployed=%v err=%v", result, deployed, err)
+			}
+		})
 	}
 }
 
