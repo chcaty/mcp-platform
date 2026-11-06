@@ -222,7 +222,7 @@ func extractPublicationID(path string) string {
 	if !strings.HasPrefix(path, "/mcp/publish/") {
 		return ""
 	}
-	id := path[len("/mcp/publish/"):]
+	id := strings.TrimSuffix(path[len("/mcp/publish/"):], "/")
 	if id == "" || strings.Contains(id, "/") {
 		return ""
 	}

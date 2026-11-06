@@ -18,11 +18,11 @@ type mcpTarget struct {
 
 func (n *Node) resolveMCPTarget(w http.ResponseWriter, r *http.Request) (mcpTarget, bool) {
 	path := r.URL.Path
-	target := mcpTarget{serverID: extractServerID(path), publicationID: extractPublicationID(path)}
-	if target.publicationID != "" {
-		pubs := n.getPublications()
-		publication, ok := pubs[target.publicationID]
-		if !ok {
+	var target mcpTarget
+	if path == "/mcp/publish" || strings.HasPrefix(path, "/mcp/publish/") {
+		target.publicationID = extractPublicationID(path)
+		publication, ok := n.getPublications()[target.publicationID]
+		if target.publicationID == "" || !ok {
 			writeJSON(w, http.StatusNotFound, map[string]string{"error": "Tool publication not found"})
 			return mcpTarget{}, false
 		}
@@ -38,6 +38,7 @@ func (n *Node) resolveMCPTarget(w http.ResponseWriter, r *http.Request) (mcpTarg
 		return target, true
 	}
 
+	target.serverID = extractServerID(path)
 	if target.serverID == "" {
 		target.serverID = n.cfg.HostRoutes[strings.ToLower(r.Host)]
 	}

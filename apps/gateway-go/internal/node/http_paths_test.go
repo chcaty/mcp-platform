@@ -28,6 +28,7 @@ func TestExtractPublicationID(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ path, want string }{
 		{"/mcp/publish/pub-1", "pub-1"},
+		{"/mcp/publish/pub-1/", "pub-1"},
 		{"/mcp/publish/", ""},
 		{"/mcp/publish/a/b", ""},
 		{"/mcp/srv-1", ""},

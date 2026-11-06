@@ -31,6 +31,19 @@ func testPublication(t *testing.T, n *Node, serverID, sourceName, exposedName st
 	return contracts.RouteToolPublication{}
 }
 
+func TestMalformedPublicationURLCannotReachAggregateMCP(t *testing.T) {
+	t.Parallel()
+	n := newTestNode(t, nil)
+	source := newFakeDownstream(t)
+	registerServer(t, n, "source", source, true)
+	for _, path := range []string{"/mcp/publish", "/mcp/publish/", "/mcp/publish/selected/extra"} {
+		w := doServe(t, n, http.MethodPost, path, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, nil)
+		if w.Code != http.StatusNotFound {
+			t.Errorf("%s returned %d, want 404", path, w.Code)
+		}
+	}
+}
+
 func TestPublicationTasksKeepPublicationAuthorizationAcrossPolling(t *testing.T) {
 	t.Parallel()
 	n := newTestNode(t, func(c *config.Config) { c.TaskStoreEnabled = true; c.TaskSecret = "task-secret" })
