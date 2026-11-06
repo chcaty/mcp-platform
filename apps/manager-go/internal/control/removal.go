@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/mcp-platform/contracts"
 	gatewaypublish "github.com/mcp-platform/manager/internal/gateway/publish"
@@ -37,12 +38,33 @@ func (p *Plane) RemoveManagedServer(ctx context.Context, id string, purge, purge
 	if existing == nil && !purge {
 		return result
 	}
-	result.Deployment = existing
 	serverIDs := []string{id}
 	if existing != nil {
 		serverIDs = append(serverIDs, gatewaypublish.DeploymentServerIDs(existing)...)
 	}
-	serverIDs = uniqueServerIDs(serverIDs)
+	// A deployment and its endpoints may be removed by different aliases.
+	// Lock all affected routes in the same order before changing their state.
+	slices.Sort(serverIDs)
+	serverIDs = slices.Compact(serverIDs)
+	err := p.withServerWrites(ctx, serverIDs, func() error {
+		result = p.removeServerRoutes(ctx, existing, serverIDs, purge, purgeStorage)
+		return result.CleanupErr
+	})
+	result.CleanupErr = err
+	return result
+}
+
+func (p *Plane) withServerWrites(ctx context.Context, sortedIDs []string, operation func() error) error {
+	if len(sortedIDs) == 0 {
+		return operation()
+	}
+	return p.serverWrites.RunContext(ctx, sortedIDs[0], func() error {
+		return p.withServerWrites(ctx, sortedIDs[1:], operation)
+	})
+}
+
+func (p *Plane) removeServerRoutes(ctx context.Context, existing *contracts.Deployment, serverIDs []string, purge, purgeStorage bool) RemovalResult {
+	result := RemovalResult{Deployment: existing}
 	if store := p.Config(); store != nil {
 		if err := store.DeleteServers(ctx, serverIDs); err != nil {
 			result.CleanupErr = fmt.Errorf("persist removal of server routes: %w", err)
@@ -89,17 +111,4 @@ func (p *Plane) RemoveManagedServer(ctx context.Context, id string, purge, purge
 	}
 	result.CleanupErr = errors.Join(failures...)
 	return result
-}
-
-func uniqueServerIDs(ids []string) []string {
-	seen := make(map[string]struct{}, len(ids))
-	unique := make([]string, 0, len(ids))
-	for _, id := range ids {
-		if _, exists := seen[id]; exists {
-			continue
-		}
-		seen[id] = struct{}{}
-		unique = append(unique, id)
-	}
-	return unique
 }

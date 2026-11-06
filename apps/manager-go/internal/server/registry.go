@@ -100,23 +100,12 @@ func (s *Server) upsertInternalRegistryServer(w http.ResponseWriter, r *http.Req
 		Expose:      expose,
 	}
 
-	// The endpoint is an upsert: an id that is already registered is updated,
-	// a new one is added, so a retried registration is idempotent.
-	var err error
-	if _, exists := s.plane.Registry().Get(id); exists {
-		err = s.plane.UpdateServer(r.Context(), id, config)
-	} else {
-		err = s.plane.AddServer(r.Context(), id, config)
-	}
+	registration, err := s.plane.PutServer(r.Context(), id, config, false)
 	if err != nil {
 		s.logger.Error("internal registration failed", "serverId", id, "error", err)
 		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return
 	}
 
-	if snapshot, ok := s.plane.GetServer(id); ok {
-		httpx.WriteJSON(w, http.StatusOK, snapshot)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+	httpx.WriteJSON(w, http.StatusOK, registration.Snapshot)
 }

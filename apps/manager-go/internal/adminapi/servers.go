@@ -97,13 +97,11 @@ func (api *API) apiServerPut(w http.ResponseWriter, r *http.Request) {
 	defer api.secretMutationMu.Unlock()
 	ctx := r.Context()
 	id := r.PathValue("id")
-	store := api.plane.Config()
-	if store == nil {
+	if api.plane.Config() == nil {
 		api.apiSubsystemUnavailable(w, "Platform configuration")
 		return
 	}
-	registry := api.plane.Registry()
-	if registry == nil {
+	if api.plane.Registry() == nil {
 		api.apiSubsystemUnavailable(w, "Gateway registry")
 		return
 	}
@@ -120,16 +118,8 @@ func (api *API) apiServerPut(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusForbidden, secretScopeError)
 		return
 	}
-	_, existed := api.apiPlatformConfig().MCPServers[id]
-	save := store.SetServer
-	if r.Header.Get("If-None-Match") == "*" {
-		if _, live := registry.Get(id); live {
-			apiError(w, http.StatusPreconditionFailed, configstore.ErrServerExists.Error())
-			return
-		}
-		save = store.CreateServer
-	}
-	if err := save(ctx, id, *config); err != nil {
+	registration, err := api.plane.PutServer(ctx, id, *config, r.Header.Get("If-None-Match") == "*")
+	if err != nil {
 		if errors.Is(err, configstore.ErrServerExists) {
 			apiError(w, http.StatusPreconditionFailed, err.Error())
 			return
@@ -137,17 +127,12 @@ func (api *API) apiServerPut(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	if err := api.apiPublish(ctx); err != nil {
-		apiError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	snapshot, err := registry.Reload(ctx, id, *config)
-	if err != nil {
+	if err := api.apiRefreshDerivedState(ctx); err != nil {
 		apiError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	action := "server.register"
-	if existed {
+	if !registration.Created {
 		action = "server.update"
 	}
 	target := config.Command
@@ -155,7 +140,7 @@ func (api *API) apiServerPut(w http.ResponseWriter, r *http.Request) {
 		target = config.URL
 	}
 	api.apiAuditWrite(ctx, r, apiAuditEntry{Action: action, ServerID: id, Target: target})
-	apiWriteJSON(w, http.StatusOK, mcpstate.RedactSnapshot(*snapshot))
+	apiWriteJSON(w, http.StatusOK, registration.Snapshot)
 }
 
 // apiServerDelete removes one server: it purges the deployment behind it, drops

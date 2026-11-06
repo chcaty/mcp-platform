@@ -3,11 +3,11 @@ package control
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sort"
 
 	"github.com/mcp-platform/contracts"
 	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
+	configstore "github.com/mcp-platform/manager/internal/storage/config"
 )
 
 // --- Servers -------------------------------------------------------------
@@ -49,63 +49,76 @@ func (p *Plane) GetServerRaw(id string) (*mcpstate.ServerSnapshot, bool) {
 	return p.options.Registry.Get(id)
 }
 
-// AddServer validates and registers a new route.
-func (p *Plane) AddServer(ctx context.Context, id string, config contracts.McpServerConfig) error {
-	if p.options.Config == nil {
-		return errors.New("platform configuration is unavailable")
-	}
-	if _, exists := p.options.Registry.Get(id); exists {
-		return fmt.Errorf("MCP server already exists: %s", id)
-	}
-	if err := p.writeServer(ctx, id, config); err != nil {
-		return err
-	}
-	return p.reload(ctx, id, config)
+// ServerRegistration records the redacted live result and whether a new
+// configuration was persisted, for the caller's response and audit entry.
+type ServerRegistration struct {
+	Snapshot mcpstate.ServerSnapshot
+	Created  bool
 }
 
-// UpdateServer replaces an existing route's configuration.
-func (p *Plane) UpdateServer(ctx context.Context, id string, config contracts.McpServerConfig) error {
-	if p.options.Config == nil {
-		return errors.New("platform configuration is unavailable")
+// PutServer saves the desired configuration, publishes it, then probes the
+// acknowledged Gateway route. If publication fails the configuration remains
+// available for a subsequent unconditional PUT to retry.
+func (p *Plane) PutServer(ctx context.Context, id string, config contracts.McpServerConfig, createOnly bool) (ServerRegistration, error) {
+	var result ServerRegistration
+	store, registry := p.Config(), p.Registry()
+	if store == nil || registry == nil {
+		return result, errors.New("server registration is unavailable")
 	}
-	if _, exists := p.options.Registry.Get(id); !exists {
-		return fmt.Errorf("unknown MCP server: %s", id)
+	err := p.serverWrites.RunContext(ctx, id, func() error {
+		_, existed := store.Get().MCPServers[id]
+		save := store.SetServer
+		if createOnly {
+			save = p.createServerConfig
+		}
+		if err := save(ctx, id, config); err != nil {
+			return err
+		}
+		if err := p.PublishRoutes(ctx); err != nil {
+			return err
+		}
+		snapshot, err := registry.Reload(ctx, id, config)
+		if err != nil {
+			return err
+		}
+		result = ServerRegistration{Snapshot: mcpstate.RedactSnapshot(*snapshot), Created: !existed}
+		return nil
+	})
+	return result, err
+}
+
+func (p *Plane) createServerConfig(ctx context.Context, id string, config contracts.McpServerConfig) error {
+	if _, live := p.Registry().Get(id); live {
+		return configstore.ErrServerExists
 	}
-	if err := p.writeServer(ctx, id, config); err != nil {
-		return err
+	// An instance and its named endpoints can already own the ID while their
+	// Gateway connections are being restored or the Pods are still starting.
+	if deployments := p.Deployments(); deployments != nil {
+		deployment, err := deployments.FindByServerID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if deployment != nil {
+			return configstore.ErrServerExists
+		}
 	}
-	return p.reload(ctx, id, config)
+	return p.Config().CreateServer(ctx, id, config)
 }
 
 // RemoveServer deregisters a route and drops it from the configuration.
 func (p *Plane) RemoveServer(ctx context.Context, id string) error {
-	if p.options.Config == nil {
-		return errors.New("platform configuration is unavailable")
-	}
-	if err := p.options.Config.DeleteServer(ctx, id); err != nil {
-		return err
-	}
-	if p.options.Registry != nil {
-		if err := p.options.Registry.Remove(ctx, id); err != nil {
+	return p.serverWrites.RunContext(ctx, id, func() error {
+		if p.options.Config == nil {
+			return errors.New("platform configuration is unavailable")
+		}
+		if err := p.options.Config.DeleteServer(ctx, id); err != nil {
 			return err
 		}
-	}
-	return p.PublishRoutes(ctx)
-}
-
-func (p *Plane) writeServer(ctx context.Context, id string, config contracts.McpServerConfig) error {
-	if err := p.options.Config.SetServer(ctx, id, config); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (p *Plane) reload(ctx context.Context, id string, config contracts.McpServerConfig) error {
-	if p.options.Registry == nil {
-		return nil
-	}
-	if _, err := p.options.Registry.Reload(ctx, id, config); err != nil {
-		return err
-	}
-	return p.PublishRoutes(ctx)
+		if p.options.Registry != nil {
+			if err := p.options.Registry.Remove(ctx, id); err != nil {
+				return err
+			}
+		}
+		return p.PublishRoutes(ctx)
+	})
 }

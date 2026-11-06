@@ -7,6 +7,7 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/build"
 	"github.com/mcp-platform/manager/internal/deploy"
+	"github.com/mcp-platform/manager/internal/foundation/keylock"
 	gatewaypublish "github.com/mcp-platform/manager/internal/gateway/publish"
 	localhosting "github.com/mcp-platform/manager/internal/hosting/local"
 	localprocess "github.com/mcp-platform/manager/internal/hosting/local/process"
@@ -66,6 +67,9 @@ type Plane struct {
 	// restoring gates management writes between persistent loading and runtime
 	// recovery. A newly composed standalone Plane remains usable by default.
 	restoring bool
+
+	// Registration and removal of a route must agree on its desired and live state.
+	serverWrites keylock.Lock
 
 	// reconcileMu serialises Reconcile. It has more than one caller (the local
 	// source loop and the Gateway-registry change sync), and Reconcile mutates

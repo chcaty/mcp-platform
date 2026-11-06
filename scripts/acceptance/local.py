@@ -162,6 +162,28 @@ class LocalAcceptance:
         self.before_reload = wait_for("source update reloads the process", changed, timeout=30)
         self.suite.details["sourceReload"] = {"before": old, "after": self.before_reload}
 
+    def register_external_route(self):
+        alias = "acceptance-external"
+        internal_path = f"/internal/registry/servers/{alias}"
+        headers = {"Authorization": "Bearer " + self.control_token}
+        fast_url = self.server("z-fast")["config"]["url"]
+        slow_url = self.server("a-slow")["config"]["url"]
+        try:
+            # Both PUT responses must already describe the new Gateway route.
+            status, created = self.mcp_api.request("PUT", internal_path, {"url": fast_url}, headers=headers)
+            require(status == 200 and created.get("status") == "connected", "Internal registration returned before the new route was usable")
+            require(self.echo(alias)["pid"] == self.echo("z-fast")["pid"], "Internal registration routed to the wrong process")
+
+            updated = self.api.call("PUT", f"/api/servers/{alias}", {
+                "displayName": "Acceptance external route", "url": slow_url,
+                "transport": "http", "enabled": True, "expose": True,
+            })
+            require(updated.get("status") == "connected", "Console update returned a disconnected route")
+            require(self.echo(alias)["pid"] == self.echo("a-slow")["pid"], "Console update still routed to the old process")
+        finally:
+            status, _ = self.mcp_api.request("DELETE", internal_path, headers=headers)
+            require(status == 200, "Could not remove the temporary external route")
+
     def invalid_manifest(self):
         old = self.echo()
         write_text(self.root / "sources/z-fast/mcp.yaml", "id: [broken\n")
@@ -398,6 +420,7 @@ def main():
         for label, action in [
             ("publish each ready local source independently", runner.incremental_start),
             ("call tool, resource, prompt and official SDK route", runner.capabilities),
+            ("register and replace an external route through both Manager entry points", runner.register_external_route),
             ("reload changed source with a new process", runner.reload),
             ("retain the usable process after invalid manifest and recover", runner.invalid_manifest),
             ("discover an additional source without platform restart", runner.add_third),
