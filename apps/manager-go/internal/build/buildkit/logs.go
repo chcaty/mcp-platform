@@ -11,17 +11,15 @@ import (
 )
 
 // buildLogPump renders BuildKit's solve status as the line-oriented build log
-// the Console shows, and accumulates the same text so failure classification and
-// the digest fallback keep working.
+// the Console shows, and retains vertex errors for failed builds.
 //
 // It replaces the stdout/stderr parser that read `docker buildx --progress
 // plain` output. The gateway protocol delivers the same information
 // structurally, but as a stream of vertex/log records whose byte chunks are
 // *not* line aligned, so this type owns the line reassembly.
 type buildLogPump struct {
-	mu     sync.Mutex
-	onLog  func(string)
-	output strings.Builder
+	mu    sync.Mutex
+	onLog func(string)
 
 	// index numbers vertices the way buildx's plain progress does (#1, #2, …),
 	// assigned on first sight so a reader can follow a step across updates.
@@ -177,17 +175,8 @@ func (p *buildLogPump) failureSummary() string {
 	return strings.Join(p.failures, "\n")
 }
 
-// String returns everything written so far.
-func (p *buildLogPump) String() string {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.output.String()
-}
-
-// emit records one line and forwards it to the log sink. Callers hold the lock.
+// emit forwards one complete line to the log sink. Callers hold the lock.
 func (p *buildLogPump) emit(line string) {
-	p.output.WriteString(line)
-	p.output.WriteString("\n")
 	p.onLog(line + "\n")
 }
 

@@ -166,10 +166,7 @@ func TestBuildLogPumpFlushWritesTheUnterminatedTailOnce(t *testing.T) {
 	}
 }
 
-// TestBuildLogPumpStringMatchesTheForwardedLines pins the accumulated text the
-// executor uses for failure classification and the digest fallback: it is byte
-// for byte what the sink received, including the warning channel.
-func TestBuildLogPumpStringMatchesTheForwardedLines(t *testing.T) {
+func TestBuildLogPumpForwardsStatusAndWarnings(t *testing.T) {
 	var lines []string
 	pump := newBuildLogPump(func(line string) { lines = append(lines, line) })
 	vertex := testDigest("h")
@@ -184,8 +181,5 @@ func TestBuildLogPumpStringMatchesTheForwardedLines(t *testing.T) {
 	want := []string{"#1 RUN echo\n", "#1 DONE\n", "#1 transferring context\n", "#1 hello\n", "WARN: cached\n"}
 	if !slices.Equal(lines, want) {
 		t.Fatalf("forwarded lines = %#v, want %#v", lines, want)
-	}
-	if got, want := pump.String(), strings.Join(lines, ""); got != want {
-		t.Fatalf("String() = %q, want the forwarded text %q", got, want)
 	}
 }

@@ -1,7 +1,9 @@
 package buildkit
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,7 +62,7 @@ func injectPipIndexEnv(dockerfile, indexURL string) (string, error) {
 }
 
 func preparePipDockerfile(contextDir, dockerfile, indexURL string) (string, func(), error) {
-	contents, err := os.ReadFile(filepath.Join(contextDir, dockerfile))
+	contents, err := readBuildFile(contextDir, dockerfile)
 	if err != nil {
 		return "", nil, fmt.Errorf("read Dockerfile: %w", err)
 	}
@@ -82,5 +84,33 @@ func preparePipDockerfile(contextDir, dockerfile, indexURL string) (string, func
 		cleanup()
 		return "", nil, fmt.Errorf("write rendered Dockerfile: %w", err)
 	}
+	// dockerui looks for this file beside the Dockerfile on its own mount
+	// before falling back to .dockerignore on the context mount.
+	ignore, err := readBuildFile(contextDir, dockerfile+".dockerignore")
+	if err == nil {
+		err = os.WriteFile(target+".dockerignore", ignore, 0o600)
+	} else if errors.Is(err, os.ErrNotExist) {
+		err = nil
+	}
+	if err != nil {
+		cleanup()
+		return "", nil, fmt.Errorf("prepare Dockerfile-specific .dockerignore: %w", err)
+	}
 	return root, cleanup, nil
+}
+
+// Match the frontend's read limit and keep repository symlinks inside the
+// context when copying build inputs into the temporary Dockerfile mount.
+func readBuildFile(contextDir, name string) ([]byte, error) {
+	f, err := os.OpenInRoot(contextDir, name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	const limit = 16 << 20 // BuildKit dockerui.ReadFile's gRPC message limit.
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if len(data) > limit {
+		return nil, fmt.Errorf("%s exceeds maximum allowed size of %d bytes", name, limit)
+	}
+	return data, err
 }

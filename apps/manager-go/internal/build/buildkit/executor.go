@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/mcp-platform/manager/internal/foundation/configvalue"
+	"github.com/mcp-platform/manager/internal/foundation/imageref"
 	"github.com/mcp-platform/manager/internal/runtime/dockerconfig"
 	bkclient "github.com/moby/buildkit/client"
 	"github.com/moby/buildkit/exporter/containerimage/exptypes"
@@ -182,30 +183,22 @@ func (e *buildkitExecutor) Build(ctx context.Context, input Input) (Result, erro
 	<-pumpDone
 	pump.flush()
 
-	output := pump.String()
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return Result{}, ctxErr
 		}
-		combined := output + "\n" + err.Error()
-		if hint := buildFailureHint(combined); hint != "" {
+		summary := pump.failureSummary()
+		if hint := buildFailureHint(summary + "\n" + err.Error()); hint != "" {
 			log(hint + "\n")
 			return Result{}, fmt.Errorf("%s\n\n%s", lastRunes(strings.TrimSpace(err.Error()), 2000), hint)
 		}
-		detail := lastRunes(strings.TrimSpace(configvalue.FirstNonEmpty(
-			pump.failureSummary(), strings.TrimSpace(err.Error()), output)), 2000)
-		if isRetryableBuildFailure(combined) {
-			return Result{}, fmt.Errorf("image was built but pushing to the registry failed: %s", detail)
-		}
+		detail := lastRunes(strings.TrimSpace(configvalue.FirstNonEmpty(summary, err.Error())), 2000)
 		return Result{}, errors.New(detail)
 	}
 
 	digest := response.ExporterResponse[exptypes.ExporterImageDigestKey]
-	if digest == "" {
-		// Defensive: the image exporter always sets the key, but a digest is
-		// what the build record is pinned to, so fall back to scraping the
-		// stream rather than recording an empty one.
-		digest = parseDigest(output)
+	if !imageref.ValidDigest(digest) {
+		return Result{}, errors.New("BuildKit image exporter returned no valid image digest")
 	}
 	return Result{Digest: digest}, nil
 }
@@ -323,7 +316,3 @@ func buildTags(image string, tags []string) []string {
 	}
 	return references
 }
-
-// tempFilePath is gone with buildx: the produced digest used to be scraped out
-// of an `--iidfile`/`--metadata-file` that the CLI wrote, and now comes straight
-// back in the solve response.

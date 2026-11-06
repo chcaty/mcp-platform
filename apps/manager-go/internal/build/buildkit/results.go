@@ -5,52 +5,8 @@ import (
 	"regexp"
 )
 
-// sha256DigestPattern matches a content digest.
-var sha256DigestPattern = regexp.MustCompile(`sha256:[0-9a-f]{64}`)
-
-// parseDigest returns the last sha256 digest in a build's output.
-//
-// The digest normally comes back structurally, in the solve response's
-// `containerimage.digest`; this stays as the fallback rather than recording a
-// build with no digest at all.
-func parseDigest(output string) string {
-	matches := sha256DigestPattern.FindAllString(output, -1)
-	if len(matches) == 0 {
-		return ""
-	}
-	return matches[len(matches)-1]
-}
-
-// Build failure classification, ported from the TypeScript executor and widened
-// for the gateway client's wording.
-//
-// The original patterns were written against `docker buildx --progress plain`
-// output. BuildKit reports the same conditions through its own phrases
-// ("failed to push", "failed to copy"), so both vocabularies are accepted: a
-// retry classification that silently stopped matching would turn every
-// transient registry hiccup into a hard build failure.
-
-// buildRetryablePattern matches transient push/export failures worth retrying.
-var buildRetryablePattern = regexp.MustCompile(`(?i)(?:exporting|naming to|writing image|pushing layers|pushing manifest|pushing blobs|failed to push|failed to copy|failed to do request|dial tcp|connection refused|connection reset|broken pipe|temporarily unavailable|service unavailable|i/o timeout|\bEOF\b|TLS handshake timeout|too many requests|\b429\b|\b50[234]\b)`)
-
-// buildConfigFailurePattern matches registry configuration errors.
-var buildConfigFailurePattern = regexp.MustCompile(`(?i)(?:http: server gave HTTP response to HTTPS client|x509:|self-signed certificate|certificate signed by unknown authority)`)
-
-// buildBaseImageUnreachablePattern matches a base-image metadata timeout.
-//
-// `buildx build --push` resolved, built and pushed in a single call, and the
-// gateway client still does: every retryable failure would otherwise be
-// reported as a push failure. A base-image metadata timeout is not one —
-// buildkitd cannot reach the upstream registry, and re-running the build cannot
-// fix that — it needs a registry mirror.
+// Match the solver's base-image metadata error to provide the registry mirror hint.
 var buildBaseImageUnreachablePattern = regexp.MustCompile(`(?is)failed to resolve source metadata for (\S+?)(?::|\s)[\s\S]*?(?:i/o timeout|dial tcp|context deadline exceeded|no such host|connection refused)`)
-
-// isRetryableBuildFailure reports whether a failed build is worth retrying.
-func isRetryableBuildFailure(output string) bool {
-	return !buildConfigFailurePattern.MatchString(output) &&
-		!buildBaseImageUnreachablePattern.MatchString(output) &&
-		buildRetryablePattern.MatchString(output)
-}
 
 // buildFailureHint returns an actionable hint when an upstream base-image
 // registry is unreachable.

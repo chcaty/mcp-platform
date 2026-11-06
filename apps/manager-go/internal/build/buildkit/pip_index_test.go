@@ -1,6 +1,7 @@
 package buildkit
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -130,5 +131,55 @@ func TestPreparePipDockerfileKeepsCheckoutUnchanged(t *testing.T) {
 				t.Fatalf("checkout Dockerfile changed: %q, %v", unchanged, err)
 			}
 		})
+	}
+}
+
+func TestPipDockerfileMountPreservesDockerfileSpecificIgnore(t *testing.T) {
+	dir := t.TempDir()
+	const filename = "docker/build.Dockerfile"
+	if err := os.Mkdir(filepath.Join(dir, "docker"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{filename: "FROM scratch\n", filename + ".dockerignore": "private/\n", ".dockerignore": "unrelated/\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rendered, cleanup, err := preparePipDockerfile(dir, filename, "https://packages.example.test/simple")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	opts, err := solveOptions(Input{Image: "example.test/demo:1"}, dir, rendered, filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := opts.LocalMounts["dockerfile"].Open(filename + ".dockerignore")
+	if err != nil {
+		t.Fatalf("Dockerfile frontend cannot read its ignore rules: %v", err)
+	}
+	defer file.Close()
+	contents, err := io.ReadAll(file)
+	if err != nil || string(contents) != "private/\n" {
+		t.Fatalf("Dockerfile-specific ignore rules = %q, %v", contents, err)
+	}
+}
+
+func TestPipDockerfileRejectsIgnoreLinkOutsideTheBuildContext(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte("FROM scratch\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "other-file")
+	if err := os.WriteFile(outside, []byte("private contents"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "Dockerfile.dockerignore")); err != nil {
+		t.Skipf("cannot create symlink: %v", err)
+	}
+	_, cleanup, err := preparePipDockerfile(dir, "Dockerfile", "https://packages.example.test/simple")
+	if err == nil {
+		cleanup()
+		t.Fatal("staged a Dockerfile-specific ignore file from outside the build context")
 	}
 }
