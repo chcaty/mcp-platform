@@ -14,12 +14,13 @@ import { Button } from "../../components/button";
  * platform-wide key instead, so this panel also surfaces that key's public half
  * — the repository form is the only place left that can show it.
  */
-export function RepositoryDeployKeyPanel({ repoId, idValid, deployKey, busy, copied, notice, error, onGenerate, onRegenerate, onCopy, platformKey, platformKeyBusy, platformKeyError, platformCopied, onCopyPlatformKey }: {
+export function RepositoryDeployKeyPanel({ repoId, idValid, deployKey, loading, busy, copied, notice, error, onGenerate, onRegenerate, onCopy, platformKey, platformKeyBusy, platformKeyError, platformCopied, onCopyPlatformKey }: {
   repoId: string;
   /** False while the id is empty or does not match the server-side pattern. */
   idValid: boolean;
   /** Named `deployKey` on purpose: React consumes a prop called `key`. */
   deployKey?: RepositorySshKeyResult;
+  loading: boolean;
   busy: boolean;
   copied: boolean;
   notice?: string;
@@ -44,10 +45,10 @@ export function RepositoryDeployKeyPanel({ repoId, idValid, deployKey, busy, cop
       {copied && <em>已复制</em>}
       {deployKey
         ? <>
-            <Button type="button" size="sm" onClick={() => onCopy()}><Copy size={13} />复制公钥</Button>
+            <Button type="button" size="sm" onClick={onCopy} disabled={busy}><Copy size={13} />复制公钥</Button>
             {onRegenerate && <Button type="button" size="sm" onClick={onRegenerate} disabled={busy}>{busy ? "生成中…" : "重新生成"}</Button>}
           </>
-        : <Button type="button" variant="primary" size="sm" onClick={onGenerate} disabled={busy || !idValid}>{busy ? "生成中…" : "生成密钥对"}</Button>}
+        : <Button type="button" variant="primary" size="sm" onClick={onGenerate} disabled={loading || busy || !idValid}>{busy ? "生成中…" : "生成密钥对"}</Button>}
     </div>
 
     {deployKey
@@ -55,20 +56,18 @@ export function RepositoryDeployKeyPanel({ repoId, idValid, deployKey, busy, cop
           <pre>{deployKey.publicKey}</pre>
           <p className="inline-note">把上面的公钥添加到 Git 服务上<strong>这一个仓库</strong>的部署公钥（Gitea/GitLab 的 Deploy Key 一把只能绑一个仓库，所以每个仓库各生成一把）。私钥由平台保管，随数据库/数据目录持久化，更新容器不会丢失。</p>
         </>
-      : <>
-          <p className="inline-note">{!repoId ? "填写仓库 ID 后即可生成该仓库专属的 SSH 密钥对。" : !idValid ? "仓库 ID 只能由字母/数字开头，可含 - 和 _。" : "还没有专属密钥。点“生成密钥对”，再把公钥粘贴到 Git 服务上该仓库的部署公钥。"}</p>
-
-          {/* No key of its own yet, so the platform falls back to the
-              platform-wide key: the operator needs its public half right here,
-              otherwise there is nothing to paste into the Git host. */}
+      : loading ? <p className="inline-note">正在读取仓库专属公钥…</p> : !busy && !error && <>
+          <p className="inline-note">{!repoId ? "填写仓库 ID 后即可生成该仓库专属的 SSH 密钥对。" : !idValid ? "仓库 ID 只能由字母/数字开头，可含 - 和 _。" : "点击“生成密钥对”可为此 ID 创建或复用专属密钥。"}</p>
+          {idValid && <>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-copy [&>span]:mr-auto [&>span]:flex [&>span]:min-w-0 [&>span]:items-center [&>span]:gap-2 [&_em]:not-italic [&_em]:text-success">
             <span><KeyRound size={15} />平台默认公钥{platformCopied ? <em>已复制</em> : null}</span>
-            {platformKey && onCopyPlatformKey && <Button type="button" size="sm" onClick={() => onCopyPlatformKey()}><Copy size={13} />复制公钥</Button>}
+            {!platformKeyBusy && platformKey && onCopyPlatformKey && <Button type="button" size="sm" onClick={onCopyPlatformKey}><Copy size={13} />复制公钥</Button>}
           </div>
           {platformKeyBusy && <p className="inline-note">正在读取平台默认公钥…</p>}
           {!platformKeyBusy && platformKey && <pre>{platformKey.publicKey}</pre>}
-          {!platformKeyBusy && !platformKey && platformKeyError && <p className="inline-note text-danger" role="alert">未能读取平台默认公钥：{platformKeyError}</p>}
+          {!platformKeyBusy && platformKeyError && <p className="inline-note text-danger" role="alert">{platformKey ? platformKeyError : `未能读取平台默认公钥：${platformKeyError}`}</p>}
           {!platformKeyBusy && platformKey && <p className="inline-note">没生成专属密钥时，平台就用这把密钥克隆尚未单独配钥的仓库：把它加到 Git 服务上（该仓库的部署公钥或账号公钥都行）。完整回退顺序：本仓库专属密钥 → <code className="mono">MCP_GIT_SSH_SECRET</code> → 本平台默认密钥。</p>}
+          </>}
         </>}
 
     {notice && <p className="inline-note">{notice}</p>}

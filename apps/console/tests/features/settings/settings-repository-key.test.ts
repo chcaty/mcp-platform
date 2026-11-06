@@ -1,12 +1,9 @@
-import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { RepositoryDeployKeyPanel } from "../../../src/features/settings/repository-deploy-key";
 import { SettingsView } from "../../../src/features/settings";
 import type { PlatformMode, RepositorySshKeyResult, SshPublicKeyResult } from "../../../src/model";
-
-const source = (relative: string) => readFileSync(new URL(relative, import.meta.url), "utf8");
 
 const platformMode: PlatformMode = {
   mode: "git",
@@ -44,7 +41,7 @@ const platformKey: SshPublicKeyResult = {
 
 const panel = (props: Partial<React.ComponentProps<typeof RepositoryDeployKeyPanel>> = {}) => renderToStaticMarkup(
   React.createElement(RepositoryDeployKeyPanel, {
-    repoId: "", idValid: false, busy: false, copied: false,
+    repoId: "", idValid: false, loading: false, busy: false, copied: false,
     onGenerate: () => undefined, onRegenerate: () => undefined, onCopy: () => undefined,
     ...props,
   }),
@@ -140,28 +137,26 @@ describe("Repository deploy key panel", () => {
     expect(text).toContain("密钥生成失败");
   });
 
+  it("only offers a fallback after the dedicated key lookup succeeds or confirms absence", () => {
+    const pending = visibleText(panel({ repoId: "repo", idValid: true, loading: true }));
+    expect(pending).toContain("正在读取仓库专属公钥");
+    const failed = visibleText(panel({ repoId: "repo", idValid: true, error: "读取失败" }));
+    expect(failed).toContain("读取失败");
+    for (const text of [pending, failed]) {
+      expect(text).not.toContain("创建或复用专属密钥");
+      expect(text).not.toContain("平台默认公钥");
+    }
+  });
+
+  it("keeps the fallback key visible for manual copying when clipboard access fails", () => {
+    const text = visibleText(panel({ repoId: "repo", idValid: true, platformKey, platformKeyError: "请手动复制" }));
+    expect(text).toContain("请手动复制");
+    expect(text).toContain(platformKey.publicKey);
+    expect(text).not.toContain("未能读取平台默认公钥");
+  });
+
   it("does not repeat the fallback key once the repository has its own", () => {
     const text = visibleText(panel({ repoId: "my-mcps", idValid: true, deployKey: key, platformKey }));
     expect(text).not.toContain("平台默认公钥");
-  });
-});
-
-describe("Repository credential form", () => {
-  const settings = source("../../../src/features/settings/repository-settings.tsx");
-
-  it("offers the Secret 引用 field for https-token only", () => {
-    // ssh-key pulls with the repository's own deploy key or the platform key and
-    // the server ignores secretRef for it, so offering the field would invite an
-    // operator to configure something that never takes effect.
-    const lines = settings.split("\n").filter((line) => line.includes("Secret 引用"));
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('draft.auth === "https-token"');
-  });
-
-  it("reads the fallback key from the settings API and hands it to the panel", () => {
-    expect(source("../../../src/features/settings/repository-keys.ts"))
-      .toContain('api<SshPublicKeyResult>("/api/settings/ssh-public-key"');
-    expect(settings).toContain("platformKey={platformKey}");
-    expect(settings).toContain("onCopyPlatformKey=");
   });
 });

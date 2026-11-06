@@ -46,8 +46,11 @@ async function mountSettings(api: ApiClient, onRepositoryRemoved?: (id: string) 
     React.createElement(RepositorySettings, { api, repositoriesManaged: false, onRepositoryRemoved }),
   ))));
 }
-async function click(label: string) {
-  const button = [...document.querySelectorAll("button")].find((item) => item.textContent === label);
+function findButton(label: string, within: ParentNode = document) {
+  return [...within.querySelectorAll("button")].find((item) => item.textContent === label);
+}
+async function click(label: string, within?: ParentNode) {
+  const button = findButton(label, within);
   expect(button, label).toBeDefined();
   await act(async () => button!.click());
 }
@@ -60,14 +63,19 @@ async function fill(field: HTMLInputElement, value: string) {
 }
 
 it("protects existing repository configurations and SSH keys during new registration", async () => {
-  const record = (id: string) => ({ spec: { id, url: "https://example.test/old", auth: "ssh-key", enabled: true, ref: "main" } });
+  const record = (id: string): RepositoryView => ({ spec: { id, url: "https://example.test/old", auth: "ssh-key", enabled: true, ref: "main" } });
   const repos = [record("known")];
+  let finishRefresh!: (entries: typeof repos) => void;
+  const pendingRefresh = new Promise<typeof repos>((resolve) => { finishRefresh = resolve; });
+  let lists = 0;
   const api = vi.fn(async (path: string, options?: RequestInit) => {
-    if (path === "/api/repositories") return [...repos];
+    if (path === "/api/repositories") return ++lists === 2 ? pendingRefresh : [...repos];
     if (path === "/api/settings/ssh-public-key") return { publicKey: "platform key" };
     if (options?.method === "PUT") {
       if (path.endsWith("/racing")) { repos.push(record("racing")); throw new ApiError("exists", 412); }
-      repos.push(record("new-repo")); return {};
+      const registered: RepositoryView = { spec: JSON.parse(String(options.body)) };
+      repos.push(registered);
+      return registered;
     }
     throw new Error(`unexpected request ${path}`);
   });
@@ -82,7 +90,15 @@ it("protects existing repository configurations and SSH keys during new registra
   await fill(document.querySelector<HTMLInputElement>('input[placeholder^="git@"]')!, "https://example.test/new");
   await click("注册仓库");
   expect(document.body.textContent).toContain("仓库 ID racing 已被占用");
+  expect(lists).toBe(2);
+  expect(findButton("注册仓库")?.disabled).toBe(true);
+  expect(findButton("生成密钥对")?.disabled ?? true).toBe(true);
+  await act(async () => { id.form!.requestSubmit(); });
+  expect(api.mock.calls.filter(([, options]) => options?.method === "PUT")).toHaveLength(1);
+  expect(api.mock.calls.some(([path]) => path.endsWith("/racing/ssh-key"))).toBe(false);
   await fill(id, "new-repo");
+  expect(document.body.textContent).not.toContain("仓库 ID racing 已被占用");
+  await act(async () => finishRefresh([...repos]));
   await click("注册仓库");
   const writes = api.mock.calls.filter(([, options]) => options?.method === "PUT");
   expect(writes.map(([path]) => path)).toEqual(["/api/repositories/racing", "/api/repositories/new-repo"]);
@@ -91,6 +107,68 @@ it("protects existing repository configurations and SSH keys during new registra
     expect(JSON.parse(String(options?.body)).url).toBe("https://example.test/new");
   }
   expect(host.querySelector("output")?.textContent).toContain("new-repo");
+});
+
+it("clears an editor write error when registration is canceled", async () => {
+  const api = vi.fn(async (path: string, options?: RequestInit) => {
+    if (path === "/api/repositories") return [];
+    if (path === "/api/settings/ssh-public-key") return { publicKey: "platform key" };
+    if (options?.method === "PUT") throw new ApiError("write failed", 400);
+    throw new Error(`unexpected request ${path}`);
+  });
+  await mountSettings(api as ApiClient);
+  await click("新增仓库");
+  const id = document.querySelector<HTMLInputElement>('input[placeholder="my-mcps"]')!;
+  await fill(id, "repo");
+  await fill(document.querySelector<HTMLInputElement>('input[placeholder^="git@"]')!, "https://example.test/new");
+  await act(async () => { id.form!.requestSubmit(); });
+  expect(document.body.textContent).toContain("write failed");
+  await click("取消");
+  expect(host.textContent).not.toContain("write failed");
+  expect(host.textContent).toContain("还没有注册的仓库");
+});
+
+it("shows a failed checkout on its declared repository and clears it after a successful retry", async () => {
+  const repo: RepositoryView = {
+    spec: { id: "enabled", ref: "main", url: "https://example.test/enabled", auth: "https-token", enabled: true },
+    checkout: { repoId: "enabled", ref: "main", commit: "abc123", syncedAt: "2026-11-01T00:00:00Z", mcps: [], issues: [] },
+  };
+  const disabled = { spec: { ...repo.spec, id: "disabled", enabled: false } };
+  const failure = "Git authentication failed";
+  let syncs = 0;
+  let view = repo;
+  let failRefresh = false;
+  const api = vi.fn(async (path: string, options?: RequestInit) => {
+    if (path === "/api/repositories") {
+      if (failRefresh) throw new ApiError("catalog temporarily unavailable", 503);
+      return [view, disabled];
+    }
+    if (options?.method === "POST" && path === "/api/repositories/enabled/sync") {
+      syncs++;
+      view = syncs === 1 ? { ...repo, checkout: { ...repo.checkout!, error: failure } } : repo;
+      failRefresh = syncs === 2;
+      return view;
+    }
+    throw new Error(`unexpected request ${path}`);
+  });
+  await act(async () => root.render(managementQueries(React.createElement(RepositorySettings, {
+    api: api as ApiClient, repositoriesManaged: true,
+  }))));
+  const row = (id: string) => [...host.querySelectorAll("article")].find((article) => article.querySelector("h2")?.textContent === id)!;
+  expect(findButton("新增仓库")).toBeUndefined();
+  expect(findButton("编辑")).toBeUndefined();
+  expect(findButton("删除")).toBeUndefined();
+  expect(findButton("同步", row("disabled"))?.disabled).toBe(true);
+  await click("同步", row("enabled"));
+  expect(row("enabled").textContent).toContain(failure);
+  expect(row("disabled").textContent).not.toContain(failure);
+  await click("同步", row("enabled"));
+  expect(syncs).toBe(2);
+  expect(row("enabled").textContent).not.toContain(failure);
+  expect(host.textContent).toContain("catalog temporarily unavailable");
+  failRefresh = false;
+  await click("刷新");
+  expect(host.textContent).not.toContain("catalog temporarily unavailable");
 });
 
 it("notifies explicit repository removal and refreshes settings and sidebar with one GET", async () => {
@@ -115,8 +193,8 @@ it("notifies explicit repository removal and refreshes settings and sidebar with
 it("preserves separators while typing MCP IDs, then refreshes the shared list once after save and sync", async () => {
   let spec: RepositoryView["spec"] = { id: "repo", url: "https://example.test/r", ref: "main", auth: "https-token", enabled: true };
   const api = vi.fn(async (_path: string, options?: RequestInit) => {
-    if (options?.method === "PUT") { spec = JSON.parse(String(options.body)); return {}; }
-    if (options?.method === "POST") { spec = { ...spec, displayName: "updated" }; return {}; }
+    if (options?.method === "PUT") { spec = JSON.parse(String(options.body)); return { spec }; }
+    if (options?.method === "POST") { spec = { ...spec, displayName: "updated" }; return { spec }; }
     return [{ spec }];
   });
   await mountSettings(api as ApiClient);
@@ -134,4 +212,82 @@ it("preserves separators while typing MCP IDs, then refreshes the shared list on
   expect(host.querySelector("output")?.textContent).toContain('"displayName":"updated"');
   expect(api.mock.calls.map(([, options]) => options?.method ?? "GET")).toEqual(["GET", "PUT", "GET", "POST", "GET"]);
   expect(new Headers(api.mock.calls[1]![1]?.headers).has("if-none-match")).toBe(false);
+});
+
+it("keeps existing directory names intact when editing the Git ref", async () => {
+  const mcpIds = ["Accounts Payable", "a,b", "财务.MCP"];
+  let spec: RepositoryView["spec"] = {
+    id: "repo", url: "https://example.test/r", ref: "main", auth: "https-token", enabled: true,
+    mcpSelection: { mcpIds }, username: "bot", secretRef: "env:BOT_TOKEN",
+  };
+  const api = vi.fn(async (_path: string, options?: RequestInit) => {
+    if (options?.method === "PUT") {
+      spec = JSON.parse(String(options.body));
+      return { spec };
+    }
+    return [{ spec }];
+  });
+  await mountSettings(api as ApiClient);
+  await click("编辑");
+  const ref = document.querySelector<HTMLInputElement>('input[placeholder="main"]')!;
+  await fill(ref, "v2");
+  await act(async () => { ref.form!.requestSubmit(); });
+  expect(spec.ref).toBe("v2");
+  expect(spec.mcpSelection?.mcpIds).toEqual(mcpIds);
+  expect(spec.username).toBe("bot");
+  expect(spec.secretRef).toBe("env:BOT_TOKEN");
+});
+
+it("keeps invalid directory arrays in the editor and accepts literal bracketed names", async () => {
+  let spec: RepositoryView["spec"] = { id: "repo", url: "https://example.test/r", ref: "main", auth: "https-token", enabled: true };
+  const write = vi.fn();
+  const api = vi.fn(async (_path: string, options?: RequestInit) => {
+    if (options?.method === "PUT") {
+      spec = JSON.parse(String(options.body));
+      write(spec);
+      return { spec };
+    }
+    return [{ spec }];
+  });
+  await mountSettings(api as ApiClient);
+  await click("编辑");
+  const field = document.querySelector<HTMLInputElement>('input[placeholder="例如：weather-mcp, order-mcp"]')!;
+  for (const value of ['["Orders, East"', '[1, 2]']) {
+    await fill(field, value);
+    await click("保存更新");
+    expect(document.body.textContent).toContain("请用字符串数组填写检出目录");
+    expect(field.value).toBe(value);
+    expect(write).not.toHaveBeenCalled();
+  }
+  await fill(field, "[internal], public");
+  await click("保存更新");
+  expect(spec.mcpSelection?.mcpIds).toEqual(["[internal]", "public"]);
+});
+
+it("drops HTTPS-only credentials when an existing repository switches to SSH", async () => {
+  let spec: RepositoryView["spec"] = {
+    id: "repo", url: "https://example.test/r", ref: "main", enabled: true,
+    auth: "https-token", username: "bot", secretRef: "env:BOT_TOKEN",
+  };
+  const api = vi.fn(async (path: string, options?: RequestInit) => {
+    if (path === "/api/repositories") return [{ spec }];
+    if (path === "/api/repositories/repo/ssh-key") throw new ApiError("no dedicated key", 404);
+    if (path === "/api/settings/ssh-public-key") return { publicKey: "platform key" };
+    if (options?.method === "PUT") {
+      spec = JSON.parse(String(options.body));
+      return { spec };
+    }
+    throw new Error(`unexpected request ${path}`);
+  });
+  await mountSettings(api as ApiClient);
+  await click("编辑");
+  const method = document.querySelector<HTMLButtonElement>('[aria-label="仓库认证方式"]')!;
+  await act(async () => method.click());
+  const ssh = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((option) => option.textContent === "SSH Key");
+  await act(async () => ssh!.click());
+  await fill(document.querySelector<HTMLInputElement>('input[placeholder^="git@"]')!, "git@example.test:org/r.git");
+  await click("保存更新");
+  expect(spec.auth).toBe("ssh-key");
+  expect(spec).not.toHaveProperty("username");
+  expect(spec).not.toHaveProperty("secretRef");
 });
