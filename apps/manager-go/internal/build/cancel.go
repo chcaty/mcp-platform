@@ -2,7 +2,6 @@ package build
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -15,31 +14,27 @@ import (
 // executor returns, so retry cannot overlap an execution that is still exiting.
 // Repeated requests for canceling/canceled jobs are idempotent.
 func (m *Manager) Cancel(ctx context.Context, id string) (*contracts.BuildJob, error) {
-	changed := false
+	wasQueued := false
 	job, err := m.mutateJob(ctx, id, func(job *contracts.BuildJob) (*contracts.BuildJob, error) {
 		if job == nil || job.Phase == contracts.BuildCanceled || job.Phase == contracts.BuildCanceling {
 			return job, nil
 		}
 		switch job.Phase {
 		case contracts.BuildQueued:
-			job.Phase = contracts.BuildCanceled
-			job.FinishedAt = nowISO()
+			wasQueued = true
 		case contracts.BuildCloning, contracts.BuildBuilding, contracts.BuildPushing:
-			job.Phase = contracts.BuildCanceling
 		default:
 			return nil, lifecycle.ErrNotCancelable
 		}
-		changed = true
+		job.Phase = contracts.BuildCanceling
 		return job, nil
 	})
-	if err != nil || job == nil {
+	if err != nil || job == nil || job.Phase == contracts.BuildCanceled {
 		return job, err
 	}
-	if changed {
-		m.appendLog(id, fmt.Sprintf("[build] %s\n", job.Phase))
-	}
-	if !m.queue.Cancel(id) && job.Phase == contracts.BuildCanceling {
-		// A prior final write may have failed after its executor exited.
+	if !m.queue.Cancel(id) || wasQueued {
+		// A queued build cannot start once canceling is durable. With no
+		// remaining worker the request also finishes a previously failed write.
 		m.finishCancellation(ctx, id)
 		return m.Job(ctx, id)
 	}
@@ -60,18 +55,22 @@ func (m *Manager) finishCancellation(ctx context.Context, id string) {
 	if job == nil || job.Phase != contracts.BuildCanceling {
 		return
 	}
-	// Readers stop tailing once canceled is visible. Flush the final line first,
-	// just as the success/failure paths do. A failed state write leaves canceling
-	// retryable while accurately recording that execution itself has stopped.
-	m.appendLog(id, "[build] canceled\n")
 	_, err = m.mutateJob(ctx, id, func(job *contracts.BuildJob) (*contracts.BuildJob, error) {
 		if job != nil && job.Phase == contracts.BuildCanceling {
-			job.Phase = contracts.BuildCanceled
-			job.FinishedAt = nowISO()
+			m.markCanceled(id, job)
 		}
 		return job, nil
 	})
 	if err != nil {
 		slog.Error("build: cannot complete cancellation", "jobId", id, "error", err)
 	}
+}
+
+// Once canceling is durable and execution has stopped, finish the log before
+// exposing the terminal phase to a tailing client. The state mutation serializes
+// competing finalizers; a failed final write can safely be retried.
+func (m *Manager) markCanceled(id string, job *contracts.BuildJob) {
+	m.appendLog(id, "[build] canceled\n")
+	job.Phase = contracts.BuildCanceled
+	job.FinishedAt = nowISO()
 }

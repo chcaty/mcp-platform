@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -180,5 +181,9 @@ func TestBuildCancelTerminalAndRecovery(t *testing.T) {
 	recovered, _ := manager.Job(ctx, "canceling")
 	if recovered.Phase != contracts.BuildCanceled || recovered.FinishedAt == "" || recovered.Error != "" {
 		t.Fatalf("recovery restarted a canceled build: %+v", recovered)
+	}
+	lines, err := manager.ReadLog(ctx, "canceling", 10)
+	if err != nil || !slices.Contains(lines, "[build] canceled") {
+		t.Fatalf("missing final cancellation log after recovery: %v, %v", lines, err)
 	}
 }

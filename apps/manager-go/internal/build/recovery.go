@@ -70,8 +70,7 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 				continue
 			}
 			if job.Phase == contracts.BuildCanceling {
-				job.Phase = contracts.BuildCanceled
-				job.FinishedAt = now
+				m.markCanceled(id, &job)
 				document.Jobs[id] = job
 				continue
 			}

@@ -50,3 +50,31 @@ func TestCanceledBuildPublishesItsFinalLogBeforeTerminalState(t *testing.T) {
 		t.Fatalf("terminal state preceded its final log: %v %v", lines, err)
 	}
 }
+
+func TestQueuedBuildPublishesCancellationLogBeforeTerminalState(t *testing.T) {
+	ctx := context.Background()
+	store := &cancelLogBarrier{Store: newBuildStore(t), published: make(chan struct{}), release: make(chan struct{})}
+	manager := New(Options{Store: store, LogDirectory: t.TempDir()})
+	manager.PauseWork()
+	if _, err := manager.TriggerWithID(ctx, "child", "repo", "mcp", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := manager.Cancel(ctx, "child")
+		done <- err
+	}()
+	t.Cleanup(func() {
+		close(store.release)
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+		manager.StopWork()
+		_ = manager.WaitWork(context.Background())
+	})
+	waitBuildSignal(t, store.published)
+	lines, err := manager.ReadLog(ctx, "child", 200)
+	if err != nil || !strings.Contains(strings.Join(lines, "\n"), "[build] canceled") {
+		t.Fatalf("queued build reached canceled before its final log: %v %v", lines, err)
+	}
+}

@@ -5,18 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/mcp-platform/contracts"
 )
 
-// The drain loop this file used to own now lives in work.Queue, which
-// Manager uses too (internal/pipeline/queue.go): take a slot, pop ids
-// until the queue is empty, and release the slot under the same lock as the
-// empty-queue check. What remains here is the build-specific half — which ids
-// are worth running — passed to the queue as its handler.
-
-// runQueuedJob builds one queued job. It is the handler work.Queue calls
-// for every id it pops.
+// runQueuedJob is the build handler for the shared work queue.
 func (m *Manager) runQueuedJob(ctx context.Context, jobID string) {
 	defer m.finishCancellation(ctx, jobID)
 	job, err := m.Job(context.WithoutCancel(ctx), jobID)
@@ -31,21 +25,15 @@ func (m *Manager) runQueuedJob(ctx context.Context, jobID string) {
 
 // execute runs one build and persists every phase transition.
 func (m *Manager) execute(ctx context.Context, job contracts.BuildJob) {
-	setPhase := func(apply func(*contracts.BuildJob)) error {
-		_, err := m.mutateJob(ctx, job.ID, func(current *contracts.BuildJob) (*contracts.BuildJob, error) {
-			if current == nil || current.Phase == contracts.BuildCanceling || terminalBuildPhases[current.Phase] {
-				return nil, context.Canceled
-			}
-			apply(current)
-			return current, nil
-		})
-		return err
-	}
-
-	if err := setPhase(func(current *contracts.BuildJob) {
+	_, err := m.mutateJob(ctx, job.ID, func(current *contracts.BuildJob) (*contracts.BuildJob, error) {
+		if current == nil || current.Phase != contracts.BuildQueued {
+			return nil, context.Canceled
+		}
 		current.Phase = contracts.BuildCloning
 		current.StartedAt = nowISO()
-	}); err != nil {
+		return current, nil
+	})
+	if err != nil {
 		if !errors.Is(err, context.Canceled) {
 			slog.Error("build: cannot persist job start", "jobId", job.ID, "error", err)
 		}
@@ -53,21 +41,46 @@ func (m *Manager) execute(ctx context.Context, job contracts.BuildJob) {
 	}
 	m.appendLog(job.ID, fmt.Sprintf("[build] %s started\n", job.McpID))
 
+	setPhase := func(apply func(*contracts.BuildJob)) error { return m.persistPhase(ctx, job.ID, apply) }
 	if err := m.runBuild(ctx, job, setPhase); err != nil {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || errors.Is(err, errBuildNoLongerActive) {
 			return
 		}
 		message := err.Error()
 		m.appendLog(job.ID, fmt.Sprintf("[build] failed: %s\n", message))
-		if err := setPhase(func(current *contracts.BuildJob) {
+		// Persistence retries until this failure is recorded or the job stops.
+		_ = setPhase(func(current *contracts.BuildJob) {
 			current.Phase = contracts.BuildFailed
 			current.FinishedAt = nowISO()
 			current.Error = message
 			current.Checks = append(current.Checks, contracts.BuildCheck{ID: "build", Status: "failed", Detail: message})
-		}); err != nil {
-			if !errors.Is(err, context.Canceled) {
-				slog.Error("build: cannot persist job failure", "jobId", job.ID, "error", err)
+		})
+	}
+}
+
+var errBuildNoLongerActive = errors.New("build is no longer active")
+
+// A claimed job is no longer eligible for dispatch. Keep its executor result
+// while storage is unavailable; repeating a build could push its tags again.
+func (m *Manager) persistPhase(ctx context.Context, id string, apply func(*contracts.BuildJob)) error {
+	for attempt := 0; ; attempt++ {
+		_, err := m.mutateJob(ctx, id, func(current *contracts.BuildJob) (*contracts.BuildJob, error) {
+			if current == nil || current.Phase == contracts.BuildCanceling || terminalBuildPhases[current.Phase] {
+				return nil, errBuildNoLongerActive
 			}
+			apply(current)
+			return current, nil
+		})
+		if err == nil || errors.Is(err, errBuildNoLongerActive) || ctx.Err() != nil {
+			return err
+		}
+		if attempt == 0 {
+			slog.Warn("build: retrying job state write", "jobId", id, "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
 		}
 	}
 }
