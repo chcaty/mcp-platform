@@ -28,9 +28,11 @@ func TestInitializeImportsLegacyFilesOnlyToDefaultPaths(t *testing.T) {
 			if tc.customConfig {
 				config.PlatformConfigPath = filepath.Join(config.PlatformRoot, "custom-config", "platform.json")
 			}
-			for _, name := range []string{"platform-accounts.json", "services.json", "tool-publications.json", "local-runtime-configs.json"} {
+			activeFiles := []string{"services.json", "tool-publications.json", "local-runtime-configs.json"}
+			for _, name := range activeFiles {
 				legacyFile(t, config, filepath.Join("data", name), "{\"legacy\":true}")
 			}
+			oldAccounts := legacyFile(t, config, "data/platform-accounts.json", "retired accounts")
 			const platformConfig = `{"mcpServers":{"legacy":{"transport":"http","url":"http://legacy/mcp"}}}`
 			legacyFile(t, config, "config/platform.json", platformConfig)
 			state, err := Initialize(context.Background(), StateOptions{Config: config})
@@ -38,9 +40,11 @@ func TestInitializeImportsLegacyFilesOnlyToDefaultPaths(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = state.Close() })
-			for _, name := range []string{"platform-accounts.json", "services.json", "tool-publications.json", "local-runtime-configs.json"} {
+			for _, name := range activeFiles {
 				assertLegacyImport(t, filepath.Join(config.DataDir, name), !tc.customData, "{\"legacy\":true}")
 			}
+			assertLegacyImport(t, oldAccounts, true, "retired accounts")
+			assertLegacyImport(t, filepath.Join(config.DataDir, "platform-accounts.json"), false, "")
 			if _, imported := state.ConfigStore.Get().MCPServers["legacy"]; imported == tc.customConfig {
 				t.Errorf("legacy configuration import = %v, custom path = %v", imported, tc.customConfig)
 			}

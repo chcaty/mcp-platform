@@ -20,7 +20,7 @@ func importLegacyState(ctx context.Context, config *Config) error {
 	legacyRoot := filepath.Join(config.PlatformRoot, "apps", "manager-go")
 	var documents []string
 	if filepath.Clean(config.DataDir) == filepath.Join(config.PlatformRoot, "data") {
-		for _, name := range []string{"platform-accounts.json", "services.json", "tool-publications.json", "local-runtime-configs.json"} {
+		for _, name := range []string{"services.json", "tool-publications.json", "local-runtime-configs.json"} {
 			documents = append(documents, filepath.Join("data", name))
 		}
 	}
