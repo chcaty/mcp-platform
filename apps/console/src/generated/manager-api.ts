@@ -287,6 +287,7 @@ export interface paths {
         put?: never;
         /**
          * Check an existing repository installation as a release candidate
+         * @deprecated
          * @description Trusted Console operation. Matches a healthy installation to an immutable successful build and runs fresh bounded native read-only MCP checks. It does not create a release or modify running instances.
          */
         post: operations["checkMarketRelease"];
@@ -307,12 +308,14 @@ export interface paths {
         };
         /**
          * List immutable release history for a source-qualified marketplace entry
+         * @deprecated
          * @description History remains readable after repository, build or deployment records are removed.
          */
         get: operations["listMarketReleases"];
         put?: never;
         /**
          * Publish a checked immutable MCP release
+         * @deprecated
          * @description Rechecks the healthy instance and build using fresh native read-only probes. The supplied fingerprint must still match; warnings require explicit acknowledgement. Publishing does not deploy or change Gateway routes. Versions are unique within repository and MCP, including withdrawn versions.
          */
         post: operations["publishMarketRelease"];
@@ -336,6 +339,7 @@ export interface paths {
         put?: never;
         /**
          * Withdraw a release using its expected revision
+         * @deprecated
          * @description Retains immutable artifact history and blocks later releaseId deployments. Running instances and already accepted deployment requests continue. Raw tag, pipeline, retry and rollback operations retain their existing behavior.
          */
         post: operations["withdrawMarketRelease"];
@@ -3367,6 +3371,10 @@ export interface operations {
                     repoId: string;
                     mcpId: string;
                     tag?: string;
+                    /**
+                     * @deprecated
+                     * @description Legacy market release selector. Migrate callers to a verified unique build tag after checking the frozen artifact.
+                     */
                     releaseId?: string;
                     id?: string;
                     resources?: {

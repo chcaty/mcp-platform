@@ -5,6 +5,7 @@
       required: true
       schema: {type: string}
   post:
+    deprecated: true
     summary: Check an existing repository installation as a release candidate
     description: Trusted Console operation. Matches a healthy installation to an immutable successful build and runs fresh bounded native read-only MCP checks. It does not create a release or modify running instances.
     operationId: checkMarketRelease
@@ -42,6 +43,7 @@
       required: true
       schema: {type: string}
   get:
+    deprecated: true
     summary: List immutable release history for a source-qualified marketplace entry
     description: History remains readable after repository, build or deployment records are removed.
     operationId: listMarketReleases
@@ -68,6 +70,7 @@
       '503':
         $ref: ../openapi.yaml#/components/responses/Error
   post:
+    deprecated: true
     summary: Publish a checked immutable MCP release
     description: Rechecks the healthy instance and build using fresh native read-only probes. The supplied fingerprint must still match; warnings require explicit acknowledgement. Publishing does not deploy or change Gateway routes. Versions are unique within repository and MCP, including withdrawn versions.
     operationId: publishMarketRelease
@@ -117,6 +120,7 @@
       required: true
       schema: {type: string}
   post:
+    deprecated: true
     summary: Withdraw a release using its expected revision
     description: Retains immutable artifact history and blocks later releaseId deployments. Running instances and already accepted deployment requests continue. Raw tag, pipeline, retry and rollback operations retain their existing behavior.
     operationId: withdrawMarketRelease

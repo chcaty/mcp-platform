@@ -163,7 +163,7 @@
               repoId: {type: string, minLength: 1}
               mcpId: {type: string, minLength: 1}
               tag: {type: string, minLength: 1}
-              releaseId: {type: string, minLength: 1}
+              releaseId: {type: string, minLength: 1, deprecated: true, description: Legacy market release selector. Migrate callers to a verified unique build tag after checking the frozen artifact.}
               id: {type: string}
               resources: {type: object, additionalProperties: true}
               envOverrides:
