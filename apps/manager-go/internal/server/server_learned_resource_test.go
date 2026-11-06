@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -21,23 +20,8 @@ func TestLearnedResourcesRequireControlToken(t *testing.T) {
 	}
 }
 
-type runtimeLearnedResourceStore struct {
-	stubLearnedResources
-}
-
-func (s *runtimeLearnedResourceStore) Targets(_ context.Context, key string) ([]contracts.LearnedResourceOwner, error) {
-	var owners []contracts.LearnedResourceOwner
-	for _, entry := range s.remembered {
-		if entry.Key == key {
-			owners = append(owners, entry.Owner())
-		}
-	}
-	return contracts.MergeLearnedResourceOwners(owners), nil
-}
-
 func TestLearnedResourceRuntimeOwnerRoundTrip(t *testing.T) {
-	store := &runtimeLearnedResourceStore{}
-	server, _, _, _ := newTestServer(t, func(options *Options) { options.Learned = store })
+	server, _, _, _ := newTestServer(t, nil)
 	target := strings.Repeat("b", 43)
 	body := `{"entries":[{"key":"` + sha256HexDigest + `","serverId":"server","podId":"pod-b","targetId":"` + target + `","ttlMs":1000}]}`
 	pushed := do(t, server, http.MethodPost, "/internal/learned-resources", body, bearer(testControlToken))
@@ -49,13 +33,8 @@ func TestLearnedResourceRuntimeOwnerRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &lookup); err != nil {
 		t.Fatal(err)
 	}
-	if len(lookup.Owners) != 1 || lookup.Owners[0].PodID != "pod-b" || lookup.Owners[0].TargetID != target || len(lookup.ServerIDs) != 1 {
+	if len(lookup.Owners) != 1 || lookup.Owners[0].PodID != "pod-b" || lookup.Owners[0].TargetID != target || len(lookup.ServerIDs) != 1 || lookup.ServerIDs[0] != "server" {
 		t.Fatalf("runtime binding lost: %s", response.Body.String())
-	}
-	legacyServer, _, legacy, _ := newTestServer(t, nil)
-	response = do(t, legacyServer, http.MethodPost, "/internal/learned-resources", body, bearer(testControlToken))
-	if response.Code != http.StatusServiceUnavailable || len(legacy.remembered) != 0 {
-		t.Fatalf("unsupported store downgraded runtime binding: %d", response.Code)
 	}
 }
 
@@ -70,7 +49,7 @@ func TestLearnedResourcesWithoutStoreAnswers503(t *testing.T) {
 
 func TestLearnedResourceLookup(t *testing.T) {
 	server, _, learned, _ := newTestServer(t, nil)
-	learned.owners[sha256HexDigest] = []string{"server-b", "server-a"}
+	learned.remembered = []contracts.LearnedResourceEntry{{Key: sha256HexDigest, ServerID: "server-b"}, {Key: sha256HexDigest, ServerID: "server-a"}}
 
 	response := do(t, server, http.MethodGet, "/internal/learned-resources?key="+sha256HexDigest, "", bearer(testControlToken))
 	if response.Code != http.StatusOK {
@@ -80,7 +59,7 @@ func TestLearnedResourceLookup(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &lookup); err != nil {
 		t.Fatalf("decode lookup: %v", err)
 	}
-	if len(lookup.ServerIDs) != 2 {
+	if len(lookup.ServerIDs) != 2 || len(lookup.Owners) != 2 || lookup.Owners[0] != (contracts.LearnedResourceOwner{ServerID: "server-a"}) {
 		t.Fatalf("server ids = %v, want two owners", lookup.ServerIDs)
 	}
 

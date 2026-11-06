@@ -23,21 +23,21 @@ func TestLearnedResourceRememberAndOwners(t *testing.T) {
 		t.Fatalf("Remember: %v", err)
 	}
 
-	owners, err := s.Owners(ctx, "res://a")
+	owners, err := s.Targets(ctx, "res://a")
 	if err != nil {
-		t.Fatalf("Owners: %v", err)
+		t.Fatalf("Targets: %v", err)
 	}
-	if len(owners) != 2 || owners[0] != "srv-1" || owners[1] != "srv-2" {
-		t.Fatalf("Owners(res://a) = %v, want [srv-1 srv-2]", owners)
+	if len(owners) != 2 || owners[0] != (contracts.LearnedResourceOwner{ServerID: "srv-1"}) || owners[1] != (contracts.LearnedResourceOwner{ServerID: "srv-2"}) {
+		t.Fatalf("Targets(res://a) = %v, want [srv-1 srv-2]", owners)
 	}
 
 	// Unknown key yields no owners and no error.
-	none, err := s.Owners(ctx, "res://unknown")
+	none, err := s.Targets(ctx, "res://unknown")
 	if err != nil {
-		t.Fatalf("Owners unknown: %v", err)
+		t.Fatalf("Targets unknown: %v", err)
 	}
 	if len(none) != 0 {
-		t.Fatalf("Owners(unknown) = %v, want empty", none)
+		t.Fatalf("Targets(unknown) = %v, want empty", none)
 	}
 
 	if err := s.Close(); err != nil {
@@ -60,12 +60,12 @@ func TestLearnedResourceDedup(t *testing.T) {
 		t.Fatalf("Remember: %v", err)
 	}
 
-	owners, err := s.Owners(ctx, "res://a")
+	owners, err := s.Targets(ctx, "res://a")
 	if err != nil {
-		t.Fatalf("Owners: %v", err)
+		t.Fatalf("Targets: %v", err)
 	}
-	if len(owners) != 1 || owners[0] != "srv-1" {
-		t.Fatalf("Owners = %v, want [srv-1]", owners)
+	if len(owners) != 1 || owners[0] != (contracts.LearnedResourceOwner{ServerID: "srv-1"}) {
+		t.Fatalf("Targets = %v, want [srv-1]", owners)
 	}
 }
 
@@ -133,16 +133,16 @@ func TestLearnedResourceExpiry(t *testing.T) {
 		t.Fatalf("Remember: %v", err)
 	}
 
-	if owners, _ := s.Owners(ctx, "res://a"); len(owners) != 2 {
-		t.Fatalf("Owners = %v, want both owners", owners)
+	if owners, _ := s.Targets(ctx, "res://a"); len(owners) != 2 {
+		t.Fatalf("Targets = %v, want both owners", owners)
 	}
 	time.Sleep(80 * time.Millisecond)
-	owners, err := s.Owners(ctx, "res://a")
+	owners, err := s.Targets(ctx, "res://a")
 	if err != nil {
-		t.Fatalf("Owners: %v", err)
+		t.Fatalf("Targets: %v", err)
 	}
-	if len(owners) != 1 || owners[0] != "long" {
-		t.Fatalf("Owners after expiry = %v, want [long]", owners)
+	if len(owners) != 1 || owners[0] != (contracts.LearnedResourceOwner{ServerID: "long"}) {
+		t.Fatalf("Targets after expiry = %v, want [long]", owners)
 	}
 }
 
@@ -161,7 +161,7 @@ func TestLearnedResourcePrunesExpiredEntries(t *testing.T) {
 		t.Fatalf("Remember: %v", err)
 	}
 	time.Sleep(80 * time.Millisecond)
-	if owners, _ := s.Owners(ctx, "res://a"); len(owners) != 0 {
+	if owners, _ := s.Targets(ctx, "res://a"); len(owners) != 0 {
 		t.Fatalf("expired entry must be invisible, got %v", owners)
 	}
 
@@ -216,10 +216,10 @@ func TestLearnedResourceEvictsBeyondTheBound(t *testing.T) {
 		t.Fatalf("cache holds %d entries, want the bound of 3", size)
 	}
 	// The newest entries survive: eviction is least-recently-touched first.
-	if owners, _ := s.Owners(ctx, "res://f"); len(owners) != 1 {
+	if owners, _ := s.Targets(ctx, "res://f"); len(owners) != 1 {
 		t.Fatalf("the newest entry was evicted: %v", owners)
 	}
-	if owners, _ := s.Owners(ctx, "res://a"); len(owners) != 0 {
+	if owners, _ := s.Targets(ctx, "res://a"); len(owners) != 0 {
 		t.Fatalf("the oldest entry should have been evicted, got %v", owners)
 	}
 }
@@ -239,8 +239,8 @@ func TestLearnedResourceConcurrentAccess(t *testing.T) {
 					{Key: "res://a", ServerID: "srv-1", TTLMS: 60_000},
 					{Key: "res://b", ServerID: "srv-2", TTLMS: 1},
 				})
-				_, _ = s.Owners(ctx, "res://a")
-				_, _ = s.Owners(ctx, "res://b")
+				_, _ = s.Targets(ctx, "res://a")
+				_, _ = s.Targets(ctx, "res://b")
 			}
 		}(g)
 	}

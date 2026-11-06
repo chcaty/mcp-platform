@@ -144,7 +144,7 @@ func TestTaskResourceLearningRejectsUnsuccessfulOrUnboundResults(t *testing.T) {
 			}
 			body, _ := json.Marshal(response)
 			h.rememberTaskLinkedResources(t.Context(), testUser(), test.endpoint, &jsonrpc.Request{Method: mcptasks.MethodGet, Params: params}, body)
-			owners, err := h.learned.Owners(t.Context(), contracts.LearnedResourceKey(testUser(), uri, h.resourceScope()))
+			owners, err := h.learned.Targets(t.Context(), contracts.LearnedResourceKey(testUser(), uri, h.resourceScope()))
 			if err != nil || len(owners) != 0 {
 				t.Fatalf("unsuccessful/unbound response learned: %v %v", owners, err)
 			}

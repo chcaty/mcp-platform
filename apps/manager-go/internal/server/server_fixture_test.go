@@ -41,10 +41,9 @@ func (s *stubSnapshotSource) SnapshotAndWatch() (*contracts.GatewaySnapshot, <-c
 	return s.current, s.changed
 }
 
-// stubLearnedResources records pushes and answers lookups from a map.
+// stubLearnedResources records pushes and returns their owners.
 type stubLearnedResources struct {
 	remembered []contracts.LearnedResourceEntry
-	owners     map[string][]string
 }
 
 func (s *stubLearnedResources) Remember(_ context.Context, entries []contracts.LearnedResourceEntry) error {
@@ -52,8 +51,14 @@ func (s *stubLearnedResources) Remember(_ context.Context, entries []contracts.L
 	return nil
 }
 
-func (s *stubLearnedResources) Owners(_ context.Context, key string) ([]string, error) {
-	return s.owners[key], nil
+func (s *stubLearnedResources) Targets(_ context.Context, key string) ([]contracts.LearnedResourceOwner, error) {
+	var owners []contracts.LearnedResourceOwner
+	for _, entry := range s.remembered {
+		if entry.Key == key {
+			owners = append(owners, entry.Owner())
+		}
+	}
+	return contracts.MergeLearnedResourceOwners(owners), nil
 }
 
 // stubAPI is a stand-in for the control API: it answers everything it receives
@@ -98,7 +103,7 @@ func newTestServer(t *testing.T, mutate func(*Options)) (*Server, *stubAPI, *stu
 	t.Helper()
 
 	api := &stubAPI{}
-	learned := &stubLearnedResources{owners: map[string][]string{}}
+	learned := &stubLearnedResources{}
 	gateway := &stubSnapshotSource{changed: make(chan struct{}, 1)}
 
 	options := Options{

@@ -61,8 +61,8 @@ func TestLearnedResourcePostgresIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer second.Close()
-	owners, err := second.Owners(ctx, entries[499].Key)
-	if err != nil || len(owners) != 1 || owners[0] != "s" {
+	owners, err := second.Targets(ctx, entries[499].Key)
+	if err != nil || len(owners) != 1 || owners[0] != (contracts.LearnedResourceOwner{ServerID: "s"}) {
 		t.Fatalf("cross-instance immediate read: owners=%v err=%v", owners, err)
 	}
 	var wg sync.WaitGroup

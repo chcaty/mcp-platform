@@ -1,7 +1,6 @@
 package resourcestore
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -112,8 +111,5 @@ func TestOlderManagerCannotDowngradeRuntimeOwnership(t *testing.T) {
 	owners, err := store.Targets(t.Context(), entry.Key)
 	if err != nil || !reflect.DeepEqual(owners, []contracts.LearnedResourceOwner{entry.Owner()}) || pushes.Load() != 0 {
 		t.Fatalf("ownership downgraded: owners=%v pushes=%d err=%v", owners, pushes.Load(), err)
-	}
-	if _, err := LookupTargets(context.Background(), local, entry.Key); err != nil {
-		t.Fatal(err)
 	}
 }

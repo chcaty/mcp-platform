@@ -47,7 +47,7 @@ type LearnedResourceStore interface {
 	// Remember records ownership of each pushed resource key.
 	Remember(ctx context.Context, entries []contracts.LearnedResourceEntry) error
 	// Owners returns the live server ids that own a resource key.
-	Owners(ctx context.Context, key string) ([]string, error)
+	Targets(ctx context.Context, key string) ([]contracts.LearnedResourceOwner, error)
 }
 
 // APIHandler is the management API surface /api and /health are delegated to.

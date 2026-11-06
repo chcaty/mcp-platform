@@ -27,7 +27,7 @@ func TestLearnedResourceRequestsRejectForeignRedirects(t *testing.T) {
 	if err := remote.Remember(context.Background(), []contracts.LearnedResourceEntry{{Key: "key", ServerID: "server"}}); err == nil {
 		t.Error("push accepted a foreign redirect")
 	}
-	if _, err := remote.Owners(context.Background(), "key"); err == nil {
+	if _, err := remote.Targets(context.Background(), "key"); err == nil {
 		t.Error("lookup accepted a foreign redirect")
 	}
 	if got := calls.Load(); got != 0 {
@@ -45,7 +45,7 @@ func TestLearnedResourceLookupEscapesTheKey(t *testing.T) {
 		_, _ = w.Write([]byte(`{"serverIds":[]}`))
 	}))
 	defer manager.Close()
-	if _, err := NewRemote(manager.URL, "", time.Second).Owners(context.Background(), key); err != nil {
+	if _, err := NewRemote(manager.URL, "", time.Second).Targets(context.Background(), key); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -90,11 +90,11 @@ func TestRemoteLearnedResourceStoreTalksToTheManager(t *testing.T) {
 		t.Fatalf("pushed = %+v", pushed)
 	}
 
-	owners, err := store.Owners(ctx, strings.Repeat("ab", 32))
+	owners, err := store.Targets(ctx, strings.Repeat("ab", 32))
 	if err != nil {
-		t.Fatalf("Owners: %v", err)
+		t.Fatalf("Targets: %v", err)
 	}
-	if len(owners) != 2 || owners[0] != "srv-1" || owners[1] != "srv-2" {
+	if len(owners) != 2 || owners[0] != (contracts.LearnedResourceOwner{ServerID: "srv-1"}) || owners[1] != (contracts.LearnedResourceOwner{ServerID: "srv-2"}) {
 		t.Fatalf("owners = %v", owners)
 	}
 	if got := sawLookup.Get("Authorization"); got != "Bearer control-token" {
@@ -109,7 +109,7 @@ func TestRemoteLearnedResourceStoreTalksToTheManager(t *testing.T) {
 	if err := NewRemote(broken.URL, "", 0).Remember(ctx, entries); err == nil {
 		t.Fatal("a failing push must be reported so the caller can log and continue")
 	}
-	if _, err := NewRemote(broken.URL, "", 0).Owners(ctx, "key"); err == nil {
+	if _, err := NewRemote(broken.URL, "", 0).Targets(ctx, "key"); err == nil {
 		t.Fatal("a failing lookup must be reported")
 	}
 }

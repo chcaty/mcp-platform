@@ -85,12 +85,6 @@ func (s *Remote) Remember(ctx context.Context, entries []contracts.LearnedResour
 	return nil
 }
 
-// Owners asks the Manager who owns a key.
-func (s *Remote) Owners(ctx context.Context, key string) ([]string, error) {
-	owners, err := s.Targets(ctx, key)
-	return contracts.LearnedResourceServerIDs(owners), err
-}
-
 func (s *Remote) Targets(ctx context.Context, key string) ([]contracts.LearnedResourceOwner, error) {
 	body, err := s.lookup(ctx, key)
 	if err != nil {

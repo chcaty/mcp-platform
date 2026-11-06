@@ -9,6 +9,39 @@ import (
 	"github.com/mcp-platform/gateway/internal/resourcestore"
 )
 
+func TestServerOnlyResourceOwnershipCannotChooseAPod(t *testing.T) {
+	first, second := newFakeDownstream(t), newFakeDownstream(t)
+	h, reg := newHarness(t, first, allAccess)
+	h.learned = resourcestore.NewMemory()
+	const dynamic = "generated://legacy-report"
+	for _, uri := range []string{dynamic, "res://doc"} {
+		entry := contracts.LearnedResourceEntry{Key: contracts.LearnedResourceKey(testUser(), uri, h.resourceScope()), ServerID: "srv-1"}
+		if err := h.learned.Remember(t.Context(), []contracts.LearnedResourceEntry{entry}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(uri string) map[string]any {
+		_, response := doServe(t, h, "resources/read", `{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"`+uri+`"}}`, testUser(), "read", "srv-1")
+		return response
+	}
+	if response := read(dynamic); response["error"] != nil {
+		t.Fatalf("legacy single-URL read failed: %v", response)
+	}
+	pods := []contracts.RoutePodEntry{{PodID: "a", URL: first.srv.URL, Status: "ready"}, {PodID: "b", URL: second.srv.URL, Status: "ready"}}
+	for _, available := range [][]contracts.RoutePodEntry{pods, pods[1:]} {
+		if err := reg.Reload(t.Context(), "srv-1", registry.RouteConfig{Enabled: true, Expose: true, Pods: available}); err != nil {
+			t.Fatal(err)
+		}
+		before := len(first.seen("resources/read")) + len(second.seen("resources/read"))
+		if response := read(dynamic); response["error"] == nil || len(first.seen("resources/read"))+len(second.seen("resources/read")) != before {
+			t.Errorf("server-only owner reached a pod: %v", response)
+		}
+		if response := read("res://doc"); response["error"] != nil {
+			t.Fatalf("declared resource was blocked: %v", response)
+		}
+	}
+}
+
 func TestGeneratedResourceKeepsItsProducingReplicaAcrossGateways(t *testing.T) {
 	for _, selected := range []bool{false, true} {
 		t.Run(map[bool]string{false: "default replica", true: "selected replica"}[selected], func(t *testing.T) {

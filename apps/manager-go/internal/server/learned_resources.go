@@ -1,22 +1,12 @@
 package server
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
-	"regexp"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/foundation/httpx"
 )
-
-// learnedResourceKeyPattern is the shape of a learned-resource lookup key: a
-// sha256 hex digest. Mirrors the check in the removed apps/manager/src/server.ts.
-var learnedResourceKeyPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
-
-type learnedResourceTargets interface {
-	Targets(context.Context, string) ([]contracts.LearnedResourceOwner, error)
-}
 
 // handleLearnedResources mirrors the shared dynamic-resource routing table
 // endpoint: Gateway replicas push ownership records here and look them up again.
@@ -36,14 +26,6 @@ func (s *Server) handleLearnedResources(w http.ResponseWriter, r *http.Request) 
 			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "Invalid learned-resource payload"})
 			return
 		}
-		if _, ok := s.learned.(learnedResourceTargets); !ok {
-			for _, entry := range entries {
-				if entry.TargetID != "" {
-					httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Resource store does not support runtime ownership"})
-					return
-				}
-			}
-		}
 		if err := s.learned.Remember(r.Context(), entries); err != nil {
 			s.logger.Error("learned-resource push failed", "error", err)
 			httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": "learned-resource push failed"})
@@ -53,21 +35,11 @@ func (s *Server) handleLearnedResources(w http.ResponseWriter, r *http.Request) 
 
 	case http.MethodGet:
 		key := r.URL.Query().Get("key")
-		if !learnedResourceKeyPattern.MatchString(key) {
+		if !contracts.IsLearnedResourceKey(key) {
 			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": "key must be a sha256 hex digest"})
 			return
 		}
-		var owners []contracts.LearnedResourceOwner
-		var err error
-		if store, ok := s.learned.(learnedResourceTargets); ok {
-			owners, err = store.Targets(r.Context(), key)
-		} else {
-			var ids []string
-			ids, err = s.learned.Owners(r.Context(), key)
-			for _, id := range ids {
-				owners = append(owners, contracts.LearnedResourceOwner{ServerID: id})
-			}
-		}
+		owners, err := s.learned.Targets(r.Context(), key)
 		if err != nil {
 			s.logger.Error("learned-resource lookup failed", "error", err)
 			httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"error": "learned-resource lookup failed"})

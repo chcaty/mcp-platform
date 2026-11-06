@@ -162,13 +162,6 @@ func (s *Postgres) rememberLegacy(ctx context.Context, entries []contracts.Learn
 	return nil
 }
 
-// Owners returns the live server ids that own a key. The table already filters
-// by expiry, so the caller's clock is unused.
-func (s *Postgres) Owners(ctx context.Context, key string) ([]string, error) {
-	owners, err := s.Targets(ctx, key)
-	return contracts.LearnedResourceServerIDs(owners), err
-}
-
 // Close releases the pool.
 func (s *Postgres) Close() error {
 	if s.pruneCancel != nil {

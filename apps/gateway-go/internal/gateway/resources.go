@@ -11,22 +11,18 @@ import (
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/gateway/internal/mcpmeta"
 	"github.com/mcp-platform/gateway/internal/registry"
-	"github.com/mcp-platform/gateway/internal/resourcestore"
+	"github.com/mcp-platform/gateway/internal/routetarget"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/yosida95/uritemplate/v3"
 )
 
-// rememberLinkedResources records the owner of every `resource_link` a tool
+// rememberLinkedResourcesFrom records the owner of every `resource_link` a tool
 // result referenced.
 //
 // A generated file is commonly returned as a resource_link block and never
 // appears in `resources/list`, so without this a later aggregate
 // `resources/read` could not be routed. The bounded write is awaited for shared
 // read-after-write, but cannot fail the successful tool call or outlive it.
-func (h *Handler) rememberLinkedResources(ctx context.Context, user *contracts.UserContext, serverID string, result any, scope string) {
-	h.rememberLinkedResourcesFrom(ctx, user, contracts.LearnedResourceOwner{ServerID: serverID}, result, scope)
-}
-
 func (h *Handler) rememberLinkedResourcesFrom(ctx context.Context, user *contracts.UserContext, owner contracts.LearnedResourceOwner, result any, scope string) {
 	uris := contracts.LinkedResourceUris(result)
 	if len(uris) == 0 || h.learned == nil {
@@ -138,72 +134,66 @@ func (h *Handler) handleResourcesRead(w http.ResponseWriter, httpReq *http.Reque
 	h.auditWriteForServer(requestID, user, entry.ID, "resource.read", uri, true, time.Since(started), "")
 }
 
-// resolveResourceOwner finds the server that owns a resource URI.
-//
-// Declared and learned exact owners are combined and deduplicated by server.
-// An exact miss may fall back to a versioned App's base URI.
-//
-//  1. a declared resource of a visible server (listed resources and App
-//     resources published through tool metadata);
-//  2. a server this identity was *learned* to own the URI from an earlier tool
-//     result — a generated file never appears in resources/list;
-//  3. for an App URI, the same server by its base URI, because MCP Apps version
-//     the URI with `?build=<hash>` and a host may hold any build.
-//
-// Ambiguity is an error rather than a guess: Platform does not rename or invent
-// routes, and silently picking one of several owners would serve another
-// server's content.
-func (h *Handler) resolveResourceOwner(ctx context.Context, user *contracts.UserContext, filterServerID, uri string) (*registry.ServerSnapshot, error) {
-	route, err := h.resolveResourceRoute(ctx, user, filterServerID, uri)
-	if route == nil {
-		return nil, err
-	}
-	return route.server, err
-}
-
 type resourceRoute struct {
 	server *registry.ServerSnapshot
 	owner  contracts.LearnedResourceOwner
 }
 
+// resolveResourceRoute combines visible declarations and learned owners. A learned
+// runtime binding pins the read to its producer even if the service has other pods.
 func (h *Handler) resolveResourceRoute(ctx context.Context, user *contracts.UserContext, filterServerID, uri string) (*resourceRoute, error) {
 	var owners []contracts.LearnedResourceOwner
 	if h.learned != nil {
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
-		learned, err := resourcestore.LookupTargets(ctx, h.learned, contracts.LearnedResourceKey(user, uri, h.resourceScope()))
+		learned, err := h.learned.Targets(ctx, contracts.LearnedResourceKey(user, uri, h.resourceScope()))
 		if err != nil {
 			slog.Warn("learned-resource lookup failed", "error", err)
 		}
 		owners = learned
 	}
-	var server *registry.ServerSnapshot
-	var err error
-	if h.publication != nil {
-		server = h.publicationResourceOwner(user, uri, owners)
-	} else {
-		server, err = h.resolveResourceServer(user, filterServerID, uri, owners)
-	}
+	server, err := h.resolveResourceServer(user, filterServerID, uri, owners)
 	if server == nil || err != nil {
 		return nil, err
 	}
-	var precise []contracts.LearnedResourceOwner
+	route := &resourceRoute{server: server}
+	var learned bool
 	for _, owner := range owners {
-		if owner.ServerID == server.ID && owner.TargetID != "" {
-			precise = append(precise, owner)
+		if owner.ServerID != server.ID {
+			continue
+		}
+		learned = true
+		if owner.TargetID == "" {
+			continue
+		}
+		if route.owner.TargetID != "" {
+			return nil, fmt.Errorf("ambiguous resource-producing runtimes for URI %s", uri)
+		}
+		route.owner = owner
+	}
+	if !learned || route.owner.TargetID != "" {
+		return route, nil
+	}
+	// Older records identify only the server. Pin a single URL through dispatch
+	// so a concurrent change to Pod routing cannot redirect this read.
+	if len(server.Config.Pods) == 0 {
+		route.owner.TargetID = routetarget.ID(server.Config.ToRouteServerEntry(), "", server.Config.CapabilityRevision)
+		if route.owner.TargetID != "" {
+			return route, nil
 		}
 	}
-	if len(precise) > 1 {
-		return nil, fmt.Errorf("ambiguous resource-producing runtimes for URI %s", uri)
+	// A replica can still serve a URI independently declared by this source.
+	declared, err := h.resolveResourceServer(user, filterServerID, uri, nil)
+	if err != nil || declared == nil || declared.ID != server.ID {
+		return nil, fmt.Errorf("resource-producing runtime is unknown for URI %s", uri)
 	}
-	owner := contracts.LearnedResourceOwner{ServerID: server.ID}
-	if len(precise) == 1 {
-		owner = precise[0]
-	}
-	return &resourceRoute{server: server, owner: owner}, nil
+	return route, nil
 }
 
 func (h *Handler) resolveResourceServer(user *contracts.UserContext, filterServerID, uri string, owners []contracts.LearnedResourceOwner) (*registry.ServerSnapshot, error) {
+	if h.publication != nil {
+		return h.publicationResourceOwner(user, uri, owners), nil
+	}
 	visible := h.visibleServers(user, filterServerID)
 	routes := capabilityRoutes(visible, resourceRouteKeys)
 	matched := map[string]bool{}

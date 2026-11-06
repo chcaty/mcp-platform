@@ -36,23 +36,15 @@ func (s *Layered) Remember(ctx context.Context, entries []contracts.LearnedResou
 	return nil
 }
 
-// Owners unions both stores so a replica that never saw the tool call still
-// resolves the URI while the shared store is reachable, and keeps working with
-// local data when it is not.
-func (s *Layered) Owners(ctx context.Context, key string) ([]string, error) {
-	owners, err := s.Targets(ctx, key)
-	return contracts.LearnedResourceServerIDs(owners), err
-}
-
 func (s *Layered) Targets(ctx context.Context, key string) ([]contracts.LearnedResourceOwner, error) {
-	local, err := LookupTargets(ctx, s.local, key)
+	local, err := s.local.Targets(ctx, key)
 	if err != nil {
 		return nil, err
 	}
 	if s.remote == nil {
 		return local, nil
 	}
-	remote, err := LookupTargets(ctx, s.remote, key)
+	remote, err := s.remote.Targets(ctx, key)
 	if err != nil {
 		slog.Warn("shared learned-resource lookup failed", "error", err)
 		return local, nil

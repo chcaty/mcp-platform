@@ -38,11 +38,11 @@ func (s *blockingResourceStore) Remember(ctx context.Context, entries []contract
 	return s.Store.Remember(ctx, entries)
 }
 
-func (s *blockingResourceStore) Owners(ctx context.Context, key string) ([]string, error) {
+func (s *blockingResourceStore) Targets(ctx context.Context, key string) ([]contracts.LearnedResourceOwner, error) {
 	if !s.write {
 		return nil, s.wait(ctx)
 	}
-	return s.Store.Owners(ctx, key)
+	return s.Store.Targets(ctx, key)
 }
 
 func TestResourceBookkeepingObeysRequestCancellation(t *testing.T) {

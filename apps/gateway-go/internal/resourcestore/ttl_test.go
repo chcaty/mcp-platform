@@ -21,8 +21,8 @@ func TestMemoryRememberCannotShortenLiveOwnership(t *testing.T) {
 		t.Fatal(err)
 	}
 	now = now.Add(2 * time.Second)
-	owners, err := s.Owners(t.Context(), entry.Key)
-	if err != nil || len(owners) != 1 || owners[0] != "server" {
+	owners, err := s.Targets(t.Context(), entry.Key)
+	if err != nil || len(owners) != 1 || owners[0] != (contracts.LearnedResourceOwner{ServerID: "server"}) {
 		t.Fatalf("a shorter refresh revoked live ownership: %v %v", owners, err)
 	}
 }
@@ -48,7 +48,7 @@ func TestLearnedResourceDedupUsesEffectiveTTL(t *testing.T) {
 				t.Fatal(err)
 			}
 			now = now.Add(2 * time.Second)
-			if owners, _ := local.Owners(t.Context(), "abcd"); len(owners) != 1 {
+			if owners, _ := local.Targets(t.Context(), "abcd"); len(owners) != 1 {
 				t.Fatal("local duplicate lost default expiry")
 			}
 		})

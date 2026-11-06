@@ -77,7 +77,7 @@ func (s *Store) Remember(ctx context.Context, entries []contracts.LearnedResourc
 			SELECT $1, $2, $3, now() WHERE NOT EXISTS (
 				SELECT 1 FROM mcp_platform.learned_resource_target WHERE resource_key=$1 AND server_id=$2 AND expires_at > now())
 			ON CONFLICT (resource_key, server_id) DO UPDATE
-			SET expires_at = EXCLUDED.expires_at, updated_at = now()`,
+			SET expires_at = GREATEST(mcp_platform.learned_resource.expires_at, EXCLUDED.expires_at), updated_at = now()`,
 			key, entry.ServerID, expiresAt); err != nil {
 			return err
 		}
@@ -94,12 +94,6 @@ func (s *Store) Remember(ctx context.Context, entries []contracts.LearnedResourc
 	return tx.Commit(ctx)
 }
 
-// Owners returns the live server ids that own a resource key.
-func (s *Store) Owners(ctx context.Context, key string) ([]string, error) {
-	owners, err := s.Targets(ctx, key)
-	return contracts.LearnedResourceServerIDs(owners), err
-}
-
 func (s *Store) Targets(ctx context.Context, key string) ([]contracts.LearnedResourceOwner, error) {
 	decoded, err := decodeResourceKey(key)
 	if err != nil {
@@ -111,7 +105,7 @@ func (s *Store) Targets(ctx context.Context, key string) ([]contracts.LearnedRes
 		UNION ALL
 		SELECT server_id, pod_id, target_id FROM mcp_platform.learned_resource_target
 		WHERE resource_key = $1 AND expires_at > now()
-		ORDER BY server_id, pod_id, target_id LIMIT 5001`, decoded)
+		ORDER BY server_id, pod_id, target_id LIMIT $2`, decoded, contracts.LearnedResourceMaxEntries+1)
 	if err != nil {
 		return nil, err
 	}

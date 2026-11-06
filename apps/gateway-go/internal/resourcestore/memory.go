@@ -13,7 +13,7 @@ import (
 // Store tracks ownership of dynamic resource URIs.
 type Store interface {
 	Remember(ctx context.Context, entries []contracts.LearnedResourceEntry) error
-	Owners(ctx context.Context, key string) ([]string, error)
+	Targets(ctx context.Context, key string) ([]contracts.LearnedResourceOwner, error)
 	Close() error
 }
 
@@ -114,12 +114,6 @@ func (s *Memory) Remember(_ context.Context, entries []contracts.LearnedResource
 	}
 	s.pruneLocked(now)
 	return nil
-}
-
-// Owners returns the unexpired owners of one key, newest-first by server id.
-func (s *Memory) Owners(ctx context.Context, key string) ([]string, error) {
-	owners, err := s.Targets(ctx, key)
-	return contracts.LearnedResourceServerIDs(owners), err
 }
 
 func (s *Memory) Targets(_ context.Context, key string) ([]contracts.LearnedResourceOwner, error) {

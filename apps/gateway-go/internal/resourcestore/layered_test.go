@@ -37,22 +37,18 @@ func (s *stubLearnedResourceStore) Remember(_ context.Context, entries []contrac
 	return nil
 }
 
-func (s *stubLearnedResourceStore) Owners(_ context.Context, key string) ([]string, error) {
+func (s *stubLearnedResourceStore) Targets(_ context.Context, key string) ([]contracts.LearnedResourceOwner, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ownersCalls++
 	if s.ownersErr != nil {
 		return nil, s.ownersErr
 	}
-	var out []string
-	seen := map[string]bool{}
-	for _, e := range s.entries[key] {
-		if !seen[e.ServerID] {
-			seen[e.ServerID] = true
-			out = append(out, e.ServerID)
-		}
+	var owners []contracts.LearnedResourceOwner
+	for _, entry := range s.entries[key] {
+		owners = append(owners, entry.Owner())
 	}
-	return out, nil
+	return contracts.MergeLearnedResourceOwners(owners), nil
 }
 
 func (s *stubLearnedResourceStore) Close() error {
@@ -75,12 +71,12 @@ func TestLayeredLearnedResourceUnion(t *testing.T) {
 	})
 
 	layered := NewLayered(local, remote)
-	owners, err := layered.Owners(ctx, "res://a")
+	owners, err := layered.Targets(ctx, "res://a")
 	if err != nil {
-		t.Fatalf("Owners: %v", err)
+		t.Fatalf("Targets: %v", err)
 	}
-	if len(owners) != 2 || owners[0] != "srv-1" || owners[1] != "srv-2" {
-		t.Fatalf("Owners = %v, want union [srv-1 srv-2]", owners)
+	if len(owners) != 2 || owners[0] != (contracts.LearnedResourceOwner{ServerID: "srv-1"}) || owners[1] != (contracts.LearnedResourceOwner{ServerID: "srv-2"}) {
+		t.Fatalf("Targets = %v, want union [srv-1 srv-2]", owners)
 	}
 }
 
@@ -91,7 +87,7 @@ func TestLayeredLearnedResourceRemoteFailureDegrades(t *testing.T) {
 	remote := newStubLearned()
 	remote.ownersErr = errors.New("remote down")
 
-	empty, err := NewLayered(local, remote).Owners(ctx, "res://unlearned")
+	empty, err := NewLayered(local, remote).Targets(ctx, "res://unlearned")
 	if err != nil || len(empty) != 0 {
 		t.Fatalf("unavailable remote must preserve an empty local lookup: owners=%v err=%v", empty, err)
 	}
@@ -99,12 +95,12 @@ func TestLayeredLearnedResourceRemoteFailureDegrades(t *testing.T) {
 	_ = local.Remember(ctx, []contracts.LearnedResourceEntry{{Key: "res://a", ServerID: "srv-local"}})
 
 	layered := NewLayered(local, remote)
-	owners, err := layered.Owners(ctx, "res://a")
+	owners, err := layered.Targets(ctx, "res://a")
 	if err != nil {
-		t.Fatalf("Owners must degrade gracefully, got error: %v", err)
+		t.Fatalf("Targets must degrade gracefully, got error: %v", err)
 	}
-	if len(owners) != 1 || owners[0] != "srv-local" {
-		t.Fatalf("Owners = %v, want local-only [srv-local]", owners)
+	if len(owners) != 1 || owners[0] != (contracts.LearnedResourceOwner{ServerID: "srv-local"}) {
+		t.Fatalf("Targets = %v, want local-only [srv-local]", owners)
 	}
 }
 
@@ -116,8 +112,8 @@ func TestLayeredLearnedResourceLocalFailureIsFatal(t *testing.T) {
 	local.ownersErr = errors.New("local down")
 
 	layered := NewLayered(local, remote)
-	if _, err := layered.Owners(ctx, "res://a"); err == nil {
-		t.Fatal("local Owners failure must surface to the caller")
+	if _, err := layered.Targets(ctx, "res://a"); err == nil {
+		t.Fatal("local Targets failure must surface to the caller")
 	}
 }
 
@@ -151,12 +147,12 @@ func TestLayeredLearnedResourceNilRemote(t *testing.T) {
 	_ = local.Remember(ctx, []contracts.LearnedResourceEntry{{Key: "res://a", ServerID: "srv-1"}})
 
 	layered := NewLayered(local, nil)
-	owners, err := layered.Owners(ctx, "res://a")
+	owners, err := layered.Targets(ctx, "res://a")
 	if err != nil {
-		t.Fatalf("Owners: %v", err)
+		t.Fatalf("Targets: %v", err)
 	}
-	if len(owners) != 1 || owners[0] != "srv-1" {
-		t.Fatalf("Owners = %v, want [srv-1]", owners)
+	if len(owners) != 1 || owners[0] != (contracts.LearnedResourceOwner{ServerID: "srv-1"}) {
+		t.Fatalf("Targets = %v, want [srv-1]", owners)
 	}
 	if err := layered.Remember(ctx, []contracts.LearnedResourceEntry{{Key: "res://b", ServerID: "srv-1"}}); err != nil {
 		t.Fatalf("Remember: %v", err)
