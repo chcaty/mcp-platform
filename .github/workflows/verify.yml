@@ -49,6 +49,7 @@ jobs:
           go-version: '1.26.10'
           cache-dependency-path: '**/go.sum'
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: python3 -m unittest discover -s examples/platform-user
       - run: npm run check
         env:
           GOTOOLCHAIN: local

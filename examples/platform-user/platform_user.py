@@ -2,8 +2,8 @@
 
 Copy this file into a Python MCP package that needs the authenticated user. The
 helper deliberately has no dependency on a particular MCP SDK and does not
-perform authentication; MCP Platform validates the Keycloak JWT before adding
-the metadata to a downstream request.
+perform authentication. The Gateway attaches the identity resolved by the
+configured authentication mode to the downstream request.
 """
 
 from collections.abc import Mapping
@@ -33,13 +33,10 @@ class PlatformUser:
     expires_at: float | None
 
 
-def read_platform_user(meta: Mapping[str, Any] | None) -> PlatformUser | None:
+def read_platform_user(meta: object) -> PlatformUser | None:
     """Return the asserted user, or None when platform metadata is absent."""
 
-    if not meta:
-        return None
-
-    value = meta.get(USER_CONTEXT_KEY)
+    value = _metadata_value(meta, USER_CONTEXT_KEY)
     if not isinstance(value, Mapping):
         return None
 
@@ -69,18 +66,20 @@ def get_current_user(ctx: Any) -> PlatformUser | None:
     This is a copyable reference helper, not an MCP Platform SDK API.
     """
 
-    request_context = getattr(ctx, "request_context", None)
-    meta = getattr(request_context, "meta", None)
-    return read_platform_user(meta if isinstance(meta, Mapping) else None)
+    request_context = getattr(ctx, "request_context", ctx)
+    return read_platform_user(getattr(request_context, "meta", None))
 
 
-def read_request_id(meta: Mapping[str, Any] | None) -> str | None:
+def read_request_id(meta: object) -> str | None:
     """Return the platform request ID for log and audit correlation."""
 
-    if not meta:
-        return None
-    value = meta.get(REQUEST_ID_KEY)
-    return value if isinstance(value, str) and value else None
+    return _optional_string(_metadata_value(meta, REQUEST_ID_KEY))
+
+
+def _metadata_value(meta: object, key: str) -> Any:
+    # SDK 2 exposes a mapping. SDK 1 stores extension keys in Pydantic extras.
+    entries = meta if isinstance(meta, Mapping) else getattr(meta, "model_extra", None)
+    return entries.get(key) if isinstance(entries, Mapping) else None
 
 
 def _optional_string(value: Any) -> str | None:

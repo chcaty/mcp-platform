@@ -312,19 +312,21 @@ Gateway 从受信来源得到用户后，通过当前请求的 `params._meta` �
 {
   "com.mcp-platform/user-context": {
     "subject": "user-123",
+    "issuer": "https://id.example.com",
     "username": "alice",
     "tenantId": "tenant-a",
     "groups": ["engineering"],
     "roles": ["reports-reader"],
-    "wecom_department_ids": ["10", "20"],
-    "departmentId": "dept-7",
+    "audience": ["mcp-platform"],
+    "wecom_department_ids": [10, 20],
+    "departmentId": 10,
     "departmentName": "研发部"
   },
   "com.mcp-platform/request-id": "request-trace-id"
 }
 ```
 
-这是 `_meta` 片段。`email`、`issuer`、`audience`、`expiresAt` 等可选，过期时间为 Unix 秒；不能假定都有租户/部门，注入对象不含原始 claims。
+Gateway 总会转发 `subject` 和 `issuer`。`groups`、`roles`、`audience` 为字符串数组，收到 `null` 时按空数组读取。`email`、租户、部门和过期时间按需提供，部门 ID 为整数，`expiresAt` 为 Unix 秒。原始 claims 不随身份转发。
 
 以 `subject` 关联所有者，多租户同时用 `tenantId`，不以用户名/邮箱作不可变主键。上下文缺失需排查或拒绝；合法匿名用户仍有明确 subject，按权限处理。
 

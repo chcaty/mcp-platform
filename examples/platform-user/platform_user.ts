@@ -2,8 +2,8 @@
  * Reference helper for reading the current user asserted by MCP Platform.
  *
  * Copy this file into a downstream TypeScript MCP project. This file is not a
- * published SDK and performs no authentication. MCP Platform verifies the
- * Keycloak token before attaching the normalized identity to the request.
+ * published SDK and performs no authentication. The Gateway attaches the
+ * identity resolved by the configured authentication mode to the request.
  */
 
 const USER_CONTEXT_KEY = "com.mcp-platform/user-context";
@@ -72,6 +72,7 @@ function requiredString(value: unknown): string | undefined {
 }
 
 function stringArray(value: unknown): string[] | undefined {
+  if (value === null) return [];
   return Array.isArray(value) && value.every((item) => typeof item === "string")
     ? value
     : undefined;
