@@ -1,8 +1,8 @@
 [CmdletBinding()]
 param(
-  [string]$Tag = (Get-Date -Format "yyyyMMddHHmmss"),
+  [string]$Tag,
   [Alias("Prefix")]
-  [string]$ImagePrefix = "mcp-platform",
+  [string]$ImagePrefix,
   [string]$EnvFile = "",
   [string[]]$Service = @(),
   [switch]$DryRun
@@ -72,15 +72,16 @@ foreach ($name in @("INTERNAL_SERVICE_TOKEN", "GATEWAY_CONTROL_TOKEN")) {
 }
 
 $composeArguments = @("compose", "--env-file", $EnvFile, "-f", $ComposeFile, "build") + $Service
-Write-Host "Building image tag: $ImagePrefix/manager-go:$Tag and $ImagePrefix/gateway-go:$Tag"
+if ($Tag) { Write-Host "Image tag override: $Tag" }
+if ($ImagePrefix) { Write-Host "Image prefix override: $ImagePrefix" }
 Write-Host "docker $($composeArguments -join ' ')"
 if ($DryRun) { return }
 
 $previousTag = $env:IMAGE_TAG
 $previousPrefix = $env:IMAGE_PREFIX
 try {
-  $env:IMAGE_TAG = $Tag
-  $env:IMAGE_PREFIX = $ImagePrefix
+  if ($Tag) { $env:IMAGE_TAG = $Tag }
+  if ($ImagePrefix) { $env:IMAGE_PREFIX = $ImagePrefix }
   Push-Location $Root
   try {
     & docker @composeArguments
@@ -93,6 +94,4 @@ try {
   $env:IMAGE_PREFIX = $previousPrefix
 }
 
-Write-Host "Built images:"
-Write-Host "  $ImagePrefix/manager-go:$Tag"
-Write-Host "  $ImagePrefix/gateway-go:$Tag"
+Write-Host "Docker Compose image build completed."

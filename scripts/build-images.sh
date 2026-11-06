@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-image_tag="${1:-latest}"
-image_prefix="${2:-mcp-platform}"
-node scripts/build-images.mjs --tag="$image_tag" --prefix="$image_prefix"
+args=()
+if [[ -n "${1:-}" ]]; then args+=("--tag=$1"); fi
+if [[ -n "${2:-}" ]]; then args+=("--prefix=$2"); fi
+exec node scripts/build-images.mjs "${args[@]}"

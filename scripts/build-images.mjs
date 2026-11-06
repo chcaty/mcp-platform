@@ -16,8 +16,6 @@ for (const argument of process.argv.slice(2)) {
 // services themselves are no longer profiled, and no service arguments still
 // means "everything the selected profile defines".
 const profile = values.get("profile") ?? process.env.COMPOSE_PROFILE ?? "";
-const imageTag = values.get("tag") ?? process.env.IMAGE_TAG ?? "latest";
-const imagePrefix = values.get("prefix") ?? process.env.IMAGE_PREFIX ?? "mcp-platform";
 
 function run(command, args, environment = process.env) {
   return new Promise((done, reject) => {
@@ -45,10 +43,10 @@ try {
     ...services,
   ], {
     ...process.env,
-    IMAGE_PREFIX: imagePrefix,
-    IMAGE_TAG: imageTag,
+    ...(values.has("prefix") && { IMAGE_PREFIX: values.get("prefix") }),
+    ...(values.has("tag") && { IMAGE_TAG: values.get("tag") }),
   });
-  console.log(`Built ${services.length > 0 ? services.join(", ") : "all"} image(s) with prefix '${imagePrefix}' and tag '${imageTag}'${profile ? ` (profile ${profile})` : ""}.`);
+  console.log(`Built ${services.length > 0 ? services.join(", ") : "all"} image(s)${profile ? ` (profile ${profile})` : ""}.`);
 } catch (error) {
   if (error?.code === "ENOENT" && error?.path === "docker") {
     console.error("Docker CLI is required. Install or start Docker Desktop first.");
