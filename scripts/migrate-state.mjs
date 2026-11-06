@@ -1,110 +1,91 @@
 #!/usr/bin/env node
-/**
- * One-shot migration of the legacy JSON state documents into PostgreSQL.
- *
- * Reads the same files the file backend would load and upserts them into the
- * `mcp_platform` schema used by PgStateStore/PgConfigStore:
- *
- *   catalog.json   repositories/checkouts → mcp_platform.catalog_repositories / catalog_checkouts
- *   builds.json    jobs                    → mcp_platform.builds
- *   deployments.json deployments           → mcp_platform.deployments
- *   pipelines.json pipelines               → mcp_platform.pipelines
- *   platform.json  (whole document)        → mcp_platform.platform_config (id=1)
- *
- * Usage:
- *   DATABASE_URL=postgres://... node scripts/migrate-state.mjs \
- *     [--data-dir <MCP_DATA_DIR>] [--config <path to platform.json>]
- *
- * Idempotent (upsert). The JSON files are NOT deleted — keep them until the
- * PostgreSQL backend is verified (docs/architecture.md#状态与密钥边界).
- *
- * Not covered here: the Gateway control snapshot is imported automatically by
- * the Manager on its first boot with DATA_BACKEND=postgres, and the legacy audit
- * JSONL is left in place (copy `audit_event_p_*` history from it manually if you
- * need it in the partitioned table).
- */
+// Offline upsert of the legacy entity documents. The Manager owns the schema
+// and the full migration of current state; see docs/operations.md.
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 import pg from "pg";
 
-const { Client } = pg;
+const collections = [
+  ["catalog.json", { repositories: "catalog_repositories", checkouts: "catalog_checkouts" }],
+  ["builds.json", { jobs: "builds" }],
+  ["deployments.json", { deployments: "deployments" }],
+  ["pipelines.json", { pipelines: "pipelines" }],
+];
 
-const args = process.argv.slice(2);
-const flag = (name, fallback) => {
-  const index = args.indexOf(`--${name}`);
-  return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
-};
-
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  console.error("DATABASE_URL is required");
-  process.exit(2);
+async function readDocument(path) {
+  let data;
+  try {
+    data = await readFile(path, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  }
+  try {
+    const doc = JSON.parse(data);
+    if (doc === null || Array.isArray(doc) || typeof doc !== "object") throw new Error();
+    return doc;
+  } catch {
+    throw new Error(`Expected a JSON object in ${path}`);
+  }
 }
-const dataDir = resolve(flag("data-dir", process.env.MCP_DATA_DIR ?? "data"));
-const configPath = resolve(flag("config", process.env.PLATFORM_CONFIG_PATH ?? "config/platform.json"));
 
-const client = new Client({ connectionString });
-await client.connect();
-try {
-  await client.query("CREATE SCHEMA IF NOT EXISTS mcp_platform");
+function upsert(client, table, id, payload) {
+  return client.query(
+    `INSERT INTO mcp_platform.${table} (id, payload, updated_at)
+     VALUES ($1, $2, now())
+     ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()`,
+    [id, JSON.stringify(payload)],
+  );
+}
 
-  /** Upsert one entity map into a table (delete is not needed: upsert only adds/updates). */
-  const upsertMap = async (table, entities) => {
-    let count = 0;
-    for (const [id, entity] of Object.entries(entities ?? {})) {
-      await client.query(
-        `INSERT INTO mcp_platform.${table} (id, payload, updated_at)
-         VALUES ($1, $2, now())
-         ON CONFLICT (id) DO UPDATE SET payload = $2, updated_at = now()`,
-        [id, JSON.stringify(entity)],
-      );
-      count += 1;
-    }
-    return count;
-  };
-
-  const readDoc = async (path, name) => {
-    try {
-      return JSON.parse(await readFile(path, "utf8"));
-    } catch (error) {
-      if (error.code === "ENOENT") {
-        console.log(`  (skip ${name}: ${path} not found)`);
-        return undefined;
+export async function migrateState(client, dataDir, configPath) {
+  const counts = {};
+  await client.query("BEGIN");
+  try {
+    for (const [file, fields] of collections) {
+      const doc = await readDocument(join(dataDir, file));
+      if (!doc) continue;
+      for (const [field, table] of Object.entries(fields)) {
+        const entities = doc[field];
+        if (entities == null) continue;
+        if (Array.isArray(entities) || typeof entities !== "object") {
+          throw new Error(`Expected an entity map in ${file}.${field}`);
+        }
+        const rows = Object.entries(entities);
+        for (const [id, entity] of rows) await upsert(client, table, id, entity);
+        counts[table] = rows.length;
       }
-      throw error;
     }
-  };
-
-  console.log(`Migrating JSON state under ${dataDir} → ${new URL(connectionString).host ?? connectionString}`);
-
-  const catalog = await readDoc(join(dataDir, "catalog.json"), "catalog");
-  if (catalog) {
-    const repos = await upsertMap("catalog_repositories", catalog.repositories);
-    const checkouts = await upsertMap("catalog_checkouts", catalog.checkouts);
-    console.log(`  catalog: ${repos} repository(ies), ${checkouts} checkout(s)`);
+    const platform = await readDocument(configPath);
+    if (platform) {
+      await upsert(client, "platform_config", 1, platform);
+      counts.platform_config = 1;
+    }
+    await client.query("COMMIT");
+    return counts;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
   }
+}
 
-  const builds = await readDoc(join(dataDir, "builds.json"), "builds");
-  if (builds) console.log(`  builds: ${await upsertMap("builds", builds.jobs)} job(s)`);
-
-  const deployments = await readDoc(join(dataDir, "deployments.json"), "deployments");
-  if (deployments) console.log(`  deployments: ${await upsertMap("deployments", deployments.deployments)} record(s)`);
-
-  const pipelines = await readDoc(join(dataDir, "pipelines.json"), "pipelines");
-  if (pipelines) console.log(`  pipelines: ${await upsertMap("pipelines", pipelines.pipelines)} record(s)`);
-
-  const platform = await readDoc(configPath, "platform config");
-  if (platform) {
-    await client.query(
-      `INSERT INTO mcp_platform.platform_config (id, payload, updated_at)
-       VALUES (1, $1, now())
-       ON CONFLICT (id) DO UPDATE SET payload = $1, updated_at = now()`,
-      [JSON.stringify(platform)],
-    );
-    console.log("  platform_config: 1 row");
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    console.error("DATABASE_URL is required");
+    process.exit(2);
   }
-
-  console.log("Done. JSON files were kept; verify with DATA_BACKEND=postgres before removing them.");
-} finally {
-  await client.end();
+  const { values } = parseArgs({ options: { "data-dir": { type: "string" }, config: { type: "string" } } });
+  const dataDir = resolve(values["data-dir"] ?? process.env.MCP_DATA_DIR ?? "data");
+  const configPath = resolve(values.config ?? process.env.PLATFORM_CONFIG_PATH ?? "config/platform.json");
+  const client = new pg.Client({ connectionString });
+  await client.connect();
+  try {
+    const counts = await migrateState(client, dataDir, configPath);
+    console.log(`Migration committed from ${dataDir}.`, counts);
+  } finally {
+    await client.end();
+  }
 }

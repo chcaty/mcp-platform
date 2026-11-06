@@ -28,7 +28,7 @@
     "docker:up": "docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml up -d --build",
     "docker:down": "docker compose --env-file deploy/docker/.env -f deploy/docker/compose.yaml down",
     "migrate:state": "node scripts/migrate-state.mjs",
-    "test:scripts": "node --test scripts/tests/dev-launcher.test.mjs scripts/tests/process-tree.test.mjs scripts/tests/go-toolchain.test.mjs scripts/tests/check-mcp.test.mjs",
+    "test:scripts": "node --test \"scripts/tests/*.test.mjs\"",
     "test": "npm run test:scripts && npm run test --workspace @mcp-platform/console",
     "check": "npm run test:scripts && npm run contracts:check && npm run check --workspace @mcp-platform/console && npm run go:check"
   },
