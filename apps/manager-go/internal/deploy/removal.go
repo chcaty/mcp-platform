@@ -2,7 +2,6 @@ package deploy
 
 import (
 	"context"
-	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -26,25 +25,20 @@ func removeOptionsFor(deployment contracts.Deployment, purgeStorage bool) runtim
 	return options
 }
 
-// markStopped records that the runtime instance is gone while keeping the record
-// as the index a later removal — and its storage purge — resolves through.
-//
-// The state is set to `stopped` on purpose: RestoreDesiredState redeploys every
-// record that is not stopped, so a record kept for a pending storage purge must
-// not look like desired state or the next Manager start would recreate the
-// instance the operator just deleted.
-func (m *Manager) markStopped(ctx context.Context, id string) error {
-	_, err := m.mutateDeployment(ctx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
+// markStopped persists the desired state before teardown. An interrupted removal
+// can be retried using the stopped record without restoring the instance.
+func (m *Manager) markStopped(ctx context.Context, id string) (*contracts.Deployment, error) {
+	return m.mutateDeployment(ctx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
 		if current == nil {
 			return nil, nil
 		}
 		current.State = contracts.DeploymentStopped
 		current.InternalURL = ""
 		current.ContainerID = ""
+		current.Pods = nil
 		current.UpdatedAt = deploymentTimestamp()
 		return current, nil
 	})
-	return err
 }
 
 // Remove stops and deletes the runtime instance but keeps the record as
@@ -63,7 +57,7 @@ func (m *Manager) Remove(ctx context.Context, id string, purgeStorage bool) (*co
 }
 
 func (m *Manager) remove(ctx context.Context, id string, purgeStorage bool) (*contracts.Deployment, error) {
-	deployment, err := m.Get(ctx, id)
+	deployment, err := m.markStopped(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -76,19 +70,12 @@ func (m *Manager) remove(ctx context.Context, id string, purgeStorage bool) (*co
 		teardownErr = err
 		m.appendOperationLog(id, "[deploy] instance teardown failed: "+err.Error())
 	}
-	if err := m.markStopped(ctx, id); err != nil {
-		return nil, err
-	}
 	if teardownErr != nil {
 		m.appendOperationLog(id, "[deploy] removed (state kept as stopped; instance cleanup pending)")
 	} else {
 		m.appendOperationLog(id, "[deploy] removed (state kept as stopped)")
 	}
-	updated, err := m.getOrThrow(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	return updated, teardownErr
+	return deployment, teardownErr
 }
 
 // Forget drops the persisted record entirely (after stopping the instance) and
@@ -118,6 +105,9 @@ func (m *Manager) forget(ctx context.Context, id string, purgeStorage bool) (*co
 	if deployment == nil {
 		return nil, nil
 	}
+	if _, err := m.markStopped(ctx, id); err != nil {
+		return nil, err
+	}
 	var teardownErr error
 	if err := m.driver.Remove(ctx, id, removeOptionsFor(*deployment, purgeStorage)); err != nil {
 		teardownErr = err
@@ -131,14 +121,7 @@ func (m *Manager) forget(ctx context.Context, id string, purgeStorage bool) (*co
 	// operation log, record why, and report both to the caller. The teardown
 	// itself is idempotent, so a retry only redoes the part that failed.
 	//
-	// The record is kept as `stopped`, not as it was: the instance is gone, and
-	// RestoreDesiredState redeploys every record that is not stopped, so leaving
-	// the state alone would resurrect the instance the operator just deleted at
-	// the next start.
 	if purgeStorage && teardownErr != nil {
-		if err := m.markStopped(ctx, id); err != nil {
-			return deployment, errors.Join(teardownErr, err)
-		}
 		m.appendOperationLog(id, "[deploy] purge failed, record kept as stopped for a retry: "+teardownErr.Error())
 		return deployment, teardownErr
 	}

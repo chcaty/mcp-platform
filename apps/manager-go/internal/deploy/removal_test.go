@@ -57,6 +57,56 @@ func TestDeploymentManagerRemoveAndForget(t *testing.T) {
 	}
 }
 
+type interruptedRemovalDriver struct {
+	*dmFakeDriver
+	cancel context.CancelFunc
+}
+
+func (d *interruptedRemovalDriver) Remove(ctx context.Context, id string, options runtime.RemoveOptions) error {
+	err := d.dmFakeDriver.Remove(ctx, id, options)
+	d.cancel()
+	return err
+}
+
+func TestInterruptedRemovalDoesNotRestoreTheInstance(t *testing.T) {
+	for _, forget := range []bool{false, true} {
+		name := "remove"
+		if forget {
+			name = "forget"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			driver := &interruptedRemovalDriver{dmFakeDriver: &dmFakeDriver{}, cancel: cancel}
+			m := newDMTestManager(t, dmSingleEndpointCatalog(), driver)
+			first, err := m.Deploy(ctx, Request{RepoID: "repo", McpID: "weather", Tag: "v1"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if forget {
+				_, _ = m.Forget(ctx, first.ID, false)
+			} else {
+				_, _ = m.Remove(ctx, first.ID, false)
+			}
+			// Start again with the same durable state and a fresh Manager.
+			recovered := newDMTestManager(t, dmSingleEndpointCatalog(), driver, func(o *Options) { o.Store = m.store })
+			if err := recovered.PrepareRecovery(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if err := recovered.RestoreDesiredState(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if deploys, removes := driver.calls(); deploys != 1 || removes != 1 {
+				t.Fatalf("interrupted removal: deploy calls=%d, remove calls=%d", deploys, removes)
+			}
+			stored, err := recovered.Get(t.Context(), first.ID)
+			if err != nil || (stored != nil && stored.State != contracts.DeploymentStopped) {
+				t.Fatalf("recovered state: %+v, %v", stored, err)
+			}
+		})
+	}
+}
+
 // TestDeploymentManagerPurgeStorageUsesDeployedSnapshot pins the two properties
 // that make a storage purge safe: it is opt-in, and the volumes it targets come
 // from the record's runtime snapshot rather than from the current mcp.yaml.
