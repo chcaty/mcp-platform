@@ -128,6 +128,41 @@ type canceledRecoveryDriver struct {
 	entered chan string
 }
 
+type interruptedDeployDriver struct {
+	*dmFakeDriver
+	cancel context.CancelFunc
+}
+
+func (d *interruptedDeployDriver) Deploy(ctx context.Context, input runtime.DeployInput) (runtime.DeployResult, error) {
+	result, err := d.dmFakeDriver.Deploy(ctx, input)
+	d.cancel()
+	return result, err
+}
+
+func TestDeployRecordsRuntimeOutcomeAfterCallerCancellation(t *testing.T) {
+	for _, state := range []contracts.DeploymentState{contracts.DeploymentHealthy, contracts.DeploymentError} {
+		t.Run(string(state), func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			driver := &interruptedDeployDriver{dmFakeDriver: &dmFakeDriver{
+				deployResult: runtime.DeployResult{ContainerID: "runtime", InternalURL: "http://runtime/mcp"},
+			}, cancel: cancel}
+			if state == contracts.DeploymentError {
+				driver.deployErr = context.Canceled
+			}
+			m := newDMTestManager(t, dmSingleEndpointCatalog(), driver)
+			_, _ = m.Deploy(ctx, Request{RepoID: "repo", McpID: "weather", Tag: "v1"})
+			record := deploymentRecord(t, m)
+			if record.State != state {
+				t.Fatalf("stored state = %q, want %q", record.State, state)
+			}
+			if state == contracts.DeploymentHealthy && record.InternalURL != driver.deployResult.InternalURL {
+				t.Fatalf("healthy runtime URL not saved: %+v", record)
+			}
+		})
+	}
+}
+
 func (d *canceledRecoveryDriver) Deploy(ctx context.Context, input runtime.DeployInput) (runtime.DeployResult, error) {
 	d.entered <- input.ID
 	<-ctx.Done()

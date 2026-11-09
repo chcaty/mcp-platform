@@ -40,7 +40,7 @@ func DeploymentActions(deployment contracts.Deployment) contracts.DeploymentActi
 	rollback := availability(active && deployment.State != contracts.DeploymentStarting, "deployment_not_ready")
 	if rollback.Allowed {
 		previous := deployment.PreviousRevision
-		valid := deployment.PreviousImage != "" && deployment.Runtime != nil
+		valid := HasLegacyRollback(deployment) && deployment.Runtime != nil
 		if previous != nil {
 			// Never fall back to a legacy image after rejecting a foreign or
 			// incomplete revision. It is an authorization boundary.
@@ -49,4 +49,10 @@ func DeploymentActions(deployment contracts.Deployment) contracts.DeploymentActi
 		rollback = availability(valid, "rollback_unavailable")
 	}
 	return contracts.DeploymentActions{Retry: retry, Rollback: rollback, Remove: availability(active, "deployment_stopped")}
+}
+
+// HasLegacyRollback reports whether an image-only record names a different
+// target. Older retries sometimes copied the current image into PreviousImage.
+func HasLegacyRollback(deployment contracts.Deployment) bool {
+	return deployment.PreviousImage != "" && deployment.PreviousImage != deployment.Image
 }

@@ -3,7 +3,6 @@ package deploy
 
 import (
 	"context"
-	"fmt"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -256,17 +255,6 @@ func (m *Manager) FindByServerID(ctx context.Context, serverID string) (*contrac
 		}
 	}
 	return nil, nil
-}
-
-func (m *Manager) getOrThrow(ctx context.Context, id string) (*contracts.Deployment, error) {
-	deployment, err := m.Get(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if deployment == nil {
-		return nil, fmt.Errorf("deployment %s disappeared", id)
-	}
-	return deployment, nil
 }
 
 // runExclusive serialises an operation against one deployment id.

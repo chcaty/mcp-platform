@@ -23,7 +23,7 @@ func (m *Manager) PrepareRecovery(ctx context.Context) error {
 	_, err := m.store.Mutate(ctx, func(document *Document) error {
 		now := deploymentTimestamp()
 		for id, deployment := range document.Deployments {
-			if deployment.State == contracts.DeploymentStopped || deployment.Image == "" || deployment.Runtime == nil {
+			if !shouldRestore(deployment) {
 				continue
 			}
 			if m.activeOperations[id] {
@@ -61,7 +61,7 @@ func (m *Manager) RestoreDesiredState(ctx context.Context) error {
 	for id, deployment := range document.Deployments {
 		// `stopped` is a deliberate state, and a record without an image or a
 		// runtime was never deployed by this platform.
-		if deployment.State == contracts.DeploymentStopped || deployment.Image == "" || deployment.Runtime == nil {
+		if !shouldRestore(deployment) {
 			continue
 		}
 		recoverable = append(recoverable, id)
@@ -88,7 +88,7 @@ func (m *Manager) RestoreDesiredState(ctx context.Context) error {
 				return nil
 			}
 
-			restored, err := m.Retry(ctx, id)
+			restored, err := m.retryExclusive(ctx, id, nil, true)
 			if ctx.Err() != nil {
 				return nil
 			}
@@ -113,4 +113,8 @@ func (m *Manager) RestoreDesiredState(ctx context.Context) error {
 		return fmt.Errorf("restore: %d of %d deployment(s) could not be restored", count, len(recoverable))
 	}
 	return nil
+}
+
+func shouldRestore(deployment contracts.Deployment) bool {
+	return deployment.State != contracts.DeploymentStopped && deployment.Image != "" && deployment.Runtime != nil
 }

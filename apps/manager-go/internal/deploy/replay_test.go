@@ -2,11 +2,62 @@ package deploy
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/runtime"
 )
+
+func TestRetryKeepsPinnedImageWithoutCreatingRollback(t *testing.T) {
+	ctx := t.Context()
+	digest := "sha256:" + strings.Repeat("a", 64)
+	driver := &dmFakeDriver{}
+	m := newDMTestManager(t, dmSingleEndpointCatalog(), driver)
+	first, err := m.Deploy(ctx, Request{RepoID: "repo", McpID: "weather", Tag: "v1", Digest: digest})
+	if err != nil {
+		t.Fatal(err)
+	}
+	retried, err := m.Retry(ctx, first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if retried.PreviousImage != "" || retried.PreviousRevision != nil {
+		t.Fatalf("retry invented a rollback target: %+v", retried)
+	}
+	rolled, err := m.Rollback(ctx, first.ID)
+	if err != nil || rolled == nil || rolled.Digest != digest {
+		t.Fatalf("rollback lost the pinned digest: %+v, %v", rolled, err)
+	}
+	if deploys, _ := driver.calls(); deploys != 2 {
+		t.Fatalf("rollback without history called the runtime: %d deploys", deploys)
+	}
+}
+
+func TestLegacySelfRollbackLeavesPinnedImageAlone(t *testing.T) {
+	ctx := t.Context()
+	digest := "sha256:" + strings.Repeat("b", 64)
+	driver := &dmFakeDriver{}
+	m := newDMTestManager(t, dmSingleEndpointCatalog(), driver)
+	first, err := m.Deploy(ctx, Request{RepoID: "repo", McpID: "weather", Tag: "v1", Digest: digest})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = m.mutateDeployment(ctx, first.ID, func(d *contracts.Deployment) (*contracts.Deployment, error) {
+		d.PreviousImage = d.Image
+		return d, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rolled, err := m.Rollback(ctx, first.ID)
+	if err != nil || rolled == nil || rolled.Digest != digest {
+		t.Fatalf("legacy self-rollback discarded the digest: %+v, %v", rolled, err)
+	}
+	if deploys, _ := driver.calls(); deploys != 1 {
+		t.Fatalf("legacy self-rollback called the runtime: %d deploys", deploys)
+	}
+}
 
 func TestDeploymentManagerRollbackAndRetry(t *testing.T) {
 	ctx := context.Background()

@@ -3,6 +3,7 @@ package deploy
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/mcp-platform/contracts"
 	"github.com/mcp-platform/manager/internal/foundation/configvalue"
@@ -11,6 +12,8 @@ import (
 	"github.com/mcp-platform/manager/internal/runtime"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
+
+const outcomeWriteTimeout = 10 * time.Second
 
 // Deploy deploys an MCP from a synced repository at the given image tag,
 // replacing any existing deployment of the same id and remembering the
@@ -92,7 +95,7 @@ func (m *Manager) deploy(ctx context.Context, options Request) (*contracts.Deplo
 		namespace = m.driverNamespace
 	}
 
-	if _, err := m.mutateDeployment(ctx, id, func(previous *contracts.Deployment) (*contracts.Deployment, error) {
+	recorded, err := m.mutateDeployment(ctx, id, func(previous *contracts.Deployment) (*contracts.Deployment, error) {
 		source := lifecycle.DeploymentOwner{RepoID: options.RepoID, McpID: options.McpID}
 		if err := checkTarget(options.ExpectedTarget, previous, source, options.EnvOverrides); err != nil {
 			return nil, err
@@ -135,36 +138,23 @@ func (m *Manager) deploy(ctx context.Context, options Request) (*contracts.Deplo
 			deployment.Endpoints = endpoints
 		}
 		return &deployment, nil
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 
 	m.appendOperationLog(id, "[deploy] start "+image)
-	return m.deployRecorded(ctx, id, image, runtimeSpec, options.EnvOverrides, options.Resume)
+	return m.deployRecorded(ctx, recorded, options.Resume)
 }
 
 // deployRecorded runs the part of a deployment that does not depend on where the
 // image and spec came from: resolve the runtime secrets, hand the spec to the
 // driver, and persist either the healthy or the failed outcome.
-//
-// deploy() and deployImage() used to carry a byte-identical copy of this
-// sequence, which is exactly how a change to the failure path (or to where the
-// config revision is computed, or to the order of the two Mutates) lands in one
-// and not the other.
-func (m *Manager) deployRecorded(
-	ctx context.Context,
-	id, image string,
-	runtimeSpec contracts.McpRuntimeSpec,
-	envOverrides contracts.DeploymentEnvOverrides,
-	resume bool,
-) (*contracts.Deployment, error) {
-	resolvedRuntime, err := resolveDeploymentRuntimeSecrets(runtimeSpec, envOverrides)
+func (m *Manager) deployRecorded(ctx context.Context, recorded *contracts.Deployment, resume bool) (*contracts.Deployment, error) {
+	id, image := recorded.ID, recorded.Image
+	resolvedRuntime, err := resolveDeploymentRuntimeSecrets(*recorded.Runtime, recorded.EnvOverrides)
 	if err != nil {
 		return m.failDeployment(ctx, id, err)
-	}
-	recorded, err := m.getOrThrow(ctx, id)
-	if err != nil {
-		return nil, err
 	}
 	runtimeImage := imageref.WithDigest(image, recorded.Digest)
 	result, deployErr := m.driver.Deploy(ctx, runtime.DeployInput{
@@ -176,12 +166,16 @@ func (m *Manager) deployRecorded(
 		OnLog:             func(line string) { m.appendOperationLog(id, line) },
 		Resume:            resume,
 		ResumeContainerID: recorded.ContainerID,
-		ConfigRevision:    deploymentConfigRevisionHash(image, runtimeSpec),
+		ConfigRevision:    deploymentConfigRevisionHash(image, *recorded.Runtime),
 	})
 	if deployErr != nil {
 		return m.failDeployment(ctx, id, deployErr)
 	}
-	if _, err := m.mutateDeployment(ctx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
+	// The driver has returned and may already have changed the runtime. Finish
+	// writing the outcome while the instance lock is held, even if the caller left.
+	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), outcomeWriteTimeout)
+	defer cancel()
+	updated, err := m.mutateDeployment(writeCtx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
 		if current == nil {
 			return nil, nil
 		}
@@ -194,11 +188,12 @@ func (m *Manager) deployRecorded(
 		current.UpdatedAt = deploymentTimestamp()
 		current.Error = ""
 		return current, nil
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 	m.appendOperationLog(id, "[deploy] healthy at "+result.InternalURL)
-	return m.getOrThrow(ctx, id)
+	return updated, nil
 }
 
 // failDeployment records a failed operation on the deployment and returns the
@@ -206,7 +201,9 @@ func (m *Manager) deployRecorded(
 // only propagated when the record itself cannot be persisted.
 func (m *Manager) failDeployment(ctx context.Context, id string, cause error) (*contracts.Deployment, error) {
 	m.appendOperationLog(id, "[deploy] failed: "+cause.Error())
-	if _, err := m.mutateDeployment(ctx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
+	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), outcomeWriteTimeout)
+	defer cancel()
+	return m.mutateDeployment(writeCtx, id, func(current *contracts.Deployment) (*contracts.Deployment, error) {
 		if current == nil {
 			return nil, nil
 		}
@@ -214,8 +211,5 @@ func (m *Manager) failDeployment(ctx context.Context, id string, cause error) (*
 		current.Error = cause.Error()
 		current.UpdatedAt = deploymentTimestamp()
 		return current, nil
-	}); err != nil {
-		return nil, err
-	}
-	return m.getOrThrow(ctx, id)
+	})
 }

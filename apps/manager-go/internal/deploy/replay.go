@@ -52,7 +52,7 @@ func (m *Manager) rollback(ctx context.Context, id string, expected *lifecycle.D
 		}
 		return m.deployImage(ctx, id, previous.Image, previous.Runtime, deployment.Image, false, previous.EnvOverrides, previous)
 	}
-	if deployment.PreviousImage == "" {
+	if !lifecycle.HasLegacyRollback(*deployment) {
 		return deployment, nil
 	}
 	// Records from before revision persistence cannot reconstruct older runtime
@@ -70,31 +70,30 @@ func (m *Manager) Retry(ctx context.Context, id string) (*contracts.Deployment, 
 }
 
 func (m *Manager) RetryForTarget(ctx context.Context, id string, expected *lifecycle.DeploymentOwner) (*contracts.Deployment, error) {
-	var deployment *contracts.Deployment
-	err := m.runExclusive(ctx, id, func() error {
-		var innerErr error
-		deployment, innerErr = m.retry(ctx, id, expected)
-		return innerErr
-	})
-	return deployment, err
+	return m.retryExclusive(ctx, id, expected, false)
 }
 
-func (m *Manager) retry(ctx context.Context, id string, expected *lifecycle.DeploymentOwner) (*contracts.Deployment, error) {
-	deployment, err := m.Get(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if err := checkReplayTarget(expected, deployment, nil); err != nil {
-		return nil, err
-	}
-	if deployment == nil || deployment.Image == "" {
-		return deployment, nil
-	}
-	previousImage := deployment.PreviousImage
-	if previousImage == "" {
-		previousImage = deployment.Image
-	}
-	return m.deployImage(ctx, id, deployment.Image, deployment.Runtime, previousImage, true, deployment.EnvOverrides, revisionFor(*deployment))
+func (m *Manager) retryExclusive(ctx context.Context, id string, expected *lifecycle.DeploymentOwner, restoring bool) (*contracts.Deployment, error) {
+	var deployment *contracts.Deployment
+	err := m.runExclusive(ctx, id, func() error {
+		current, err := m.Get(ctx, id)
+		if err != nil || current == nil {
+			return err
+		}
+		if restoring && !shouldRestore(*current) {
+			return nil
+		}
+		if err := checkReplayTarget(expected, current, nil); err != nil {
+			return err
+		}
+		if current.Image == "" {
+			deployment = current
+			return nil
+		}
+		deployment, err = m.deployImage(ctx, id, current.Image, current.Runtime, current.PreviousImage, true, current.EnvOverrides, revisionFor(*current))
+		return err
+	})
+	return deployment, err
 }
 
 // deployImage redeploys a recorded image for an existing deployment, preserving
@@ -180,12 +179,13 @@ func (m *Manager) deployImage(
 		deployment.PreviousImage = previous.Image
 	}
 
-	if _, err := m.mutateDeployment(ctx, id, func(*contracts.Deployment) (*contracts.Deployment, error) {
+	recorded, err := m.mutateDeployment(ctx, id, func(*contracts.Deployment) (*contracts.Deployment, error) {
 		return &deployment, nil
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 
 	m.appendOperationLog(id, "[deploy] start "+image)
-	return m.deployRecorded(ctx, id, image, *resolvedSpec, deployment.EnvOverrides, resume)
+	return m.deployRecorded(ctx, recorded, resume)
 }

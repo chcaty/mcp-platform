@@ -10,6 +10,26 @@ import (
 	"github.com/mcp-platform/manager/internal/runtime"
 )
 
+func TestRecoverySkipsAStoppedInstanceEvenIfPreviouslyScheduled(t *testing.T) {
+	ctx := t.Context()
+	driver := &dmFakeDriver{}
+	m := newDMTestManager(t, dmSingleEndpointCatalog(), driver)
+	d, err := m.Deploy(ctx, Request{RepoID: "repo", McpID: "weather", Tag: "v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Remove(ctx, d.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	// The startup scan had already selected the ID while it was running.
+	if restored, err := m.retryExclusive(ctx, d.ID, nil, true); err != nil || restored != nil {
+		t.Fatalf("restore of stopped deployment returned %+v, %v", restored, err)
+	}
+	if deploys, _ := driver.calls(); deploys != 1 {
+		t.Fatalf("stopped instance reached the runtime: %d deploy calls", deploys)
+	}
+}
+
 func TestDeploymentManagerReconcileAndPrepareRecovery(t *testing.T) {
 	ctx := context.Background()
 	driver := &dmFakeDriver{deployResult: runtime.DeployResult{ContainerID: "container-1", InternalURL: "http://10.0.0.2:8000/mcp"}}
