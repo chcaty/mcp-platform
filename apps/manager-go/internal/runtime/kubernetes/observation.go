@@ -65,7 +65,10 @@ func (d *Driver) Observe(ctx context.Context, id string, spec contracts.McpRunti
 	if err != nil {
 		return runtime.Observation{}, err
 	}
-	return runtime.Observation{Status: kubernetesRuntimeStatus(deployment), InternalURL: k8sInternalURL(name, d.namespace, spec), Pods: pods}, nil
+	return runtime.Observation{
+		Status: kubernetesRuntimeStatus(deployment), InternalURL: k8sInternalURL(name, d.namespace, spec), Pods: pods,
+		Image: deploymentMcpImage(deployment), ConfigRevision: deployment.Spec.Template.Annotations[configRevisionAnnotation],
+	}, nil
 }
 
 // ListPods enumerates the Pods backing one MCP instance, addressed directly by

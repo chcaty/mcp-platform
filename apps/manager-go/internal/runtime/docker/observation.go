@@ -122,6 +122,10 @@ func (d *Driver) Observe(ctx context.Context, id string, spec contracts.McpRunti
 		return runtime.Observation{}, err
 	}
 	observation := runtime.Observation{Status: status, ContainerID: info.ID}
+	if info.Config != nil {
+		observation.Image = info.Config.Image
+		observation.ConfigRevision = info.Config.Labels["mcp-platform.config-revision"]
+	}
 	if status != runtime.StatusHealthy {
 		return observation, nil
 	}

@@ -52,6 +52,9 @@ type Observation struct {
 	ContainerID string
 	InternalURL string
 	Pods        []contracts.DeploymentPod
+	// Image and ConfigRevision identify the observed runtime when supported.
+	Image          string
+	ConfigRevision string
 }
 
 // Observer is an optional extension for drivers that can restore runtime

@@ -89,6 +89,31 @@ func TestReconcileUnknownPreservesRouteAndRecoveryRestoresIdentity(t *testing.T)
 	}
 }
 
+func TestReconcileDoesNotPublishPreviousRuntimeAfterFailedReplacement(t *testing.T) {
+	driver := &observationDriver{dmFakeDriver: &dmFakeDriver{deployResult: runtime.DeployResult{
+		ContainerID: "old", InternalURL: "http://old/mcp",
+	}}}
+	m := observeTestManager(t, driver)
+	driver.deployErr = errors.New("image pull failed")
+	failed, err := m.Deploy(t.Context(), Request{RepoID: "repo", McpID: "weather", Tag: "v2"})
+	if err != nil || failed.State != contracts.DeploymentError {
+		t.Fatalf("failed replacement = %+v, %v", failed, err)
+	}
+	driver.observe = func(context.Context, string, contracts.McpRuntimeSpec) (runtime.Observation, error) {
+		return runtime.Observation{
+			Status: runtime.StatusHealthy, ContainerID: "old", InternalURL: "http://old/mcp",
+			Image: "registry.local/weather:v1",
+		}, nil
+	}
+	if err := m.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	current := deploymentRecord(t, m)
+	if current.State != contracts.DeploymentError || current.InternalURL != "" || current.Error != failed.Error {
+		t.Fatalf("old runtime was adopted or hid the deployment failure: %+v", current)
+	}
+}
+
 func TestRefreshPodsDistinguishesEmptyFromFailedRead(t *testing.T) {
 	driver := &dmFakeDriver{deployResult: runtime.DeployResult{InternalURL: "http://old/mcp"}, pods: []contracts.DeploymentPod{{PodID: "old", URL: "http://old", Status: contracts.PodStatusReady}}}
 	m := observeTestManager(t, driver)

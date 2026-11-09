@@ -132,11 +132,17 @@ func TestKubernetesResumeDoesNotAcceptOldAvailableReplicas(t *testing.T) {
 }
 
 func TestKubernetesObserveDistinguishesMissingUnknownAndEmptyPods(t *testing.T) {
-	client := fake.NewClientset(completeKubernetesDeployment())
+	deployment := completeKubernetesDeployment()
+	deployment.Spec.Template.Spec.Containers = []corev1.Container{{Name: "mcp", Image: "registry.local/weather:v1"}}
+	deployment.Spec.Template.Annotations = map[string]string{configRevisionAnnotation: "revision-v1"}
+	client := fake.NewClientset(deployment)
 	driver := &Driver{namespace: "test", client: client}
 	observed, err := driver.Observe(t.Context(), "weather", contracts.McpRuntimeSpec{Port: 8080})
 	if err != nil || observed.Status != runtime.StatusHealthy || observed.InternalURL != "http://mcp-weather.test.svc:8080/mcp" || len(observed.Pods) != 0 {
 		t.Fatalf("empty = %+v, %v", observed, err)
+	}
+	if observed.Image != "registry.local/weather:v1" || observed.ConfigRevision != "revision-v1" {
+		t.Fatalf("observed runtime identity = %+v", observed)
 	}
 	cause := errors.New("API timeout")
 	client.PrependReactor("list", "pods", func(k8stesting.Action) (bool, k8sruntime.Object, error) { return true, nil, cause })

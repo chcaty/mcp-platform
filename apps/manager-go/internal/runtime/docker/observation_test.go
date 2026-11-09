@@ -44,6 +44,7 @@ func TestDockerStatusReportsAMissingContainer(t *testing.T) {
 
 func TestDockerObserveRestoresIdentityFromOneInspect(t *testing.T) {
 	info := container.InspectResponse{ID: "0123456789abcdef", State: &container.State{Status: container.StateRunning, Running: true}, NetworkSettings: &container.NetworkSettings{Networks: map[string]*network.EndpointSettings{"mcp": {IPAddress: netip.MustParseAddr("10.0.0.4")}}}}
+	info.Config = &container.Config{Image: "registry.local/weather:v1", Labels: map[string]string{"mcp-platform.config-revision": "revision-v1"}}
 	var failure error
 	fake := &fakeDocker{containerInspect: func(context.Context, string, mobyclient.ContainerInspectOptions) (mobyclient.ContainerInspectResult, error) {
 		return mobyclient.ContainerInspectResult{Container: info}, failure
@@ -52,6 +53,9 @@ func TestDockerObserveRestoresIdentityFromOneInspect(t *testing.T) {
 	observed, err := driver.Observe(t.Context(), "weather", contracts.McpRuntimeSpec{Port: 8080, McpPath: "/custom"})
 	if err != nil || observed.Status != runtime.StatusHealthy || observed.ContainerID != info.ID || observed.InternalURL != "http://10.0.0.4:8080/custom" || len(observed.Pods) != 1 || observed.Pods[0].PodID != "0123456789ab" {
 		t.Fatalf("observation = %+v, %v", observed, err)
+	}
+	if observed.Image != info.Config.Image || observed.ConfigRevision != "revision-v1" {
+		t.Fatalf("observed runtime identity = %+v", observed)
 	}
 	if len(fake.inspectedContainers) != 1 {
 		t.Fatal("status/address/pods came from separate inspections")

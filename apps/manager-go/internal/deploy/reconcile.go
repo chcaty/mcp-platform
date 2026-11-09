@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/foundation/imageref"
 	"github.com/mcp-platform/manager/internal/foundation/jsonvalue"
 	"github.com/mcp-platform/manager/internal/runtime"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
@@ -94,6 +95,12 @@ func (m *Manager) Reconcile(ctx context.Context) error {
 				// Keep the last known state and routing data; Error makes degradation
 				// visible without withdrawing a healthy route during an API outage.
 				current.Error = "runtime observation failed: " + observationErr.Error()
+			} else if !observationMatches(deployment, observation) {
+				if current.State != contracts.DeploymentError || current.Error == "" {
+					current.Error = "runtime image or configuration does not match the recorded deployment"
+				}
+				current.State = contracts.DeploymentError
+				current.InternalURL, current.ContainerID, current.Pods = "", "", nil
 			} else {
 				current.State = contracts.DeploymentState(observation.Status)
 				current.Error = ""
@@ -121,6 +128,15 @@ func (m *Manager) Reconcile(ctx context.Context) error {
 		}
 	}
 	return errors.Join(failures...)
+}
+
+func observationMatches(deployment contracts.Deployment, observation runtime.Observation) bool {
+	if observation.Image != "" && observation.Image != deployment.Image &&
+		observation.Image != imageref.WithDigest(deployment.Image, deployment.Digest) {
+		return false
+	}
+	return observation.ConfigRevision == "" || deployment.Runtime == nil ||
+		observation.ConfigRevision == deploymentConfigRevisionHash(deployment.Image, *deployment.Runtime)
 }
 
 func (m *Manager) observe(ctx context.Context, deployment contracts.Deployment) (runtime.Observation, error) {
