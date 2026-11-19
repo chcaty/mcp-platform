@@ -241,7 +241,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Browse skills from synchronized repositories */
+        /** Browse skills from local sources or synchronized repositories */
         get: operations["listSkills"];
         put?: never;
         post?: never;
@@ -2396,6 +2396,8 @@ export interface operations {
     listSkills: {
         parameters: {
             query?: {
+                /** @description Force a local directory rescan, bypassing the shared 30-second snapshot. Repository mode continues to use its synchronized commit. */
+                refresh?: boolean;
                 q?: string;
                 repoId?: string;
                 offset?: number;
@@ -2425,7 +2427,10 @@ export interface operations {
     };
     getSkill: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Force a local directory rescan, bypassing the shared 30-second snapshot. */
+                refresh?: boolean;
+            };
             header?: never;
             path: {
                 id: string;

@@ -68,6 +68,7 @@ type Options struct {
 // it nothing in the Manager ever started a local service, and `/api/capabilities`
 // promised a supervisor that did not exist.
 type Host struct {
+	skills        skillCache
 	directory     string
 	watch         mcpsource.LocalWatchOptions
 	watchInterval time.Duration

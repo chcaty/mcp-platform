@@ -1,8 +1,13 @@
 /skills:
   get:
     operationId: listSkills
-    summary: Browse skills from synchronized repositories
+    summary: Browse skills from local sources or synchronized repositories
     parameters:
+      - name: refresh
+        in: query
+        description: Force a local directory rescan, bypassing the shared 30-second snapshot. Repository mode continues to use its synchronized commit.
+        schema:
+          type: boolean
       - name: q
         in: query
         required: false
@@ -45,6 +50,11 @@
     operationId: getSkill
     summary: Read the scanned skill and resource inventory
     parameters:
+      - name: refresh
+        in: query
+        description: Force a local directory rescan, bypassing the shared 30-second snapshot.
+        schema:
+          type: boolean
       - name: id
         in: path
         required: true

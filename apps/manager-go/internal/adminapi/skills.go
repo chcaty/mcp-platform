@@ -17,8 +17,11 @@ import (
 	sourcecatalog "github.com/mcp-platform/manager/internal/source/catalog"
 )
 
-func (api *API) skillRecords(ctx context.Context) ([]skill.Record, []contracts.RepositoryScanIssue, error) {
+func (api *API) skillRecords(ctx context.Context, refresh bool) ([]skill.Record, []contracts.RepositoryScanIssue, error) {
 	if host := api.plane.LocalSources(); host != nil {
+		if refresh {
+			return host.RefreshSkills(ctx)
+		}
 		return host.Skills(ctx)
 	}
 	if service := api.plane.Catalog(); service != nil {
@@ -28,11 +31,27 @@ func (api *API) skillRecords(ctx context.Context) ([]skill.Record, []contracts.R
 	return []skill.Record{}, nil, nil
 }
 
+func skillRefresh(r *http.Request) (bool, bool) {
+	values := r.URL.Query()["refresh"]
+	if len(values) == 0 {
+		return false, true
+	}
+	if len(values) != 1 || (values[0] != "true" && values[0] != "false") {
+		return false, false
+	}
+	return values[0] == "true", true
+}
+
 func (api *API) apiSkills(w http.ResponseWriter, r *http.Request) {
 	if !api.methods(w, r, http.MethodGet) || !api.requireAdmin(w, r) {
 		return
 	}
 	values := r.URL.Query()
+	refresh, valid := skillRefresh(r)
+	if !valid {
+		apiError(w, http.StatusBadRequest, "invalid refresh")
+		return
+	}
 	offset, limit := 0, 24
 	for _, field := range []struct {
 		name     string
@@ -54,7 +73,7 @@ func (api *API) apiSkills(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, "invalid skill filters")
 		return
 	}
-	records, issues, err := api.skillRecords(r.Context())
+	records, issues, err := api.skillRecords(r.Context(), refresh)
 	if err != nil {
 		apiError(w, http.StatusServiceUnavailable, "Skill directory is temporarily unavailable")
 		return
@@ -93,7 +112,12 @@ func (api *API) apiSkill(w http.ResponseWriter, r *http.Request) {
 	if !api.methods(w, r, http.MethodGet) || !api.requireAdmin(w, r) {
 		return
 	}
-	records, _, err := api.skillRecords(r.Context())
+	refresh, valid := skillRefresh(r)
+	if !valid {
+		apiError(w, http.StatusBadRequest, "invalid refresh")
+		return
+	}
+	records, _, err := api.skillRecords(r.Context(), refresh)
 	if err != nil {
 		apiError(w, http.StatusServiceUnavailable, "Skill directory is temporarily unavailable")
 		return

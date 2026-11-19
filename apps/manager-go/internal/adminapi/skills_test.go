@@ -104,6 +104,13 @@ func TestLocalSkillUsesTheLocalSourceRoot(t *testing.T) {
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "# Local") {
 		t.Fatalf("local detail=%d %s", response.Code, response.Body.String())
 	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: review\ndescription: Local review\n---\n# Updated\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	response = do(t, f.api, http.MethodGet, "/api/skills/"+skill.Key("local", "review")+"?refresh=true", "")
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "# Updated") {
+		t.Fatalf("refreshed detail=%d %s", response.Code, response.Body.String())
+	}
 }
 
 func TestSkillDirectoryListsSourcesAndProtectsModelBoundary(t *testing.T) {
@@ -135,9 +142,12 @@ func TestSkillDirectoryListsSourcesAndProtectsModelBoundary(t *testing.T) {
 			t.Fatalf("scoped model read %s: %d", path, writer.Code)
 		}
 	}
-	for _, query := range []string{"limit=0", "offset=-1", "limit=1&limit=2"} {
+	for _, query := range []string{"limit=0", "offset=-1", "limit=1&limit=2", "refresh=1", "refresh=true&refresh=false"} {
 		if response := do(t, f.api, http.MethodGet, "/api/skills?"+query, ""); response.Code != http.StatusBadRequest {
 			t.Fatalf("invalid query %s: %d", query, response.Code)
 		}
+	}
+	if response := do(t, f.api, http.MethodGet, "/api/skills/unknown?refresh=1", ""); response.Code != http.StatusBadRequest {
+		t.Fatalf("invalid detail refresh=%d", response.Code)
 	}
 }
