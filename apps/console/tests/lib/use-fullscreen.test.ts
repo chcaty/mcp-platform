@@ -2,8 +2,7 @@
 import React, { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { McpUiDisplayMode } from "@modelcontextprotocol/ext-apps/app-bridge";
-import { useAppFullscreen } from "../../../src/features/mcp-app/use-app-fullscreen";
+import { useFullscreen } from "../../src/lib/use-fullscreen";
 
 let host: HTMLDivElement, root: Root;
 let fullscreenElement: Element | null;
@@ -23,9 +22,9 @@ afterEach(async () => {
   delete (document as Partial<Document>).exitFullscreen;
 });
 function Harness() {
-  const [mode, setMode] = useState<McpUiDisplayMode>("inline");
-  const toggle = useAppFullscreen(mode, setMode);
-  return React.createElement("div", null, React.createElement("button", { onClick: toggle }, mode), React.createElement("iframe", { title: "persistent app" }), React.createElement("button", { onClick: () => setMode("inline") }, "stop"));
+  const [fullscreen, setFullscreen] = useState(false);
+  const toggle = useFullscreen(fullscreen, setFullscreen);
+  return React.createElement("div", null, React.createElement("button", { onClick: toggle }, fullscreen ? "fullscreen" : "inline"), React.createElement("iframe", { title: "persistent app" }), React.createElement("button", { onClick: () => setFullscreen(false) }, "stop"));
 }
 async function render() { await act(async () => root.render(React.createElement(Harness))); }
 async function toggle() { await act(async () => host.querySelector("button")!.click()); }

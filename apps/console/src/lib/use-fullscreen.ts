@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
-import type { McpUiDisplayMode } from "@modelcontextprotocol/ext-apps/app-bridge";
 
 /** Keep the iframe mounted; native fullscreen falls back to the window overlay. */
-export function useAppFullscreen(mode: McpUiDisplayMode, setMode: (mode: McpUiDisplayMode) => void) {
-  const current = useRef(mode);
-  current.current = mode;
+export function useFullscreen(fullscreen: boolean, setFullscreen: (fullscreen: boolean) => void) {
+  const current = useRef(fullscreen);
+  current.current = fullscreen;
   const mounted = useRef(false);
   const ownsNative = useRef(false);
   const exitNative = useCallback(() => {
@@ -19,11 +18,11 @@ export function useAppFullscreen(mode: McpUiDisplayMode, setMode: (mode: McpUiDi
     const changed = () => {
       if (ownsNative.current && !document.fullscreenElement) {
         ownsNative.current = false;
-        setMode("inline");
+        setFullscreen(false);
       }
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented && !document.fullscreenElement && current.current === "fullscreen") setMode("inline");
+      if (event.key === "Escape" && !event.defaultPrevented && !document.fullscreenElement && current.current) setFullscreen(false);
     };
     document.addEventListener("fullscreenchange", changed);
     document.addEventListener("keydown", escape);
@@ -33,29 +32,29 @@ export function useAppFullscreen(mode: McpUiDisplayMode, setMode: (mode: McpUiDi
       document.removeEventListener("keydown", escape);
       exitNative();
     };
-  }, [exitNative, setMode]);
+  }, [exitNative, setFullscreen]);
 
   useEffect(() => {
-    if (mode !== "fullscreen") { exitNative(); return; }
+    if (!fullscreen) { exitNative(); return; }
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previous; };
-  }, [mode, exitNative]);
+  }, [fullscreen, exitNative]);
 
   return useCallback(() => {
-    if (current.current === "fullscreen") {
-      current.current = "inline";
-      setMode("inline");
+    if (current.current) {
+      current.current = false;
+      setFullscreen(false);
       exitNative();
       return;
     }
-    current.current = "fullscreen";
-    setMode("fullscreen");
+    current.current = true;
+    setFullscreen(true);
     if (!document.fullscreenElement && !ownsNative.current && document.documentElement.requestFullscreen) {
       ownsNative.current = true;
       void document.documentElement.requestFullscreen().then(() => {
-        if (!mounted.current || current.current !== "fullscreen") exitNative();
+        if (!mounted.current || !current.current) exitNative();
       }).catch(() => { ownsNative.current = false; });
     }
-  }, [exitNative, setMode]);
+  }, [exitNative, setFullscreen]);
 }

@@ -16,7 +16,7 @@ import { connectAppBridge } from "./mcp-app-bridge";
 import { SchemaArgumentsForm } from "../service-playground/schema-arguments-form";
 import { Button } from "../../components/button";
 import { InlineNotice } from "../../components/inline-notice";
-import { useAppFullscreen } from "./use-app-fullscreen";
+import { useFullscreen } from "../../lib/use-fullscreen";
 
 type AppEvent = { at: string; label: string; detail?: string };
 const APP_LAUNCH_TIMEOUT_MS = 60_000;
@@ -51,7 +51,8 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
   const [launchResult, setLaunchResult] = useState<CallToolResult>();
   const [documentReady, setDocumentReady] = useState(false);
   const [displayMode, setDisplayMode] = useState<McpUiDisplayMode>("inline");
-  const toggleFullscreen = useAppFullscreen(displayMode, setDisplayMode);
+  const setFullscreen = useCallback((fullscreen: boolean) => setDisplayMode(fullscreen ? "fullscreen" : "inline"), []);
+  const toggleFullscreen = useFullscreen(displayMode === "fullscreen", setFullscreen);
   const displayModeRef = useRef(displayMode);
   displayModeRef.current = displayMode;
   const [frameHeight, setFrameHeight] = useState(520);

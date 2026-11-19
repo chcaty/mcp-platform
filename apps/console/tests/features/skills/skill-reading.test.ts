@@ -44,8 +44,20 @@ it("retains fragments when opening another document and locates its requested he
 it("opens HTML in the shared static preview with an explicit source toggle", async () => {
   await act(async () => root.render(React.createElement(SkillFileViewer, { api, scope: "test", detail, file: "demo.html", body: "<h1>Example</h1>", onOpenFile: vi.fn() })));
   expect(host.querySelector("iframe")?.getAttribute("srcdoc")).toContain("<h1>Example</h1>");
-  expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["预览", "源码"]);
+  expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["预览", "源码", "全屏"]);
   expect(host.querySelector('[aria-pressed="true"]')?.textContent).toBe("预览");
+});
+
+it("keeps the HTML document mounted across fullscreen and exits with Escape", async () => {
+  await act(async () => root.render(React.createElement(SkillFileViewer, { api, scope: "test", detail, file: "demo.html", body: "<h1>Example</h1>", onOpenFile: vi.fn() })));
+  const frame = host.querySelector("iframe");
+  await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "全屏")!.click());
+  expect(host.querySelector("iframe")).toBe(frame);
+  expect(document.body.style.overflow).toBe("hidden");
+  expect([...host.querySelectorAll("button")].some((button) => button.textContent === "退出全屏")).toBe(true);
+  await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  expect(document.body.style.overflow).toBe("");
+  expect(host.querySelector("iframe")).toBe(frame);
 });
 
 it("allows measuring static HTML while keeping scripts and forms disabled", async () => {
