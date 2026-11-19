@@ -11,7 +11,7 @@
 #
 # Build the Console in an isolated image stage so a clean checkout always
 # produces a complete Manager image. Node is absent from the runtime image.
-FROM node:24.22.2 AS console
+FROM node:24.22.3 AS console
 WORKDIR /src
 COPY package.json package-lock.json ./
 COPY apps/console/package.json ./apps/console/
@@ -22,7 +22,7 @@ COPY packages/ui-tokens ./packages/ui-tokens
 RUN npm run console:build
 
 # Keep every module, CI and both service builds on the same tested Go patch.
-FROM golang:1.26.10 AS build
+FROM golang:1.27.4 AS build
 
 # GOPROXY is a build arg because the default proxy is unreachable from some
 # intranets; Compose can override it for local builds.

@@ -16,10 +16,14 @@ Gateway 提供聚合入口 `/mcp`、单服务入口 `/mcp/:serverId`，以及工
 
 完整开发环境中的 **Go、Node 和 npm 都在 WSL 中运行**。Windows 与 WSL 不应共用同一份 `node_modules`。
 
-- Go 版本以各 `go.mod` 为准，当前统一最低 `1.26.10`；CI 和 Docker 构建使用同一补丁版本。
-- Node 版本以根 `package.json` 的 `engines` 为准，当前支持 `^22.22.2 || ^24.15.0 || >=26.0.0`；CI 和 Console 镜像使用 `24.22.2`。
+- Go 版本以各 `go.mod` 为准，当前统一最低 `1.27.4`；CI 和 Docker 构建使用同一补丁版本。
+- Node 版本以根 `package.json` 的 `engines` 为准，当前支持 `^22.22.2 || ^24.15.0 || >=26.0.0`；CI 和 Console 镜像使用 `24.22.3`。
 - Git；仅构建或部署镜像时需要 Docker / Kubernetes 和 BuildKit。
 - 单独编译、测试 Go 服务不需要 Node；Console 与根目录脚本需要 Node。
+
+Console 使用 TypeScript 7 进行类型检查；`typescript` 5.9.3 为 OpenAPI 生成器提供其声明支持的编译器 API，`@typescript/native` 别名提供 TypeScript 7 编译器。两者用途独立，升级时须同时验证构建和接口生成。
+
+Kubernetes 的 `api`、`apimachinery`、`client-go` 与 `kube-openapi` 需成组验证：当前 0.37.2 SDK 使用 schema v6，`kube-openapi` 保持其声明的兼容版本，较新的独立快照已改用 schema v7。
 
 从仓库根目录启动：
 

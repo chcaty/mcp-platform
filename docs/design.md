@@ -110,7 +110,7 @@ AppBridge、CSP、权限与生命周期由现有官方 SDK 集成处理，协议
 
 ## Skill 目录
 
-市场中的 MCP / Skills 页签共用 `CatalogListLayout`、`CatalogCard` 和 `CatalogDetailLayout`，统一筛选栏、卡片、底部操作、详情标题及滚动方式。卡片优先展示名称、用途与使用入口，来源与标识同列弱化展示；详细来源保留在详情页。两类列表进入详情再返回时保留筛选和分页。
+市场中的 MCP / Skills 页签共用 `CatalogListLayout`、`CatalogCard` 和 `CatalogDetailLayout`，统一筛选栏、卡片、底部操作、详情标题及滚动方式。卡片优先展示名称、用途与使用入口，来源与标识在同一行弱化展示；详细来源保留在详情页。两类列表进入详情再返回时保留筛选和分页。
 
 本地托管从 `MCP_SOURCES_DIR` 发现 MCP 与 Skill；仓库模式从配置的 Git 仓库获取两类内容。仓库的 `content` 可选 `mcp`、`skill`、`both`，旧配置省略时按 MCP 处理。混合仓库完整检出，`mcpSelection` 只限制 MCP 目录。
 
