@@ -35,8 +35,7 @@ export const SkillMarkdown = memo(function SkillMarkdown({ api, scope, detail, f
   const navigate = useCallback((id: string) => {
     const heading = root.current?.ownerDocument.getElementById(id);
     if (!heading || !root.current?.contains(heading)) return;
-    const container = root.current;
-    container.scrollTop += heading.getBoundingClientRect().top - container.getBoundingClientRect().top - 16;
+    heading.scrollIntoView?.({ block: "start" });
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
     setActive(id);
@@ -47,7 +46,6 @@ export const SkillMarkdown = memo(function SkillMarkdown({ api, scope, detail, f
     if (fragment) {
       try { navigate(prefix + decodeURIComponent(fragment)); } catch { /* Invalid fragment stays inert. */ }
     } else {
-      root.current?.scrollTo?.({ top: 0 });
       setActive("");
     }
   }, [body, fragment, prefix, navigate]);
@@ -57,16 +55,16 @@ export const SkillMarkdown = memo(function SkillMarkdown({ api, scope, detail, f
   };
   const visible = headings.filter((heading) => heading.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   return <div className={`grid min-w-0 items-start gap-5 ${headings.length ? "lg:grid-cols-[200px_minmax(0,1fr)]" : ""}`}>
-    {headings.length > 0 && <details open className="min-w-0 rounded-ui border border-border bg-surface-subtle p-3">
+    {headings.length > 0 && <details open className="min-w-0 rounded-ui border border-border bg-surface-subtle p-3 lg:sticky lg:top-0">
       <summary className="cursor-pointer text-sm font-medium text-ink">章节目录 · {headings.length}</summary>
       <div className="mt-3"><SearchField label="查找章节" placeholder="查找章节…" size="sm" value={search} onChange={(event) => setSearch(event.target.value)} onClear={() => setSearch("")} /></div>
-      <nav aria-label="章节目录" className="mt-2 max-h-48 space-y-1 overflow-y-auto lg:max-h-[55vh]">
+      <nav aria-label="章节目录" className="skill-outline mt-2 max-h-48 space-y-1 overflow-y-auto lg:max-h-[55vh]">
         {visible.map((heading) => <Button key={heading.id} variant="ghost" size="sm" className="!h-auto w-full !justify-start whitespace-normal !text-left" style={{ paddingLeft: `${8 + (heading.level - 1) * 10}px` }}
           aria-current={active === heading.id ? "location" : undefined} onClick={() => navigate(heading.id)}>{heading.title || "未命名章节"}</Button>)}
         {!visible.length && <p className="p-2 text-xs text-muted">没有匹配的章节</p>}
       </nav>
     </details>}
-    <div ref={root} role="region" aria-label={`${file} 正文`} tabIndex={0} className="skill-markdown max-h-[70vh] min-w-0 overflow-auto break-words pr-2 text-sm leading-7 text-copy">
+    <div ref={root} role="region" aria-label={`${file} 正文`} tabIndex={0} className="skill-markdown min-w-0 break-words text-sm leading-7 text-copy">
     <Markdown skipHtml remarkPlugins={[remarkGfm]} rehypePlugins={rehypePlugins} components={{
       a: ({ href, children }) => {
         if (href?.startsWith("#")) return <Button variant="ghost" size="sm" onClick={() => { try { navigate(prefix + decodeURIComponent(href.slice(1))); } catch { /* Invalid fragment stays inert. */ } }}>{children}</Button>;

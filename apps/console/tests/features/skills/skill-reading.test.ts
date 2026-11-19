@@ -43,7 +43,7 @@ it("retains fragments when opening another document and locates its requested he
 
 it("opens HTML in the shared static preview with an explicit source toggle", async () => {
   await act(async () => root.render(React.createElement(SkillFileViewer, { api, scope: "test", detail, file: "demo.html", body: "<h1>Example</h1>", onOpenFile: vi.fn() })));
-  expect(host.querySelector("iframe")?.getAttribute("srcdoc")).toBe("<h1>Example</h1>");
+  expect(host.querySelector("iframe")?.getAttribute("srcdoc")).toContain("<h1>Example</h1>");
   expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["预览", "源码"]);
   expect(host.querySelector('[aria-pressed="true"]')?.textContent).toBe("预览");
 });

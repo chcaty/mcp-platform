@@ -10,7 +10,8 @@ import { codeLanguage } from "../lib/code-language";
 
 const theme = EditorView.theme({
   "&": { fontSize: "12px", color: "var(--ui-text-primary)", backgroundColor: "var(--ui-surface-1)" },
-  ".cm-scroller": { fontFamily: "var(--ui-font-mono)", lineHeight: "1.8", overflow: "auto" },
+  ".cm-scroller": { fontFamily: "var(--ui-font-mono)", lineHeight: "1.8", overflow: "auto", scrollbarWidth: "none" },
+  ".cm-scroller::-webkit-scrollbar": { display: "none" },
   ".cm-content": { padding: "12px 0" },
   ".cm-gutters": { backgroundColor: "var(--ui-surface-2)", color: "var(--ui-text-muted)", borderColor: "var(--ui-border-default)" },
   ".cm-panels": { backgroundColor: "var(--ui-surface-2)", color: "var(--ui-text-primary)" },
@@ -38,7 +39,7 @@ export default function CodeViewer({ text, filename, scope = filename }: { text:
       <Button size="xs" onClick={() => void copy(text)}><Copy aria-hidden="true" size={13} />{state === "copied" ? "已复制" : "复制源码"}</Button>
       <span role="status" className="text-xs text-muted">{state === "failed" ? "复制失败，请选中源码复制" : state === "copied" ? "已复制到剪贴板" : ""}</span>
     </div>
-    <CodeMirror ref={editor} value={text} readOnly editable={false} indentWithTab={false} maxHeight="65vh" minHeight="240px"
+    <CodeMirror ref={editor} value={text} readOnly editable={false} indentWithTab={false} minHeight="240px"
       theme="light" extensions={extensions} basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: false, highlightActiveLineGutter: false, autocompletion: false, bracketMatching: false }} />
   </div>;
 }
