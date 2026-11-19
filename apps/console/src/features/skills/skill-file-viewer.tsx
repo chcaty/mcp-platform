@@ -4,11 +4,11 @@ import type { ApiClient } from "../../api";
 import type { SkillDetail } from "../../model";
 import { Button } from "../../components/button";
 import { ContentLoading } from "../../components/content-loading";
-import { HtmlPreview } from "../../components/html-preview";
 import { SkillMarkdown } from "./skill-markdown";
 import { useFullscreen } from "../../lib/use-fullscreen";
 
 const CodeViewer = lazy(() => import("../../components/code-viewer"));
+const SkillHtmlPreview = lazy(() => import("./skill-html-preview").then((module) => ({ default: module.SkillHtmlPreview })));
 
 export function SkillFileViewer({ api, scope, detail, file, body, fragment, onOpenFile }: {
   api: ApiClient; scope: string; detail: SkillDetail; file: string; body: string;
@@ -32,7 +32,7 @@ export function SkillFileViewer({ api, scope, detail, file, body, fragment, onOp
       }}>{fullscreen ? <Minimize2 aria-hidden="true" size={14} /> : <Maximize2 aria-hidden="true" size={14} />}{fullscreen ? "退出全屏" : "全屏"}</Button>}
     </div>}
     {!source && markdown ? <SkillMarkdown api={api} scope={scope} detail={detail} file={file} body={body} fragment={fragment} onOpenFile={onOpenFile} />
-      : !source && html ? <div className={fullscreen ? "min-h-0 flex-1 overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : undefined}><HtmlPreview interactive html={body} title={file} /></div>
+      : !source && html ? <div className={fullscreen ? "min-h-0 flex-1 overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : undefined}><Suspense fallback={<ContentLoading label="正在加载 HTML 预览…" />}><SkillHtmlPreview api={api} scope={scope} detail={detail} file={file} body={body} onOpenFile={onOpenFile} /></Suspense></div>
         : <Suspense fallback={<ContentLoading label="正在加载源码阅读器…" />}><CodeViewer text={body} filename={file} scope={`${detail.skill.id}:${detail.skill.commit}:${file}`} /></Suspense>}
     </div>
   </div>;

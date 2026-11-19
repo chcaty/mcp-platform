@@ -6,6 +6,7 @@ import { SkillMarkdown } from "../../../src/features/skills/skill-markdown";
 import { SkillFileViewer } from "../../../src/features/skills/skill-file-viewer";
 import { HtmlPreview } from "../../../src/components/html-preview";
 import type { SkillDetail } from "../../../src/model";
+import { managementQueries } from "../../helpers/management-queries";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const host = document.createElement("div");
@@ -14,6 +15,13 @@ let root = createRoot(host);
 afterEach(async () => { await act(async () => root.unmount()); root = createRoot(host); vi.restoreAllMocks(); });
 const detail: SkillDetail = { skill: { id: "id", source: "local", repoId: "local", path: "review", name: "review", description: "review", commit: "local-123" }, body: "", files: [{ path: "SKILL.md", size: 1 }, { path: "guide.md", size: 1 }] };
 const api = async () => { throw Error("unexpected fetch"); };
+async function renderHtml() {
+  await act(async () => root.render(managementQueries(React.createElement(SkillFileViewer, { api, scope: "test", detail, file: "demo.html", body: "<h1>Example</h1>", onOpenFile: vi.fn() }))));
+  await vi.waitFor(async () => {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(host.querySelector("iframe")).not.toBeNull();
+  });
+}
 
 it("builds searchable sections from rendered headings, with duplicate and Chinese anchors", async () => {
   await act(async () => root.render(React.createElement(SkillMarkdown, { api, scope: "test", detail, file: "SKILL.md", onOpenFile: vi.fn(),
@@ -42,7 +50,7 @@ it("retains fragments when opening another document and locates its requested he
 });
 
 it("opens interactive HTML with source and fullscreen controls", async () => {
-  await act(async () => root.render(React.createElement(SkillFileViewer, { api, scope: "test", detail, file: "demo.html", body: "<h1>Example</h1>", onOpenFile: vi.fn() })));
+  await renderHtml();
   expect(host.querySelector("iframe")?.getAttribute("srcdoc")).toContain("<h1>Example</h1>");
   expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["预览", "源码", "全屏"]);
   expect(host.querySelector('[aria-pressed="true"]')?.textContent).toBe("预览");
@@ -51,7 +59,7 @@ it("opens interactive HTML with source and fullscreen controls", async () => {
 });
 
 it("keeps the HTML document mounted across fullscreen and exits with Escape", async () => {
-  await act(async () => root.render(React.createElement(SkillFileViewer, { api, scope: "test", detail, file: "demo.html", body: "<h1>Example</h1>", onOpenFile: vi.fn() })));
+  await renderHtml();
   const frame = host.querySelector("iframe");
   await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "全屏")!.click());
   expect(host.querySelector("iframe")).toBe(frame);
