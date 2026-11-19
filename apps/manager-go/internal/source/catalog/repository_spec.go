@@ -158,6 +158,12 @@ func (s *Service) normalizeRepositorySpec(spec contracts.RepositorySpec) (contra
 	if strings.TrimSpace(spec.Ref) == "" {
 		return invalid("ref", "must not be empty")
 	}
+	if spec.Content != "" && spec.Content != "mcp" && spec.Content != "skill" && spec.Content != "both" {
+		return invalid("content", "must be mcp, skill or both")
+	}
+	if spec.Content == "skill" && spec.MCPSelection != nil {
+		return invalid("mcpSelection", "requires MCP discovery")
+	}
 	selection, err := parseSelectedMCPs(spec.MCPSelection)
 	if err != nil {
 		return contracts.RepositorySpec{}, selectedMCPs{}, err

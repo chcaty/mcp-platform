@@ -12,6 +12,7 @@ import (
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/transport"
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/skill"
 	mcpsource "github.com/mcp-platform/manager/internal/source"
 	"github.com/mcp-platform/manager/internal/source/gitrepo"
 )
@@ -117,6 +118,10 @@ func (s *Service) syncCheckout(ctx context.Context, spec contracts.RepositorySpe
 	if err != nil {
 		return fail(err.Error())
 	}
+	checkoutSelection := selection.IDs()
+	if spec.DiscoversSkills() {
+		checkoutSelection = nil
+	}
 
 	credentials, err := s.credentialEnvironment(ctx, spec)
 	if err != nil {
@@ -130,7 +135,7 @@ func (s *Service) syncCheckout(ctx context.Context, spec contracts.RepositorySpe
 		if err := os.RemoveAll(directory); err != nil {
 			return fail(err.Error())
 		}
-		repository, err = s.cloneCheckout(ctx, spec.URL, directory, spec.Ref, selection.IDs(), credentials.auth)
+		repository, err = s.cloneCheckout(ctx, spec.URL, directory, spec.Ref, checkoutSelection, credentials.auth)
 		if err != nil {
 			return fail(fmt.Sprintf("git clone failed: %s", err))
 		}
@@ -147,7 +152,7 @@ func (s *Service) syncCheckout(ctx context.Context, spec contracts.RepositorySpe
 			if err := os.RemoveAll(directory); err != nil {
 				return fail(err.Error())
 			}
-			repository, err = s.cloneCheckout(ctx, spec.URL, directory, spec.Ref, selection.IDs(), credentials.auth)
+			repository, err = s.cloneCheckout(ctx, spec.URL, directory, spec.Ref, checkoutSelection, credentials.auth)
 			if err != nil {
 				return fail(fmt.Sprintf("git clone failed: %s", err))
 			}
@@ -170,7 +175,7 @@ func (s *Service) syncCheckout(ctx context.Context, spec contracts.RepositorySpe
 	if partial, ok := repository.(interface {
 		HydrateSelected(context.Context, plumbing.Hash, []string, transport.AuthMethod) error
 	}); ok {
-		if err := partial.HydrateSelected(ctx, plumbing.NewHash(commit), selection.IDs(), credentials.auth); err != nil {
+		if err := partial.HydrateSelected(ctx, plumbing.NewHash(commit), checkoutSelection, credentials.auth); err != nil {
 			return fail(fmt.Sprintf("git blob fetch failed: %s", err))
 		}
 	}
@@ -178,18 +183,18 @@ func (s *Service) syncCheckout(ctx context.Context, spec contracts.RepositorySpe
 	// `set --skip-checks` / `checkout --force --detach` / `clean -fdx` sequence
 	// collapsed into one operation. Its cone semantics are the catalogue's:
 	// root files always, plus the selected top-level directories.
-	if err := repository.Materialize(plumbing.NewHash(commit), selection.IDs()); err != nil {
+	if err := repository.Materialize(plumbing.NewHash(commit), checkoutSelection); err != nil {
 		return fail(fmt.Sprintf("git checkout failed: %s", err))
 	}
 
-	scan, err := mcpsource.Scan(mcpsource.ScanOptions{
-		RepoID:                spec.ID,
-		Commit:                commit,
-		Root:                  directory,
-		DefaultImageNamespace: s.imageNamespace,
-	})
-	if err != nil {
-		return fail(err.Error())
+	scan := mcpsource.ScanResult{}
+	if spec.DiscoversMCPs() {
+		scan, err = mcpsource.Scan(mcpsource.ScanOptions{
+			RepoID: spec.ID, Commit: commit, Root: directory, DefaultImageNamespace: s.imageNamespace,
+		})
+		if err != nil {
+			return fail(err.Error())
+		}
 	}
 	for _, issue := range scan.Issues {
 		slog.Warn("catalog scan issue", "repoId", spec.ID, "path", issue.Path, "message", issue.Message)
@@ -197,6 +202,15 @@ func (s *Service) syncCheckout(ctx context.Context, spec contracts.RepositorySpe
 	issues := make([]contracts.RepositoryScanIssue, 0, len(scan.Issues))
 	for _, issue := range scan.Issues {
 		issues = append(issues, contracts.RepositoryScanIssue{Subdir: issue.Path, Message: issue.Message})
+	}
+	skills := []skill.Record{}
+	if spec.DiscoversSkills() {
+		var skillIssues []contracts.RepositoryScanIssue
+		skills, skillIssues, err = skill.Scan(ctx, directory, spec.ID, commit)
+		if err != nil {
+			return fail(err.Error())
+		}
+		issues = append(issues, skillIssues...)
 	}
 	mcps := make(map[string]contracts.CatalogMcp, len(scan.Mcps))
 	for _, mcp := range scan.Mcps {
@@ -227,7 +241,8 @@ func (s *Service) syncCheckout(ctx context.Context, spec contracts.RepositorySpe
 			SyncedAt:  syncedAt,
 			Issues:    issues,
 		},
-		Mcps: mcps,
+		Mcps:   mcps,
+		Skills: skills,
 	}
 }
 

@@ -1,0 +1,106 @@
+/skills:
+  get:
+    operationId: listSkills
+    summary: Browse skills from synchronized repositories
+    parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: repoId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+    responses:
+      '200':
+        description: Skill directory snapshot.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/SkillList
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error
+/skills/{id}:
+  get:
+    operationId: getSkill
+    summary: Read the scanned skill and resource inventory
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Skill directory snapshot.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/SkillDetail
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error
+/skills/{id}/file:
+  get:
+    operationId: readSkillFile
+    summary: Preview a regular file at the scanned commit
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: commit
+        in: query
+        required: true
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Skill directory snapshot.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/SkillFileContent
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error

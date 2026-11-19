@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/skill"
 	statestore "github.com/mcp-platform/manager/internal/storage/state"
 )
 
@@ -53,6 +54,7 @@ type Entry struct {
 	Spec     contracts.RepositorySpec        `json:"spec"`
 	Checkout *contracts.RepositoryCheckout   `json:"checkout,omitempty"`
 	Mcps     map[string]contracts.CatalogMcp `json:"mcps,omitempty"`
+	Skills   []skill.Record                  `json:"skills,omitempty"`
 	Error    string                          `json:"error,omitempty"`
 }
 

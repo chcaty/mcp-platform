@@ -1,0 +1,100 @@
+Skill:
+  type: object
+  additionalProperties: false
+  required: [id, source, repoId, path, commit, name, description]
+  properties:
+    id:
+      type: string
+    source:
+      type: string
+      enum: [local, repository]
+    repoId:
+      type: string
+    path:
+      type: string
+    commit:
+      type: string
+    name:
+      type: string
+    description:
+      type: string
+    license:
+      type: string
+    compatibility:
+      type: string
+    allowedTools:
+      type: string
+    metadata:
+      type: object
+      additionalProperties:
+        type: string
+SkillFile:
+  type: object
+  additionalProperties: false
+  required: [path, size]
+  properties:
+    path:
+      type: string
+    size:
+      type: integer
+      minimum: 0
+SkillDetail:
+  type: object
+  additionalProperties: false
+  required: [skill, body, files]
+  properties:
+    skill:
+      $ref: ../openapi.yaml#/components/schemas/Skill
+    body:
+      type: string
+    files:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/SkillFile
+SkillFileContent:
+  type: object
+  additionalProperties: false
+  required: [path, mediaType, content, encoding]
+  properties:
+    path:
+      type: string
+    mediaType:
+      type: string
+    content:
+      type: string
+    encoding:
+      type: string
+      enum: [utf8, base64]
+SkillList:
+  type: object
+  additionalProperties: false
+  required: [items, total, offset, limit, sources]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Skill
+    total:
+      type: integer
+      minimum: 0
+    offset:
+      type: integer
+      minimum: 0
+    limit:
+      type: integer
+      minimum: 1
+    issues:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [subdir, message]
+        properties:
+          subdir:
+            type: string
+          message:
+            type: string
+    sources:
+      type: array
+      items:
+        type: string

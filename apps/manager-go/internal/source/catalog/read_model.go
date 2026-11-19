@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/skill"
 )
 
 // projectEntry separates retained sync history from currently usable sources.
@@ -20,9 +21,16 @@ func projectEntry(document Document, spec contracts.RepositorySpec) Entry {
 		checkout.Issues = slices.Clone(checkout.Issues)
 		// MCPs have one authoritative collection: Entry.Mcps.
 		checkout.Mcps = nil
+		checkout.Skills = nil
 		entry.Checkout = &checkout
 	}
 	if !synced || !spec.Enabled || history.Spec.URL != spec.URL || history.Spec.Ref != spec.Ref {
+		return entry
+	}
+	if spec.DiscoversSkills() && history.Spec.DiscoversSkills() {
+		entry.Skills = skill.CloneRecords(history.Skills)
+	}
+	if !spec.DiscoversMCPs() {
 		return entry
 	}
 	selection, err := parseSelectedMCPs(spec.MCPSelection)

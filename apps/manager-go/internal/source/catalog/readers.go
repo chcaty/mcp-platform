@@ -111,6 +111,9 @@ func (s *Service) view(document Document, spec contracts.RepositorySpec) contrac
 			checkout.Mcps = append(checkout.Mcps, mcp)
 		}
 		sort.Slice(checkout.Mcps, func(i, j int) bool { return checkout.Mcps[i].ID < checkout.Mcps[j].ID })
+		for _, record := range entry.Skills {
+			checkout.Skills = append(checkout.Skills, record.Skill)
+		}
 		if checkout.Issues == nil {
 			checkout.Issues = []contracts.RepositoryScanIssue{}
 		}

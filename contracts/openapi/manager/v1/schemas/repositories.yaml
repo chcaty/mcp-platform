@@ -29,6 +29,10 @@ RepositorySpec:
       type: string
     enabled:
       type: boolean
+    content:
+      type: string
+      enum: [mcp, skill, both]
+      description: Discovery content. Omission preserves MCP-only discovery.
     mcpSelection:
       type: object
       additionalProperties: false
@@ -252,6 +256,10 @@ RepositoryCheckout:
       format: date-time
     error:
       type: string
+    skills:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Skill
     mcps:
       type: array
       items:

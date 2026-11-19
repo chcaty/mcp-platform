@@ -35,6 +35,12 @@ paths:
     $ref: ./paths/servers.yaml#/~1external-servers
   /service-catalog:
     $ref: ./paths/servers.yaml#/~1service-catalog
+  /skills:
+    $ref: ./paths/skills.yaml#/~1skills
+  /skills/{id}:
+    $ref: ./paths/skills.yaml#/~1skills~1{id}
+  /skills/{id}/file:
+    $ref: ./paths/skills.yaml#/~1skills~1{id}~1file
   /marketplace:
     $ref: ./paths/marketplace.yaml#/~1marketplace
   /marketplace/{id}:
@@ -307,6 +313,16 @@ components:
       $ref: ./schemas/catalog.yaml#/ServiceCatalogEntry
     RepositoryAuth:
       $ref: ./schemas/repositories.yaml#/RepositoryAuth
+    Skill:
+      $ref: ./schemas/skills.yaml#/Skill
+    SkillFile:
+      $ref: ./schemas/skills.yaml#/SkillFile
+    SkillDetail:
+      $ref: ./schemas/skills.yaml#/SkillDetail
+    SkillFileContent:
+      $ref: ./schemas/skills.yaml#/SkillFileContent
+    SkillList:
+      $ref: ./schemas/skills.yaml#/SkillList
     RepositorySpec:
       $ref: ./schemas/repositories.yaml#/RepositorySpec
     McpBuildSpec:

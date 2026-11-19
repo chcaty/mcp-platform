@@ -73,7 +73,7 @@ func (s *Service) ApplyDeclared(ctx context.Context, specs []contracts.Repositor
 func sameRepositorySpec(left, right contracts.RepositorySpec) bool {
 	if left.ID != right.ID || left.URL != right.URL || left.Ref != right.Ref ||
 		left.Auth != right.Auth || left.Username != right.Username ||
-		left.SecretRef != right.SecretRef || left.Enabled != right.Enabled {
+		left.SecretRef != right.SecretRef || left.Enabled != right.Enabled || left.Content != right.Content {
 		return false
 	}
 	if left.MCPSelection == nil || right.MCPSelection == nil {

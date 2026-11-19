@@ -234,6 +234,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Browse skills from synchronized repositories */
+        get: operations["listSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/skills/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the scanned skill and resource inventory */
+        get: operations["getSkill"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/skills/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview a regular file at the scanned commit */
+        get: operations["readSkillFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/marketplace": {
         parameters: {
             query?: never;
@@ -1512,6 +1563,49 @@ export interface components {
         };
         /** @enum {string} */
         RepositoryAuth: "https-token" | "ssh-key";
+        Skill: {
+            id: string;
+            /** @enum {string} */
+            source: "local" | "repository";
+            repoId: string;
+            path: string;
+            commit: string;
+            name: string;
+            description: string;
+            license?: string;
+            compatibility?: string;
+            allowedTools?: string;
+            metadata?: {
+                [key: string]: string;
+            };
+        };
+        SkillFile: {
+            path: string;
+            size: number;
+        };
+        SkillDetail: {
+            skill: components["schemas"]["Skill"];
+            body: string;
+            files: components["schemas"]["SkillFile"][];
+        };
+        SkillFileContent: {
+            path: string;
+            mediaType: string;
+            content: string;
+            /** @enum {string} */
+            encoding: "utf8" | "base64";
+        };
+        SkillList: {
+            items: components["schemas"]["Skill"][];
+            total: number;
+            offset: number;
+            limit: number;
+            issues?: {
+                subdir: string;
+                message: string;
+            }[];
+            sources: string[];
+        };
         RepositorySpec: {
             id: components["schemas"]["Identifier"];
             displayName?: string;
@@ -1521,6 +1615,11 @@ export interface components {
             secretRef?: string;
             ref: string;
             enabled: boolean;
+            /**
+             * @description Discovery content. Omission preserves MCP-only discovery.
+             * @enum {string}
+             */
+            content?: "mcp" | "skill" | "both";
             mcpSelection?: {
                 mcpIds: string[];
             };
@@ -1603,6 +1702,7 @@ export interface components {
             /** Format: date-time */
             syncedAt: string;
             error?: string;
+            skills?: components["schemas"]["Skill"][];
             mcps: components["schemas"]["CatalogMcp"][];
             issues: {
                 subdir: string;
@@ -2291,6 +2391,93 @@ export interface operations {
                     "application/json": components["schemas"]["ServiceCatalogEntry"][];
                 };
             };
+        };
+    };
+    listSkills: {
+        parameters: {
+            query?: {
+                q?: string;
+                repoId?: string;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Skill directory snapshot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Skill directory snapshot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillDetail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    readSkillFile: {
+        parameters: {
+            query: {
+                path: string;
+                commit: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Skill directory snapshot. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkillFileContent"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listMarketplace: {

@@ -74,6 +74,7 @@ func (api *API) scopeRepositoryView(r *http.Request, view *contracts.CatalogEntr
 		}
 	}
 	view.Checkout.Mcps = mcps
+	view.Checkout.Skills = nil
 	view.Checkout.Issues = issues
 	view.Spec.Username = ""
 	view.Spec.SecretRef = ""

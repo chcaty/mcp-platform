@@ -20,6 +20,7 @@ type RepositorySpec struct {
 	SecretRef    string         `json:"secretRef,omitempty"`
 	Ref          string         `json:"ref"`
 	Enabled      bool           `json:"enabled"`
+	Content      string         `json:"content,omitempty"`
 	MCPSelection *MCPSelection  `json:"mcpSelection,omitempty"`
 }
 
@@ -38,6 +39,7 @@ type RepositoryCheckout struct {
 	SyncedAt  string                `json:"syncedAt,omitempty"`
 	Error     string                `json:"error,omitempty"`
 	Mcps      []CatalogMcp          `json:"mcps,omitempty"`
+	Skills    []Skill               `json:"skills,omitempty"`
 	Issues    []RepositoryScanIssue `json:"issues,omitempty"`
 }
 

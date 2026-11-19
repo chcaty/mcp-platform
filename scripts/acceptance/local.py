@@ -140,6 +140,29 @@ class LocalAcceptance:
         wait_for("slow source becomes ready", lambda: self.server("a-slow"), timeout=20)
         self.suite.details["initialReadiness"]["slowSeconds"] = round(time.monotonic() - started, 3)
 
+    def skills(self):
+        directory = self.root / "sources" / ".agents" / "skills" / "review"
+        write_text(directory / "SKILL.md", "---\nname: review\ndescription: Review internal code\n---\n# Local review\n")
+        write_text(directory / "references" / "guide.md", "first guide")
+        listing = self.api.call("GET", "/api/skills?q=review")
+        require(listing["total"] == 1, "Local Skill was not discovered")
+        entry = listing["items"][0]
+        require(entry["source"] == "local" and entry["commit"].startswith("local-"), "Local Skill used repository provenance")
+        detail = self.api.call("GET", "/api/skills/" + entry["id"])
+        require("# Local review" in detail["body"], "Skill instructions unavailable")
+        from urllib.parse import urlencode
+        file_path = "/api/skills/" + entry["id"] + "/file?"
+        query = {"commit": entry["commit"], "path": "references/guide.md"}
+        require(self.api.call("GET", file_path + urlencode(query))["content"] == "first guide", "Local reference unavailable")
+        write_text(directory / "references" / "guide.md", "second guide")
+        self.api.call("GET", file_path + urlencode(query), expected=409)
+        query["path"] = "../private"
+        self.api.call("GET", file_path + urlencode(query), expected=404)
+        mode = self.api.call("GET", "/api/settings/mode")
+        require(not mode["capabilities"]["repositories"] and not mode["capabilities"]["builds"], "Skill discovery changed local hosting capabilities")
+        self.api.call("GET", "/api/repositories", expected=409)
+        self.suite.details["skills"] = {"source": "local", "staleFileRejected": True, "modeBoundaryPreserved": True}
+
     def capabilities(self):
         wait_for("both initial sources become usable", lambda: self.server("a-slow") and self.server("z-fast"), timeout=35)
         result = self.echo(message="real-sdk-call")
@@ -419,6 +442,7 @@ def main():
             suite.step(label, action)
         for label, action in [
             ("publish each ready local source independently", runner.incremental_start),
+            ("discover and preview local Skills without enabling Git hosting", runner.skills),
             ("call tool, resource, prompt and official SDK route", runner.capabilities),
             ("register and replace an external route through both Manager entry points", runner.register_external_route),
             ("reload changed source with a new process", runner.reload),
