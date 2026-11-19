@@ -16,6 +16,7 @@ import { connectAppBridge } from "./mcp-app-bridge";
 import { SchemaArgumentsForm } from "../service-playground/schema-arguments-form";
 import { Button } from "../../components/button";
 import { InlineNotice } from "../../components/inline-notice";
+import { useAppFullscreen } from "./use-app-fullscreen";
 
 type AppEvent = { at: string; label: string; detail?: string };
 const APP_LAUNCH_TIMEOUT_MS = 60_000;
@@ -50,6 +51,7 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
   const [launchResult, setLaunchResult] = useState<CallToolResult>();
   const [documentReady, setDocumentReady] = useState(false);
   const [displayMode, setDisplayMode] = useState<McpUiDisplayMode>("inline");
+  const toggleFullscreen = useAppFullscreen(displayMode, setDisplayMode);
   const displayModeRef = useRef(displayMode);
   displayModeRef.current = displayMode;
   const [frameHeight, setFrameHeight] = useState(520);
@@ -184,16 +186,19 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
     const update = () => bridgeRef.current?.setHostContext(selectedTool ? hostContext(selectedTool, displayMode, frameRef.current) : {});
     update();
     const color = window.matchMedia("(prefers-color-scheme: dark)");
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
+    if (frameRef.current) observer?.observe(frameRef.current);
     window.addEventListener("resize", update);
     color.addEventListener("change", update);
-    return () => { window.removeEventListener("resize", update); color.removeEventListener("change", update); };
-  }, [displayMode, selectedTool]);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", update); color.removeEventListener("change", update); };
+  }, [displayMode, selectedTool, launched]);
 
   const statusLabel = status === "connected" ? "Host 已连接" : status === "error" ? "Host 异常" : status === "idle" ? "等待启动" : status === "launching" ? "正在调用入口工具" : status === "stopping" ? "正在停止" : "正在连接";
   const statusColor = status === "error" ? "text-danger" : status === "connected" ? "text-success" : status === "idle" ? "text-muted" : "text-warning";
   const auditColor = audit.status === "error" ? "text-danger" : audit.status === "warning" ? "text-warning" : "text-success";
   const auditPanelColor = audit.status === "error" ? "border-danger-border bg-danger-soft" : "border-warning-border bg-warning-soft";
   const fullscreen = displayMode === "fullscreen";
+  const canFullscreen = status === "connected" && appSupportsDisplayMode(bridgeRef.current?.getAppCapabilities(), "fullscreen");
   const frameClass = fullscreen ? "min-h-0 flex-1 overflow-hidden" : "min-h-0";
   const auditSummary = audit.status === "complete"
     ? <div className="inline-flex items-center gap-2 text-xs font-medium text-success" role="status"><Check size={15} />兼容性检查通过</div>
@@ -210,7 +215,8 @@ export const McpAppFrame = forwardRef<McpAppFrameHandle, McpAppFrameProps>(funct
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 max-sm:w-full max-sm:justify-start">
         <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusColor}`}><span className="size-1.5 rounded-full bg-current" />{statusLabel}</span>
-        {launched && (fullscreen || status === "connected" && appSupportsDisplayMode(bridgeRef.current?.getAppCapabilities(), "fullscreen")) && <Button type="button" size="sm" aria-pressed={fullscreen} onClick={() => setDisplayMode(fullscreen ? "inline" : "fullscreen")}>
+        {launched && <Button type="button" size="sm" aria-pressed={fullscreen} disabled={!fullscreen && !canFullscreen}
+          title={fullscreen ? "退出全屏（Esc）" : canFullscreen ? "全屏显示 App" : status === "connected" ? "此 App 未声明支持全屏模式" : "App 连接后可全屏"} onClick={toggleFullscreen}>
           {fullscreen ? <Minimize2 aria-hidden="true" size={14} /> : <Maximize2 aria-hidden="true" size={14} />}{fullscreen ? "退出全屏" : "全屏"}
         </Button>}
         {launched ? <Button size="sm" onClick={() => void stop()} disabled={status === "stopping"}><Square aria-hidden="true" size={11} fill="currentColor" strokeWidth={0} />{status === "stopping" ? "正在停止…" : "停止 App"}</Button> : <Button variant="primary" size="sm" onClick={() => void launch()} disabled={!selectedTool || !html || !parsedMeta.valid || status === "launching" || status === "stopping"}><Play size={14} />启动 App</Button>}
