@@ -218,3 +218,8 @@ export type BuildJob = components["schemas"]["BuildJob"];
 export type Deployment = components["schemas"]["Deployment"];
 
 export type Pipeline = components["schemas"]["Pipeline"];
+
+export type Skill = components["schemas"]["Skill"];
+export type SkillDetail = components["schemas"]["SkillDetail"];
+export type SkillList = components["schemas"]["SkillList"];
+export type SkillFileContent = components["schemas"]["SkillFileContent"];

@@ -32,7 +32,7 @@ const ObservabilityView = lazy(() => sections.observability().then((module) => (
 const SettingsView = lazy(() => sections.settings().then((module) => ({ default: module.SettingsView })));
 const MarketplaceView = lazy(() => sections.marketplace().then((module) => ({ default: module.MarketplaceView })));
 const sectionTitles: Record<ConsoleSection, string> = {
-  servers: "服务概览", marketplace: "MCP 市场", publications: "工具组合", repositories: "源码仓库", observability: "调用观测", settings: "平台设置",
+  servers: "服务概览", marketplace: "能力市场", publications: "工具组合", repositories: "源码仓库", observability: "调用观测", settings: "平台设置",
 };
 
 /** Compose navigation and workspaces; forms and requests belong to their feature. */
@@ -41,6 +41,8 @@ export default function App() {
   const [section, setSection] = useState<ConsoleSection>(initialLocation.section);
   const [query, setQuery] = useState("");
   const [marketMcpId, setMarketMcpId] = useState<string | undefined>(initialLocation.mcpId);
+  const [marketKind, setMarketKind] = useState<"mcp" | "skill">(initialLocation.marketKind ?? "mcp");
+  const [skillId, setSkillId] = useState<string | undefined>(initialLocation.skillId);
   const [marketFilters, setMarketFilters] = useState<MarketplaceFilters>(defaultMarketplaceFilters);
   const [externalOpen, setExternalOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"services" | "repositories" | "authorization-codes">("services");
@@ -55,9 +57,9 @@ export default function App() {
   const { stop: stopApp } = workspace.app;
   const { repos, reposReady, selectedRepoId, setSelectedRepoId, repoQuery, setRepoQuery, filteredRepos, loadRepos, forgetRepository, eventsLive } = useRepositoryList(api, Boolean(platformMode?.capabilities.repositories), section === "repositories", setRepositoryError, initialLocation.repoId);
   const onNavigated = useCallback(() => layout.setMobileOpen(false), [layout.setMobileOpen]);
-  const { selectSection, selectService, selectRepository, selectMarketEntry } = useConsoleNavigation({ section, setSection, platformMode,
+  const { selectSection, selectService, selectRepository, selectMarketEntry, selectSkill } = useConsoleNavigation({ section, setSection, platformMode,
     serviceId: selectedId, setServiceId: setSelectedId, serviceTab: workspace.urlTab, requestServiceTab: workspace.requestTab,
-    repoId: selectedRepoId, setRepoId: setSelectedRepoId, mcpId: marketMcpId, setMcpId: setMarketMcpId,
+    repoId: selectedRepoId, setRepoId: setSelectedRepoId, mcpId: marketMcpId, setMcpId: setMarketMcpId, marketKind, setMarketKind, skillId, setSkillId,
     stopApp, refreshServices: connect, onNavigated, onError: reportError });
 
   useEffect(() => {
@@ -90,7 +92,7 @@ export default function App() {
     onSelectRepo={(id) => { void selectRepository(id); }} onRepoQueryChange={setRepoQuery} onManageRepositories={() => openSettings("repositories")} />;
   return <>
     <ConsoleLayout layout={layout} sidebar={sidebar}>
-      <PageShell kind={section === "servers" ? "workspace" : section === "repositories" || section === "marketplace" && marketMcpId ? "detail" : "hub"}
+      <PageShell kind={section === "servers" ? "workspace" : section === "repositories" || section === "marketplace" && (marketMcpId || skillId) ? "detail" : "hub"}
         title={section === "servers" ? workspace.selected?.config.displayName ?? selectedCatalog?.displayName ?? sectionTitles.servers : sectionTitles[section]}
         status={section === "servers" ? workspace.selected?.status : undefined} onOpenNavigation={() => layout.setMobileOpen(true)}
         actions={section === "servers" && workspace.selected && ["app", "tools", "resources", "prompts"].includes(workspace.serviceTab) ?
@@ -103,14 +105,15 @@ export default function App() {
         {section === "repositories" && repositoryError && <InlineNotice className="mb-4" tone="danger">刷新仓库失败：{repositoryError}<Button size="sm" className="ml-3" onClick={() => void loadRepos()}>重试</Button></InlineNotice>}
         {showContent && <Suspense fallback={<ContentLoading />}>
           {section === "marketplace" && <MarketplaceView api={api} platformMode={platformMode} selectedId={marketMcpId}
-            filters={marketFilters} onFiltersChange={setMarketFilters} onSelect={(id) => { void selectMarketEntry(id); }}
+            kind={marketKind} skillId={skillId} onSelectSkill={(id) => { void selectSkill(id); }}
+            onKindChange={(kind) => { if (kind === "skill") void selectSkill(); else void selectMarketEntry(); }} filters={marketFilters} onFiltersChange={setMarketFilters} onSelect={(id) => { void selectMarketEntry(id); }}
             onOpenService={(id, tab) => { void selectService(id, tab); }} onOpenRepository={(id) => { void selectRepository(id); }} />}
           {section === "servers" && <ServiceWorkspaceView workspace={workspace} selectedCatalog={selectedCatalog} api={api} playgroundApi={identity.api} platformMode={platformMode} canManage
             onServicesChanged={connect} onServiceRemoved={serviceRemoved} onOpenRepository={(id) => { void selectRepository(id); }}
             onOpenSettings={() => openSettings("services")} onManageRepositories={() => openSettings("repositories")} onOpenExternal={() => setExternalOpen(true)} />}
           {section === "publications" && <ToolPublicationsView api={api} servers={servers} platformMode={platformMode} onServersChanged={connect}
             onOpenServices={() => { void selectSection("servers"); }} onOpenRepositories={() => { void selectSection("repositories"); }} />}
-          {section === "repositories" && (reposReady ? <RepositoriesView key={selectedRepoId} repos={repos} repoId={selectedRepoId} live={eventsLive} repositoriesManaged={platformMode?.repositoriesManaged} onReposChanged={loadRepos} onOpenSettings={() => openSettings("repositories")} onChooseRepository={() => setSelectedRepoId(undefined)} /> : !repositoryError && <ContentLoading label="正在读取仓库目录…" />)}
+          {section === "repositories" && (reposReady ? <RepositoriesView key={selectedRepoId} repos={repos} repoId={selectedRepoId} live={eventsLive} repositoriesManaged={platformMode?.repositoriesManaged} onReposChanged={loadRepos} onOpenSettings={() => openSettings("repositories")} onOpenSkill={(id) => { void selectSkill(id); }} onChooseRepository={() => setSelectedRepoId(undefined)} /> : !repositoryError && <ContentLoading label="正在读取仓库目录…" />)}
           {section === "observability" && <ObservabilityView api={api} servers={servers} />}
           {section === "settings" && <SettingsView platformMode={platformMode} initialTab={settingsTab} onOpenServices={() => { void selectSection("servers"); }} onExternalServersChanged={refreshServices} onRepositoryRemoved={forgetRepository} />}
         </Suspense>}

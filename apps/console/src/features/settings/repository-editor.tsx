@@ -45,7 +45,7 @@ export function RepositoryEditor({ api, initial, entries, catalogReady, onClose,
 }) {
   const formId = useId();
   const [draft, setDraft] = useState<RepositorySpec>(() => initial ?? {
-    id: "", url: "", auth: "ssh-key", ref: "main", enabled: true,
+    id: "", url: "", auth: "ssh-key", ref: "main", enabled: true, content: "mcp",
   });
   const [selection, setSelection] = useState(() => formatSelection(initial?.mcpSelection?.mcpIds ?? []));
   const [conflictingId, setConflictingId] = useState<string>();
@@ -74,7 +74,7 @@ export function RepositoryEditor({ api, initial, entries, catalogReady, onClose,
           ...draft, id: repoId, url: draft.url.trim(),
           username: draft.auth === "https-token" ? draft.username : undefined,
           secretRef: draft.auth === "https-token" ? draft.secretRef : undefined,
-          mcpSelection: mcpIds.length ? { mcpIds } : undefined,
+          mcpSelection: draft.content !== "skill" && mcpIds.length ? { mcpIds } : undefined,
         }),
       });
       await onSaved(repository);
@@ -104,6 +104,10 @@ export function RepositoryEditor({ api, initial, entries, catalogReady, onClose,
         <TextField label="分支或标签" value={draft.ref} placeholder="main" onChange={(event) => setField({ ref: event.target.value })} />
         <TextField className="col-span-full" label="Git URL" indicator="必填" value={draft.url} placeholder="git@gitee.com:org/mcps.git 或 https://…"
           onChange={(event) => setField({ url: event.target.value })} />
+        <div className="form-field col-span-full"><span className="form-field__label">仓库内容</span>
+          <SelectControl value={draft.content ?? "mcp"} ariaLabel="仓库内容" options={[{ value: "mcp", label: "MCP" }, { value: "skill", label: "Skills" }, { value: "both", label: "MCP 与 Skills" }]}
+            onChange={(content) => setField({ content })} />
+        </div>
         <div className="col-span-full mt-1 flex items-center gap-3 text-xs text-muted after:h-px after:flex-1 after:bg-border-subtle"><span>访问凭据</span></div>
         <div className="form-field"><span className="form-field__label">认证方式</span><SelectControl value={draft.auth}
           options={[{ value: "ssh-key", label: "SSH Key" }, { value: "https-token", label: "HTTPS Token" }]}
@@ -119,9 +123,9 @@ export function RepositoryEditor({ api, initial, entries, catalogReady, onClose,
           onRegenerate={initial ? () => void keys.generateRepoKey(true) : undefined} onCopy={() => void keys.copyRepoKey()}
           platformKey={keys.platformKey} platformKeyBusy={keys.platformKeyBusy} platformKeyError={keys.platformKeyError}
           platformCopied={keys.platformCopied} onCopyPlatformKey={() => void keys.copyPlatformKey()} />}
-        <TextField className="col-span-full" label="仅检出的 MCP" indicator="可选"
-          hint={'顶层目录用逗号或空格分隔，留空检出整个仓库。目录名含空格或逗号时可写成 ["Accounts Payable", "a,b"]。'}
-          value={selection} placeholder="例如：weather-mcp, order-mcp" onChange={(event) => setSelection(event.target.value)} />
+        {draft.content !== "skill" && <TextField className="col-span-full" label="MCP 扫描目录" indicator="可选"
+          hint={'顶层目录用逗号或空格分隔，留空扫描整个仓库。启用 Skills 时会完整检出，目录选择仅限制 MCP 扫描。目录名含空格或逗号时可写成 ["Accounts Payable", "a,b"]。'}
+          value={selection} placeholder="例如：weather-mcp, order-mcp" onChange={(event) => setSelection(event.target.value)} />}
         <div className="col-span-full rounded-ui border border-border-subtle bg-surface-subtle p-3">
           <ToggleField checked={draft.enabled} onChange={(enabled) => setField({ enabled })} label="启用自动同步" />
         </div>

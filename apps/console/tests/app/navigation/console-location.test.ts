@@ -40,6 +40,12 @@ describe("Console deep links", () => {
 });
 
 describe("Console browser history policy", () => {
+  it("keeps Skill links distinct from MCP selection", () => {
+    const location: ConsoleLocation = { section: "marketplace", marketKind: "skill", skillId: "repo/path" };
+    expect(parseConsoleLocation(formatConsoleLocation(location))).toMatchObject(location);
+    expect(formatConsoleLocation({ ...location, mcpId: "hidden" })).not.toContain("mcp=");
+    expect(shouldReplaceHistory({ section: "marketplace" }, location)).toBe(false);
+  });
   it.each([
     [{ section: "servers" }, { section: "servers", serviceId: "default" }, true],
     [{ section: "servers", serviceId: "one", tab: "tools" }, { section: "servers", serviceId: "one", tab: "resources" }, true],

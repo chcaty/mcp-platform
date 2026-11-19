@@ -104,8 +104,9 @@ export function RepositorySettings({ api, repositoriesManaged, onRepositoryRemov
             meta={<>
               <span className="mono">{spec.auth === "ssh-key" ? "本仓库专属密钥（无则用平台密钥）" : spec.secretRef ?? "无 Secret"}</span>
               {spec.mcpSelection?.mcpIds.length
-                ? <span className="inline-flex flex-wrap items-baseline gap-1">仅检出{spec.mcpSelection.mcpIds.map((id) => <code key={id} className="rounded bg-surface-subtle px-1">{id}</code>)}</span>
+                ? <span className="inline-flex flex-wrap items-baseline gap-1">MCP 目录{spec.mcpSelection.mcpIds.map((id) => <code key={id} className="rounded bg-surface-subtle px-1">{id}</code>)}</span>
                 : <span>全量检出</span>}
+              <span>{spec.content === "skill" ? "Skills" : spec.content === "both" ? "MCP 与 Skills" : "MCP"} · {checkout?.skills?.length ?? 0} 个 Skill</span>
               <span>{spec.enabled ? "启用同步" : "已停用"}</span>
               {checkout?.error && <InlineNotice className="w-full" tone="warning">检出失败：{checkout.error}</InlineNotice>}
             </>}

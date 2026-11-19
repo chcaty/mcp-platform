@@ -26,8 +26,11 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi
 function Harness({ api, selectedId }: { api: ApiClient; selectedId?: string }) {
   const [filters, setFilters] = useState(defaultMarketplaceFilters);
   const [selection, setSelection] = useState(selectedId);
+  const [kind, setKind] = useState<"mcp" | "skill">("mcp");
+  const [skillId, setSkillId] = useState<string>();
   changeFilters = setFilters; changeSelection = setSelection; currentFilters = filters;
-  return React.createElement(MarketplaceView, { api, platformMode: gitMode, filters, selectedId: selection,
+  return React.createElement(MarketplaceView, { api, platformMode: gitMode, filters, selectedId: selection, kind, skillId,
+    onKindChange: setKind, onSelectSkill: setSkillId,
     onFiltersChange: setFilters, onSelect: setSelection, onOpenService: openService, onOpenRepository: openRepository });
 }
 async function render(api: ApiClient, selectedId?: string) {

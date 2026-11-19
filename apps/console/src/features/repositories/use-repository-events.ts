@@ -20,9 +20,10 @@ function readEvent(data: string, repoId?: string): RepositoryChangeEvent | undef
 export type RepositoryEventConnection = { scope: string; repoId?: string };
 
 /** One stream serves the directory and selected repository; the owner keeps its status. */
-export function useRepositoryEvents(active: boolean, repoId: string | undefined, setConnection: (connection: RepositoryEventConnection | undefined) => void) {
+export function useRepositoryEvents(active: boolean, repoId: string | undefined, setConnection: (connection: RepositoryEventConnection | undefined) => void, collectionKey?: QueryKey) {
   const scope = useManagementScope();
   const client = useQueryClient();
+  const collection = JSON.stringify(collectionKey);
 
   useEffect(() => {
     setConnection(undefined);
@@ -34,6 +35,7 @@ export function useRepositoryEvents(active: boolean, repoId: string | undefined,
     const pending = new Map<string, QueryKey>();
     const queue = (eventResources: readonly string[]) => {
       for (const resource of eventResources) {
+        if (resource === "repositories" && collection) pending.set(collection, JSON.parse(collection) as QueryKey);
         const key = resource === "repositories" ? repositoryKeys.list(scope) : !repoId ? undefined
           : resource === "runtime" ? repositoryKeys.overview(scope, repoId) : [...repositoryKeys.all(scope, repoId), resource];
         if (key) pending.set(JSON.stringify(key), key);
@@ -101,5 +103,5 @@ export function useRepositoryEvents(active: boolean, repoId: string | undefined,
       stopped = true; source?.close(); if (timer) clearTimeout(timer); if (reconnectTimer) clearTimeout(reconnectTimer); pending.clear();
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [active, repoId, scope, client, setConnection]);
+  }, [active, repoId, scope, client, setConnection, collection]);
 }

@@ -1,3 +1,6 @@
+import { SkillRepositoryView } from "./skill-repository";
+import { SkillsView } from "../skills";
+import { useApi } from "../../api";
 import { useState } from "react";
 import { Tab } from "@headlessui/react";
 import { BookOpen, Boxes, Hammer, RefreshCw, Rocket, Settings2 } from "lucide-react";
@@ -26,7 +29,7 @@ import { useRepositoryWorkspace } from "./use-repository-workspace";
  * in the left sidebar (managed by the shell); this component renders the
  * selected repository's MCP list, builds and deployments.
  */
-export function RepositoriesView({ repos, repoId, repositoriesManaged = false, live = false, onReposChanged, onOpenSettings, onChooseRepository }: {
+type RepositoryProps = {
   repos: RepositoryView[];
   repoId?: string;
   repositoriesManaged?: boolean;
@@ -34,7 +37,18 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
   onReposChanged: () => Promise<void>;
   onOpenSettings: () => void;
   onChooseRepository?: () => void;
-}) {
+  onOpenSkill?: (id: string) => void;
+};
+
+export function RepositoriesView(props: RepositoryProps) {
+  const repository = props.repos.find((item) => item.spec.id === props.repoId);
+  if (repository?.spec.content === "skill") return <SkillRepositoryView key={repository.spec.id} repository={repository} onReposChanged={props.onReposChanged}
+    onOpenSettings={props.onOpenSettings} onOpenSkill={props.onOpenSkill} />;
+  return <McpRepositoryView {...props} />;
+}
+
+function McpRepositoryView({ repos, repoId, repositoriesManaged = false, live = false, onReposChanged, onOpenSettings, onChooseRepository, onOpenSkill }: RepositoryProps) {
+  const skillsApi = useApi();
   const workspace = useRepositoryWorkspace({ repos, repoId, live, onReposChanged });
   const [specOpen, setSpecOpen] = useState(false);
   const { api, data, feedback, publish, taskState, actions } = workspace;
@@ -87,6 +101,7 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
           <Tab className={primaryTabClass}><Boxes size={15} />服务<span className={primaryTabCountClass}>{repoMcps.length}</span></Tab>
           <Tab className={primaryTabClass}><Hammer aria-hidden="true" size={15} />构建<span className={primaryTabCountClass}>{overview?.buildCount ?? "—"}</span></Tab>
           <Tab className={primaryTabClass}><Rocket aria-hidden="true" size={15} />部署<span className={primaryTabCountClass}>{overview?.deploymentCount ?? "—"}</span></Tab>
+          {selected?.spec.content === "both" && <Tab className={primaryTabClass}><BookOpen size={15} />Skills<span className={primaryTabCountClass}>{selected.checkout?.skills?.length ?? 0}</span></Tab>}
           <Tab className={primaryTabClass}><Settings2 size={15} />仓库设置</Tab>
         </PageTabBar>
 
@@ -96,6 +111,7 @@ export function RepositoriesView({ repos, repoId, repositoriesManaged = false, l
             <section>{!buildsLoaded ? <RuntimePlaceholder label="构建记录" error={runtimeError} /> : <><SectionHeading className="mb-3" title="构建记录" aside={<span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-copy">本页 {visibleBuilds.length}</span>} /><BuildsPanel jobs={visibleBuilds} canManage={canManage} busy={busy} onDeploy={deployBuild} onRetry={retryBuild} onCancel={cancelBuild} readLog={readBuildLog} /><HistoryPagination label="构建历史" page={buildPage} count={visibleBuilds.length} pageSize={BUILD_PAGE_SIZE} busy={runtimeBusy} onPage={setBuildPage} /></>}</section>
           </PageTabPanel>
           <PageTabPanel>{!deploymentsLoaded ? <RuntimePlaceholder label="部署记录" error={runtimeError} /> : <><DeploymentsPanel deployments={visibleDeployments} services={overview?.services} canManage={canManage} busy={busy} act={act} onRetry={retryDeployment} /><HistoryPagination label="部署历史" page={deploymentPage} count={visibleDeployments.length} pageSize={DEPLOYMENT_PAGE_SIZE} busy={runtimeBusy} onPage={setDeploymentPage} /></>}</PageTabPanel>
+          {selected?.spec.content === "both" && <PageTabPanel><SkillsView api={skillsApi} repositoryId={selected.spec.id} repositoriesEnabled onSelect={(id) => { if (id) onOpenSkill?.(id); }} onOpenRepository={() => {}} /></PageTabPanel>}
           <PageTabPanel>
             <section className="rounded-card border border-border bg-surface shadow-card">
               <div className="border-b border-border-subtle px-5 py-4 max-sm:px-4"><h2 className="text-sm font-semibold text-ink">仓库连接与同步</h2><p className="mt-1 text-xs text-muted">{`当前连接信息只读，修改请前往${repositoriesManaged ? "仓库配置" : "管理仓库"}。`}</p></div>

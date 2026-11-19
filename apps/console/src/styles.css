@@ -194,3 +194,16 @@ textarea { @apply min-h-20 py-2 leading-5; }
     transition-duration: 0.01ms !important;
   }
 }
+
+.skill-markdown h1, .skill-markdown h2, .skill-markdown h3, .skill-markdown h4 { margin: 1.25em 0 .5em; font-weight: 600; color: var(--color-ink); }
+.skill-markdown h1 { font-size: 1.5rem; }
+.skill-markdown h2 { font-size: 1.25rem; }
+.skill-markdown h3 { font-size: 1.1rem; }
+.skill-markdown p, .skill-markdown pre, .skill-markdown ul, .skill-markdown ol { margin: .75em 0; }
+.skill-markdown ul { padding-left: 1.5em; list-style: disc; }
+.skill-markdown ol { padding-left: 1.5em; list-style: decimal; }
+.skill-markdown pre { padding: 1rem; border-radius: .5rem; background: var(--color-surface-subtle); overflow: auto; }
+.skill-markdown code { font-family: var(--font-mono); font-size: .875em; }
+.skill-markdown blockquote { padding-left: 1rem; border-left: 3px solid var(--color-border); }
+.skill-markdown table { display: block; max-width: 100%; overflow: auto; border-collapse: collapse; }
+.skill-markdown th, .skill-markdown td { padding: .5rem .75rem; border: 1px solid var(--color-border); text-align: left; }
