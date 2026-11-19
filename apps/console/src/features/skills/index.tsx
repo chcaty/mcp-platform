@@ -1,5 +1,5 @@
 import { useDeferredValue, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen } from "lucide-react";
 import { ApiError, apiErrorMessage, type ApiClient } from "../../api";
 import { useManagementScope } from "../../app/management-queries";
@@ -45,12 +45,14 @@ function SkillListView({ api, onSelect, repositoryId, repositoriesEnabled = fals
   useRepositoryEvents(repositoriesEnabled, repositoryId, setConnection, skillKeys.all(scope));
   const deferred = useDeferredValue(filters);
   const list = useQuery(skillsQuery(api, scope, deferred.query, repositoryId ?? deferred.repoId, deferred.page));
+  const client = useQueryClient();
+  const refresh = () => void client.fetchQuery({ ...skillsQuery(api, scope, deferred.query, repositoryId ?? deferred.repoId, deferred.page, true), staleTime: 0 }).catch(() => {});
   const snapshot = list.error instanceof ApiError && [401, 403].includes(list.error.status) ? undefined : list.data;
   const changed = Boolean(filters.query || filters.repoId);
   const update = (next: Partial<SkillFilters>) => onFiltersChange({ ...filters, ...next, page: 0 });
   const sources = [...new Set([...(snapshot?.sources ?? []), ...(filters.repoId ? [filters.repoId] : [])])];
   const pageStart = snapshot && snapshot.total > 0 ? snapshot.offset + 1 : 0;
-  return <CatalogListLayout title="发现 Skills" description="浏览团队维护的操作指南、脚本与参考资料。" refreshing={list.isFetching} onRefresh={() => void list.refetch()}
+  return <CatalogListLayout title="发现 Skills" description="浏览团队维护的操作指南、脚本与参考资料。" refreshing={list.isFetching} onRefresh={refresh}
     toolbar={<>
       <SearchField className="min-w-52 flex-1 max-sm:basis-full" type="search" label="搜索 Skills" maxLength={200} value={filters.query} onChange={(event) => update({ query: event.currentTarget.value })} placeholder="搜索名称、用途或目录…" />
       {!repositoryId && repositoriesEnabled && <SelectControl className="w-40 max-sm:flex-1" ariaLabel="筛选 Skill 来源仓库" value={filters.repoId} onChange={(repoId) => update({ repoId })}
@@ -58,7 +60,7 @@ function SkillListView({ api, onSelect, repositoryId, repositoriesEnabled = fals
       {changed && <Button size="sm" onClick={() => onFiltersChange(defaultSkillFilters)}>清除筛选</Button>}
     </>}
     notices={<>
-      {list.error && <InlineNotice tone="danger" className="mb-4">读取 Skill 目录失败：{apiErrorMessage(list.error)}{snapshot ? "。下方保留上次成功读取的数据。" : ""}<Button size="sm" className="ml-3" disabled={list.isFetching} onClick={() => void list.refetch()}>重试</Button></InlineNotice>}
+      {list.error && <InlineNotice tone="danger" className="mb-4">读取 Skill 目录失败：{apiErrorMessage(list.error)}{snapshot ? "。下方保留上次成功读取的数据。" : ""}<Button size="sm" className="ml-3" disabled={list.isFetching} onClick={refresh}>重试</Button></InlineNotice>}
       {snapshot?.issues?.map((issue) => <InlineNotice key={issue.subdir + issue.message} className="mb-2" tone="warning">{issue.subdir} · {issue.message}</InlineNotice>)}
     </>}>
     {list.isPending && <ContentLoading label="正在读取 Skills…" />}

@@ -8,20 +8,21 @@ export const skillKeys = {
 
 export const SKILL_PAGE_SIZE = 24;
 
-export function skillsQuery(api: ApiClient, scope: string, query: string, repoId: string, page: number) {
+export function skillsQuery(api: ApiClient, scope: string, query: string, repoId: string, page: number, refresh = false) {
   const params = new URLSearchParams({ q: query, repoId, offset: String(page * SKILL_PAGE_SIZE), limit: String(SKILL_PAGE_SIZE) });
+  if (refresh) params.set("refresh", "true");
   return queryOptions({
     queryKey: [...skillKeys.all(scope), "list", query, repoId, page],
     queryFn: ({ signal }) => api<SkillList>(`/api/skills?${params}`, { signal }),
-    staleTime: 0,
+    staleTime: 30_000,
   });
 }
 
-export function skillQuery(api: ApiClient, scope: string, id: string) {
+export function skillQuery(api: ApiClient, scope: string, id: string, refresh = false) {
   return queryOptions({
     queryKey: [...skillKeys.all(scope), id],
-    queryFn: ({ signal }) => api<SkillDetail>(`/api/skills/${encodeURIComponent(id)}`, { signal }),
-    staleTime: 0,
+    queryFn: ({ signal }) => api<SkillDetail>(`/api/skills/${encodeURIComponent(id)}${refresh ? "?refresh=true" : ""}`, { signal }),
+    staleTime: 30_000,
   });
 }
 

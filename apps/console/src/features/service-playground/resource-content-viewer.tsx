@@ -4,6 +4,7 @@ import { Code2, Download, Eye, File, FileAudio, FileJson, FileText, FileVideo, I
 import { buttonClass } from "../../components/button";
 import { EmptyState } from "../../components/empty-state";
 import { InlineNotice } from "../../components/inline-notice";
+import { HtmlPreview } from "../../components/html-preview";
 
 type ResourceContent = ReadResourceResult["contents"][number];
 
@@ -45,10 +46,6 @@ function JsonPreview({ text }: { text: string }) {
   let invalid = false;
   try { formatted = JSON.stringify(JSON.parse(text), null, 2); } catch { invalid = true; }
   return <div>{invalid && <InlineNotice tone="warning" className="rounded-none border-x-0 border-t-0">内容声明为 JSON，但解析失败，已按原文显示。</InlineNotice>}<SourceView text={formatted} /></div>;
-}
-
-function HtmlPreview({ html, title }: { html: string; title: string }) {
-  return <div className="bg-white"><iframe className="block h-[520px] w-full border-0 bg-white" sandbox="" srcDoc={html} title={`${title} 安全预览`} /></div>;
 }
 
 function TextPreview({ text, mimeType, title }: { text: string; mimeType: string; title: string }) {

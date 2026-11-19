@@ -1,0 +1,54 @@
+// @vitest-environment jsdom
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { SkillMarkdown } from "../../../src/features/skills/skill-markdown";
+import { SkillFileViewer } from "../../../src/features/skills/skill-file-viewer";
+import { HtmlPreview } from "../../../src/components/html-preview";
+import type { SkillDetail } from "../../../src/model";
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const host = document.createElement("div");
+document.body.append(host);
+let root = createRoot(host);
+afterEach(async () => { await act(async () => root.unmount()); root = createRoot(host); vi.restoreAllMocks(); });
+const detail: SkillDetail = { skill: { id: "id", source: "local", repoId: "local", path: "review", name: "review", description: "review", commit: "local-123" }, body: "", files: [{ path: "SKILL.md", size: 1 }, { path: "guide.md", size: 1 }] };
+const api = async () => { throw Error("unexpected fetch"); };
+
+it("builds searchable sections from rendered headings, with duplicate and Chinese anchors", async () => {
+  await act(async () => root.render(React.createElement(SkillMarkdown, { api, scope: "test", detail, file: "SKILL.md", onOpenFile: vi.fn(),
+    body: '# 介绍\n\n## 安装\n\n## 安装\n\n```python\n# Not a section\n```\n\n[跳转](#安装-1)' })));
+  const headings = [...host.querySelectorAll("h1,h2")];
+  expect(headings).toHaveLength(3);
+  expect(new Set(headings.map((heading) => heading.id)).size).toBe(3);
+  expect(host.querySelector("nav")?.textContent).not.toContain("Not a section");
+  await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent === "跳转")!.click());
+  expect(document.activeElement).toBe(headings[2]);
+  const input = host.querySelector<HTMLInputElement>('input[aria-label="查找章节"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "介绍");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(host.querySelectorAll("nav button")).toHaveLength(1);
+});
+
+it("retains fragments when opening another document and locates its requested heading", async () => {
+  const onOpenFile = vi.fn();
+  await act(async () => root.render(React.createElement(SkillMarkdown, { api, scope: "test", detail, file: "SKILL.md", onOpenFile, body: '[参考](guide.md#用法)' })));
+  await act(async () => host.querySelector("button")!.click());
+  expect(onOpenFile).toHaveBeenCalledWith("guide.md", encodeURIComponent("用法"));
+  await act(async () => root.render(React.createElement(SkillMarkdown, { api, scope: "test", detail, file: "guide.md", onOpenFile, body: '# 说明\n\n## 用法', fragment: encodeURIComponent("用法") })));
+  expect(document.activeElement).toBe(host.querySelector("h2"));
+});
+
+it("opens HTML in the shared static preview with an explicit source toggle", async () => {
+  await act(async () => root.render(React.createElement(SkillFileViewer, { api, scope: "test", detail, file: "demo.html", body: "<h1>Example</h1>", onOpenFile: vi.fn() })));
+  expect(host.querySelector("iframe")?.getAttribute("srcdoc")).toBe("<h1>Example</h1>");
+  expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["预览", "源码"]);
+  expect(host.querySelector('[aria-pressed="true"]')?.textContent).toBe("预览");
+});
+
+it("keeps static HTML isolated from scripts and parent access", async () => {
+  await act(async () => root.render(React.createElement(HtmlPreview, { html: '<script>parent.location="/"</script>', title: "demo" })));
+  expect(host.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
+});

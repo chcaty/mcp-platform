@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, GitBranch } from "lucide-react";
 import { ApiError, apiErrorMessage, type ApiClient } from "../../api";
 import { useManagementScope } from "../../app/management-queries";
@@ -12,17 +12,20 @@ import { SectionHeading } from "../../components/section-heading";
 import { SelectControl } from "../../components/select-control";
 import type { SkillDetail } from "../../model";
 import { skillFileQuery, skillQuery } from "./queries";
-import { SkillImage, SkillMarkdown } from "./skill-markdown";
+import { SkillImage } from "./skill-markdown";
+import { SkillFileViewer } from "./skill-file-viewer";
 
 export function SkillDetailView({ api, id, onBack, onOpenRepository }: {
   api: ApiClient; id: string; onBack: () => void; onOpenRepository: (id: string) => void;
 }) {
   const scope = useManagementScope();
   const result = useQuery(skillQuery(api, scope, id));
+  const client = useQueryClient();
+  const refresh = () => void client.fetchQuery({ ...skillQuery(api, scope, id, true), staleTime: 0 }).catch(() => {});
   const detail = result.error instanceof ApiError && [401, 403, 404].includes(result.error.status) ? undefined : result.data;
-  const notice = result.error && <InlineNotice tone="danger" className="mb-4">{apiErrorMessage(result.error)}<Button size="sm" disabled={result.isFetching} onClick={() => void result.refetch()}>重试</Button></InlineNotice>;
-  if (detail) return <SkillContent key={detail.skill.commit} api={api} scope={scope} detail={detail} notice={notice} onBack={onBack}
-    onRefresh={() => void result.refetch()} refreshing={result.isFetching} onOpenRepository={onOpenRepository} />;
+  const notice = result.error && <InlineNotice tone="danger" className="mb-4">{apiErrorMessage(result.error)}<Button size="sm" disabled={result.isFetching} onClick={refresh}>重试</Button></InlineNotice>;
+  if (detail) return <SkillContent key={detail.skill.id} api={api} scope={scope} detail={detail} notice={notice} onBack={onBack}
+    onRefresh={refresh} refreshing={result.isFetching} onOpenRepository={onOpenRepository} />;
   return <PageBody>
     <div className="mb-4 flex-none"><Button size="sm" onClick={onBack}><ArrowLeft aria-hidden="true" size={14} />返回 Skills</Button></div>
     {notice}
@@ -33,7 +36,9 @@ export function SkillDetailView({ api, id, onBack, onOpenRepository }: {
 function SkillContent({ api, scope, detail, onRefresh, refreshing, onOpenRepository, onBack, notice }: {
   api: ApiClient; scope: string; detail: SkillDetail; onRefresh: () => void; refreshing: boolean; onOpenRepository: (id: string) => void; onBack: () => void; notice?: ReactNode;
 }) {
-  const [selectedFile, setSelectedFile] = useState("SKILL.md");
+  const [selection, setSelection] = useState<{ path: string; fragment?: string }>({ path: "SKILL.md" });
+  const selectedFile = detail.files.some((item) => item.path === selection.path) ? selection.path : "SKILL.md";
+  const openFile = (path: string, fragment?: string) => setSelection({ path, fragment });
   const { skill } = detail;
   const file = useQuery({ ...skillFileQuery(api, scope, skill.id, skill.commit, selectedFile), enabled: selectedFile !== "SKILL.md" });
   const content = selectedFile === "SKILL.md" ? detail.body : file.data?.content;
@@ -46,14 +51,13 @@ function SkillContent({ api, scope, detail, onRefresh, refreshing, onOpenReposit
       <section className="panel">
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <SectionHeading title="内容与文件" level={3} />
-          <SelectControl className="min-w-0 flex-1 sm:max-w-lg" ariaLabel="预览 Skill 文件" value={selectedFile} onChange={setSelectedFile}
+          <SelectControl className="min-w-0 flex-1 sm:max-w-lg" ariaLabel="预览 Skill 文件" value={selectedFile} onChange={openFile}
             options={detail.files.map((item) => ({ value: item.path, label: `${item.path}${item.size > 1048576 ? "（超过预览大小）" : ""}` }))} />
         </div>
         {selectedFile !== "SKILL.md" && file.isPending && <ContentLoading label="正在读取文件…" />}
         {selectedFile !== "SKILL.md" && file.error && <InlineNotice tone="danger">{apiErrorMessage(file.error)}</InlineNotice>}
         {content !== undefined && (text
-          ? /\.md$/i.test(selectedFile) ? <SkillMarkdown api={api} scope={scope} detail={detail} file={selectedFile} body={content} onOpenFile={setSelectedFile} />
-            : <pre className="overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-6">{content}</pre>
+          ? <SkillFileViewer key={selectedFile} api={api} scope={scope} detail={detail} file={selectedFile} body={content} fragment={selection.fragment} onOpenFile={openFile} />
           : file.data?.mediaType.startsWith("image/") ? <SkillImage api={api} scope={scope} detail={detail} path={selectedFile} alt={selectedFile} />
             : <p className="text-sm text-muted">此二进制文件暂不支持预览。</p>)}
       </section>
