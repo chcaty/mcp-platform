@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { ApiClient } from "../../api";
 import type { SkillDetail, SkillFileContent, SkillList } from "../../model";
+import { ApiError } from "../../api";
 
 export const skillKeys = {
   all: (scope: string) => ["management", scope, "skills"] as const,
@@ -32,5 +33,6 @@ export function skillFileQuery(api: ApiClient, scope: string, id: string, commit
     queryKey: [...skillKeys.all(scope), id, commit, path],
     queryFn: ({ signal }) => api<SkillFileContent>(`/api/skills/${encodeURIComponent(id)}/file?${params}`, { signal }),
     staleTime: Infinity,
+    retry: (count, error) => !(error instanceof ApiError && [401, 403, 404, 409].includes(error.status)) && count < 2,
   });
 }

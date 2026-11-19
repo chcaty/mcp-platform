@@ -19,7 +19,8 @@ describe("Skill previews", () => {
     expect(html).toMatch(/<h1 id="skill-[^"]+-review">Review<\/h1>/);
     expect(html).not.toContain("<script");
     expect(html).not.toContain("javascript:");
-    expect(html).not.toContain('src="https://example.com');
+    expect(html).toContain('src="https://example.com');
+    expect(html).toContain('referrerPolicy="no-referrer"');
     expect(html).toContain("guide</button>");
   });
 });

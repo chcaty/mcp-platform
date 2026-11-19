@@ -8,19 +8,9 @@ import type { SkillDetail } from "../../model";
 import { Button } from "../../components/button";
 import { SearchField } from "../../components/search-field";
 import { skillFileQuery } from "./queries";
-
-export function localSkillPath(base: string, target: string): string | undefined {
-  if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("/") || target.startsWith("\\")) return;
-  let decoded: string;
-  try { decoded = decodeURIComponent(target.split(/[?#]/, 1)[0]!); } catch { return; }
-  if (!decoded || decoded.includes("\\") || decoded.includes("\0")) return;
-  const parts = base.split("/").slice(0, -1);
-  for (const part of decoded.split("/")) {
-    if (part === "..") { if (!parts.length) return; parts.pop(); }
-    else if (part && part !== ".") parts.push(part);
-  }
-  return parts.join("/");
-}
+import { skillFileMediaType } from "./skill-file-format";
+import { localSkillPath } from "./skill-path";
+export { localSkillPath } from "./skill-path";
 
 type Props = { api: ApiClient; scope: string; detail: SkillDetail; file: string; body: string; fragment?: string; onOpenFile: (path: string, fragment?: string) => void };
 type Heading = { id: string; title: string; level: number };
@@ -69,13 +59,19 @@ export const SkillMarkdown = memo(function SkillMarkdown({ api, scope, detail, f
       a: ({ href, children }) => {
         if (href?.startsWith("#")) return <Button variant="ghost" size="sm" onClick={() => { try { navigate(prefix + decodeURIComponent(href.slice(1))); } catch { /* Invalid fragment stays inert. */ } }}>{children}</Button>;
         const path = href ? known(href) : undefined;
-        if (path) return <Button variant="ghost" size="sm" onClick={() => onOpenFile(path, href?.split("#").slice(1).join("#") || undefined)}>{children}</Button>;
-        if (href && /^https?:\/\//i.test(href)) return <a className="text-accent underline" href={href} target="_blank" rel="noreferrer noopener">{children}</a>;
-        return <span>{children}</span>;
+        if (path) return <Button variant="ghost" size="sm" onClick={() => {
+          const target = href?.split("#").slice(1).join("#") || undefined;
+          if (path === file && target) { try { navigate(prefix + decodeURIComponent(target)); } catch { /* Invalid fragment stays inert. */ } }
+          else onOpenFile(path, target);
+        }}>{children}</Button>;
+        if (href && /^(https?:\/\/|mailto:)/i.test(href)) return <a className="text-accent underline" href={href} target="_blank" rel="noreferrer noopener">{children}</a>;
+        return <span title={href ? `此引用无法打开：${href}` : undefined}>{children}</span>;
       },
       img: ({ src, alt }) => {
         const path = typeof src === "string" ? known(src) : undefined;
-        return path ? <SkillImage api={api} scope={scope} detail={detail} path={path} alt={alt ?? ""} /> : <span className="text-muted">{alt}</span>;
+        if (path) return <SkillImage api={api} scope={scope} detail={detail} path={path} alt={alt ?? ""} />;
+        if (typeof src === "string" && /^https?:\/\//i.test(src)) return <img src={src} alt={alt ?? ""} loading="lazy" referrerPolicy="no-referrer" className="my-3 max-w-full rounded-ui" />;
+        return <span className="text-muted" title={typeof src === "string" ? `图片引用无法打开：${src}` : undefined}>{alt}</span>;
       },
     }}>{body}</Markdown>
     </div>
@@ -85,8 +81,10 @@ export const SkillMarkdown = memo(function SkillMarkdown({ api, scope, detail, f
 export function SkillImage({ api, scope, detail, path, alt }: Omit<Props, "file" | "body" | "onOpenFile"> & { path: string; alt: string }) {
   const file = useQuery(skillFileQuery(api, scope, detail.skill.id, detail.skill.commit, path));
   const image = file.data;
-  if (image?.encoding === "base64" && /^(image\/(png|jpeg|gif|webp|avif))(;|$)/.test(image.mediaType)) {
-    return <img className="my-3 max-h-[560px] max-w-full rounded-ui object-contain" src={`data:${image.mediaType};base64,${image.content}`} alt={alt} />;
+  const mediaType = skillFileMediaType(path, image?.mediaType);
+  if (image && mediaType.startsWith("image/")) {
+    const src = image.encoding === "base64" ? `data:${mediaType};base64,${image.content}` : `data:${mediaType};charset=utf-8,${encodeURIComponent(image.content)}`;
+    return <img className="my-3 max-w-full rounded-ui object-contain" src={src} alt={alt} />;
   }
-  return <span className="text-muted">{file.isPending ? "正在读取图片…" : alt || "图片无法预览"}</span>;
+  return <span className="text-muted">{file.isPending ? "正在读取图片…" : file.error ? "图片读取失败" : alt || "图片无法预览"}{file.error && <Button size="xs" variant="ghost" onClick={() => void file.refetch()}>重试</Button>}</span>;
 }

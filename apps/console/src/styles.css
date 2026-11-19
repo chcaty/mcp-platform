@@ -213,4 +213,6 @@ textarea { @apply min-h-20 py-2 leading-5; }
 [aria-label="章节目录"] [aria-current="location"] { color: var(--ui-accent); background: var(--ui-accent-soft); }
 .skill-outline { scrollbar-width: none; }
 .skill-outline::-webkit-scrollbar { display: none; }
+/* Native PDF surfaces must not intercept clicks on the open file menu. */
+.skill-file-panel:has([aria-haspopup="listbox"][aria-expanded="true"]) object[type="application/pdf"] { pointer-events: none; }
 .skill-markdown th, .skill-markdown td { padding: .5rem .75rem; border: 1px solid var(--color-border); text-align: left; }

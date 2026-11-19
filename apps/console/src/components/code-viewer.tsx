@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { EditorView } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
-import { openSearchPanel } from "@codemirror/search";
+import { openSearchPanel, search } from "@codemirror/search";
 import { Copy, Search, WrapText } from "lucide-react";
 import { Button } from "./button";
 import { useCopyFeedback } from "../lib/use-copy-feedback";
@@ -26,7 +26,7 @@ export default function CodeViewer({ text, filename, scope = filename }: { text:
   const editor = useRef<ReactCodeMirrorRef>(null);
   const [wrap, setWrap] = useState(false);
   const { state, copy } = useCopyFeedback(scope);
-  const extensions = useMemo(() => [theme, phrases, ...codeLanguage(filename),
+  const extensions = useMemo(() => [theme, phrases, search({ top: true }), ...codeLanguage(filename),
     EditorView.contentAttributes.of({ "aria-label": `${filename} 源码`, tabindex: "0" }),
     ...(wrap ? [EditorView.lineWrapping] : []),
   ], [filename, wrap]);
