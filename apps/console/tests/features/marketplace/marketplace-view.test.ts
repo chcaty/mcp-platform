@@ -3,7 +3,7 @@ import React, { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError, type ApiClient } from "../../../src/api";
-import type { MarketEntry, MarketplaceList } from "../../../src/model";
+import type { MarketEntry, MarketplaceList, Skill } from "../../../src/model";
 import { MarketplaceView } from "../../../src/features/marketplace";
 import { defaultMarketplaceFilters, type MarketplaceFilters, type MarketService } from "../../../src/features/marketplace/model";
 import { managementQueries } from "../../helpers/management-queries";
@@ -49,6 +49,33 @@ async function choose(label: string, text: string) {
   expect(option).toBeDefined();
   await act(async () => (option as HTMLElement).click());
 }
+
+it("preserves Skill search and pagination when returning from a detail", async () => {
+  const skill: Skill = { id: "review", source: "local", repoId: "local", path: "review", commit: "local-version", name: "review", description: "Review changes" };
+  const api = vi.fn(async (path: string) => {
+    if (path.startsWith("/api/skills?")) {
+      const params = new URL(path, "https://manager.test").searchParams;
+      return { items: [skill], total: 49, offset: Number(params.get("offset")), limit: 24, sources: ["local"] };
+    }
+    if (path === "/api/skills/review") return { skill, body: "# Review", files: [{ path: "SKILL.md", size: 20 }] };
+    return marketList([]);
+  });
+  await render(api as ApiClient);
+  await click("Skills");
+  const input = host.querySelector<HTMLInputElement>('[aria-label="搜索 Skills"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "review");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click("下一页");
+  await click("查看详情");
+  expect(host.textContent).toContain("来源资料");
+  await click("返回 Skills");
+  expect(host.querySelector<HTMLInputElement>('[aria-label="搜索 Skills"]')?.value).toBe("review");
+  const calls = api.mock.calls.map(([path]) => path).filter((path) => path.startsWith("/api/skills?"));
+  expect(new URL(calls.at(-1)!, "https://manager.test").searchParams.get("offset")).toBe("24");
+  expect(host.textContent).toContain("清除筛选");
+});
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => { resolve = done; });

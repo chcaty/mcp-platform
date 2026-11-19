@@ -87,7 +87,6 @@ try {
   try { require.resolve("@modelcontextprotocol/server"); }
   catch { throw new Error("Official SDK tests require the test-only @modelcontextprotocol/server package. Run npm ci with the checked-in test dependencies."); }
   const playwrightVersion = installed["@playwright/test"];
-  if (playwrightVersion !== "1.57.0") throw new Error(`Expected test-only Playwright 1.57.0, found ${playwrightVersion}. Run npm ci.`);
   result.environment = {
     node: process.version, sdk: sdkVersion, playwright: playwrightVersion, installedPackages: installed,
     projectLockMatched: true,

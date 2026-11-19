@@ -1,10 +1,9 @@
-import { ArrowLeft, ExternalLink, GitBranch, RefreshCw } from "lucide-react";
+import { ExternalLink, GitBranch } from "lucide-react";
 import type { ServiceTab } from "../../app/navigation/console-location";
 import type { MarketEntry, PlatformMode } from "../../model";
 import { Button, buttonClass } from "../../components/button";
 import { InlineNotice } from "../../components/inline-notice";
-import { PageIntro } from "../../components/page-intro";
-import { PageBody } from "../../components/page-shell";
+import { CatalogDetailLayout } from "../../components/catalog-layout";
 import { MetricStrip } from "../../components/metric-strip";
 import { SectionHeading } from "../../components/section-heading";
 import { documentationHref, marketServices, marketSourceLabel, marketStateLabel, marketStatusLabel, marketStatusTone } from "./model";
@@ -32,14 +31,11 @@ export function MarketplaceDetail({ entry, platformMode, onBack, onOpenService, 
   const undeployed = Boolean(repository && entry.deploymentCount === 0);
   const services = marketServices(entry);
 
-  return <PageBody>
-    <div className="mb-4 flex-none"><Button size="sm" onClick={onBack}><ArrowLeft aria-hidden="true" size={14} />返回市场</Button></div>
-    <PageIntro className="mb-5 flex-none" title={entry.displayName}
+  return <CatalogDetailLayout title={entry.displayName} backLabel="返回市场" onBack={onBack} refreshing={refreshing} onRefresh={onRefresh}
       description={<span className="font-mono text-xs text-muted">{entry.mcpId}</span>}
-      actions={<>{onRefresh && <Button disabled={refreshing} onClick={onRefresh}><RefreshCw aria-hidden="true" size={15} className={refreshing ? "motion-safe:animate-spin" : undefined} />刷新资料</Button>}{repoId && <Button variant={undeployed ? "primary" : "secondary"} disabled={!repositoryEnabled} onClick={() => onOpenRepository(repoId)}>
+      actions={repoId && <Button variant={undeployed ? "primary" : "secondary"} disabled={!repositoryEnabled} onClick={() => onOpenRepository(repoId)}>
         <GitBranch aria-hidden="true" size={15} />{undeployed ? "前往仓库部署" : "查看源码仓库"}
-      </Button>}</>} />
-    <div className="min-h-0 flex-1 space-y-5 pb-4 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+      </Button>}>
       {entry.conflicts.length > 0 && <InlineNotice tone="warning"><strong>来源需要确认</strong><ul className="mt-1 space-y-1">{entry.conflicts.map((conflict, index) => <li key={index}>{conflict}</li>)}</ul><p className="mt-2">请核对同名 MCP 的来源；下方只提供已确认归属的关联服务。</p></InlineNotice>}
       <section className="panel">
         <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
@@ -103,6 +99,5 @@ export function MarketplaceDetail({ entry, platformMode, onBack, onOpenService, 
         </div>)}</div>
       </section>}
       {!repository && !entry.serviceIds.length && <InlineNotice>暂无关联服务路由，刷新目录后再查看运行状态。</InlineNotice>}
-    </div>
-  </PageBody>;
+  </CatalogDetailLayout>;
 }

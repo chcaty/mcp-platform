@@ -6,8 +6,10 @@ export const skillKeys = {
   all: (scope: string) => ["management", scope, "skills"] as const,
 };
 
+export const SKILL_PAGE_SIZE = 24;
+
 export function skillsQuery(api: ApiClient, scope: string, query: string, repoId: string, page: number) {
-  const params = new URLSearchParams({ q: query, repoId, offset: String(page * 24), limit: "24" });
+  const params = new URLSearchParams({ q: query, repoId, offset: String(page * SKILL_PAGE_SIZE), limit: String(SKILL_PAGE_SIZE) });
   return queryOptions({
     queryKey: [...skillKeys.all(scope), "list", query, repoId, page],
     queryFn: ({ signal }) => api<SkillList>(`/api/skills?${params}`, { signal }),
