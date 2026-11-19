@@ -27,9 +27,9 @@ export function CatalogDetailLayout({ title, description, refreshing, onRefresh,
   actions?: ReactNode; backLabel: string; onBack: () => void; children: ReactNode;
 }) {
   return <PageBody>
-    <div className="mb-4 flex-none"><Button size="sm" onClick={onBack}><ArrowLeft aria-hidden="true" size={14} />{backLabel}</Button></div>
-    <PageIntro className="mb-5 flex-none" title={title} description={description}
-      actions={<>{onRefresh && <Button disabled={refreshing} onClick={onRefresh}><RefreshCw aria-hidden="true" size={15} className={refreshing ? "motion-safe:animate-spin" : undefined} />刷新资料</Button>}{actions}</>} />
+    <PageIntro compact className="mb-3 flex-none" title={title} description={description}
+      leading={<Button size="sm" iconOnly onClick={onBack} aria-label={backLabel} title={backLabel}><ArrowLeft aria-hidden="true" size={16} /><span className="sr-only">{backLabel}</span></Button>}
+      actions={<>{onRefresh && <Button size="sm" disabled={refreshing} onClick={onRefresh}><RefreshCw aria-hidden="true" size={15} className={refreshing ? "motion-safe:animate-spin" : undefined} />刷新资料</Button>}{actions}</>} />
     <div className="min-h-0 flex-1 space-y-5 pb-4 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">{children}</div>
   </PageBody>;
 }

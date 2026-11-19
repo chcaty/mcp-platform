@@ -48,7 +48,7 @@ it("opens HTML in the shared static preview with an explicit source toggle", asy
   expect(host.querySelector('[aria-pressed="true"]')?.textContent).toBe("预览");
 });
 
-it("keeps static HTML isolated from scripts and parent access", async () => {
+it("allows measuring static HTML while keeping scripts and forms disabled", async () => {
   await act(async () => root.render(React.createElement(HtmlPreview, { html: '<script>parent.location="/"</script>', title: "demo" })));
-  expect(host.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
+  expect(host.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-same-origin");
 });
