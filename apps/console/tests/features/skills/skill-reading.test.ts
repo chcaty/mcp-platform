@@ -41,11 +41,13 @@ it("retains fragments when opening another document and locates its requested he
   expect(document.activeElement).toBe(host.querySelector("h2"));
 });
 
-it("opens HTML in the shared static preview with an explicit source toggle", async () => {
+it("opens interactive HTML with source and fullscreen controls", async () => {
   await act(async () => root.render(React.createElement(SkillFileViewer, { api, scope: "test", detail, file: "demo.html", body: "<h1>Example</h1>", onOpenFile: vi.fn() })));
   expect(host.querySelector("iframe")?.getAttribute("srcdoc")).toContain("<h1>Example</h1>");
   expect([...host.querySelectorAll("button")].map((button) => button.textContent)).toEqual(["预览", "源码", "全屏"]);
   expect(host.querySelector('[aria-pressed="true"]')?.textContent).toBe("预览");
+  expect(host.querySelector("iframe")?.getAttribute("sandbox")).toContain("allow-scripts");
+  expect(host.querySelector("iframe")?.getAttribute("sandbox")).not.toContain("allow-same-origin");
 });
 
 it("keeps the HTML document mounted across fullscreen and exits with Escape", async () => {
@@ -60,7 +62,27 @@ it("keeps the HTML document mounted across fullscreen and exits with Escape", as
   expect(host.querySelector("iframe")).toBe(frame);
 });
 
-it("allows measuring static HTML while keeping scripts and forms disabled", async () => {
+it("restricts static resource previews to the sizing bootstrap", async () => {
   await act(async () => root.render(React.createElement(HtmlPreview, { html: '<script>parent.location="/"</script>', title: "demo" })));
-  expect(host.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-same-origin");
+  expect(host.querySelector("iframe")?.getAttribute("sandbox")).toBe("allow-scripts");
+  expect(host.querySelector("iframe")?.getAttribute("srcdoc")).toContain("script-src 'nonce-");
+});
+
+it("accepts height updates only from the current preview document", async () => {
+  const render = (html: string) => act(async () => root.render(React.createElement(HtmlPreview, { html, title: "interactive", interactive: true })));
+  await render("<h1>First</h1>");
+  const frame = host.querySelector("iframe")!;
+  const token = /nonce="([^"]+)"/.exec(frame.getAttribute("srcdoc")!)![1];
+  const message = (source: Window | null, documentToken: string, height: number) => act(async () => {
+    window.dispatchEvent(new MessageEvent("message", { source, data: { type: "html-preview:size", token: documentToken, height } }));
+  });
+  await message(window, token!, 2000);
+  await message(frame.contentWindow, "unrelated-document", 2000);
+  await message(frame.contentWindow, token!, Number.NaN);
+  expect(frame.style.height).toBe("520px");
+  await message(frame.contentWindow, token!, 1400);
+  expect(frame.style.height).toBe("1400px");
+  await render("<h1>Second</h1>");
+  await message(frame.contentWindow, token!, 3000);
+  expect(frame.style.height).toBe("520px");
 });

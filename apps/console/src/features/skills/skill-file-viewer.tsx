@@ -26,14 +26,13 @@ export function SkillFileViewer({ api, scope, detail, file, body, fragment, onOp
     {(markdown || html) && <div className="mb-3 flex flex-none flex-wrap items-center gap-2" role="group" aria-label="文件查看方式">
       <Button size="sm" aria-pressed={!source} onClick={() => setSource(false)}><Eye aria-hidden="true" size={14} />预览</Button>
       <Button size="sm" aria-pressed={source} onClick={() => { setFullscreen(false); setSource(true); }}><Code2 aria-hidden="true" size={14} />源码</Button>
-      {html && !source && <span className="text-xs text-muted">静态预览，不执行脚本</span>}
       {html && !source && <Button size="sm" className="ml-auto" aria-pressed={fullscreen} title={fullscreen ? "退出全屏（Esc）" : "全屏预览 HTML"} onClick={() => {
         if (!fullscreen) inlineHeight.current = viewer.current?.getBoundingClientRect().height ?? 0;
         toggleFullscreen();
       }}>{fullscreen ? <Minimize2 aria-hidden="true" size={14} /> : <Maximize2 aria-hidden="true" size={14} />}{fullscreen ? "退出全屏" : "全屏"}</Button>}
     </div>}
     {!source && markdown ? <SkillMarkdown api={api} scope={scope} detail={detail} file={file} body={body} fragment={fragment} onOpenFile={onOpenFile} />
-      : !source && html ? <div className={fullscreen ? "min-h-0 flex-1 overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : undefined}><HtmlPreview html={body} title={file} /></div>
+      : !source && html ? <div className={fullscreen ? "min-h-0 flex-1 overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : undefined}><HtmlPreview interactive html={body} title={file} /></div>
         : <Suspense fallback={<ContentLoading label="正在加载源码阅读器…" />}><CodeViewer text={body} filename={file} scope={`${detail.skill.id}:${detail.skill.commit}:${file}`} /></Suspense>}
     </div>
   </div>;
