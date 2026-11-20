@@ -113,21 +113,73 @@ func TestLocalSkillUsesTheLocalSourceRoot(t *testing.T) {
 	}
 }
 
+func TestSkillMetadataWarningsDoNotHideDirectoryOrFiles(t *testing.T) {
+	f := newAPIFixture(t, true)
+	root := t.TempDir()
+	dir := filepath.Join(root, "claude-api")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	description := strings.Repeat("description ", 100)
+	document := "---\nname: claude-api\ndescription: " + description + "\n---\n# Claude API\n"
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(document), 0644); err != nil {
+		t.Fatal(err)
+	}
+	f.configure(func(o *control.Options) {
+		o.LocalSources = localhosting.New(localhosting.Options{Directory: root})
+		o.Catalog = nil
+	})
+	response := do(t, f.api, http.MethodGet, "/api/skills?q=claude-api&refresh=true", "")
+	var list contracts.SkillList
+	if err := json.Unmarshal(response.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != http.StatusOK || list.Total != 1 || len(list.Items) != 1 || len(list.Issues) != 1 {
+		t.Fatalf("directory=%d %s", response.Code, response.Body.String())
+	}
+	// A plain YAML scalar drops trailing spaces, so compare to its parsed value.
+	if list.Items[0].Description != strings.TrimSpace(description) {
+		t.Fatal("description was truncated")
+	}
+	item := list.Items[0]
+	response = do(t, f.api, http.MethodGet, "/api/skills/"+item.ID, "")
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "# Claude API") {
+		t.Fatalf("detail=%d %s", response.Code, response.Body.String())
+	}
+	query := url.Values{"path": {"SKILL.md"}, "commit": {item.Commit}}
+	response = do(t, f.api, http.MethodGet, "/api/skills/"+item.ID+"/file?"+query.Encode(), "")
+	var file contracts.SkillFileContent
+	if err := json.Unmarshal(response.Body.Bytes(), &file); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != http.StatusOK || file.Content != document {
+		t.Fatalf("raw file=%d", response.Code)
+	}
+}
+
 func TestSkillDirectoryListsSourcesAndProtectsModelBoundary(t *testing.T) {
 	f := newAPIFixture(t, false)
 	document := sourcecatalog.DefaultDocument()
+	description := strings.Repeat("Review code. ", 100)
 	for _, repo := range []string{"first", "second"} {
 		spec := contracts.RepositorySpec{ID: repo, URL: "https://example.test/" + repo, Ref: "main", Enabled: true, Content: "skill"}
 		document.Repositories[repo] = spec
 		document.Checkouts[repo] = sourcecatalog.Entry{Spec: spec, Checkout: &contracts.RepositoryCheckout{Commit: strings.Repeat("a", 40)},
 			Skills: []skill.Record{{Skill: contracts.Skill{ID: skill.Key(repo, "review"), Source: "repository", RepoID: repo, Path: "review", Commit: strings.Repeat("a", 40),
-				Name: "review", Description: "Review code"}, Body: "# Review", Files: []contracts.SkillFile{{Path: "SKILL.md", Size: 40}}}}}
+				Name: "review", Description: description}, Body: "# Review", Files: []contracts.SkillFile{{Path: "SKILL.md", Size: 40}}}}}
 	}
 	catalog := sourcecatalog.New(sourcecatalog.Options{Root: t.TempDir(), Store: docstore.NewFile("", func() sourcecatalog.Document { return document }, sourcecatalog.NormalizeDocument)})
 	f.configure(func(o *control.Options) { o.Catalog = catalog })
 	response := do(t, f.api, http.MethodGet, "/api/skills?q=review&repoId=first&limit=1", "")
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"total":1`) || strings.Contains(response.Body.String(), "# Review") {
 		t.Fatalf("filtered list = %d %s", response.Code, response.Body.String())
+	}
+	var list contracts.SkillList
+	if err := json.Unmarshal(response.Body.Bytes(), &list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Items) != 1 || list.Items[0].Description != description || len(list.Issues) != 2 || list.Issues[0].Subdir == list.Issues[1].Subdir {
+		t.Fatalf("repository warnings=%+v", list.Issues)
 	}
 	response = do(t, f.api, http.MethodGet, "/api/skills/"+skill.Key("second", "review"), "")
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "# Review") {

@@ -41,8 +41,7 @@ func TestScanFindsHiddenSkillsAndIsolatesInvalidEntries(t *testing.T) {
 func TestParseRejectsInvalidFrontmatter(t *testing.T) {
 	for _, data := range []string{
 		"# no frontmatter", "---\nname: review\n", "---\nname: review\nname: other\ndescription: text\n---\n",
-		"---\nname: other\ndescription: text\n---\n", "---\nname: review\ndescription: ''\n---\n",
-		"---\nname: review\ndescription: text\ncompatibility: " + strings.Repeat("a", 501) + "\n---\n",
+		"---\nname: other\ndescription: text\n---\n",
 	} {
 		if _, _, err := Parse([]byte(data), "review"); err == nil {
 			t.Fatalf("accepted %q", data)

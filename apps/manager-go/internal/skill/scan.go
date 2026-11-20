@@ -79,6 +79,7 @@ func Scan(ctx context.Context, root, repoID, commit string) ([]Record, []contrac
 		} else {
 			record.Skill.Source, record.Skill.Commit = "repository", commit
 		}
+		issues = append(issues, MetadataIssues(record.Skill)...)
 		records = append(records, record)
 		return nil
 	})

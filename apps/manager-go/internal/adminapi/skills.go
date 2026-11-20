@@ -26,7 +26,16 @@ func (api *API) skillRecords(ctx context.Context, refresh bool) ([]skill.Record,
 	}
 	if service := api.plane.Catalog(); service != nil {
 		records, err := service.Skills(ctx)
-		return records, nil, err
+		issues := []contracts.RepositoryScanIssue{}
+		for _, record := range records {
+			for _, issue := range skill.MetadataIssues(record.Skill) {
+				if record.Skill.RepoID != "" {
+					issue.Subdir = record.Skill.RepoID + "/" + issue.Subdir
+				}
+				issues = append(issues, issue)
+			}
+		}
+		return records, issues, err
 	}
 	return []skill.Record{}, nil, nil
 }
