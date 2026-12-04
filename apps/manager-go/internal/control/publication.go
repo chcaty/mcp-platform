@@ -131,6 +131,15 @@ func (p *Plane) publishRoutesFromState(ctx context.Context, wait, refreshPods bo
 	for id, entry := range gatewaypublish.DeploymentRoutes(deployments, p.options.AutoscalingDefaults) {
 		servers[id] = entry
 	}
+	// Console credentials belong to the selected service, regardless of whether
+	// its address comes from configuration, a local process or a deployment.
+	// Apply them after resolving source precedence so no hosted route drops them.
+	for id, authentication := range config.DownstreamAuth {
+		if entry, ok := servers[id]; ok && authentication != nil {
+			entry.Authentication = authentication
+			servers[id] = entry
+		}
+	}
 
 	publications := map[string]contracts.RouteToolPublication{}
 	if p.options.Publications != nil {

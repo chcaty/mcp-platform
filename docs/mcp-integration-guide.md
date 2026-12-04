@@ -281,6 +281,18 @@ Console 覆盖保存到平台数据目录，支持字面值、Secret 和移除�
 
 Playground 仍以 `x-mcp-playground-authorization` 传模拟 Bearer 凭据，Console 管理请求由受信入口准入。“模拟用户”只改变业务 MCP 调用上下文，不改变模型部署、发布授权范围。填 Token 后仍是默认用户，检查认证模式、模拟请求和 `platform_get_current_user` 返回。
 
+### 下游 MCP 凭据
+
+在服务的“连接与运行 → 下游认证”保存 Bearer Token 或 API Key 的 Secret 引用。该配置适用于本地托管、Docker 和 Kubernetes 部署；服务端设置审核 Key 只负责校验，平台还需要用该凭据发起连接。部分 MCP 会按凭据返回不同的工具清单。
+
+Secret 由 **Gateway** 读取：`env:MCP_TOKEN` 要求 Gateway 进程存在这个环境变量；`file:/run/secrets/mcp-token` 指向 Gateway 可读取、内容仅为 Token 的文件。不能直接引用 `mcp.yaml` 或包含配置对象的 JSON 文件。托管的 MCP 子进程、MCP 容器和 Manager 中的变量都不会自动共享给 Gateway。
+
+- 本地开发：文件路径使用 Gateway 所在 WSL 的路径，而不是 Windows 路径。例如 `file:/mnt/c/path/to/platform/data/secrets/mcp-token`，密钥文件不要提交到 Git。
+- Docker Compose：`.env` 只提供 Compose 插值，不会自动向容器注入全部变量。通过覆盖文件为 `gateway-go` 设置对应环境变量，或只读挂载密钥文件到 `/run/secrets/mcp-token`，再配置对应引用。宿主路径和 Manager 容器内路径不能代替 Gateway 容器内路径。
+- Kubernetes：将已有 Secret 通过 `secretKeyRef` 注入 Gateway，或通过 Secret volume 挂载文件。所有 Gateway 副本都必须能读取同一引用；给 MCP Pod 注入 Key 不等于给 Gateway 注入。环境变量变更后需要滚动重启 Gateway Pod。
+
+“保存并测试”会重新发布认证配置并读取工具清单。若仍缺少审核入口，先核对 Gateway 是否能解析引用，以及密钥内容是否与 MCP 服务端一致。
+
 ### 模型管理 MCP
 
 Manager 的 `MANAGER_MCP_ENABLED` 和 `MANAGER_MCP_WRITE_ENABLED` 默认均为 `false`。管理员在“设置 → 模型授权码”创建授权码，选择明确的 `mcpIds`、`deploy` / `publish` 权限和可选 `expiresAt`。授权码不是环境变量；完整原码只在创建后显示一次，服务端只持久化哈希，列表无法取回原码。停用、删除或到期会拒绝后续请求，已经提交的构建、部署或发布任务不会自动撤销。

@@ -75,7 +75,7 @@ export function ServiceConnectionView({ server, catalog, api, platformMode, canM
       >
         {authenticationError && <InlineNotice tone="danger">{authenticationError}</InlineNotice>}
         <div className="form-field"><span className="form-field__label">认证方式</span><SelectControl value={authenticationType} options={[{ value: "none", label: "无认证" }, { value: "bearer", label: "Bearer Token" }, { value: "api-key", label: "API Key Header" }]} onChange={onAuthenticationTypeChange} disabled={busy} ariaLabel="下游认证方式" /></div>
-        {authenticationType !== "none" && <TextField label="Secret 引用" value={secretRef} onChange={(event) => onSecretRefChange(event.target.value)} placeholder="env:EXCEL_MCP_TOKEN 或密钥名" disabled={busy} />}
+        {authenticationType !== "none" && <TextField label="Secret 引用" value={secretRef} onChange={(event) => onSecretRefChange(event.target.value)} placeholder="env:MCP_TOKEN 或 file:/run/secrets/mcp-token" hint="env: 读取 Gateway 的环境变量；file: 读取 Gateway 可访问的密钥文件，文件内容只放 Token。本地托管使用 WSL 路径；Docker/Kubernetes 使用 Gateway 容器内路径，并让所有 Gateway 副本都能读取。MCP 自身的环境变量不会自动共享。" disabled={busy} />}
         {authenticationType === "api-key" && <TextField label="Header 名称" value={header} onChange={(event) => onHeaderChange(event.target.value)} placeholder="X-API-Key" disabled={busy} />}
       </FormDialog>
     </>}

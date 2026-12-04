@@ -1,11 +1,13 @@
 package adminapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
 
 	"github.com/mcp-platform/contracts"
+	"github.com/mcp-platform/manager/internal/control"
 	mcpstate "github.com/mcp-platform/manager/internal/mcp/state"
 	"github.com/mcp-platform/manager/internal/platform"
 	configstore "github.com/mcp-platform/manager/internal/storage/config"
@@ -202,14 +204,38 @@ func (api *API) apiServerDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 // apiServerBaseConfig resolves a server's effective configuration: the
-// persisted entry first, then the live registry snapshot.
-func (api *API) apiServerBaseConfig(id string) *contracts.McpServerConfig {
+// persisted entry first, then the live registry and ready hosted sources.
+// Credentials must remain repairable when the initial connection failed before
+// a registry entry could be created.
+func (api *API) apiServerBaseConfig(ctx context.Context, id string) *contracts.McpServerConfig {
 	if config := api.apiRegisteredServer(id); config != nil {
 		return config
 	}
 	if snapshot, ok := api.plane.GetServerRaw(id); ok {
 		copied := snapshot.Config
 		return &copied
+	}
+	if host := api.plane.LocalSources(); host != nil {
+		if config, ok := host.Configs()[id]; ok {
+			return &config
+		}
+		if source, ok := host.Sources()[id]; ok {
+			return &contracts.McpServerConfig{
+				DisplayName: source.DisplayName, Transport: "http", Enabled: true, Expose: true,
+			}
+		}
+	}
+	if deployments := api.plane.Deployments(); deployments != nil {
+		deployment, err := deployments.FindByServerID(ctx, id)
+		if err != nil {
+			api.logger.Error("resolving hosted server configuration", "server", id, "error", err)
+			return nil
+		}
+		for _, item := range control.DeploymentServerConfigs(deployment) {
+			if item.ID == id {
+				return &item.Config
+			}
+		}
 	}
 	return nil
 }

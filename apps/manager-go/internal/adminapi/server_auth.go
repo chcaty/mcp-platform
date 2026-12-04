@@ -29,7 +29,7 @@ func (api *API) apiServerAuthentication(w http.ResponseWriter, r *http.Request) 
 // apiServerAuthenticationGet returns the effective downstream authentication.
 func (api *API) apiServerAuthenticationGet(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	current := api.apiServerBaseConfig(id)
+	current := api.apiServerBaseConfig(r.Context(), id)
 	if current == nil {
 		apiError(w, http.StatusNotFound, "Unknown MCP server")
 		return
@@ -65,7 +65,7 @@ func (api *API) apiServerAuthenticationPut(w http.ResponseWriter, r *http.Reques
 		api.apiSubsystemUnavailable(w, "Gateway registry")
 		return
 	}
-	current := api.apiServerBaseConfig(id)
+	current := api.apiServerBaseConfig(ctx, id)
 	if current == nil {
 		apiError(w, http.StatusNotFound, "Unknown MCP server")
 		return

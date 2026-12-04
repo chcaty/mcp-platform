@@ -21,7 +21,7 @@ func (api *API) apiServerReload(w http.ResponseWriter, r *http.Request) {
 		api.apiSubsystemUnavailable(w, "Gateway registry")
 		return
 	}
-	config := api.apiServerBaseConfig(id)
+	config := api.apiServerBaseConfig(ctx, id)
 	if config == nil {
 		apiError(w, http.StatusNotFound, "Unknown MCP server")
 		return

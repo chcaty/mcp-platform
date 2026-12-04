@@ -19,7 +19,7 @@ func (api *API) allowServerSecretMutation(r *http.Request, id string, next *cont
 	if api.hasAllMCPAccess(r) {
 		return true
 	}
-	current := api.apiServerBaseConfig(id)
+	current := api.apiServerBaseConfig(r.Context(), id)
 	if next.Authentication != nil && (current == nil || !reflect.DeepEqual(next.Authentication, current.Authentication)) {
 		return false
 	}
@@ -39,7 +39,7 @@ func (api *API) allowAuthenticationMutation(r *http.Request, id string, next *co
 	}
 	current := api.apiPlatformConfig().DownstreamAuth[id]
 	if current == nil {
-		if server := api.apiServerBaseConfig(id); server != nil {
+		if server := api.apiServerBaseConfig(r.Context(), id); server != nil {
 			current = server.Authentication
 		}
 	}

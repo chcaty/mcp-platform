@@ -1,10 +1,14 @@
 package control
 
 import (
+	"path/filepath"
 	"reflect"
 	"testing"
 
 	"github.com/mcp-platform/contracts"
+	gatewaypublish "github.com/mcp-platform/manager/internal/gateway/publish"
+	localhosting "github.com/mcp-platform/manager/internal/hosting/local"
+	configstore "github.com/mcp-platform/manager/internal/storage/config"
 )
 
 func TestConfigRoutesCredentialPrecedence(t *testing.T) {
@@ -52,5 +56,57 @@ func TestConfigRoutesCredentialPrecedence(t *testing.T) {
 				t.Fatal("route publication replaced the persisted manifest credentials")
 			}
 		})
+	}
+}
+
+func TestPublishRoutesAppliesCredentialsToHostedServices(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	writeLocalSource(t, root, "local", "id: local\ndevelopment:\n  startCommand: [server]\n")
+	host := localhosting.New(localhosting.Options{Directory: root, Supervisor: &generationLocalProvider{generation: "child"}})
+	if _, err := host.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	store := configstore.NewFile(filepath.Join(t.TempDir(), "config.json"))
+	if _, err := store.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	credential := &contracts.DownstreamAuthentication{Type: "bearer", SecretRef: "env:REVIEW_TOKEN"}
+	for _, id := range []string{"local", "deployed", "absent"} {
+		if err := store.SetDownstreamAuth(ctx, id, credential); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deployments := seededDeployments(t, ctx, map[string]contracts.Deployment{
+		"deployed": {ID: "deployed", McpID: "deployed", State: contracts.DeploymentHealthy, InternalURL: "http://deployed.test/mcp", Image: "image:v1"},
+	})
+	publisher := gatewaypublish.NewPublisher(nil)
+	plane := New(Options{Config: store, LocalSources: host, Deployments: deployments, Gateway: publisher})
+	if err := plane.publishRoutesFromState(ctx, false, false); err != nil {
+		t.Fatal(err)
+	}
+	routes := publisher.Current().Document.Servers
+	if len(routes) != 2 {
+		t.Fatalf("credential for an absent service must not create a route: %v", routes)
+	}
+	for _, id := range []string{"local", "deployed"} {
+		if !reflect.DeepEqual(routes[id].Authentication, credential) {
+			t.Errorf("%s authentication = %#v, want %#v", id, routes[id].Authentication, credential)
+		}
+	}
+	if routes["local"].CapabilityRevision != "child" || routes["deployed"].CapabilityRevision != "image:v1" {
+		t.Fatal("applying credentials changed the running service identity")
+	}
+	if host.Routes()["local"].Authentication != nil {
+		t.Fatal("credential override mutated the source route")
+	}
+	if err := store.SetDownstreamAuth(ctx, "local", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := plane.publishRoutesFromState(ctx, false, false); err != nil {
+		t.Fatal(err)
+	}
+	if publisher.Current().Document.Servers["local"].Authentication != nil {
+		t.Fatal("removing credentials left the previous authentication on the route")
 	}
 }
